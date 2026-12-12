@@ -5,7 +5,12 @@ on:
   schedule:
     # Hourly, not every 30 minutes: each run performs real API calls against the
     # live platform, and a tighter cadence buys no signal for the quota.
-    - cron: "0 * * * *"
+    # GitHub stopped this schedule on 2026-10-05, after 60 days with no commit
+    # in this public repository, and it did not resume. Changing this line is
+    # what registers it again, as whoever merges the change: a person should
+    # merge it (musher-dev/platform#4194). Off the hour, since GitHub delays
+    # and drops what is scheduled at :00.
+    - cron: "7 * * * *"
 
 permissions:
   contents: read
