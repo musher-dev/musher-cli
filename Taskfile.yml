@@ -15,6 +15,9 @@ vars:
   ACTIONLINT_VERSION: v1.7.11
   LEFTHOOK_VERSION: v2.1.5
   OAPI_CODEGEN_VERSION: v2.8.2
+  # The total coverage floor `check:coverage:floor` enforces, locally and in CI.
+  # Override one run with `task check:coverage:floor COVERAGE_THRESHOLD=80`.
+  COVERAGE_THRESHOLD: '78'
   GIT_COMMIT:
     sh: git rev-parse --short HEAD
   GIT_DATE:
@@ -136,7 +139,7 @@ tasks:
       - |
         fail=0
         # No floating @latest versions in automation
-        if rg -n '(@latest|version:\s*latest)' .devcontainer/scripts .github/workflows 2>/dev/null; then
+        if rg -n '(@latest|version:\s*latest)' .github/workflows 2>/dev/null; then
           echo "POLICY: floating @latest versions are not allowed; pin explicitly"
           fail=1
         fi
@@ -209,8 +212,7 @@ tasks:
       - sh: command -v shellcheck >/dev/null 2>&1
         msg: "shellcheck is required and must be installed on PATH."
     cmds:
-      # --apply-ignore: .editorconfig exempts the canonical github-auth.sh.
-      - sh -c "find . -type f -name '*.sh' -print0 | xargs -0 shfmt -d -i 2 -ci -sr --apply-ignore"
+      - sh -c "find . -type f -name '*.sh' -print0 | xargs -0 shfmt -d -i 2 -ci -sr"
       - sh -c "find . -type f -name '*.sh' -print0 | xargs -0 shellcheck -x"
 
   check:shell:files:
@@ -223,7 +225,7 @@ tasks:
       - sh: test -n "{{.CLI_ARGS}}"
         msg: "Pass one or more shell files after '--'."
     cmds:
-      - shfmt -d -i 2 -ci -sr --apply-ignore {{.CLI_ARGS}}
+      - shfmt -d -i 2 -ci -sr {{.CLI_ARGS}}
       - shellcheck -x {{.CLI_ARGS}}
 
   check:workflow:
@@ -281,12 +283,10 @@ tasks:
     preconditions:
       - sh: test -f coverage.out
         msg: "coverage.out not found. Run 'task check:test-cover' first."
-      - sh: test -n "${COVERAGE_THRESHOLD:-}"
-        msg: "COVERAGE_THRESHOLD is required."
     cmds:
       - |
         total=$(go tool cover -func=coverage.out | tail -1 | awk '{print $NF}' | tr -d '%')
-        threshold=${COVERAGE_THRESHOLD}
+        threshold={{.COVERAGE_THRESHOLD}}
         if awk "BEGIN{exit (!($total < $threshold))}"; then
           echo "FAIL: total coverage ${total}% is below ${threshold}% floor" >&2
           exit 1
@@ -533,7 +533,7 @@ tasks:
         msg: "shfmt is required. Run 'task setup:tools' first."
     cmds:
       - golangci-lint fmt ./...
-      - sh -c "find . -type f -name '*.sh' -print0 | xargs -0 shfmt -w -i 2 -ci -sr --apply-ignore"
+      - sh -c "find . -type f -name '*.sh' -print0 | xargs -0 shfmt -w -i 2 -ci -sr"
       - go mod tidy
 
   # ===========================================================================
