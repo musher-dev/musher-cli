@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.4.3](https://github.com/musher-dev/musher-cli/compare/v0.4.2...v0.4.3) (2026-12-14)
+
+
+### Features
+
+* **contracts:** publish the command list in a contracts bundle per release ([#139](https://github.com/musher-dev/musher-cli/issues/139)) ([e14ea2b](https://github.com/musher-dev/musher-cli/commit/e14ea2bb06adaecc1413ef3b90a9a649d0d0c53c))
+
+
+### Bug Fixes
+
+* **auth:** point login help at Settings › API keys ([#137](https://github.com/musher-dev/musher-cli/issues/137)) ([1a42cac](https://github.com/musher-dev/musher-cli/commit/1a42cace81ff45291f5b402863b559a2e39b90fb))
+* **deps:** move to Go 1.26.12 and golang.org/x/net 0.64.0 for govulncheck ([#140](https://github.com/musher-dev/musher-cli/issues/140)) ([7f67216](https://github.com/musher-dev/musher-cli/commit/7f67216bc704202ae04f9c09d0e708f93eea086d))
+
 ## [0.4.2](https://github.com/musher-dev/musher-cli/compare/v0.4.1...v0.4.2) (2026-12-10)
 
 
