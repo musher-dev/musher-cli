@@ -1,0 +1,27 @@
+# committed — commit message rules (COMMIT-01). Docs: https://github.com/crate-ci/committed
+# The pull request title check (.github/workflows/validate-pull-request.yml)
+# reads this file; the title becomes the squash commit on main, and its type
+# decides release-please's version bump.
+style = "conventional"
+subject_length = 72
+line_length = 0
+subject_capitalized = false
+subject_not_punctuated = true
+imperative_subject = true
+no_fixup = false
+no_wip = true
+allowed_types = ["feat", "fix", "perf", "docs", "chore", "refactor", "test", "ci", "build", "revert"]
+allowed_scopes = [
+  # The command line and its packages under cmd/ and internal/.
+  "cli", "auth", "build", "bundledef", "cache", "client", "config", "deploy", "doctor", "env",
+  "harness", "observability", "output", "paths", "policy", "prompt", "run", "runner", "safeio",
+  "terminal", "tui", "update", "validate", "workflow", "testutil",
+  "contracts",  # contracts/ -- the published command list and runner self-test schema
+  "install",    # install.sh, install.ps1
+  "test",       # test/ and the suites
+  "docs",       # docs/, README.md
+  "repo",       # Taskfile.yml, lefthook.yml, .repo/ and repository machinery
+  "ci",         # .github/ -- workflows and CODEOWNERS
+  "deps",       # dependency updates (Dependabot)
+  "main",       # release-please pull requests: chore(main): release X.Y.Z
+]

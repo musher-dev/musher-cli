@@ -1,0 +1,139 @@
+name: Validate Pull Request
+
+# Owns the pull request title, which becomes the squash commit on main. It
+# checks the title with committed, against .config/commits/committed.toml
+# (COMMIT-04), then that it has a scope and a lowercase subject.
+#
+# `Validate Pull Request / Title` is one of the two contexts the organization's
+# `required-checks` ruleset requires; the job `name:` is that literal
+# check-run name. It lives outside validate.yml because it must re-run when a
+# title is `edited`, and that event must not re-run every gate.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+  merge_group:
+
+permissions: {}
+
+env:
+  # Every mise install replays .config/mise/mise.lock rather than resolving again.
+  MISE_LOCKED: "1"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  title:
+    name: Validate Pull Request / Title
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read       # the checkout and .config/commits/committed.toml
+      pull-requests: write  # the sticky comment on a failing title
+      statuses: write  # the action's WIP status
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned tools
+
+        uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b  # v5.2.7
+        with:
+          version: 2026.9.12
+          install_args: github:crate-ci/committed aqua:mikefarah/yq
+
+      # The title reaches committed on stdin out of an environment variable,
+      # never interpolated into the script, so a crafted title cannot run as shell.
+      - name: Check the title passes committed
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: printf '%s\n' "$TITLE" | committed --config .config/commits/committed.toml --commit-file -
+
+      # Dependabot writes its own titles, and here they read `chore(deps): Bump …`,
+      # which the lowercase subject pattern below rejects. Its pull requests are
+      # known by who opened them from which branch of this repository, never by
+      # the title, and only those get the one relaxation: a leading `Bump`.
+      - name: Recognise a title written by Dependabot
+        id: author
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          kind=person
+          if [ "$AUTHOR" = "dependabot[bot]" ] && [ "$HEAD_REPO" = "$REPOSITORY" ] \
+            && [ "${HEAD_REF#dependabot/}" != "$HEAD_REF" ]; then
+            kind=dependabot
+          fi
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+
+      - name: Read the allowed types and scopes
+        id: allowed
+        run: |
+          set -euo pipefail
+          csv() { yq -p toml -o csv "$1" .config/commits/committed.toml | tr ',' ' ' | sed 's/  */, /g'; }
+          {
+            echo "types<<EOF"
+            yq -p toml -o yaml '.allowed_types[]' .config/commits/committed.toml
+            echo "EOF"
+            echo "scopes<<EOF"
+            yq -p toml -o yaml '.allowed_scopes[]' .config/commits/committed.toml
+            echo "EOF"
+            echo "types_csv=$(csv '.allowed_types')"
+            echo "scopes_csv=$(csv '.allowed_scopes')"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Check the title has a scope and a lowercase subject
+        id: lint_pr_title
+        uses: amannn/action-semantic-pull-request@2252a14e810aa9b85c2d560bd7070c802206ecf6  # v6.1.2
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          types: ${{ steps.allowed.outputs.types }}
+          scopes: ${{ steps.allowed.outputs.scopes }}
+          requireScope: true
+          subjectPattern: >-
+            ${{ steps.author.outputs.kind == 'dependabot'
+            && '^(?:Bump |[a-z]).+[^.]$' || '^[a-z].+[^.]$' }}
+          subjectPatternError: |
+            The subject "{subject}" must:
+            - Start with a lowercase letter
+            - Not end with a period
+
+            Example: "fix(auth): point login help at the API keys page"
+          wip: true
+
+      - name: Comment on the pull request with the error
+        if: always() && (steps.lint_pr_title.outputs.error_message != null)
+        uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88  # v3
+        with:
+          header: pr-title-lint-error
+          message: |
+            ## PR Title Does Not Follow Convention
+
+            **Error:**
+            ```
+            ${{ steps.lint_pr_title.outputs.error_message }}
+            ```
+
+            **Expected format:** `type(scope): description`
+
+            **Allowed types:** ${{ steps.allowed.outputs.types_csv }}
+
+            **Allowed scopes:** ${{ steps.allowed.outputs.scopes_csv }}
+
+            **Source of truth:** `.config/commits/committed.toml` on `main`.
+
+      - name: Remove the error comment
+        if: steps.lint_pr_title.outputs.error_message == null
+        uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88  # v3
+        with:
+          header: pr-title-lint-error
+          delete: true

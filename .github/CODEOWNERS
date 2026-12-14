@@ -1,0 +1,24 @@
+# CODEOWNERS: which paths wait for a code owner's review.
+#
+# A pull request that touches no path below merges on green checks alone
+# (`Validate / Required` and `Validate Pull Request / Title`), by whoever opened
+# it. One that touches a listed path also waits for @musher-dev/engineering, the
+# people's team that owns every repository; another member approves, never the
+# author.
+#
+# Owned, and why: the organization's common critical paths, which hold the gate
+# itself. Source, tests, contracts, docs and agent instructions are unowned on
+# purpose.
+#   /.github/      workflows, release configuration and this file
+#   /Taskfile.yml  the tasks CI runs
+#   /.config/      the tool pins and the commit rules the title check applies
+# The release-please manifest is left unowned (a later line with no owner), so
+# release pull requests merge on green.
+#
+# Never add a `*` catch-all (COMM-09), and every root-anchored path must exist
+# (COMM-10). The common paths are desired state in musher-dev/.github-private.
+
+/.github/                              @musher-dev/engineering
+/Taskfile.yml                          @musher-dev/engineering
+/.config/                              @musher-dev/engineering
+/.github/release-please/manifest.json

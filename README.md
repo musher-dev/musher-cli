@@ -6,7 +6,7 @@
   </picture>
   <h3>Deploy containers to the Musher platform.</h3>
 
-  <a href="https://github.com/musher-dev/musher-cli/actions/workflows/ci.yml"><img src="https://github.com/musher-dev/musher-cli/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
+  <a href="https://github.com/musher-dev/musher-cli/actions/workflows/validate.yml"><img src="https://github.com/musher-dev/musher-cli/actions/workflows/validate.yml/badge.svg?branch=main" alt="Validate" /></a>
   <a href="https://github.com/musher-dev/musher-cli/releases"><img src="https://img.shields.io/github/v/release/musher-dev/musher-cli" alt="Release" /></a>
   <a href="https://go.dev/"><img src="https://img.shields.io/github/go-mod/go-version/musher-dev/musher-cli" alt="Go" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/musher-dev/musher-cli" alt="License" /></a>
