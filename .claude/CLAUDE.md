@@ -196,7 +196,7 @@ task contracts:generate # Rewrite contracts/cli/commands.json after changing a c
 task fmt            # Format code
 ```
 
-golangci-lint must run with the pinned go1.26.11 toolchain (a newer local Go
+golangci-lint must run with the pinned go1.26.12 toolchain (a newer local Go
 breaks its typecheck). Docker-backed build tests are behind
 `-tags integration` (`go test -tags integration ./internal/build/...`).
 

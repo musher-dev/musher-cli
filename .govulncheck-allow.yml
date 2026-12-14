@@ -64,3 +64,21 @@ allow:
       Same as GO-2026-4887: when pack/lifecycle drop github.com/docker/docker,
       or the buildpacks driver is removed.
     accepted_on: 2026-11-02
+
+  - id: GO-2026-7067
+    module: github.com/docker/docker
+    package: github.com/docker/docker (Swarm encrypted overlay networking)
+    reason: >-
+      Daemon-side flaw (an unprivileged local user can inject frames into an
+      encrypted Swarm overlay network). Same reachability as GO-2026-4887:
+      linked only through pack's lifecycle dependency, reported as "called"
+      solely via the init function of api/types/filters. Musher never runs the
+      daemon or Swarm networking.
+    upstream_fix: >-
+      None in this module: github.com/docker/docker is frozen at v28.5.2 and
+      reports "Fixed in: N/A"; the fix ships only under github.com/moby/moby.
+    removal_condition: >-
+      Same as GO-2026-4887: drops out when buildpacks/pack and
+      buildpacks/lifecycle stop importing github.com/docker/docker, or if the
+      buildpacks driver is removed.
+    accepted_on: 2026-12-14
