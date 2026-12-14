@@ -125,6 +125,7 @@ tasks:
       - task: check:compile
       - task: check:runner-client
       - task: check:contracts
+      - task: contracts:check
       - task: check:script
       - task: check:docs-snippets
       - task: check:install
@@ -407,6 +408,34 @@ tasks:
           fi
         done
       - rm -f ./{{.CONTRACTS_BIN}}
+
+  # ---------------------------------------------------------------------------
+  # Contracts: what .repo/outputs.toml publishes for other repositories
+  # (engineering-conventions EC-0031). The `contracts` bundle each release
+  # attaches carries contracts/cli/commands.json, the command list the product
+  # docs vendor.
+  # ---------------------------------------------------------------------------
+
+  contracts:generate:
+    desc: Write contracts/cli/commands.json from the cobra command tree
+    cmds:
+      - go test ./cmd/musher -run '^TestCommandListContract$' -count=1 -update-contracts
+
+  contracts:check:
+    desc: Fail when contracts/cli/commands.json differs from the command tree or its schema, and prove the contracts bundle builds
+    cmds:
+      - go test ./cmd/musher -run '^TestCommandList' -count=1
+      - |
+        tmp=$(mktemp -d)
+        trap 'rm -rf "$tmp"' EXIT
+        python3 scripts/contracts_bundle.py --version 0.0.0 --tag v0.0.0 --commit "$(git rev-parse HEAD)" --out "$tmp"
+
+  contracts:bundle:
+    desc: Write dist/contracts/musher-cli-contracts-<TAG>.tar.gz and its .sha256 for the release being cut (VERSION, TAG, COMMIT; CHECKSUMS names the binaries' checksums.txt)
+    requires:
+      vars: [VERSION, TAG, COMMIT]
+    cmds:
+      - python3 scripts/contracts_bundle.py --version "{{.VERSION}}" --tag "{{.TAG}}" --commit "{{.COMMIT}}" {{if .CHECKSUMS}}--checksums "{{.CHECKSUMS}}"{{end}} --out dist/contracts
 
   check:install:
     desc: Validate install scripts and run installer integration tests

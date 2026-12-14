@@ -182,6 +182,17 @@ The CLI covers building (`init`, `build`), deploying (`deploy`, `list`,
 | `musher version` | Show version info |
 | `musher completion` | Shell completions |
 
+### Command list
+
+[`contracts/cli/commands.json`](contracts/cli/commands.json) lists every public
+command with its usage line, aliases and flags, generated from the command tree
+(`task contracts:generate`) and checked against it in CI (`task contracts:check`),
+so a new or changed command updates it in the same pull request. Its shape is
+[`contracts/cli/commands.schema.json`](contracts/cli/commands.schema.json). Each
+release attaches it as `musher-cli-contracts-vX.Y.Z.tar.gz` (with a `.sha256`),
+which holds `cli/commands.json`, its schema and a `release.json` recording each
+file's digest; the product docs vendor that bundle for their CLI reference.
+
 ## Configuration
 
 | Item | Location |
