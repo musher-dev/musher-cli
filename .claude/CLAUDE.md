@@ -192,6 +192,7 @@ task build          # Build musher binary
 task dev:install    # Build with version metadata and install to GOBIN
 task check:test     # Run tests only
 task check:contracts # Assert the command tree (incl. that bundle/hub stay gone)
+task contracts:generate # Rewrite contracts/cli/commands.json after changing a command or flag
 task fmt            # Format code
 ```
 

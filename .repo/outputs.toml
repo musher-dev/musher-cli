@@ -4,7 +4,8 @@
 #
 # This repository has not adopted the conventions' tooling yet, so nothing here
 # is checked by `conventions check`; internal/runner's tests hold the
-# runner-self-test interface to its schema.
+# runner-self-test interface to its schema, and cmd/musher's tests hold the
+# commands interface to the command tree and its schema (`task contracts:check`).
 schema_version = 2
 
 [[outputs]]
@@ -15,6 +16,15 @@ source = "cmd/musher/"
 publish_workflow = "release.yml"
 location = "https://github.com/musher-dev/musher-cli/releases"
 docs = "README.md#install"
+
+[[outputs]]
+id = "contracts"
+kind = "bundle"
+description = "Each vX.Y.Z release: musher-cli-contracts-vX.Y.Z.tar.gz and its .sha256, holding the interfaces it delivers at their paths from contracts/ and a release.json recording each file's sha256 (engineering-conventions EC-0031), written by `task contracts:bundle` in the release run. platform-docs vendors it with `task deps:sync`."
+source = "contracts/"
+publish_workflow = "release.yml"
+location = "https://github.com/musher-dev/musher-cli/releases"
+docs = "README.md#command-list"
 
 # --- Interfaces --------------------------------------------------------------
 
@@ -27,3 +37,16 @@ delivered_by = "binaries"
 compatibility = "gated"
 audience = "internal"
 docs = "docs/runner-mode.md#self-test"
+
+# gated: a command or flag that is removed or renamed breaks the scripts and
+# docs that name it, so it ships only in a release marked breaking.
+[[interfaces]]
+id = "commands"
+format = "data"
+description = "Every public command of the musher CLI (hidden and deprecated ones left out): its path, short description, usage line, aliases, help group and flags (name, shorthand, type, default, usage, and whether subcommands inherit it), generated from the cobra command tree, with the JSON Schema it validates against. platform-docs renders its CLI reference from it and checks that every command a docs page names exists."
+definitions = ["contracts/cli/commands.json", "contracts/cli/commands.schema.json"]
+delivered_by = "contracts"
+compatibility = "gated"
+audience = "public"
+generated = true
+docs = "README.md#command-list"

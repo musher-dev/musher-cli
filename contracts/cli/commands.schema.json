@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/musher-dev/musher-cli/contracts/cli/commands.schema.json",
+  "title": "musher CLI command list",
+  "description": "contracts/cli/commands.json: every public command of the musher CLI and the flags each accepts, generated from the cobra command tree the binary runs (`task contracts:generate`). Hidden and deprecated commands and flags are left out, runner mode among them. A command accepts its own flags and every flag an ancestor marks persistent. Each release attaches it in musher-cli-contracts-vX.Y.Z.tar.gz, as cli/commands.json, with release.json naming the version. schemaVersion changes only when a key is removed or changes meaning.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$comment", "schemaVersion", "commands"],
+  "properties": {
+    "$comment": {
+      "description": "How the file is made; not data.",
+      "type": "string"
+    },
+    "schemaVersion": {
+      "description": "The document's version; this schema describes version 1.",
+      "const": 1
+    },
+    "commands": {
+      "description": "Every public command, the root `musher` included, sorted by path, so a parent comes before its subcommands.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/command" }
+    }
+  },
+  "$defs": {
+    "command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "short", "usage", "aliases", "group", "runnable", "flags"],
+      "properties": {
+        "path": {
+          "description": "The full command as a person types it, without arguments or flags, e.g. `musher auth login`. Unique.",
+          "type": "string",
+          "pattern": "^musher( [a-z][a-z0-9-]*)*$"
+        },
+        "short": {
+          "description": "The one-line description `musher --help` lists.",
+          "type": "string"
+        },
+        "usage": {
+          "description": "The usage line `--help` prints, with its argument placeholders, e.g. `musher status <name> [flags]`.",
+          "type": "string",
+          "minLength": 1
+        },
+        "aliases": {
+          "description": "Other names that run the same command in place of its last word, e.g. `ls` for `musher list`.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "group": {
+          "description": "The heading its parent's help lists it under (Build, Deploy, Authentication, Maintenance); empty when it is listed under Available Commands.",
+          "type": "string"
+        },
+        "runnable": {
+          "description": "False when the command only groups subcommands and prints help, e.g. `musher auth`.",
+          "type": "boolean"
+        },
+        "flags": {
+          "description": "The flags this command declares, sorted by name; those it inherits are its ancestors' persistent flags.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/flag" }
+        }
+      }
+    },
+    "flag": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "shorthand", "type", "default", "usage", "persistent"],
+      "properties": {
+        "name": {
+          "description": "The long name, without the leading `--`.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "shorthand": {
+          "description": "The one-letter form, without the leading `-`; empty when it has none.",
+          "type": "string",
+          "maxLength": 1
+        },
+        "type": {
+          "description": "The value's type as pflag names it: bool, string, int, duration, stringArray, stringSlice and so on. A bool flag takes no value.",
+          "type": "string",
+          "minLength": 1
+        },
+        "default": {
+          "description": "The default as `--help` prints it, a string whatever the type: \"false\", \"0s\", \"[]\" or empty.",
+          "type": "string"
+        },
+        "usage": {
+          "description": "The help text `--help` prints for it.",
+          "type": "string"
+        },
+        "persistent": {
+          "description": "True when every subcommand of this command accepts it too, e.g. the root's --json.",
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}
