@@ -2,6 +2,10 @@
 
 ## Prerequisites
 
+Inside Musher, work on this repository from [development-container](https://github.com/musher-dev/development-container),
+which provides all of the below: clone and set it up there with `task repos:clone -- musher-cli` and
+`task repos:setup -- musher-cli`. Elsewhere, install:
+
 - **Go 1.26.2+** — see `GO_VERSION` in `Taskfile.yml` for the exact version used in CI
 - **[Task](https://taskfile.dev/)** — task runner (replaces Make)
 - **shellcheck** — must be on `PATH` for shell script linting (`task check:shell`)
