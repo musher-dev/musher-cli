@@ -1,13 +1,22 @@
-name: CI
+name: Validate
+
+# `Validate / Required` is the one context the organization's `required-checks`
+# ruleset needs from this workflow. It runs on push to main too, so a red main
+# opens an issue (the Report job).
 
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  merge_group:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -206,3 +215,64 @@ jobs:
 
       - name: Run tests
         run: go test -race ./...
+
+  # ===========================================================================
+  # Validate / Required: the single merge-blocking context from this workflow.
+  # Anything other than success in a job it needs is a failure. Add a new gate
+  # to `needs:` here, never as another required context.
+  # ===========================================================================
+  required:
+    name: Validate / Required
+    if: always()
+    needs: [lint, test, integration, build, nilaway, smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail unless every job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            if [ "$result" != success ]; then
+              echo "::error::a job Validate / Required needs ended ${result}"
+              exit 1
+            fi
+          done
+  # ===========================================================================
+  # Report: a red main alerts. Only on a push to main, only when Required
+  # failed, it opens one "main is red" issue or comments on the open one,
+  # naming the commit (whose subject names the merged pull request). The
+  # policy is to revert that squash commit first; any teammate may.
+  # ===========================================================================
+  report:
+    name: Report
+    needs: [required]
+    if: failure() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the "main is red" issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title="main is red"
+          subject="${MESSAGE%%$'\n'*}"
+          body="Validate failed on main at ${SHA}: ${subject}
+
+          Run: ${RUN_URL}
+
+          Revert that squash commit first, then fix forward; any teammate may revert."
+          number="$(gh issue list --state open --search "\"${title}\" in:title" --json number,title \
+            --jq "map(select(.title == \"${title}\")) | first | .number // empty")"
+          if [ -n "${number}" ]; then
+            gh issue comment "${number}" --body "${body}"
+          else
+            gh issue create --title "${title}" --body "${body}"
+          fi

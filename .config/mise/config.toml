@@ -1,0 +1,11 @@
+# The CLIs the pull request title check runs (TOOL-04). The workflow installs
+# them through jdx/mise-action, whose `version:` equals min_version, and
+# replays .config/mise/mise.lock.
+min_version = "2026.9.12"
+
+[settings]
+lockfile = true
+
+[tools]
+"github:crate-ci/committed" = "1.1.11"
+"aqua:mikefarah/yq" = "4.53.6"
