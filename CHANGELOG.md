@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.4](https://github.com/musher-dev/musher-cli/compare/v0.4.3...v0.4.4) (2026-12-17)
+
+
+### Bug Fixes
+
+* **client:** send refreshToken when refreshing a session ([#145](https://github.com/musher-dev/musher-cli/issues/145)) ([bba7e23](https://github.com/musher-dev/musher-cli/commit/bba7e239bef7cccb00c4ffb8573aebd694fc1bed)), closes [#143](https://github.com/musher-dev/musher-cli/issues/143) [#144](https://github.com/musher-dev/musher-cli/issues/144)
+
 ## [0.4.3](https://github.com/musher-dev/musher-cli/compare/v0.4.2...v0.4.3) (2026-12-14)
 
 
