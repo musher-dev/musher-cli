@@ -175,8 +175,14 @@ func TestRefreshSessionSendsBodyForm(t *testing.T) {
 		t.Errorf("path = %q, want /v1/sessions/current:refresh", gotPath)
 	}
 
-	if gotBody["refresh_token"] != "old-refresh" {
-		t.Errorf("body = %v, want refresh_token=old-refresh", gotBody)
+	// refreshToken is the field's wire name; the API refuses the snake_case
+	// spelling once request bodies take camelCase names only.
+	if gotBody["refreshToken"] != "old-refresh" {
+		t.Errorf("body = %v, want refreshToken=old-refresh", gotBody)
+	}
+
+	if _, sent := gotBody["refresh_token"]; sent {
+		t.Errorf("body = %v, carries the snake_case refresh_token key", gotBody)
 	}
 
 	if gotCookies != 0 {

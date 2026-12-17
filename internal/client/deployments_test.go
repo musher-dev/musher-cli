@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -181,21 +182,32 @@ func TestDeploymentActionRoutes(t *testing.T) {
 	}
 }
 
-func TestRollbackDeploymentSendsTargetVersion(t *testing.T) {
+// TestRollbackDeploymentSendsRecordID pins the :rollback body to the route's
+// DeploymentRollbackRequest: exactly reason and recordId. The route refuses
+// any other member.
+func TestRollbackDeploymentSendsRecordID(t *testing.T) {
 	t.Parallel()
+
+	const recordID = "0b6f1c3e-7d2a-4e8b-9a51-3c2d4e5f6a7b"
 
 	api, seen := recordingMock(t, http.StatusOK, deploymentJSON)
 
-	if _, err := api.RollbackDeployment(t.Context(), "dep-1", "bad release", "ver-9"); err != nil {
+	if _, err := api.RollbackDeployment(t.Context(), "dep-1", "bad release", recordID); err != nil {
 		t.Fatalf("RollbackDeployment() error = %v", err)
 	}
 
-	if seen.path != "/v1/deployments/dep-1:rollback" {
-		t.Errorf("path = %q", seen.path)
+	if seen.method != http.MethodPost || seen.path != "/v1/deployments/dep-1:rollback" {
+		t.Errorf("request = %s %s", seen.method, seen.path)
 	}
 
-	if !strings.Contains(seen.body, `"targetVersionId":"ver-9"`) {
-		t.Errorf("body = %q", seen.body)
+	var body map[string]any
+	if err := json.Unmarshal([]byte(seen.body), &body); err != nil {
+		t.Fatalf("body %q is not JSON: %v", seen.body, err)
+	}
+
+	want := map[string]any{"reason": "bad release", "recordId": recordID}
+	if !maps.Equal(body, want) {
+		t.Errorf("body = %v, want exactly %v", body, want)
 	}
 }
 
