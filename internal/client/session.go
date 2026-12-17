@@ -54,7 +54,7 @@ type sessionCreateBody struct {
 // The endpoint accepts the refresh token either as the HttpOnly cookie or as
 // this field. The body form is used so the client needs no cookie jar.
 type sessionRefreshBody struct {
-	RefreshToken string `json:"refresh_token"`
+	RefreshToken string `json:"refreshToken"`
 }
 
 // CreateSession exchanges an email and password for a session.

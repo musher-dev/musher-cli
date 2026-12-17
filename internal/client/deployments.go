@@ -324,10 +324,18 @@ type DeploymentUpdateInput struct {
 	Refresh []string `json:"refresh,omitempty"`
 }
 
-// deploymentActionInput is the body shared by every lifecycle action.
+// deploymentActionInput is the body shared by the lifecycle actions that take
+// only a reason.
 type deploymentActionInput struct {
-	Reason          string `json:"reason,omitempty"`
-	TargetVersionID string `json:"targetVersionId,omitempty"`
+	Reason string `json:"reason,omitempty"`
+}
+
+// deploymentRollbackInput is the body of :rollback. The route declares
+// additionalProperties:false and requires recordId: the resolution record an
+// earlier release of the deployment made current (a release's recordId).
+type deploymentRollbackInput struct {
+	Reason   string `json:"reason,omitempty"`
+	RecordID string `json:"recordId"`
 }
 
 // Replica is one running instance of a component.
@@ -565,21 +573,23 @@ func (c *Client) DeploymentAction(
 	return c.deploymentAction(ctx, deploymentID, action, deploymentActionInput{Reason: reason})
 }
 
-// RollbackDeployment reverts a deployment to a previous version.
+// RollbackDeployment makes an earlier resolution record of a deployment
+// current again. recordID is the recordId of an earlier release of the
+// deployment.
 func (c *Client) RollbackDeployment(
 	ctx context.Context,
-	deploymentID, reason, targetVersionID string,
+	deploymentID, reason, recordID string,
 ) (*Deployment, error) {
-	return c.deploymentAction(ctx, deploymentID, ActionRollback, deploymentActionInput{
-		Reason:          reason,
-		TargetVersionID: targetVersionID,
+	return c.deploymentAction(ctx, deploymentID, ActionRollback, deploymentRollbackInput{
+		Reason:   reason,
+		RecordID: recordID,
 	})
 }
 
 func (c *Client) deploymentAction(
 	ctx context.Context,
 	deploymentID, action string,
-	body deploymentActionInput,
+	body any,
 ) (*Deployment, error) {
 	deployment, _, err := do[Deployment](ctx, c, request{
 		method: http.MethodPost,
