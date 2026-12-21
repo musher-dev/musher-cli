@@ -11,14 +11,35 @@ permissions:
 jobs:
   release-please:
     name: Release Please
+    # The `release` environment admits `main` only and holds the release App's
+    # key (musher-dev/.github-private#43), so a run on any other ref never
+    # reads it.
+    environment: release
     runs-on: ubuntu-latest
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
+      # The release App's token, so the release pull request starts its
+      # checks: one the default token opens starts no workflow, and the
+      # standard checks are required. Until the key arrives the default token
+      # still opens it.
+      - name: Mint the release App token
+        id: app_token
+        if: ${{ vars.RELEASE_APP_CLIENT_ID != '' }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v4
         id: release
         with:
+          token: ${{ steps.app_token.outputs.token || github.token }}
           config-file: .github/release-please/config.json
           manifest-file: .github/release-please/manifest.json
 
