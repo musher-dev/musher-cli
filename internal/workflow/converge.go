@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"reflect"
 	"strconv"
+	"strings"
 
 	"github.com/musher-dev/musher-cli/internal/client"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
@@ -37,10 +38,14 @@ type versionStore struct {
 	slug     string
 	// conflictExtension is the problem extension naming a slug's holder.
 	conflictExtension string
-	source            provenance
+	source            locator
+	// project is true when the document is a project's own.
+	project bool
 
 	// desired renders the document this deploy wants at revision.
 	desired func(revision int) any
+	// same says whether a stored document already is the desired one.
+	same func(stored json.RawMessage, desired any) bool
 
 	find          func(ctx context.Context) (string, error)
 	create        func(ctx context.Context, revision int) (versionRef, error)
@@ -114,7 +119,7 @@ func (r *deployRun) converge(ctx context.Context, store *versionStore, id string
 			return nil, r.storeFailure(store, "read", getErr)
 		}
 
-		if sameDocument(current.document, store.desired(latest.Revision)) {
+		if store.same(current.document, store.desired(latest.Revision)) {
 			return &ensured{versionRef: current}, nil
 		}
 	}
@@ -147,7 +152,7 @@ func (r *deployRun) resumeDraft(ctx context.Context, store *versionStore, id str
 		return nil, r.storeFailure(store, "read the draft of", err)
 	}
 
-	if !sameDocument(draft.document, store.desired(revision)) {
+	if !store.same(draft.document, store.desired(revision)) {
 		draft, err = store.replace(ctx, id, revision, draft.rowVersion)
 		if err != nil {
 			return nil, r.storeFailure(store, "update the draft of", err)
@@ -183,6 +188,8 @@ func (r *deployRun) publishDraft(ctx context.Context, store *versionStore, draft
 // storeFailure classifies a failed library call.
 func (r *deployRun) storeFailure(store *versionStore, verb string, err error) error {
 	if specErr := specErrorFrom(err, store.resource, store.source); specErr != nil {
+		specErr.Project = store.project
+
 		return specErr
 	}
 
@@ -210,6 +217,40 @@ func adoptedID(err error, extension string) string {
 // document that gained a field this CLI does not write — a health probe added
 // in the Console, say — is not mistaken for an unchanged one.
 func sameDocument(stored json.RawMessage, desired any) bool {
+	return sameWith(stored, desired, dropRevision)
+}
+
+// sameBuild is sameDocument for a component whose image this run built. A
+// build outside a clean checkout gets a fresh tag every time, so two images
+// with one digest are one image, whatever their tags.
+func sameBuild(stored json.RawMessage, desired any) bool {
+	return sameWith(stored, desired, func(document map[string]any) {
+		dropRevision(document)
+
+		if source := object(document, "spec", "workload", "source"); source != nil {
+			if image, ok := source["image"].(string); ok {
+				source["image"] = withoutTag(image)
+			}
+		}
+	})
+}
+
+// withoutTag drops the tag of an image that is pinned by digest.
+func withoutTag(image string) string {
+	name, digest, pinned := strings.Cut(image, "@")
+	if !pinned {
+		return image
+	}
+
+	if colon := strings.LastIndexByte(name, ':'); colon > strings.LastIndexByte(name, '/') {
+		name = name[:colon]
+	}
+
+	return name + "@" + digest
+}
+
+// sameWith compares two documents after normalize has been applied to both.
+func sameWith(stored json.RawMessage, desired any, normalize func(map[string]any)) bool {
 	if len(stored) == 0 {
 		return false
 	}
@@ -224,8 +265,8 @@ func sameDocument(stored json.RawMessage, desired any) bool {
 		return false
 	}
 
-	dropRevision(left)
-	dropRevision(right)
+	normalize(left)
+	normalize(right)
 
 	return reflect.DeepEqual(left, right)
 }
@@ -237,7 +278,7 @@ func dropRevision(document map[string]any) {
 }
 
 // componentStore wires the component routes into a versionStore.
-func (r *deployRun) componentStore(plan *compiled) *versionStore {
+func (r *deployRun) componentStore(plan *componentPlan) *versionStore {
 	toRef := func(version *client.ComponentVersion, err error) (versionRef, error) {
 		if err != nil {
 			return versionRef{}, err
@@ -253,12 +294,19 @@ func (r *deployRun) componentStore(plan *compiled) *versionStore {
 		}, nil
 	}
 
+	same := sameDocument
+	if plan.built && r.plan.project {
+		same = sameBuild
+	}
+
 	return &versionStore{
 		resource:          DocumentComponent,
 		slug:              plan.slug,
 		conflictExtension: client.ExtComponentID,
-		source:            plan.componentSource,
-		desired:           func(revision int) any { return plan.component(revision) },
+		source:            plan.source,
+		project:           r.plan.project,
+		desired:           plan.render,
+		same:              same,
 		find: func(ctx context.Context) (string, error) {
 			found, err := r.api.ListComponentsBySlug(ctx, r.orgID, plan.slug)
 			if err != nil {
@@ -272,7 +320,7 @@ func (r *deployRun) componentStore(plan *compiled) *versionStore {
 			return found[0].ID, nil
 		},
 		create: func(ctx context.Context, revision int) (versionRef, error) {
-			return toRef(r.api.CreateComponent(ctx, r.orgID, plan.slug, plan.component(revision)))
+			return toRef(r.api.CreateComponent(ctx, r.orgID, plan.slug, plan.render(revision)))
 		},
 		latest: func(ctx context.Context, id string) (*client.VersionSummary, error) {
 			return r.api.LatestComponentRevision(ctx, id)
@@ -281,10 +329,10 @@ func (r *deployRun) componentStore(plan *compiled) *versionStore {
 			return toRef(r.api.GetComponentVersion(ctx, id, revision))
 		},
 		createVersion: func(ctx context.Context, id string, revision int) (versionRef, error) {
-			return toRef(r.api.CreateComponentVersion(ctx, id, plan.component(revision)))
+			return toRef(r.api.CreateComponentVersion(ctx, id, plan.render(revision)))
 		},
 		replace: func(ctx context.Context, id string, revision, rowVersion int) (versionRef, error) {
-			return toRef(r.api.ReplaceComponentVersion(ctx, id, revision, plan.component(revision), &rowVersion))
+			return toRef(r.api.ReplaceComponentVersion(ctx, id, revision, plan.render(revision), &rowVersion))
 		},
 		publish: func(ctx context.Context, id string, revision int) (versionRef, error) {
 			return toRef(r.api.PublishComponentVersion(ctx, id, revision))
@@ -293,11 +341,10 @@ func (r *deployRun) componentStore(plan *compiled) *versionStore {
 }
 
 // blueprintStore wires the blueprint routes into a versionStore. The desired
-// document pins the component revision ensureComponent settled on.
-func (r *deployRun) blueprintStore(plan *compiled, component *ensured, profile string) *versionStore {
-	render := func(revision int) *client.BlueprintDocument {
-		return plan.blueprint(revision, component.id, component.revision, profile)
-	}
+// document pins the component revisions in published.
+func (r *deployRun) blueprintStore(published map[string]*ensured) *versionStore {
+	plan := r.plan
+	render := func(revision int) any { return plan.blueprint(revision, published, r.profile) }
 
 	toRef := func(version *client.BlueprintVersion, err error) (versionRef, error) {
 		if err != nil {
@@ -319,7 +366,9 @@ func (r *deployRun) blueprintStore(plan *compiled, component *ensured, profile s
 		slug:              plan.slug,
 		conflictExtension: client.ExtBlueprintID,
 		source:            plan.blueprintSource,
-		desired:           func(revision int) any { return render(revision) },
+		project:           plan.project,
+		desired:           render,
+		same:              sameDocument,
 		find: func(ctx context.Context) (string, error) {
 			return r.findBlueprint(ctx, plan.slug)
 		},

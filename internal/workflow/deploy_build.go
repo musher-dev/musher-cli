@@ -60,16 +60,32 @@ func (r *deployRun) buildImage(ctx context.Context, input *DeployInput) (*build.
 	}
 
 	recipe := RecipeFromApp(input.Build)
-	r.rep.Step(StepBuild, StateRunning, recipeLabel(&recipe))
 
-	tracker := &buildTracker{rep: r.rep, forward: cfg.Events, repository: recipe.Repository}
-
-	result, err := Build(ctx, BuildInput{
+	result, err := r.runBuild(ctx, BuildInput{
 		Recipe:   recipe,
 		Root:     input.BuildRoot,
 		Tag:      cfg.Tag,
 		Platform: cfg.Platform,
-	}, BuildOptions{
+	}, recipeLabel(&recipe))
+	if err != nil {
+		return nil, err
+	}
+
+	input.Image = result.Ref
+
+	return result, nil
+}
+
+// runBuild runs one build and push as two steps. note says what is built.
+//
+//nolint:gocritic // hugeParam: BuildInput is the whole request; it is copied once.
+func (r *deployRun) runBuild(ctx context.Context, input BuildInput, note string) (*build.Result, error) {
+	cfg := r.opts.Build
+	r.rep.Step(StepBuild, StateRunning, note)
+
+	tracker := &buildTracker{rep: r.rep, forward: cfg.Events, repository: input.Recipe.Repository}
+
+	result, err := Build(ctx, input, BuildOptions{
 		Engine:    cfg.Engine,
 		Events:    tracker.observe,
 		LookupEnv: cfg.LookupEnv,
@@ -81,7 +97,6 @@ func (r *deployRun) buildImage(ctx context.Context, input *DeployInput) (*build.
 	}
 
 	tracker.finish(result.Ref)
-	input.Image = result.Ref
 
 	return &result, nil
 }

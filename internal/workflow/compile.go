@@ -120,10 +120,13 @@ func compile(input *DeployInput) (*compiled, error) {
 
 // envInputName derives the contract input name for an env key:
 // DATABASE_URL becomes envDatabaseUrl.
-func envInputName(key string) string {
+func envInputName(key string) string { return inputName(envInputPrefix, key) }
+
+// inputName derives a contract input name from a prefix and an upper-case name.
+func inputName(prefix, key string) string {
 	var builder strings.Builder
 
-	builder.WriteString(envInputPrefix)
+	builder.WriteString(prefix)
 
 	for part := range strings.SplitSeq(strings.ToLower(key), "_") {
 		if part == "" {
@@ -135,6 +138,11 @@ func envInputName(key string) string {
 	}
 
 	return builder.String()
+}
+
+// envInputDescription describes the contract input of an env key.
+func envInputDescription(key string) string {
+	return "Value of the " + key + " environment variable."
 }
 
 // buildProvenance records where every compiled field came from.
@@ -214,7 +222,7 @@ func (c *compiled) component(revision int) *client.ComponentDocument {
 
 		for name, key := range c.inputs {
 			inputs[name] = client.ComponentInput{
-				Description: "Value of the " + key + " environment variable.",
+				Description: envInputDescription(key),
 				Schema:      client.ComponentValueSchema{Type: client.ValueTypeString},
 				Target:      &client.ComponentInputTarget{EnvVar: key},
 			}

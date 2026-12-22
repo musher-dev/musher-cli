@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -230,7 +229,7 @@ func resolveDeployInput(
 	}
 
 	if app != nil {
-		applyAppSpec(input, app)
+		input.ApplyApp(app)
 		input.BuildRoot = filepath.Dir(path)
 
 		for _, warning := range app.Warnings() {
@@ -324,50 +323,6 @@ func loadDeploySpec(flags *deployFlags) (string, *deployspec.App, error) {
 	}
 
 	return path, app, nil
-}
-
-// applyAppSpec copies the file's intent onto the request: every endpoint, the
-// command, the schedule and the build recipe, not just the first port.
-func applyAppSpec(input *workflow.DeployInput, app *deployspec.App) {
-	workload := &app.Spec.Workload
-
-	input.Name = app.Metadata.Name
-	input.Image = workload.Image
-	input.Kind = workload.Kind
-	input.Command = slices.Clone(workload.Command)
-	input.Build = workload.Build
-
-	if workload.Schedule != nil {
-		input.Schedule = workload.Schedule.Cron
-	}
-
-	if len(workload.Endpoints) > 0 {
-		input.Endpoints = make(map[string]workflow.DeployEndpoint, len(workload.Endpoints))
-
-		for name, endpoint := range workload.Endpoints {
-			input.Endpoints[name] = workflow.DeployEndpoint{
-				TargetPort: endpoint.Port(),
-				Protocol:   endpoint.Protocol,
-				Visibility: endpoint.Visibility,
-			}
-		}
-	}
-
-	if app.Spec.Environment != "" {
-		input.Environment = app.Spec.Environment
-	}
-
-	if app.Spec.Size != "" {
-		input.Size = app.Spec.Size
-	}
-
-	if app.Spec.Replicas > 0 {
-		input.Replicas = app.Spec.Replicas
-	}
-
-	if len(workload.Env) > 0 {
-		input.Env = maps.Clone(workload.Env)
-	}
 }
 
 // applyDeployFlags overlays the command line onto the request.

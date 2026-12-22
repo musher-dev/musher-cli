@@ -345,7 +345,7 @@ func (d *tuiDeploy) DeployDefaults(context.Context) tui.DeployDefaults {
 			return defaults
 		}
 
-		applyAppSpec(input, app)
+		input.ApplyApp(app)
 		input.BuildRoot = filepath.Dir(path)
 
 		d.mu.Lock()
