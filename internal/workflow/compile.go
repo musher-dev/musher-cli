@@ -12,7 +12,7 @@ import (
 
 // envInputPrefix namespaces the contract inputs compiled from env vars, so a
 // key like PORT becomes the input envPort and can never collide with an input
-// a later musher.yaml feature declares.
+// another feature declares.
 const envInputPrefix = "env"
 
 // maxInputNameLength mirrors the contract's input-name maxLength.
@@ -32,14 +32,13 @@ type DeployEndpoint struct {
 	Visibility string
 }
 
-// provenance maps JSON pointers in a compiled document back to the
-// musher.yaml paths they came from, so a server diagnostic can name the line
-// a user actually wrote.
+// provenance maps JSON pointers in a compiled document back to the flags they
+// came from, so a server diagnostic can name what a user actually wrote.
 type provenance map[string]string
 
-// lookup returns the musher.yaml path for pointer, walking up to the nearest
-// mapped ancestor. It reports false when nothing in the user's file explains
-// the pointer — a field the CLI generated on its own.
+// lookup returns the flag for pointer, walking up to the nearest mapped
+// ancestor. It reports false when nothing the user wrote explains the pointer:
+// a field the CLI generated on its own.
 func (p provenance) lookup(pointer string) (string, bool) {
 	for current := pointer; current != ""; current = parentPointer(current) {
 		if path, ok := p[current]; ok {
@@ -145,40 +144,28 @@ func envInputDescription(key string) string {
 	return "Value of the " + key + " environment variable."
 }
 
-// buildProvenance records where every compiled field came from.
+// deploymentName is how a diagnostic names what comes from the name of the
+// deployment, which is an argument or --name.
+const deploymentName = "the deployment name"
+
+// buildProvenance records the flag every compiled field came from.
 func (c *compiled) buildProvenance() {
 	comp := c.componentSource
-	comp["/spec/type"] = "spec.workload.kind"
-	comp["/spec/workload"] = "spec.workload"
-	comp["/spec/workload/source"] = "spec.workload.image"
-	comp["/spec/workload/command"] = "spec.workload.command"
-	comp["/spec/workload/schedule"] = "spec.workload.schedule"
-	comp["/spec/workload/schedule/cron"] = "spec.workload.schedule.cron"
-	comp["/spec/workload/endpoints"] = "spec.workload.endpoints"
-	comp["/spec/contract/inputs"] = "spec.workload.env"
-
-	for _, name := range sortedKeys(c.input.Endpoints) {
-		pointer := "/spec/workload/endpoints/" + pointerToken(name)
-		path := "spec.workload.endpoints." + name
-		comp[pointer] = path
-		comp[pointer+"/targetPort"] = path + ".targetPort"
-		comp[pointer+"/protocol"] = path + ".protocol"
-	}
+	comp["/spec/type"] = "--kind"
+	comp["/spec/workload/source"] = "--image"
+	comp["/spec/workload/endpoints"] = "--port"
+	comp["/spec/contract/inputs"] = "--env"
 
 	node := "/spec/nodes/" + pointerToken(c.slug)
 	blue := c.blueprintSource
-	blue["/metadata/slug"] = "metadata.name"
-	blue[node] = "metadata.name"
-	blue[node+"/compute"] = "spec.size"
-	blue[node+"/exposure"] = "spec.workload.endpoints"
-
-	for _, name := range sortedKeys(c.input.Endpoints) {
-		blue[node+"/exposure/"+pointerToken(name)] = "spec.workload.endpoints." + name + ".visibility"
-	}
+	blue["/metadata/slug"] = deploymentName
+	blue[node] = deploymentName
+	blue[node+"/compute"] = "--size"
+	blue[node+"/exposure"] = "--port"
 
 	for name, key := range c.inputs {
-		comp["/spec/contract/inputs/"+pointerToken(name)] = "spec.workload.env." + key
-		blue[node+"/bindings/"+pointerToken(name)] = "spec.workload.env." + key
+		comp["/spec/contract/inputs/"+pointerToken(name)] = "--env " + key
+		blue[node+"/bindings/"+pointerToken(name)] = "--env " + key
 	}
 }
 

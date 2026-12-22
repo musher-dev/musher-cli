@@ -355,7 +355,7 @@ func setEnv(component, blueprint map[string]any, node, key, value string) (param
 }
 
 // addEnv declares an environment variable the component does not have, as a
-// deploy from musher.yaml does.
+// deploy of an image does.
 func addEnv(component, bindings map[string]any, key, value string) error {
 	name := envInputName(key)
 	if len(name) > maxInputNameLength || !inputNameRE.MatchString(name) {

@@ -4,9 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"maps"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -23,8 +21,7 @@ import (
 // a front end can key a checklist off them without parsing prose.
 const (
 	StepValidate = "validate"
-	// StepBuild builds the image from a local recipe. It runs first, and only
-	// when the input has a recipe, no image, and DeployOptions.Build is set.
+	// StepBuild builds an image of a project, and runs for each of them.
 	StepBuild = "build"
 	// StepPush pushes the built image to its repository. It follows StepBuild;
 	// its done note is the pushed, digest-pinned reference.
@@ -99,12 +96,10 @@ type DeployInput struct {
 	// slugs of their own.
 	Name string
 	// Project deploys the documents of a .musher/ directory. Kind, Command,
-	// Endpoints, Schedule, Build and BuildRoot are then not used: the documents
-	// say all of that. Image, Size and Env apply to a project with exactly one
+	// Endpoints and Schedule are then not used: the documents say all of that. Image, Size and Env apply to a project with exactly one
 	// component.
 	Project *ProjectInput
-	// Image is the container image to run. Required unless Build is set and
-	// DeployOptions.Build can build it.
+	// Image is the container image to run. Required without a Project.
 	Image        string
 	Environment  string
 	Organization string
@@ -121,56 +116,6 @@ type DeployInput struct {
 	Endpoints map[string]DeployEndpoint
 	// Schedule is a JOB's cron expression.
 	Schedule string
-	// Build is the local build recipe from musher.yaml. It is never sent to
-	// the platform.
-	Build *deployspec.AppBuild
-	// BuildRoot is the directory the recipe's context is relative to: the
-	// directory holding musher.yaml. Empty is the working directory.
-	BuildRoot string
-}
-
-// ApplyApp copies a musher.yaml's intent onto the request: every endpoint, the
-// command, the schedule and the build recipe, not just the first port.
-func (i *DeployInput) ApplyApp(app *deployspec.App) {
-	workload := &app.Spec.Workload
-
-	i.Name = app.Metadata.Name
-	i.Image = workload.Image
-	i.Kind = workload.Kind
-	i.Command = slices.Clone(workload.Command)
-	i.Build = workload.Build
-
-	if workload.Schedule != nil {
-		i.Schedule = workload.Schedule.Cron
-	}
-
-	if len(workload.Endpoints) > 0 {
-		i.Endpoints = make(map[string]DeployEndpoint, len(workload.Endpoints))
-
-		for name, endpoint := range workload.Endpoints {
-			i.Endpoints[name] = DeployEndpoint{
-				TargetPort: endpoint.Port(),
-				Protocol:   endpoint.Protocol,
-				Visibility: endpoint.Visibility,
-			}
-		}
-	}
-
-	if app.Spec.Environment != "" {
-		i.Environment = app.Spec.Environment
-	}
-
-	if app.Spec.Size != "" {
-		i.Size = app.Spec.Size
-	}
-
-	if app.Spec.Replicas > 0 {
-		i.Replicas = app.Spec.Replicas
-	}
-
-	if len(workload.Env) > 0 {
-		i.Env = maps.Clone(workload.Env)
-	}
 }
 
 // DeployOptions tunes how the deploy is driven.
@@ -426,11 +371,6 @@ func (r *deployRun) execute(ctx context.Context, input *DeployInput) (*DeployRes
 		return r.executeProject(ctx, input)
 	}
 
-	built, err := r.buildImage(ctx, input)
-	if err != nil {
-		return nil, err
-	}
-
 	if validateErr := r.validate(input); validateErr != nil {
 		return nil, validateErr
 	}
@@ -447,7 +387,7 @@ func (r *deployRun) execute(ctx context.Context, input *DeployInput) (*DeployRes
 		return nil, err
 	}
 
-	return r.conclude(ctx, &DeployResult{Image: input.Image, Replicas: input.Replicas, Built: built}, deployment, environment)
+	return r.conclude(ctx, &DeployResult{Image: input.Image, Replicas: input.Replicas}, deployment, environment)
 }
 
 // conclude completes the result of an accepted deployment, and follows it
@@ -543,13 +483,6 @@ func (r *deployRun) validate(input *DeployInput) error {
 		return &UsageError{Err: repoerrors.Errorf("deployment name is required")}
 	}
 
-	if input.Build != nil && strings.TrimSpace(input.Image) == "" {
-		r.rep.Step(StepValidate, StateFailed, "no image to deploy")
-
-		return &UsageError{Err: repoerrors.Errorf(
-			"musher.yaml has a build recipe, but this deploy does not build; pass --image to deploy an existing image")}
-	}
-
 	if err := deployspec.ValidateImageRef(input.Image); err != nil {
 		// The step note stays terse: the returned error carries the full
 		// explanation, and the caller renders that. Putting the whole message in
@@ -561,7 +494,7 @@ func (r *deployRun) validate(input *DeployInput) error {
 
 	plan, err := compile(input)
 	if err != nil {
-		r.rep.Step(StepValidate, StateFailed, "musher.yaml cannot be expressed as platform documents")
+		r.rep.Step(StepValidate, StateFailed, "the flags cannot be expressed as platform documents")
 
 		return &UsageError{Err: err}
 	}
@@ -640,7 +573,7 @@ func (r *deployRun) resolveProfile(ctx context.Context, size string) (string, er
 
 	profile, err := client.RecommendedComputeProfile(profiles)
 	if err != nil {
-		return "", repoerrors.Errorf("%w; set spec.size in musher.yaml or pass --size", err)
+		return "", repoerrors.Errorf("%w; pass --size, or set the compute profile of the node in the project's blueprint.yaml", err)
 	}
 
 	return profile, nil
@@ -799,7 +732,7 @@ func (r *deployRun) publishComponents(ctx context.Context) error {
 func (r *deployRun) validateRemote(ctx context.Context) error {
 	r.rep.Step(StepVerify, StateRunning, "")
 
-	name := "musher.yaml"
+	name := "the deployment"
 	if r.plan.project {
 		name = "the project"
 	}

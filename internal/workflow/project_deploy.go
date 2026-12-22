@@ -11,8 +11,7 @@ import (
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
-// executeProject deploys a .musher/ project. Unlike a deploy from musher.yaml
-// it asks the platform about its target before it builds, so a deploy that
+// executeProject deploys a .musher/ project. It asks the platform about its target before it builds, so a deploy that
 // cannot succeed fails before anything is built or pushed.
 func (r *deployRun) executeProject(ctx context.Context, input *DeployInput) (*DeployResult, error) {
 	plan, err := r.checkProject(ctx, input)

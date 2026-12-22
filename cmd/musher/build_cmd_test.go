@@ -45,124 +45,73 @@ func (s *stubBuilder) engine() workflow.BuildEngine {
 	return func(build.Recipe) (build.Builder, error) { return s, nil }
 }
 
-const recipeFile = `apiVersion: musher.dev/v1
-kind: App
-metadata:
-  name: web
-spec:
-  workload:
-    build:
-      repository: ghcr.io/acme/web
-      dockerfile: Dockerfile
-      arguments: {NODE_ENV: production}
-      secrets:
-        NPM_TOKEN: {env: NPM_TOKEN}
-`
-
-func TestResolveBuildInputPrecedence(t *testing.T) {
+func TestResolveBuildsPrecedence(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	writeTestFile(t, filepath.Join(dir, "musher.yaml"), recipeFile)
+	writeTree(t, dir, appFiles("web"))
 
-	input, err := resolveBuildInput([]string{dir}, &buildFlags{}, config.Load())
-	if err != nil {
-		t.Fatalf("resolveBuildInput() error = %v", err)
+	resolve := func(flags *buildFlags) workflow.BuildInput {
+		builds, err := resolveBuilds(discardWriter(), []string{dir}, flags, config.Load())
+		if err != nil || len(builds) != 1 {
+			t.Fatalf("resolveBuilds() = %+v, %v", builds, err)
+		}
+
+		if !sameDirectory(builds[0].input.Root, dir) {
+			t.Errorf("root = %q, want %q", builds[0].input.Root, dir)
+		}
+
+		return builds[0].input
 	}
 
-	if input.Recipe.Dockerfile != "Dockerfile" || input.Recipe.Repository != "ghcr.io/acme/web" || input.Root != dir {
-		t.Errorf("input = %+v, want the file's recipe rooted at dir", input)
+	input := resolve(&buildFlags{})
+	if input.Recipe.Dockerfile != "Dockerfile" || input.Recipe.Repository != "ghcr.io/acme/web" ||
+		input.Platform != config.DefaultBuildPlatform {
+		t.Errorf("input = %+v, want the project's recipe", input)
 	}
 
-	if input.Platform != config.DefaultBuildPlatform {
-		t.Errorf("platform = %q, want the config default", input.Platform)
-	}
-
-	flags := &buildFlags{
-		repository: "ghcr.io/acme/other",
-		builder:    "paketobuildpacks/builder-jammy-base",
-		platform:   "linux/arm64",
-		tag:        "v2",
-		buildArgs:  []string{"NODE_ENV=development", "EXTRA=1"},
-		secrets:    []string{"id=CERT,src=ca.pem"},
-	}
-
-	flags.file = filepath.Join(dir, "musher.yaml")
-
-	input, err = resolveBuildInput(nil, flags, config.Load())
-	if err != nil {
-		t.Fatalf("resolveBuildInput(flags) error = %v", err)
-	}
+	input = resolve(&buildFlags{
+		repository: "ghcr.io/acme/other", builder: "paketobuildpacks/builder-jammy-base", platform: "linux/arm64", tag: "v2",
+		buildArgs: []string{"NODE_ENV=development", "EXTRA=1"}, secrets: []string{"id=CERT,src=ca.pem"},
+	})
 
 	recipe := input.Recipe
-	if recipe.Kind() != build.KindBuildpacks || recipe.Dockerfile != "" || recipe.Repository != "ghcr.io/acme/other" {
-		t.Errorf("recipe = %+v, want the flags to win", recipe)
-	}
-
-	if recipe.Arguments["NODE_ENV"] != "development" || recipe.Arguments["EXTRA"] != "1" {
-		t.Errorf("arguments = %v, want flags merged over the file", recipe.Arguments)
-	}
-
-	if recipe.Secrets["NPM_TOKEN"].Env != "NPM_TOKEN" || recipe.Secrets["CERT"].File != "ca.pem" {
-		t.Errorf("secrets = %+v", recipe.Secrets)
-	}
-
-	if input.Platform != "linux/arm64" || input.Tag != "v2" || input.Root != dir {
-		t.Errorf("input = %+v", input)
+	if recipe.Kind() != build.KindBuildpacks || recipe.Dockerfile != "" || recipe.Repository != "ghcr.io/acme/other" ||
+		recipe.Arguments["NODE_ENV"] != "development" || recipe.Arguments["EXTRA"] != "1" || recipe.Secrets["CERT"].File != "ca.pem" ||
+		input.Platform != "linux/arm64" || input.Tag != "v2" {
+		t.Errorf("input = %+v, want the flags to win", input)
 	}
 }
 
-func TestResolveBuildInputNeverGuesses(t *testing.T) {
+func TestResolveBuildsNeverGuesses(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
 	writeTestFile(t, filepath.Join(dir, "Dockerfile"), "FROM scratch\n")
 
-	_, err := resolveBuildInput([]string{dir}, &buildFlags{}, config.Load())
-
-	var cliErr *clierrors.CLIError
-	if !clierrors.As(err, &cliErr) || cliErr.Code != clierrors.ExitUsage || !strings.Contains(cliErr.Hint, "musher init") {
-		t.Fatalf("error = %v, want a usage error hinting musher init", err)
+	resolve := func(flags *buildFlags) ([]namedBuild, error) {
+		return resolveBuilds(discardWriter(), []string{dir}, flags, config.Load())
 	}
 
-	// A file that deploys an image is not a recipe either.
-	writeTestFile(t, filepath.Join(dir, "musher.yaml"), `apiVersion: musher.dev/v1
-kind: App
-metadata: {name: web}
-spec: {workload: {image: "ghcr.io/acme/web:v1"}}
-`)
-
-	if _, err = resolveBuildInput([]string{dir}, &buildFlags{}, config.Load()); !clierrors.As(err, &cliErr) || cliErr.Code != clierrors.ExitUsage {
-		t.Fatalf("error = %v, want the same refusal", err)
-	}
+	_, err := resolve(&buildFlags{})
+	wantCLIError(t, err, clierrors.ExitUsage, "No build recipe", "musher init")
 
 	// A one-off --dockerfile build still needs a repository.
-	_, err = resolveBuildInput([]string{dir}, &buildFlags{dockerfile: "Dockerfile"}, config.Load())
-	if !clierrors.As(err, &cliErr) || !strings.Contains(cliErr.Message, "repository") {
-		t.Fatalf("error = %v, want a missing-repository error", err)
+	_, err = resolve(&buildFlags{dockerfile: "Dockerfile"})
+	wantCLIError(t, err, clierrors.ExitUsage, "No image repository to push to")
+
+	builds, err := resolve(&buildFlags{dockerfile: "Dockerfile", repository: "ghcr.io/acme/web"})
+	if err != nil || len(builds) != 1 || builds[0].component != "" || builds[0].input.Recipe.Kind() != build.KindDockerfile {
+		t.Fatalf("one-off build = %+v, %v", builds, err)
 	}
-
-	input, err := resolveBuildInput([]string{dir}, &buildFlags{dockerfile: "Dockerfile", repository: "ghcr.io/acme/web"}, config.Load())
-	if err != nil || input.Recipe.Kind() != build.KindDockerfile {
-		t.Fatalf("one-off build = %+v, %v", input, err)
-	}
-}
-
-func TestResolveBuildInputErrors(t *testing.T) {
-	t.Parallel()
-
-	dir := t.TempDir()
-	writeTestFile(t, filepath.Join(dir, "bad.yaml"), "apiVersion: nope\n")
 
 	for name, flags := range map[string]*buildFlags{
-		"missing file": {file: filepath.Join(dir, "absent.yaml")},
-		"invalid file": {file: filepath.Join(dir, "bad.yaml")},
-		"both kinds":   {dockerfile: "Dockerfile", builder: "b"},
-		"bad arg":      {dockerfile: "Dockerfile", buildArgs: []string{"NOEQUALS"}},
-		"bad secret":   {dockerfile: "Dockerfile", secrets: []string{"id=X"}},
+		"both kinds": {dockerfile: "Dockerfile", builder: "b"},
+		"bad arg":    {dockerfile: "Dockerfile", buildArgs: []string{"NOEQUALS"}},
+		"bad secret": {dockerfile: "Dockerfile", secrets: []string{"id=X"}},
 	} {
-		if _, err := resolveBuildInput([]string{dir}, flags, config.Load()); err == nil {
-			t.Errorf("%s: resolveBuildInput() succeeded", name)
+		if _, err := resolve(flags); err == nil {
+			t.Errorf("%s: resolveBuilds() succeeded", name)
 		}
 	}
 }
@@ -372,7 +321,7 @@ func TestBuildCommandFlags(t *testing.T) {
 
 	cmd := newBuildCmd()
 	for _, flag := range []string{
-		"file", "repository", "tag", "platform", "dockerfile", "builder", "build-arg", "secret", "progress", "buildkit-host",
+		"repository", "tag", "platform", "dockerfile", "builder", "build-arg", "secret", "progress", "buildkit-host",
 	} {
 		if cmd.Flags().Lookup(flag) == nil {
 			t.Errorf("musher build is missing --%s", flag)

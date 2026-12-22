@@ -221,14 +221,6 @@
           "persistent": false
         },
         {
-          "name": "file",
-          "shorthand": "f",
-          "type": "string",
-          "default": "",
-          "usage": "A musher.yaml to read the recipe from (default: the project, or musher.yaml in dir)",
-          "persistent": false
-        },
-        {
           "name": "help",
           "shorthand": "h",
           "type": "bool",
@@ -507,14 +499,6 @@
           "persistent": false
         },
         {
-          "name": "file",
-          "shorthand": "f",
-          "type": "string",
-          "default": "",
-          "usage": "A musher.yaml to read (default: the project, or ./musher.yaml)",
-          "persistent": false
-        },
-        {
           "name": "force",
           "shorthand": "",
           "type": "bool",
@@ -551,7 +535,7 @@
           "shorthand": "",
           "type": "string",
           "default": "",
-          "usage": "Deployment name (defaults to the positional argument, the project or the file)",
+          "usage": "Deployment name (defaults to the positional argument, or the project)",
           "persistent": false
         },
         {
@@ -591,7 +575,7 @@
           "shorthand": "",
           "type": "string",
           "default": "",
-          "usage": "Image repository to push the built image to (overrides the project and the file)",
+          "usage": "Image repository to push the built image to (overrides the project)",
           "persistent": false
         },
         {

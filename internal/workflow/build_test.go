@@ -3,14 +3,13 @@ package workflow_test
 import (
 	"context"
 	"errors"
-	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/musher-dev/musher-cli/internal/build"
 	"github.com/musher-dev/musher-cli/internal/client"
-	"github.com/musher-dev/musher-cli/internal/deployspec"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
@@ -217,30 +216,6 @@ func TestBuildCanceled(t *testing.T) {
 	}
 }
 
-func TestRecipeFromApp(t *testing.T) {
-	t.Parallel()
-
-	app := &deployspec.AppBuild{
-		Repository: "ghcr.io/acme/web",
-		Context:    "services/web",
-		Buildpacks: &deployspec.AppBuildpacks{BuilderImage: "paketobuildpacks/builder-jammy-base:0.4"},
-		Arguments:  map[string]string{"NODE_ENV": "production"},
-		Secrets: map[string]deployspec.AppBuildSecret{
-			"NPM_TOKEN": {Env: "NPM_TOKEN"},
-			"CERT":      {File: "certs/ca.pem"},
-		},
-	}
-
-	recipe := workflow.RecipeFromApp(app)
-	if recipe.Kind() != build.KindBuildpacks || recipe.Secrets["CERT"].File != "certs/ca.pem" {
-		t.Fatalf("recipe = %+v", recipe)
-	}
-
-	if empty := workflow.RecipeFromApp(nil); empty.Kind() != "" {
-		t.Errorf("RecipeFromApp(nil) = %+v", empty)
-	}
-}
-
 func TestNormalizeRegistryHost(t *testing.T) {
 	t.Parallel()
 
@@ -257,16 +232,17 @@ func TestNormalizeRegistryHost(t *testing.T) {
 	}
 }
 
-// buildInput is a deploy whose image comes from a recipe.
+// buildInput deploys a project with one image to build.
 func buildInput(t *testing.T) workflow.DeployInput {
 	t.Helper()
 
-	input := baseInput()
-	input.Image = ""
-	input.Build = &deployspec.AppBuild{Repository: "ghcr.io/acme/api", Dockerfile: "Dockerfile"}
-	input.BuildRoot = t.TempDir()
-
-	return input
+	return projectInput(loadProject(t, map[string]string{
+		"config.yaml": "specVersion: v2\nkind: PROJECT\nmetadata: {slug: api}\nspec: {images: {api: ghcr.io/acme/api}}\n",
+		"blueprint.yaml": "specVersion: v2\nkind: BLUEPRINT\nmetadata: {slug: api, revision: 1, description: An API.}\n" +
+			"spec: {nodes: {api: {componentRef: ./components/api.yaml}}}\n",
+		"components/api.yaml": "specVersion: v2\nkind: COMPONENT\nmetadata: {revision: 1, description: Serves the API.}\n" +
+			"spec: {type: WORKER, workload: {build: {dockerfile: Dockerfile}}}\n",
+	}), nil)
 }
 
 func TestDeployBuildsThenDeploysTheDigest(t *testing.T) {
@@ -305,10 +281,10 @@ func TestDeployBuildsThenDeploysTheDigest(t *testing.T) {
 	}
 
 	steps, activities, notes := rep.snapshot()
-	want := []string{"build=running", "build=done", "push=running", "push=done", "validate=running"}
+	want := []string{"build=running", "build=done", "push=running", "push=done"}
 
-	if got := steps[:len(want)]; !reflect.DeepEqual(got, want) {
-		t.Errorf("steps = %v, want prefix %v", steps, want)
+	if start := slices.Index(steps, want[0]); start < 0 || !slices.Equal(steps[start:start+len(want)], want) {
+		t.Errorf("steps = %v, want them to hold %v", steps, want)
 	}
 
 	if !contains(activities, "[1/2] FROM docker.io/library/alpine") || contains(activities, "exporting to image") {
@@ -320,7 +296,7 @@ func TestDeployBuildsThenDeploysTheDigest(t *testing.T) {
 	}
 }
 
-func TestDeployBuildFailureStopsBeforeTheAPI(t *testing.T) {
+func TestDeployBuildFailureWritesNothing(t *testing.T) {
 	t.Parallel()
 
 	api := baseAPI()
@@ -343,8 +319,8 @@ func TestDeployBuildFailureStopsBeforeTheAPI(t *testing.T) {
 		t.Fatalf("error = %v, want a build error", err)
 	}
 
-	if calls := api.recorded(); len(calls) != 0 {
-		t.Errorf("calls = %v, want none after a failed build", calls)
+	if writes := api.writes(); len(writes) != 0 {
+		t.Errorf("writes = %v, want none after a failed build", writes)
 	}
 
 	steps, activities, _ := rep.snapshot()

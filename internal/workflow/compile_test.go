@@ -227,13 +227,13 @@ func TestProvenanceLocatesServerPointers(t *testing.T) {
 		want    string
 		found   bool
 	}{
-		{"/spec/workload/source/image", "spec.workload.image", true},
-		{"/spec/workload/endpoints/http/targetPort", "spec.workload.endpoints.http.targetPort", true},
-		{"/spec/workload/endpoints/http/tls/verify", "spec.workload.endpoints.http", true},
-		{"/spec/workload/command/0", "spec.workload.command", true},
-		{"/spec/contract/inputs/envLogLevel/target/envVar", "spec.workload.env.LOG_LEVEL", true},
-		{"/spec/type", "spec.workload.kind", true},
-		{"/spec/workload/health", "spec.workload", true},
+		{"/spec/workload/source/image", "--image", true},
+		{"/spec/workload/endpoints/http/targetPort", "--port", true},
+		{"/spec/workload/endpoints/http/tls/verify", "--port", true},
+		{"/spec/workload/command/0", "", false},
+		{"/spec/contract/inputs/envLogLevel/target/envVar", "--env LOG_LEVEL", true},
+		{"/spec/type", "--kind", true},
+		{"/spec/workload/health", "", false},
 		{"/metadata/description", "", false},
 		{"", "", false},
 	}
@@ -246,12 +246,12 @@ func TestProvenanceLocatesServerPointers(t *testing.T) {
 	}
 
 	blueprint := map[string]string{
-		"/spec/nodes/api/compute/profile":          "spec.size",
-		"/spec/nodes/api/exposure/metrics":         "spec.workload.endpoints.metrics.visibility",
-		"/spec/nodes/api/bindings/envLogLevel":     "spec.workload.env.LOG_LEVEL",
-		"/spec/nodes/api/bindings/envLogLevel/val": "spec.workload.env.LOG_LEVEL",
-		"/spec/nodes/api":                          "metadata.name",
-		"/metadata/slug":                           "metadata.name",
+		"/spec/nodes/api/compute/profile":          "--size",
+		"/spec/nodes/api/exposure/metrics":         "--port",
+		"/spec/nodes/api/bindings/envLogLevel":     "--env LOG_LEVEL",
+		"/spec/nodes/api/bindings/envLogLevel/val": "--env LOG_LEVEL",
+		"/spec/nodes/api":                          "the deployment name",
+		"/metadata/slug":                           "the deployment name",
 	}
 
 	for pointer, want := range blueprint {
@@ -281,12 +281,12 @@ func TestSpecErrorRendering(t *testing.T) {
 		t.Errorf("Error() = %q", got)
 	}
 
-	one := &SpecError{Document: DocumentComponent, Diagnostics: []Diagnostic{{Path: "spec.size", Message: "m"}}}
+	one := &SpecError{Document: DocumentComponent, Diagnostics: []Diagnostic{{Path: "--size", Message: "m"}}}
 	if got := one.Error(); !strings.HasSuffix(got, "(1 problem)") {
 		t.Errorf("Error() = %q", got)
 	}
 
-	if got := one.Lines(); len(got) != 1 || got[0] != "spec.size: m" {
+	if got := one.Lines(); len(got) != 1 || got[0] != "--size: m" {
 		t.Errorf("Lines() = %q", got)
 	}
 
@@ -295,8 +295,8 @@ func TestSpecErrorRendering(t *testing.T) {
 		t.Errorf("String() = %q", got)
 	}
 
-	deferral := Deferral{Path: "spec.workload.image", Rule: "COMP-SRC-003"}
-	if got := deferral.String(); got != "spec.workload.image: deferred COMP-SRC-003" {
+	deferral := Deferral{Path: "--image", Rule: "COMP-SRC-003"}
+	if got := deferral.String(); got != "--image: deferred COMP-SRC-003" {
 		t.Errorf("String() = %q", got)
 	}
 }

@@ -104,6 +104,19 @@ func inProject(t *testing.T, changes map[string]string) string {
 	return root
 }
 
+// appFiles is a project that builds one image.
+func appFiles(slug string) map[string]string {
+	return map[string]string{
+		".musher/config.yaml": "specVersion: v2\nkind: PROJECT\nmetadata: {slug: " + slug + "}\n" +
+			"spec: {images: {" + slug + ": ghcr.io/acme/" + slug + "}}\n",
+		".musher/blueprint.yaml": "specVersion: v2\nkind: BLUEPRINT\nmetadata: {slug: " + slug + ", revision: 1, description: An app.}\n" +
+			"spec: {nodes: {" + slug + ": {componentRef: ./components/" + slug + ".yaml}}}\n",
+		".musher/components/" + slug + ".yaml": "specVersion: v2\nkind: COMPONENT\nmetadata: {revision: 1, description: Serves the app.}\n" +
+			"spec:\n  type: SERVICE\n  workload:\n    build: {dockerfile: Dockerfile, arguments: {NODE_ENV: production}}\n" +
+			"    endpoints: {http: {protocol: HTTP, targetPort: 3000}}\n",
+	}
+}
+
 func wantCLIError(t *testing.T, err error, code int, texts ...string) {
 	t.Helper()
 
@@ -342,34 +355,32 @@ func TestDeployProjectRefusals(t *testing.T) {
 }
 
 func TestSourcePrecedence(t *testing.T) {
-	t.Run("the project wins over musher.yaml, with a warning", func(t *testing.T) {
-		inProject(t, map[string]string{"musher.yaml": buildSpecFile})
+	t.Run("a musher.yaml beside a project is passed over, with a warning", func(t *testing.T) {
+		// Nothing reads it, so it need not be valid.
+		inProject(t, map[string]string{"musher.yaml": "a: ["})
 
-		out, _, stderr := testWriter(false, false)
+		const want = "Using the project in .musher. Nothing reads musher.yaml any more: delete it"
+
+		out, _, deployed := testWriter(false, false)
 
 		input, err := resolveDeployInput(out, nil, &deployFlags{}, config.Load())
 		if err != nil || input.Project == nil || input.Name != "shop" {
 			t.Fatalf("input = %+v, %v", input, err)
 		}
 
-		if want := "Using the project in .musher, and not musher.yaml; pass --file musher.yaml"; !strings.Contains(stderr.String(), want) {
-			t.Errorf("stderr = %q, want %q", stderr.String(), want)
+		out, _, built := testWriter(false, false)
+		if builds, err := resolveBuilds(out, nil, &buildFlags{}, config.Load()); err != nil || len(builds) != 1 || builds[0].component != "shop" {
+			t.Errorf("builds = %+v, %v", builds, err)
 		}
 
-		name, err := resolveDeploymentName(discardWriter(), nil)
-		if err != nil || name != "shop" {
+		out, _, named := testWriter(false, false)
+		if name, err := resolveDeploymentName(out, nil); err != nil || name != "shop" {
 			t.Errorf("status names %q, %v", name, err)
 		}
 
-		input, err = resolveDeployInput(discardWriter(), nil, &deployFlags{file: "musher.yaml", repository: "ghcr.io/acme/flag"}, config.Load())
-		if err != nil || input.Project != nil || input.Build.Repository != "ghcr.io/acme/flag" || input.Name != "web" {
-			t.Errorf("--file: input = %+v, %v", input, err)
-		}
-
-		builds, err := resolveBuilds(discardWriter(), nil, &buildFlags{file: "musher.yaml"}, config.Load())
-		if err != nil || len(builds) != 1 || builds[0].component != "" || builds[0].input.Recipe.Repository != "ghcr.io/acme/web" {
-			t.Errorf("--file: builds = %+v, %v", builds, err)
-		}
+		contains(t, deployed.String(), want)
+		contains(t, built.String(), want)
+		contains(t, named.String(), want)
 	})
 
 	t.Run("a directory below the project", func(t *testing.T) {
@@ -383,21 +394,10 @@ func TestSourcePrecedence(t *testing.T) {
 	})
 
 	t.Run("a .musher/ without a config is not a project yet", func(t *testing.T) {
-		inProject(t, map[string]string{"musher.yaml": buildSpecFile, ".musher/config.yaml": ""})
+		inProject(t, map[string]string{".musher/config.yaml": ""})
 
-		out, _, stderr := testWriter(false, false)
-
-		input, err := resolveDeployInput(out, nil, &deployFlags{}, config.Load())
-		if err != nil || input.Project != nil || input.Name != "web" || !strings.Contains(stderr.String(), "has no config.yaml") {
-			t.Errorf("input = %+v, %v, stderr = %q", input, err, stderr)
-		}
-
-		if err = os.Remove("musher.yaml"); err != nil {
-			t.Fatal(err)
-		}
-
-		_, err = resolveDeployInput(discardWriter(), nil, &deployFlags{}, config.Load())
-		wantCLIError(t, err, clierrors.ExitInvalidSpec, "incomplete")
+		_, err := resolveDeployInput(discardWriter(), nil, &deployFlags{}, config.Load())
+		wantCLIError(t, err, clierrors.ExitInvalidSpec, "incomplete", "musher init")
 
 		_, err = resolveDeploymentName(discardWriter(), nil)
 		wantCLIError(t, err, clierrors.ExitInvalidSpec, "incomplete")
@@ -415,78 +415,58 @@ func TestSourcePrecedence(t *testing.T) {
 	})
 }
 
-// TestNearestSourceWins is an app with a musher.yaml, nested in the directory
-// of another app's project: every command works on the nested one.
-func TestNearestSourceWins(t *testing.T) {
-	tests := map[string]struct {
-		changes map[string]string
-		warning string
-	}{
-		"a project further up": {
-			warning: "Using musher.yaml, and not the project in ../../.musher; run this in ../.. to use that",
-		},
-		"a project further up that is not valid": {
-			changes: map[string]string{".musher/config.yaml": "a: ["},
-			warning: "Using musher.yaml, and not the project in ../../.musher",
-		},
-		"an unfinished project further up": {
-			changes: map[string]string{".musher/config.yaml": ""},
-			warning: "has no config.yaml, so it is not a project yet; using musher.yaml",
-		},
+// TestAMusherYAMLIsRefused checks that no command runs from a musher.yaml, and
+// that none takes a project further up in its place: that is another app.
+func TestAMusherYAMLIsRefused(t *testing.T) {
+	noProject := map[string]string{
+		".musher/config.yaml": "", ".musher/blueprint.yaml": "", ".musher/components/shop.yaml": "",
 	}
 
-	for name, test := range tests {
+	for name, changes := range map[string]map[string]string{
+		"no project":                             noProject,
+		"a project further up":                   nil,
+		"a project further up that is not valid": {".musher/config.yaml": "a: ["},
+		"an unfinished project further up":       {".musher/config.yaml": ""},
+		"an unfinished project beside it":        {"services/web/.musher/blueprint.yaml": projectBlueprint},
+	} {
 		t.Run(name, func(t *testing.T) {
 			files := map[string]string{"services/web/musher.yaml": buildSpecFile, "services/web/Dockerfile": "FROM scratch\n"}
-			maps.Copy(files, test.changes)
+			maps.Copy(files, changes)
 
 			nested := filepath.Join(inProject(t, files), "services", "web")
+
+			_, err := resolveBuilds(discardWriter(), []string{"services/web"}, &buildFlags{}, config.Load())
+			wantCLIError(t, err, clierrors.ExitUsage, "services/web/musher.yaml is not read any more", "'musher init services/web'")
+
 			t.Chdir(nested)
 
-			out, _, deployed := testWriter(false, false)
+			want := []string{"musher.yaml is not read any more", "'musher init'"}
 
-			input, err := resolveDeployInput(out, nil, &deployFlags{}, config.Load())
-			if err != nil || input.Project != nil || input.Name != "web" {
-				t.Errorf("deploy: input = %+v, %v", input, err)
-			}
+			_, err = resolveDeployInput(discardWriter(), nil, &deployFlags{}, config.Load())
+			wantCLIError(t, err, clierrors.ExitUsage, want...)
 
-			out, _, built := testWriter(false, false)
-
-			builds, err := resolveBuilds(out, nil, &buildFlags{}, config.Load())
-			if err != nil || len(builds) != 1 || builds[0].component != "" || builds[0].input.Recipe.Repository != "ghcr.io/acme/web" {
-				t.Errorf("build: builds = %+v, %v", builds, err)
-			}
+			_, err = resolveBuilds(discardWriter(), nil, &buildFlags{dockerfile: "Dockerfile", repository: "ghcr.io/acme/web"}, config.Load())
+			wantCLIError(t, err, clierrors.ExitUsage, want...)
 
 			// status and logs take their name from the same place.
-			out, _, named := testWriter(false, false)
+			_, err = resolveDeploymentName(discardWriter(), nil)
+			wantCLIError(t, err, clierrors.ExitUsage, want...)
 
-			app, err := resolveDeploymentName(out, nil)
-			if err != nil || app != "web" {
-				t.Errorf("status names %q, %v", app, err)
+			if app, nameErr := resolveDeploymentName(discardWriter(), []string{"web"}); nameErr != nil || app != "web" {
+				t.Errorf("a name that is given is %q, %v", app, nameErr)
 			}
 
-			for command, stderr := range map[string]string{"deploy": deployed.String(), "build": built.String(), "status": named.String()} {
-				if !strings.Contains(stderr, test.warning) {
-					t.Errorf("%s: stderr = %q, want %q", command, stderr, test.warning)
-				}
+			// An image is a complete request.
+			input, err := resolveDeployInput(discardWriter(), []string{"web"}, &deployFlags{image: "ghcr.io/acme/web:v1"}, config.Load())
+			if err != nil || input.Image != "ghcr.io/acme/web:v1" {
+				t.Errorf("--image: input = %+v, %v", input, err)
 			}
 
-			builder := &stubBuilder{}
-			tuiBuilds := &tuiBuild{dir: nested, cfg: config.Load(), engine: builder.engine()}
-
-			defaults := tuiBuilds.BuildDefaults(t.Context())
-			if defaults.Repository != "ghcr.io/acme/web" || defaults.Warning == "" || defaults.Err != nil {
-				t.Errorf("TUI build defaults = %+v", defaults)
-			}
-
-			if _, err = tuiBuilds.Build(t.Context(), tui.BuildRequest{Repository: "ghcr.io/acme/web"}, nil); err != nil || builder.req.Root != nested {
-				t.Errorf("TUI build from %q, %v", builder.req.Root, err)
-			}
-
-			form := newTestTUIDeploy(t, nested, &keepingAPI{stubAPI: settledAPI()}, builder.engine()).DeployDefaults(t.Context())
-			if form.Project || form.Name != "web" || form.Warning == "" || form.Err != nil {
-				t.Errorf("TUI deploy defaults = %+v", form)
-			}
+			engine := (&stubBuilder{}).engine()
+			wantCLIError(t, (&tuiBuild{dir: nested, cfg: config.Load(), engine: engine}).BuildDefaults(t.Context()).Err,
+				clierrors.ExitUsage, "is not read any more")
+			wantCLIError(t, newTestTUIDeploy(t, nested, settledAPI(), engine).DeployDefaults(t.Context()).Err,
+				clierrors.ExitUsage, "is not read any more")
 		})
 	}
 }

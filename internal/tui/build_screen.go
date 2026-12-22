@@ -12,10 +12,10 @@ import (
 	"github.com/musher-dev/musher-cli/internal/build/core"
 )
 
-// BuildDefaults prefills the build form from the project or musher.yaml, and
+// BuildDefaults prefills the build form from the project, and
 // from configuration.
 type BuildDefaults struct {
-	// Path is the document or the musher.yaml the recipe came from; empty when
+	// Path is the document the recipe came from; empty when
 	// there is none.
 	Path string
 	// Warning is a remark about Path to show above the form.
@@ -434,7 +434,7 @@ func (b *buildScreen) formBody() string {
 		return sty.warning.Render(defaults.Notice)
 	case defaults.Recipe == "":
 		return sty.warning.Render("No build recipe here.") + "\n\n" +
-			"Run Init from the home screen to write musher.yaml with a recipe,\nthen come back to build it."
+			"Run Init from the home screen to write a project with a recipe,\nthen come back to build it."
 	}
 
 	lines := []string{

@@ -36,20 +36,24 @@ Key API facts that constrain the design:
   server's floating-tag denylist. The CLI checks reference *grammar* only and
   merely **warns** about floating tags (`latest, main, …`) and bare refs; never
   refuse a ref the platform accepts. Deploying a digest is still recommended.
-- **Deploy speaks the v2 documents.** `musher deploy` compiles musher.yaml
+- **Deploy speaks the v2 documents.** `musher deploy --image` compiles its flags
   into a component v2 and a blueprint v2 document (`internal/workflow/compile.go`),
   validates the component remotely (`components:validate`, scope PUBLICATION)
   before any write, then converges by natural key: slug for the component and
   blueprint (`/versions/{rev}:publish`), deployment name for
-  `:deployBlueprint` / `:update`. An unchanged file writes nothing.
+  `:deployBlueprint` / `:update`. An unchanged deploy writes nothing.
 - **A `.musher/` project deploys the documents as written.**
   `internal/workflow/project.go` works on raw documents, never on the client's
-  structs, which would drop a field they do not know. It wins over a musher.yaml
-  beside it, and not over one in a directory below it: the nearest wins.
-  The component file named after the project keeps the project's slug, so that an
-  app deployed from musher.yaml is updated and not duplicated.
-  `workflow.ConvertApp` writes the project a musher.yaml stands for, and
-  `convert_test.go` holds the two to the same documents.
+  structs, which would drop a field they do not know.   The component file named after the project keeps the project's slug, so that an
+  app deployed before projects is updated and not duplicated.
+- **Nothing runs from a musher.yaml (`kind: App`).** Every command refuses one and
+  names `musher init`, which converts it (`workflow.ConvertApp`). `convert_test.go`
+  compares the result with `testdata/published`: what deploying each file
+  published, recorded before that deploy was removed. Never regenerate those.
+- **`musher init` only adds.** It writes `config.yaml` last, because that file is
+  what makes the others a project, so an interrupted run can be repeated. It
+  never replaces a file without `--force`, nor writes through a symbolic link
+  (`project.Write`).
 - **SSE is a two-step ticket flow**: mint (authenticated), then stream with
   `?ticket=` and **no** Authorization header. Tickets are single-use with a
   10-second TTL, so every reconnect must re-mint. Heartbeats are bare `: ping`
@@ -68,9 +72,8 @@ at admission (`GIT_SOURCE_UNSUPPORTED` / `UPLOAD_SOURCE_UNSUPPORTED`), and there
 is no upload API, build worker, or Musher registry (Pelorus `SourceBuild` /
 `ImageBuild` / `ImageRegistry` are `TO_BE`). So the CLI builds **locally**:
 
-- The recipe lives in a project's component documents, or in `musher.yaml`
-  `spec.workload.build`, which mirrors the component v2 `build` grammar plus the
-  CLI-only `repository`. It is consumed
+- The recipe lives in a project's component documents (`spec.workload.build`), and
+  `spec.images` of its config says where each image is pushed. It is consumed
   locally and **never sent**: the server gets `source.image: repo:tag@sha256:…`
   with no `build` (v2 forbids `build` beside `image`).
 - A recipe is **never inferred at build time** (COMP-BUILD-007). `musher init`
@@ -142,7 +145,7 @@ from help). docs/runner-mode.md is the reference: its environment, exit codes
   buildpacks lifecycle on a standalone BuildKit (runner mode); `guest.go` is
   the runner's engine entry point
 - `client/` — HTTP client for the Musher API
-- `deployspec/` — `musher.yaml` schema, parsing, validation, encoding
+- `deployspec/` — reads the retired `musher.yaml` for `init`; image reference checks
 - `config/` — Viper-based configuration, profiles, overrides
 - `env/` — Centralized environment-variable access (single source of truth)
 - `errors/` — CLIError with exit codes and hints

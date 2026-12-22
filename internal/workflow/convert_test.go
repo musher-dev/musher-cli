@@ -2,7 +2,6 @@ package workflow
 
 import (
 	"encoding/json"
-	"flag"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -14,9 +13,6 @@ import (
 )
 
 const convertedImage = "ghcr.io/acme/built:v1@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-
-// updateGolden records what deploying each musher.yaml publishes.
-var updateGolden = flag.Bool("update-golden", false, "write testdata/published from what a musher.yaml publishes")
 
 // publishedGolden is where the documents that a musher.yaml publishes are kept.
 func publishedGolden(t *testing.T, fixture string) string {
@@ -39,19 +35,6 @@ func readGolden(t *testing.T, path string) map[string]any {
 	}
 
 	return golden
-}
-
-func writeGolden(t *testing.T, path string, value map[string]any) {
-	t.Helper()
-
-	raw, err := json.MarshalIndent(value, "", "  ")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if err := os.WriteFile(path, append(raw, '\n'), 0o600); err != nil {
-		t.Fatal(err)
-	}
 }
 
 func writeProject(t *testing.T, converted *ConvertedProject) *project.Project {
@@ -100,7 +83,9 @@ func asJSON(t *testing.T, value any) map[string]any {
 
 // TestConvertedAppPublishesTheSameDocuments is the check that moving from
 // musher.yaml to a project changes nothing on the platform: for every fixture,
-// both publish the same component and blueprint under the same slugs.
+// the project publishes the component and the blueprint that deploying the file
+// did. testdata/published holds those. They were recorded from that deploy,
+// before it was removed, so they are not to be written again.
 func TestConvertedAppPublishesTheSameDocuments(t *testing.T) {
 	t.Parallel()
 
@@ -118,34 +103,24 @@ func TestConvertedAppPublishesTheSameDocuments(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			input := &DeployInput{}
-			input.ApplyApp(app)
-
-			if input.Build != nil {
-				input.Image = convertedImage
-			}
-
-			want, err := compile(input)
-			if err != nil {
-				t.Fatal(err)
-			}
+			name := app.Metadata.Name
 
 			converted, err := ConvertApp(app)
 			if err != nil {
 				t.Fatal(err)
 			}
 
-			got, err := planProject(&DeployInput{Name: app.Metadata.Name, Project: &ProjectInput{Project: writeProject(t, converted)}})
+			got, err := planProject(&DeployInput{Name: name, Project: &ProjectInput{Project: writeProject(t, converted)}})
 			if err != nil {
 				t.Fatal(err)
 			}
 
-			if len(got.components) != 1 || got.components[0].slug != want.slug || got.project.Slug != want.slug {
-				t.Fatalf("the project publishes %+v, want one component and a blueprint named %q", got.components, want.slug)
+			if len(got.components) != 1 || got.components[0].slug != name || got.project.Slug != name {
+				t.Fatalf("the project publishes %+v, want one component and a blueprint named %q", got.components, name)
 			}
 
 			if app.Spec.Workload.Build != nil {
-				recipe := RecipeFromApp(app.Spec.Workload.Build)
+				recipe := recipeOfApp(app.Spec.Workload.Build)
 				if built := got.components[0].recipe; built == nil || built.Repository != recipe.Repository ||
 					built.Context != recipe.Context || built.Dockerfile != recipe.Dockerfile ||
 					!reflect.DeepEqual(built.Buildpacks, recipe.Buildpacks) || !reflect.DeepEqual(built.Arguments, recipe.Arguments) ||
@@ -156,29 +131,18 @@ func TestConvertedAppPublishesTheSameDocuments(t *testing.T) {
 				got.components[0].setImage(convertedImage)
 			}
 
-			size := input.Size
+			size := app.Spec.Size
 			if size == "" {
 				size = "general.standard.small"
 			}
 
-			published := map[string]*ensured{want.slug: {versionRef: versionRef{id: "cmp-1", revision: 1}}}
+			published := map[string]*ensured{name: {versionRef: versionRef{id: "cmp-1", revision: 1}}}
 
-			fromFile := map[string]any{
-				"component": asJSON(t, want.component(1)), "blueprint": asJSON(t, want.blueprint(1, "cmp-1", 1, size)),
-			}
 			fromProject := map[string]any{
 				"component": asJSON(t, got.plan().components[0].render(1)), "blueprint": asJSON(t, got.render(1, published, size)),
 			}
 
-			if !reflect.DeepEqual(fromProject, fromFile) {
-				t.Errorf("the project publishes\n%v\nand musher.yaml\n%v", fromProject, fromFile)
-			}
-
 			recorded := publishedGolden(t, fixture)
-			if *updateGolden {
-				writeGolden(t, recorded, fromFile)
-			}
-
 			if golden := readGolden(t, recorded); !reflect.DeepEqual(fromProject, golden) {
 				t.Errorf("the project publishes\n%v\nand %s holds\n%v", fromProject, recorded, golden)
 			}

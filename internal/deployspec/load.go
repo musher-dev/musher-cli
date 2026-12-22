@@ -13,7 +13,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/safeio"
 )
 
-// DefaultFileName is the file `musher deploy` looks for in the working directory.
+// DefaultFileName is the file that `musher deploy` read before projects.
 const DefaultFileName = "musher.yaml"
 
 // alternateFileName is accepted because both spellings are conventional and

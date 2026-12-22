@@ -3,148 +3,14 @@ package main
 import (
 	"encoding/json"
 	"errors"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
-	"github.com/musher-dev/musher-cli/internal/deployspec"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
-
-func TestResolveDeployInputCarriesTheWholeWorkload(t *testing.T) {
-	t.Parallel()
-
-	path := filepath.Join(t.TempDir(), "musher.yaml")
-	writeTestFile(t, path, `apiVersion: musher.dev/v1
-kind: App
-metadata:
-  name: api
-spec:
-  workload:
-    image: ghcr.io/acme/api:v1.0.0
-    command: [serve, --verbose]
-    endpoints:
-      http:
-        containerPort: 8080
-      admin:
-        targetPort: 9090
-        visibility: PRIVATE
-`)
-
-	out, _, stderr := testWriter(false, false)
-
-	input, err := resolveDeployInput(out, nil, &deployFlags{file: path}, config.Load())
-	if err != nil {
-		t.Fatalf("resolveDeployInput() error = %v", err)
-	}
-
-	if strings.Join(input.Command, " ") != "serve --verbose" {
-		t.Errorf("command = %v, want it carried through", input.Command)
-	}
-
-	if len(input.Endpoints) != 2 {
-		t.Fatalf("endpoints = %+v, want every endpoint, not just the first", input.Endpoints)
-	}
-
-	if input.Endpoints["http"].TargetPort != 8080 || input.Endpoints["http"].Visibility != "PUBLIC" {
-		t.Errorf("http = %+v, want the containerPort alias honored", input.Endpoints["http"])
-	}
-
-	if input.Endpoints["admin"].TargetPort != 9090 || input.Endpoints["admin"].Visibility != "PRIVATE" {
-		t.Errorf("admin = %+v", input.Endpoints["admin"])
-	}
-
-	if !strings.Contains(stderr.String(), "containerPort is deprecated") {
-		t.Errorf("stderr = %q, want the deprecation warning", stderr.String())
-	}
-}
-
-func TestResolveDeployInputCarriesScheduleAndBuild(t *testing.T) {
-	t.Parallel()
-
-	dir := t.TempDir()
-
-	job := filepath.Join(dir, "job.yaml")
-	writeTestFile(t, job, `apiVersion: musher.dev/v1
-kind: App
-metadata:
-  name: report
-spec:
-  workload:
-    kind: JOB
-    image: ghcr.io/acme/report:v3
-    schedule:
-      cron: "0 6 * * *"
-`)
-
-	input, err := resolveDeployInput(discardWriter(), nil, &deployFlags{file: job}, config.Load())
-	if err != nil {
-		t.Fatalf("resolveDeployInput(job) error = %v", err)
-	}
-
-	if input.Kind != deployspec.KindJob || input.Schedule != "0 6 * * *" {
-		t.Errorf("kind/schedule = %q/%q", input.Kind, input.Schedule)
-	}
-
-	built := filepath.Join(dir, "built.yaml")
-	writeTestFile(t, built, `apiVersion: musher.dev/v1
-kind: App
-metadata:
-  name: web
-spec:
-  workload:
-    build:
-      repository: ghcr.io/acme/web
-      dockerfile: Dockerfile
-`)
-
-	input, err = resolveDeployInput(discardWriter(), nil, &deployFlags{file: built}, config.Load())
-	if err != nil {
-		t.Fatalf("resolveDeployInput(build) error = %v", err)
-	}
-
-	if input.Build == nil || input.Build.Repository != "ghcr.io/acme/web" || input.Image != "" {
-		t.Errorf("build/image = %+v/%q, want the recipe carried and no image", input.Build, input.Image)
-	}
-
-	if got := imageLabel(input); got != "(built from ghcr.io/acme/web)" {
-		t.Errorf("imageLabel() = %q", got)
-	}
-}
-
-func TestApplyPortFlag(t *testing.T) {
-	t.Parallel()
-
-	empty := &workflow.DeployInput{}
-	if err := applyPortFlag(empty, 3000); err != nil || empty.Endpoints["http"].TargetPort != 3000 {
-		t.Errorf("no endpoints: %+v, %v; want an http endpoint", empty.Endpoints, err)
-	}
-
-	single := &workflow.DeployInput{Endpoints: map[string]workflow.DeployEndpoint{
-		"web": {TargetPort: 80, Visibility: "PRIVATE"},
-	}}
-	if err := applyPortFlag(single, 8080); err != nil || single.Endpoints["web"] != (workflow.DeployEndpoint{
-		TargetPort: 8080, Visibility: "PRIVATE",
-	}) {
-		t.Errorf("one endpoint: %+v, %v; want only its port overridden", single.Endpoints, err)
-	}
-
-	many := &workflow.DeployInput{Endpoints: map[string]workflow.DeployEndpoint{
-		"a": {TargetPort: 1}, "b": {TargetPort: 2},
-	}}
-
-	var cliErr *clierrors.CLIError
-	if err := applyPortFlag(many, 8080); !errors.As(err, &cliErr) || cliErr.Code != clierrors.ExitUsage {
-		t.Errorf("several endpoints: error = %v, want a usage error", err)
-	}
-
-	if err := applyPortFlag(&workflow.DeployInput{}, 0); err != nil {
-		t.Errorf("no --port: error = %v", err)
-	}
-}
 
 func TestDeployOptionsCarriesForce(t *testing.T) {
 	t.Parallel()
@@ -180,7 +46,7 @@ func TestExecuteDeployRendersLocatedSpecDiagnostics(t *testing.T) {
 	}
 
 	if !strings.Contains(stderr.String(),
-		"spec.workload.endpoints.http.targetPort: must be at most 65535 [ERR_INVALID_VALUE]") {
+		"--port: must be at most 65535 [ERR_INVALID_VALUE]") {
 		t.Errorf("stderr = %q, want the located diagnostic", stderr.String())
 	}
 

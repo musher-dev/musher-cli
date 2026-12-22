@@ -248,33 +248,18 @@ func TestTUIPlatformTailLogs(t *testing.T) {
 	}
 }
 
-const tuiRecipeFile = `apiVersion: musher.dev/v1
-kind: App
-metadata:
-  name: web
-spec:
-  environment: staging
-  replicas: 2
-  workload:
-    endpoints:
-      http: {targetPort: 3000}
-    build:
-      repository: ghcr.io/acme/web
-      dockerfile: Dockerfile
-`
-
 func TestTUIBuildDefaultsAndBuild(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	writeTestFile(t, filepath.Join(dir, "musher.yaml"), tuiRecipeFile)
+	writeTree(t, dir, appFiles("web"))
 
 	builder := &stubBuilder{events: []build.Event{{Kind: build.EventLog, Message: "step"}}}
 	svc := &tuiBuild{dir: dir, cfg: config.Load(), engine: builder.engine()}
 
 	defaults := svc.BuildDefaults(t.Context())
 	if defaults.Recipe != "Dockerfile Dockerfile" || defaults.Repository != "ghcr.io/acme/web" ||
-		defaults.Path != filepath.Join(dir, "musher.yaml") || defaults.Err != nil {
+		!strings.HasSuffix(defaults.Path, ".musher/components/web.yaml") || defaults.Err != nil {
 		t.Errorf("defaults = %+v", defaults)
 	}
 
@@ -309,10 +294,10 @@ func TestTUIBuildDefaultsWithoutRecipe(t *testing.T) {
 	}
 
 	dir := t.TempDir()
-	writeTestFile(t, filepath.Join(dir, "musher.yaml"), "apiVersion: nope\n")
+	writeTree(t, dir, map[string]string{".musher/config.yaml": "a: ["})
 
 	if defaults := (&tuiBuild{dir: dir, cfg: config.Load()}).BuildDefaults(t.Context()); defaults.Err == nil {
-		t.Error("an invalid file should be reported")
+		t.Error("an invalid project should be reported")
 	}
 }
 
@@ -361,15 +346,14 @@ func TestTUIDeployDefaultsAndBuildingDeploy(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	writeTestFile(t, filepath.Join(dir, "musher.yaml"), tuiRecipeFile)
+	writeTree(t, dir, appFiles("web"))
 
 	api := &recordingAPI{stubAPI: settledAPI()}
 	builder := &stubBuilder{events: []build.Event{{Kind: build.EventLog, Message: "step"}}}
 	svc := newTestTUIDeploy(t, dir, api, builder.engine())
 
 	defaults := svc.DeployDefaults(t.Context())
-	if defaults.Name != "web" || defaults.Port != 3000 || defaults.Replicas != 2 ||
-		defaults.Environment != "staging" || defaults.Recipe != "Dockerfile Dockerfile" || defaults.Image != "" {
+	if defaults.Name != "web" || !defaults.Project || defaults.Recipe != "Dockerfile Dockerfile" || defaults.Image != "" {
 		t.Errorf("defaults = %+v", defaults)
 	}
 
@@ -380,7 +364,7 @@ func TestTUIDeployDefaultsAndBuildingDeploy(t *testing.T) {
 
 	rep := &recordingReporter{}
 
-	outcome, err := svc.Deploy(t.Context(), &tui.DeployRequest{Name: "web", Port: 3001, Replicas: 1}, rep)
+	outcome, err := svc.Deploy(t.Context(), &tui.DeployRequest{Name: "web", Replicas: 1}, rep)
 	if err != nil {
 		t.Fatalf("Deploy() error = %v", err)
 	}
@@ -430,21 +414,10 @@ func TestTUIDeployImageAndFailures(t *testing.T) {
 	}
 
 	dir := t.TempDir()
-	writeTestFile(t, filepath.Join(dir, "musher.yaml"), "apiVersion: nope\n")
+	writeTree(t, dir, map[string]string{".musher/config.yaml": "a: ["})
 
 	if defaults := newTestTUIDeploy(t, dir, settledAPI(), nil).DeployDefaults(t.Context()); defaults.Err == nil {
-		t.Error("an invalid file should be reported")
-	}
-}
-
-func TestTUIDeployAmbiguousPort(t *testing.T) {
-	t.Parallel()
-
-	svc := newTestTUIDeploy(t, t.TempDir(), settledAPI(), nil)
-	svc.base = &workflow.DeployInput{Endpoints: map[string]workflow.DeployEndpoint{"a": {TargetPort: 1}, "b": {TargetPort: 2}}}
-
-	if _, err := svc.Deploy(t.Context(), &tui.DeployRequest{Name: "x", Image: "i", Port: 9}, &recordingReporter{}); err == nil {
-		t.Error("a port with several endpoints is ambiguous")
+		t.Error("an invalid project should be reported")
 	}
 }
 

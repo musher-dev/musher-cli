@@ -1,5 +1,6 @@
-// Package deployspec parses and validates musher.yaml, the CLI-owned intent
-// document that `musher deploy` compiles into platform payloads.
+// Package deployspec reads musher.yaml, the document that `musher deploy` once
+// ran from and `musher init` converts to a project. It also checks image
+// references and repositories.
 package deployspec
 
 import (

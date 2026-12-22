@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/musher-dev/musher-cli/internal/build"
 	"github.com/musher-dev/musher-cli/internal/deployspec"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
@@ -37,9 +38,7 @@ func TestProjectUpdatesAnAppDeployedFromMusherYAML(t *testing.T) {
 
 			api, builder := baseAPI(), &contentBuilder{}
 
-			fromFile := workflow.DeployInput{BuildRoot: t.TempDir()}
-			fromFile.ApplyApp(app)
-			fromFile.Size = app.Spec.Size
+			fromFile := deployedFromFile(t, app, builder)
 
 			deployOnce(t, api, fromFile, builder.options())
 			api.reset()
@@ -72,4 +71,38 @@ func TestProjectUpdatesAnAppDeployedFromMusherYAML(t *testing.T) {
 			}
 		})
 	}
+}
+
+// deployedFromFile is the deploy of a musher.yaml, as it was when the file was
+// read: with the image it built. The documents it publishes are those of
+// testdata/published.
+func deployedFromFile(t *testing.T, app *deployspec.App, builder *contentBuilder) workflow.DeployInput {
+	t.Helper()
+
+	workload := &app.Spec.Workload
+	input := workflow.DeployInput{
+		Name: app.Metadata.Name, Image: workload.Image, Kind: workload.Kind, Size: app.Spec.Size, Replicas: app.Spec.Replicas,
+		Command: workload.Command, Env: workload.Env, Endpoints: map[string]workflow.DeployEndpoint{},
+	}
+
+	if workload.Schedule != nil {
+		input.Schedule = workload.Schedule.Cron
+	}
+
+	for name, endpoint := range workload.Endpoints {
+		input.Endpoints[name] = workflow.DeployEndpoint{
+			TargetPort: endpoint.Port(), Protocol: endpoint.Protocol, Visibility: endpoint.Visibility,
+		}
+	}
+
+	if workload.Build != nil {
+		built, err := builder.Build(t.Context(), build.Request{Recipe: build.Recipe{Repository: workload.Build.Repository}}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		input.Image = built.Ref
+	}
+
+	return input
 }

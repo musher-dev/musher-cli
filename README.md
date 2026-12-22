@@ -69,7 +69,7 @@ musher doctor
 Build your repository and deploy it:
 
 ```bash
-musher init      # detect the project, write musher.yaml with an explicit build recipe
+musher init      # write .musher/, with an explicit build recipe
 musher deploy    # build, push, and deploy by digest; prints the URL
 ```
 
@@ -94,25 +94,30 @@ image pinned by digest.
   Console (Configuration → Registry Credentials); `musher deploy` warns when
   one is missing.
 
-The recipe lives in `musher.yaml` and mirrors the component v2 `build` grammar;
-it is used locally and never sent to the platform:
+The recipe is the `build` of a component in [`.musher/`](#a-project-in-musher). It
+is used locally and never sent to the platform:
 
 ```yaml
-apiVersion: musher.dev/v1
-kind: App
+# .musher/components/web.yaml
+specVersion: v2
+kind: COMPONENT
 metadata:
-  name: web
+  revision: 1
+  description: Serves the web app.
 spec:
+  type: SERVICE
   workload:
-    kind: SERVICE
     build:
-      repository: ghcr.io/acme/web   # where to push
-      context: .
       dockerfile: Dockerfile          # or: buildpacks: {builderImage: …}
       arguments: {NODE_ENV: production}
-      secrets: {NPM_TOKEN: {env: NPM_TOKEN}}   # RUN --mount=type=secret,id=NPM_TOKEN
+      secrets: {NPM_TOKEN: {input: npmToken}}   # RUN --mount=type=secret,id=NPM_TOKEN
     endpoints:
-      http: {targetPort: 8080}
+      http: {protocol: HTTP, targetPort: 8080}
+    health:
+      readiness: {tcp: {endpoint: http}}
+  contract:
+    inputs:
+      npmToken: {description: Reads the npm registry., schema: {type: string}, sensitive: true}
 ```
 
 Building a clean git checkout twice on the same machine gives the same digest,
@@ -131,8 +136,8 @@ so what you review is what builds.
 
 ### A project in `.musher/`
 
-An app can also be a project: the component and blueprint documents that the
-platform stores, kept beside the source. The formats are in the
+An app is a project: the component and blueprint documents that the platform
+stores, kept beside the source. The formats are in the
 [specifications](https://specifications.musher.dev).
 
 ```text
@@ -142,12 +147,22 @@ platform stores, kept beside the source. The formats are in the
   components/web.yaml      # one file for each workload
 ```
 
-`musher build`, `musher deploy`, `musher status` and `musher logs` find it as
-`musher validate` does: the nearest `.musher/`, looking no further up than the
-root of the git repository. A `musher.yaml` in the current directory is used
-instead when the project is further up, so an app nested in another's repository
-stays itself. When the two are side by side, the project is used, and
-`--file musher.yaml` uses the other. A warning says which one was passed over.
+`musher init` writes what is missing of it, and reports each file as `found` or
+`created`:
+
+- The recipe comes from the directory: its Dockerfile, or buildpacks without one.
+  With several Dockerfiles, pass `--dockerfile`, or choose on a terminal.
+- The project is named after the directory, or `--name`. A name that makes no
+  valid slug is asked for, and refused without a terminal.
+- `--repository` says where the image goes. It can be left out: `build` and
+  `deploy` then ask for it on a terminal, and say what to add to `config.yaml`.
+- `--bare` writes only `config.yaml`, for a repository of blueprints and listings.
+- `--dry-run` prints the files. `--force` replaces the files `init` writes, and no
+  others.
+
+`musher build`, `musher deploy`, `musher status` and `musher logs` find the
+project as `musher validate` does: the nearest `.musher/`, looking no further up
+than the root of the git repository.
 
 `musher deploy` checks the documents, and refuses an invalid project with the
 lines `musher validate` prints and exit code 11. Then, for each component with a
@@ -159,8 +174,8 @@ the recipe. Last come the blueprint and the deployment.
   else the `build.repository` setting. `--repository` needs a project that builds
   one image.
 - **Names**: the component file named after the project is published under the
-  project's name, and any other as `<project>-<file>`. An app first deployed from
-  a `musher.yaml` with the same name is updated in place.
+  project's name, and any other as `<project>-<file>`. An app deployed under
+  the project's name is updated in place.
 - **Revisions**: the platform numbers them. Deploying an unchanged image and
   unchanged documents publishes nothing; an image built again is unchanged only
   [from the same commit](#building-from-source-code). A `revision` in a file is not used.
@@ -172,6 +187,23 @@ the recipe. Last come the blueprint and the deployment.
   It is used on this machine and not published.
 - `--replicas` and `--environment` stay flags, because the documents do not hold
   them. `--port` and `--kind` are refused, because the documents do.
+
+### Moving from `musher.yaml`
+
+`deploy`, `build`, `status` and `logs` refuse a `musher.yaml` (`kind: App`). Run
+`musher init` beside it. It writes the project that publishes the same documents
+under the same names, so the next `musher deploy` updates the app you have, and
+lists what the documents cannot hold:
+
+| In `musher.yaml` | Now |
+|---|---|
+| `spec.environment`, `spec.replicas` | `musher deploy --environment`, `--replicas` |
+| `build.secrets` from a file, or from a variable of another name | `musher build --secret`, or a variable named as the secret's ID for `deploy` |
+| `build.repository` | `spec.images` of `config.yaml` |
+| comments | copy them by hand |
+
+The file stays where it is. Check the new ones with `musher validate`, then delete
+it. `--file` is gone from `build` and `deploy`: run them in the project's directory.
 
 ## Status
 
@@ -199,15 +231,15 @@ The CLI covers building (`init`, `validate`, `build`), deploying (`deploy`, `lis
 
 | Command | Description |
 |---------|-------------|
-| `musher init [dir]` | Detect the project and write `musher.yaml` with an explicit build recipe |
+| `musher init [dir]` | Write what a project's `.musher/` lacks, or convert a `musher.yaml` |
 | `musher validate [path...]` | Check a project's `.musher/` documents without a network ([reference](docs/validate.md)) |
-| `musher build [dir]` | Build and push the project's images, or the one in `musher.yaml`; stdout is each pushed `repo:tag@sha256:…` |
+| `musher build [dir]` | Build and push the project's images; stdout is each pushed `repo:tag@sha256:…` |
 
 ### Deploy
 
 | Command | Description |
 |---------|-------------|
-| `musher deploy [name]` | Deploy the project or `musher.yaml`, building first when there is a recipe; `--image …` deploys an image that exists |
+| `musher deploy [name]` | Build what the project builds, and deploy it; `--image …` deploys an image that exists |
 | `musher list` | List deployments |
 | `musher status [name]` | Show the state of a deployment |
 | `musher logs [name]` | Read a deployment's logs |

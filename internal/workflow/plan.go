@@ -33,7 +33,7 @@ func (w writtenAt) lookup(pointer string) (string, bool) {
 }
 
 // deployPlan is what one deploy publishes: component documents, and the
-// blueprint that runs them. A musher.yaml and a project both become one, so
+// blueprint that runs them. Flags and a project both become one, so
 // they share every rule about revisions.
 type deployPlan struct {
 	// slug is the blueprint's.
@@ -63,7 +63,7 @@ type componentPlan struct {
 	built bool
 }
 
-// plan is a compiled musher.yaml as a deployPlan.
+// plan is a compiled deploy as a deployPlan.
 func (c *compiled) plan() *deployPlan {
 	return &deployPlan{
 		slug: c.slug,

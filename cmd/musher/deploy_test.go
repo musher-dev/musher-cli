@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -477,36 +478,12 @@ func TestExecuteDeployDetaches(t *testing.T) {
 	}
 }
 
-func TestResolveDeployInputPrefersFlagsOverTheFile(t *testing.T) {
+func TestResolveDeployInputOfAnImage(t *testing.T) {
 	t.Parallel()
 
-	dir := t.TempDir()
-	path := filepath.Join(dir, "musher.yaml")
-
-	writeTestFile(t, path, `apiVersion: musher.dev/v1
-kind: App
-metadata:
-  name: from-file
-spec:
-  replicas: 3
-  size: small
-  environment: staging
-  workload:
-    kind: SERVICE
-    image: ghcr.io/acme/api:v1.0.0
-    endpoints:
-      http:
-        containerPort: 9000
-    env:
-      FROM_FILE: "yes"
-`)
-
 	flags := &deployFlags{
-		file:     path,
-		image:    "ghcr.io/acme/api:v2.0.0",
-		port:     8080,
-		replicas: 5,
-		envPairs: []string{"FROM_FLAG=1"},
+		name: "api", image: "ghcr.io/acme/api:v2.0.0", port: 8080, replicas: 5, size: "small", environment: "staging",
+		kind: "worker", envPairs: []string{"FROM_FLAG=1"},
 	}
 
 	input, err := resolveDeployInput(discardWriter(), nil, flags, config.Load())
@@ -514,25 +491,18 @@ spec:
 		t.Fatalf("resolveDeployInput() error = %v", err)
 	}
 
-	if input.Name != "from-file" {
-		t.Errorf("name = %q", input.Name)
+	want := &workflow.DeployInput{
+		Name: "api", Image: "ghcr.io/acme/api:v2.0.0", Kind: "WORKER", Size: "small", Environment: "staging", Replicas: 5,
+		Env: map[string]string{"FROM_FLAG": "1"}, Endpoints: map[string]workflow.DeployEndpoint{"http": {TargetPort: 8080}},
+	}
+	if !reflect.DeepEqual(input, want) {
+		t.Errorf("input = %+v, want %+v", input, want)
 	}
 
-	if input.Image != "ghcr.io/acme/api:v2.0.0" {
-		t.Errorf("image = %q, want the flag to win", input.Image)
-	}
+	flags.repository = "ghcr.io/acme/api"
 
-	if input.Endpoints["http"].TargetPort != 8080 || input.Replicas != 5 {
-		t.Errorf("endpoints/replicas = %+v/%d, want the flags to win", input.Endpoints, input.Replicas)
-	}
-
-	if input.Environment != "staging" || input.Size != "small" {
-		t.Errorf("environment/size = %q/%q, want the file's values", input.Environment, input.Size)
-	}
-
-	if input.Env["FROM_FILE"] != "yes" || input.Env["FROM_FLAG"] != "1" {
-		t.Errorf("env = %v, want both sources merged", input.Env)
-	}
+	_, err = resolveDeployInput(discardWriter(), nil, flags, config.Load())
+	wantCLIError(t, err, clierrors.ExitUsage, "--repository")
 }
 
 func TestResolveDeployInputPositionalNameWins(t *testing.T) {
@@ -553,10 +523,10 @@ func TestResolveDeployInputPositionalNameWins(t *testing.T) {
 func TestResolveDeployInputNeedsSomething(t *testing.T) {
 	t.Parallel()
 
-	t.Run("no image and no file", func(t *testing.T) {
+	t.Run("no image and no project", func(t *testing.T) {
 		t.Parallel()
 
-		// The test binary runs in cmd/musher, which has no musher.yaml, so
+		// The test binary runs in cmd/musher, which has no project, so
 		// discovery legitimately finds nothing here.
 		_, err := resolveDeployInput(discardWriter(), nil, &deployFlags{}, config.Load())
 		if err == nil {
@@ -570,20 +540,6 @@ func TestResolveDeployInputNeedsSomething(t *testing.T) {
 		_, err := resolveDeployInput(discardWriter(), nil, &deployFlags{image: "ghcr.io/acme/api:v1"}, config.Load())
 		if err == nil {
 			t.Fatal("expected a missing name to be a usage error")
-		}
-	})
-
-	t.Run("an invalid file is an invalid-spec error", func(t *testing.T) {
-		t.Parallel()
-
-		path := filepath.Join(t.TempDir(), "musher.yaml")
-		writeTestFile(t, path, "not: a valid app\n")
-
-		_, err := resolveDeployInput(discardWriter(), nil, &deployFlags{file: path}, config.Load())
-
-		var cliErr *clierrors.CLIError
-		if !clierrors.As(err, &cliErr) || cliErr.Code != clierrors.ExitInvalidSpec {
-			t.Fatalf("err = %v, want ExitInvalidSpec", err)
 		}
 	})
 }
@@ -782,7 +738,7 @@ func TestDeployCommandFlags(t *testing.T) {
 
 	for _, name := range []string{
 		"image", "port", "name", "env", "env-file", "replicas", "size",
-		"environment", "kind", "file", "detach", "watch", "timeout",
+		"environment", "kind", "detach", "watch", "timeout",
 		"degraded-grace", "wait-for", "yes", "force",
 	} {
 		if cmd.Flags().Lookup(name) == nil {
@@ -790,7 +746,7 @@ func TestDeployCommandFlags(t *testing.T) {
 		}
 	}
 
-	for flag, short := range map[string]string{"env": "e", "file": "f", "yes": "y"} {
+	for flag, short := range map[string]string{"env": "e", "yes": "y"} {
 		if got := cmd.Flags().Lookup(flag).Shorthand; got != short {
 			t.Errorf("--%s shorthand = %q, want %q", flag, got, short)
 		}

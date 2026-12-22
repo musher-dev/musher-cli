@@ -3,6 +3,7 @@ package workflow
 import (
 	"bytes"
 	"encoding/json"
+	"maps"
 	"reflect"
 	"regexp"
 	"slices"
@@ -52,15 +53,62 @@ func ConvertApp(app *deployspec.App) (*ConvertedProject, error) {
 }
 
 func convertApp(app *deployspec.App) (*projectDocuments, error) {
-	input := &DeployInput{Size: app.Spec.Size}
-	input.ApplyApp(app)
+	input := inputOfApp(app)
 
 	var recipe *build.Recipe
 	if app.Spec.Workload.Build != nil {
-		recipe = new(RecipeFromApp(app.Spec.Workload.Build))
+		recipe = new(recipeOfApp(app.Spec.Workload.Build))
 	}
 
 	return newProjectDocuments(input, recipe)
+}
+
+// inputOfApp is what deploying a musher.yaml asked for. Its environment and
+// its replica count are not here: no document holds them.
+func inputOfApp(app *deployspec.App) *DeployInput {
+	workload := &app.Spec.Workload
+	input := &DeployInput{
+		Name: app.Metadata.Name, Image: workload.Image, Kind: workload.Kind, Size: app.Spec.Size,
+		Command: workload.Command, Env: workload.Env,
+		Endpoints: make(map[string]DeployEndpoint, len(workload.Endpoints)),
+	}
+
+	if workload.Schedule != nil {
+		input.Schedule = workload.Schedule.Cron
+	}
+
+	for name, endpoint := range workload.Endpoints {
+		input.Endpoints[name] = DeployEndpoint{
+			TargetPort: endpoint.Port(),
+			Protocol:   endpoint.Protocol,
+			Visibility: endpoint.Visibility,
+		}
+	}
+
+	return input
+}
+
+// recipeOfApp maps a musher.yaml build block onto the engine's recipe.
+func recipeOfApp(app *deployspec.AppBuild) build.Recipe {
+	recipe := build.Recipe{
+		Repository: strings.TrimSpace(app.Repository),
+		Context:    strings.TrimSpace(app.Context),
+		Dockerfile: strings.TrimSpace(app.Dockerfile),
+		Arguments:  maps.Clone(app.Arguments),
+	}
+
+	if app.Buildpacks != nil {
+		recipe.Buildpacks = &build.Buildpacks{BuilderImage: strings.TrimSpace(app.Buildpacks.BuilderImage)}
+	}
+
+	if len(app.Secrets) > 0 {
+		recipe.Secrets = make(map[string]build.SecretSource, len(app.Secrets))
+		for id, src := range app.Secrets {
+			recipe.Secrets[id] = build.SecretSource{Env: src.Env, File: src.File}
+		}
+	}
+
+	return recipe
 }
 
 // projectDocuments are the documents of a project with one component, named

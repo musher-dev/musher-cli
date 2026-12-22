@@ -19,7 +19,6 @@ import (
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/client/stream"
 	"github.com/musher-dev/musher-cli/internal/config"
-	"github.com/musher-dev/musher-cli/internal/deployspec"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/project"
 	"github.com/musher-dev/musher-cli/internal/tui"
@@ -255,29 +254,6 @@ func (b *tuiBuild) BuildDefaults(context.Context) tui.BuildDefaults {
 
 	if found.project != "" {
 		b.projectDefaults(&defaults, found.project)
-
-		return defaults
-	}
-
-	if found.file == "" {
-		return defaults
-	}
-
-	defaults.Path = found.file
-
-	recipe, err := fileRecipe(found.file)
-	if err != nil {
-		defaults.Err = err
-
-		return defaults
-	}
-
-	if recipe != nil {
-		defaults.Recipe = describeRecipe(recipe)
-
-		if recipe.Repository != "" {
-			defaults.Repository = recipe.Repository
-		}
 	}
 
 	return defaults
@@ -372,10 +348,7 @@ func (b *tuiBuild) recipe(repository string) (recipe *build.Recipe, root string,
 		return nil, "", err
 	}
 
-	if found.project == "" {
-		recipe, err = fileRecipe(found.file)
-		root = filepath.Dir(found.file)
-	} else {
+	if found.project != "" {
 		source, loadErr := tuiProject(found.project)
 		if loadErr != nil {
 			return nil, "", loadErr
@@ -391,14 +364,10 @@ func (b *tuiBuild) recipe(repository string) (recipe *build.Recipe, root string,
 		}
 	}
 
-	if err != nil {
-		return nil, "", err
-	}
-
 	if recipe == nil {
 		return nil, "", &clierrors.CLIError{
 			Message: "No build recipe",
-			Hint:    "Run Init to write one to musher.yaml",
+			Hint:    "Run Init to write a project with one",
 			Code:    clierrors.ExitUsage,
 		}
 	}
@@ -418,9 +387,8 @@ type tuiDeploy struct {
 	// tune adjusts the options of every run; tests use it to drop the watch.
 	tune func(*workflow.DeployOptions)
 
-	mu       sync.Mutex
-	base     *workflow.DeployInput
-	warnings []string
+	mu   sync.Mutex
+	base *workflow.DeployInput
 }
 
 // DeployDefaults implements tui.DeployService.
@@ -440,25 +408,6 @@ func (d *tuiDeploy) DeployDefaults(context.Context) tui.DeployDefaults {
 		return defaults
 	}
 
-	if path := found.file; path != "" {
-		defaults.Path = path
-
-		app, err := deployspec.Load(path)
-		if err != nil {
-			defaults.Err = clierrors.Wrap(clierrors.ExitInvalidSpec, "Invalid deployment file", err).
-				WithHint("Fix " + path + " and open Deploy again")
-
-			return defaults
-		}
-
-		input.ApplyApp(app)
-		input.BuildRoot = filepath.Dir(path)
-
-		d.mu.Lock()
-		d.warnings = app.Warnings()
-		d.mu.Unlock()
-	}
-
 	d.mu.Lock()
 	d.base = input
 	d.mu.Unlock()
@@ -468,16 +417,6 @@ func (d *tuiDeploy) DeployDefaults(context.Context) tui.DeployDefaults {
 	defaults.Environment = input.Environment
 	defaults.Size = input.Size
 	defaults.Replicas = input.Replicas
-
-	if len(input.Endpoints) == 1 {
-		for _, endpoint := range input.Endpoints {
-			defaults.Port = endpoint.TargetPort
-		}
-	}
-
-	if input.Build != nil {
-		defaults.Recipe = describeRecipe(new(workflow.RecipeFromApp(input.Build)))
-	}
 
 	return defaults
 }
@@ -497,7 +436,7 @@ func (d *tuiDeploy) projectDefaults(defaults *tui.DeployDefaults, directory stri
 	input := newProjectInput(source, d.cfg)
 
 	d.mu.Lock()
-	d.base, d.warnings = input, nil
+	d.base = input
 	d.mu.Unlock()
 
 	defaults.Project = true
@@ -534,7 +473,7 @@ func (d *tuiDeploy) ComputeProfiles(ctx context.Context) ([]string, error) {
 	return slugs, nil
 }
 
-// request overlays the form onto the base input from the project or musher.yaml.
+// request overlays the form onto the base input from the project.
 func (d *tuiDeploy) request(req *tui.DeployRequest) (*workflow.DeployInput, error) {
 	d.mu.Lock()
 	base := d.base
@@ -546,8 +485,6 @@ func (d *tuiDeploy) request(req *tui.DeployRequest) (*workflow.DeployInput, erro
 
 	input := *base
 	input.Env = maps.Clone(base.Env)
-	input.Endpoints = maps.Clone(base.Endpoints)
-	input.Command = slices.Clone(base.Command)
 
 	input.Name = req.Name
 	input.Image = req.Image
@@ -563,8 +500,8 @@ func (d *tuiDeploy) request(req *tui.DeployRequest) (*workflow.DeployInput, erro
 		return &input, nil
 	}
 
-	if err := applyPortFlag(&input, req.Port); err != nil {
-		return nil, err
+	if req.Port > 0 {
+		input.Endpoints = servePort(req.Port)
 	}
 
 	return &input, nil
@@ -579,14 +516,6 @@ func (d *tuiDeploy) Deploy(ctx context.Context, req *tui.DeployRequest, rep tui.
 		return nil, err
 	}
 
-	d.mu.Lock()
-	warnings := slices.Clone(d.warnings)
-	d.mu.Unlock()
-
-	for _, warning := range warnings {
-		rep.Note(workflow.NoteWarn, "%s", warning)
-	}
-
 	opts := workflow.DeployOptions{
 		Watch:         d.cfg.DeployWait(),
 		Timeout:       d.cfg.DeployTimeout(),
@@ -594,7 +523,7 @@ func (d *tuiDeploy) Deploy(ctx context.Context, req *tui.DeployRequest, rep tui.
 		ImageIsPublic: d.probe,
 	}
 
-	if buildsImages(input) {
+	if input.Project != nil && strings.TrimSpace(input.Image) == "" {
 		opts.Build = &workflow.DeployBuild{
 			Engine:   d.engine,
 			Platform: d.cfg.BuildPlatform(),

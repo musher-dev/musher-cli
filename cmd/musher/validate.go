@@ -133,7 +133,7 @@ func validateFailure(err error) error {
 	if errors.As(err, &incomplete) {
 		return &clierrors.CLIError{
 			Message: "The project is incomplete: " + printable(filepath.ToSlash(incomplete.Directory)) + " has no " + project.ConfigFile,
-			Hint:    "Add a " + project.ConfigFile + " that states specVersion: v2, kind: PROJECT, metadata.slug and spec: {}",
+			Hint:    "Run 'musher init' to write it, or add one that states specVersion: v2, kind: PROJECT, metadata.slug and spec: {}",
 			Code:    clierrors.ExitInvalidSpec,
 		}
 	}

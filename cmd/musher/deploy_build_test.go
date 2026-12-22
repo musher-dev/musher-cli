@@ -10,7 +10,6 @@ import (
 	"github.com/musher-dev/musher-cli/internal/build"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
-	"github.com/musher-dev/musher-cli/internal/deployspec"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
@@ -38,12 +37,15 @@ func (r *recordingAPI) ListRegistryCredentials(context.Context, string) ([]clien
 func buildDeployInput(t *testing.T) *workflow.DeployInput {
 	t.Helper()
 
-	input := deployInput()
-	input.Image = ""
-	input.Build = &deployspec.AppBuild{Repository: "ghcr.io/acme/api", Dockerfile: "Dockerfile"}
-	input.BuildRoot = t.TempDir()
+	dir := t.TempDir()
+	writeTree(t, dir, appFiles("api"))
 
-	return input
+	source, err := loadProject(filepath.Join(dir, ".musher"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return newProjectInput(source, config.Load())
 }
 
 func TestDeployBuildsAndDeploysTheBuiltImage(t *testing.T) {
@@ -174,30 +176,8 @@ spec:
       dockerfile: Dockerfile
 `
 
-func TestResolveDeployInputNoBuildNeedsAnImage(t *testing.T) {
+func TestDeployBuildOptions(t *testing.T) {
 	t.Parallel()
-
-	dir := t.TempDir()
-	path := filepath.Join(dir, "musher.yaml")
-	writeTestFile(t, path, buildSpecFile)
-
-	out, _, _ := testWriter(false, false)
-
-	_, err := resolveDeployInput(out, nil, &deployFlags{file: path, noBuild: true}, config.Load())
-
-	var cliErr *clierrors.CLIError
-	if !clierrors.As(err, &cliErr) || cliErr.Code != clierrors.ExitUsage || !strings.Contains(cliErr.Message, "--no-build") {
-		t.Fatalf("error = %v, want a usage error about --no-build", err)
-	}
-
-	input, err := resolveDeployInput(out, nil, &deployFlags{file: path}, config.Load())
-	if err != nil {
-		t.Fatalf("resolveDeployInput() error = %v", err)
-	}
-
-	if input.BuildRoot != dir || input.Build == nil {
-		t.Errorf("input = %+v, want the recipe rooted at the file's directory", input)
-	}
 
 	opts := deployBuildOptions(&deployFlags{tag: "v3"}, config.Load())
 	if opts.Tag != "v3" || opts.Platform != config.DefaultBuildPlatform || opts.Engine == nil {

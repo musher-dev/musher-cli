@@ -17,7 +17,7 @@ const ValueTypeString = "string"
 
 // ComponentDocument is the subset of a component v2 document the CLI writes.
 //
-// It is deliberately a subset: the CLI compiles musher.yaml into exactly these
+// It is deliberately a subset: the CLI compiles its flags into exactly these
 // fields and never round-trips a stored document through this type, so a
 // field the platform adds later cannot be silently dropped by a deploy.
 type ComponentDocument struct {

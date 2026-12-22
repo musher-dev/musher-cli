@@ -42,7 +42,7 @@ func TestParseBuildRecipe(t *testing.T) {
 		t.Fatal("build recipe was dropped")
 	}
 
-	if build.Repository != "ghcr.io/acme/web" || build.ContextDir() != "app" || build.Dockerfile != "docker/web.Dockerfile" {
+	if build.Repository != "ghcr.io/acme/web" || build.Context != "app" || build.Dockerfile != "docker/web.Dockerfile" {
 		t.Errorf("build = %+v", build)
 	}
 
@@ -70,7 +70,7 @@ func TestParseBuildpacksRecipe(t *testing.T) {
 		t.Fatalf("Parse() error = %v", err)
 	}
 
-	if app.Spec.Workload.Build.Buildpacks == nil || app.Spec.Workload.Build.ContextDir() != "." {
+	if app.Spec.Workload.Build.Buildpacks == nil {
 		t.Errorf("build = %+v", app.Spec.Workload.Build)
 	}
 }
@@ -166,7 +166,7 @@ func TestBuildValidation(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			problems := strings.Join(tt.build.Validate(), "\n")
+			problems := strings.Join(tt.build.validate("build"), "\n")
 			if !strings.Contains(problems, tt.want) {
 				t.Errorf("Validate() = %q, want it to mention %q", problems, tt.want)
 			}
@@ -185,7 +185,7 @@ func TestBuildValidationAcceptsAGoodRecipe(t *testing.T) {
 		Secrets:    map[string]AppBuildSecret{"NPM_TOKEN": {Env: "NPM_TOKEN"}},
 	}
 
-	if problems := build.Validate(); len(problems) != 0 {
+	if problems := build.validate("build"); len(problems) != 0 {
 		t.Errorf("Validate() = %v, want none", problems)
 	}
 }
@@ -326,10 +326,5 @@ func TestContainerPortIsADeprecatedAlias(t *testing.T) {
 
 	if got := app.Spec.Workload.Endpoints["http"].Port(); got != 8080 {
 		t.Errorf("Port() = %d, want the alias honored", got)
-	}
-
-	warnings := app.Warnings()
-	if len(warnings) != 1 || !strings.Contains(warnings[0], "endpoints.http.containerPort is deprecated") {
-		t.Errorf("Warnings() = %v", warnings)
 	}
 }
