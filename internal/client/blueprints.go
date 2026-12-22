@@ -87,9 +87,10 @@ func (c *Client) ListBlueprintsBySlug(ctx context.Context, orgID, slug string) (
 }
 
 // CreateBlueprint creates a blueprint whose first draft holds doc. A 409
-// resource-conflict names the slug's holder in its blueprintId extension.
+// resource-conflict names the slug's holder in its blueprintId extension. doc is
+// a [BlueprintDocument] or a document read from a file.
 func (c *Client) CreateBlueprint(
-	ctx context.Context, orgID, slug string, doc *BlueprintDocument,
+	ctx context.Context, orgID, slug string, doc any,
 ) (*BlueprintVersion, error) {
 	return createLineage[BlueprintVersion](ctx, c, blueprintLibrary, orgID, slug, doc)
 }
@@ -106,14 +107,14 @@ func (c *Client) GetBlueprintVersion(ctx context.Context, blueprintID string, re
 
 // CreateBlueprintVersion opens a new draft holding doc.
 func (c *Client) CreateBlueprintVersion(
-	ctx context.Context, blueprintID string, doc *BlueprintDocument,
+	ctx context.Context, blueprintID string, doc any,
 ) (*BlueprintVersion, error) {
 	return createVersion[BlueprintVersion](ctx, c, blueprintLibrary, blueprintID, doc)
 }
 
 // ReplaceBlueprintVersion overwrites the open draft at revision.
 func (c *Client) ReplaceBlueprintVersion(
-	ctx context.Context, blueprintID string, revision int, doc *BlueprintDocument, expected *int,
+	ctx context.Context, blueprintID string, revision int, doc any, expected *int,
 ) (*BlueprintVersion, error) {
 	return replaceVersion[BlueprintVersion](ctx, c, blueprintLibrary, blueprintID, revision, doc, expected)
 }

@@ -183,6 +183,58 @@ func TestCreateComponentGoldenBody(t *testing.T) {
 	}
 }
 
+// TestRawDocumentsReachTheWireWhole proves that a document read from a file
+// keeps the fields the typed structs do not know.
+func TestRawDocumentsReachTheWireWhole(t *testing.T) {
+	t.Parallel()
+
+	const raw = `{"specVersion": "v2", "metadata": {"revision": 1}, "spec": {"unknownToTheStructs": {"deep": [1, 2.5]}}}`
+
+	var doc map[string]any
+	if err := json.Unmarshal([]byte(raw), &doc); err != nil {
+		t.Fatal(err)
+	}
+
+	calls := map[string]func(*client.Client){
+		"create component": func(api *client.Client) {
+			_, _ = api.CreateComponent(t.Context(), "org-1", "api", doc)
+		},
+		"component version": func(api *client.Client) {
+			_, _ = api.CreateComponentVersion(t.Context(), "cmp-1", doc)
+		},
+		"replace component": func(api *client.Client) {
+			_, _ = api.ReplaceComponentVersion(t.Context(), "cmp-1", 1, doc, nil)
+		},
+		"create blueprint": func(api *client.Client) {
+			_, _ = api.CreateBlueprint(t.Context(), "org-1", "api", doc)
+		},
+		"blueprint version": func(api *client.Client) {
+			_, _ = api.CreateBlueprintVersion(t.Context(), "bp-1", doc)
+		},
+		"replace blueprint": func(api *client.Client) {
+			_, _ = api.ReplaceBlueprintVersion(t.Context(), "bp-1", 1, doc, nil)
+		},
+	}
+
+	for name, call := range calls {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			api, wire := newWireServer(t, http.StatusOK, componentVersionJSON)
+			call(api)
+
+			var body struct {
+				Document json.RawMessage `json:"document"`
+			}
+			if err := json.Unmarshal([]byte(wire.last(t).body), &body); err != nil {
+				t.Fatal(err)
+			}
+
+			assertJSONEqual(t, string(body.Document), raw)
+		})
+	}
+}
+
 func TestComponentVersionRoutes(t *testing.T) {
 	t.Parallel()
 

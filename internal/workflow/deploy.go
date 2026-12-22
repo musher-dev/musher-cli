@@ -254,29 +254,29 @@ type DeployAPI interface {
 	ValidateComponent(ctx context.Context, orgID string, doc any, scope string) (*client.SpecValidationResult, error)
 	ListComponentsBySlug(ctx context.Context, orgID, slug string) ([]client.Component, error)
 	CreateComponent(
-		ctx context.Context, orgID, slug string, doc *client.ComponentDocument,
+		ctx context.Context, orgID, slug string, doc any,
 	) (*client.ComponentVersion, error)
 	LatestComponentRevision(ctx context.Context, componentID string) (*client.VersionSummary, error)
 	GetComponentVersion(ctx context.Context, componentID string, revision int) (*client.ComponentVersion, error)
 	CreateComponentVersion(
-		ctx context.Context, componentID string, doc *client.ComponentDocument,
+		ctx context.Context, componentID string, doc any,
 	) (*client.ComponentVersion, error)
 	ReplaceComponentVersion(
-		ctx context.Context, componentID string, revision int, doc *client.ComponentDocument, expected *int,
+		ctx context.Context, componentID string, revision int, doc any, expected *int,
 	) (*client.ComponentVersion, error)
 	PublishComponentVersion(ctx context.Context, componentID string, revision int) (*client.ComponentVersion, error)
 
 	ListBlueprintsBySlug(ctx context.Context, orgID, slug string) ([]client.Blueprint, error)
 	CreateBlueprint(
-		ctx context.Context, orgID, slug string, doc *client.BlueprintDocument,
+		ctx context.Context, orgID, slug string, doc any,
 	) (*client.BlueprintVersion, error)
 	LatestBlueprintRevision(ctx context.Context, blueprintID string) (*client.VersionSummary, error)
 	GetBlueprintVersion(ctx context.Context, blueprintID string, revision int) (*client.BlueprintVersion, error)
 	CreateBlueprintVersion(
-		ctx context.Context, blueprintID string, doc *client.BlueprintDocument,
+		ctx context.Context, blueprintID string, doc any,
 	) (*client.BlueprintVersion, error)
 	ReplaceBlueprintVersion(
-		ctx context.Context, blueprintID string, revision int, doc *client.BlueprintDocument, expected *int,
+		ctx context.Context, blueprintID string, revision int, doc any, expected *int,
 	) (*client.BlueprintVersion, error)
 	PublishBlueprintVersion(ctx context.Context, blueprintID string, revision int) (*client.BlueprintVersion, error)
 

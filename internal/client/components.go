@@ -129,8 +129,11 @@ func (c *Client) ListComponentsBySlug(ctx context.Context, orgID, slug string) (
 // A 409 resource-conflict means the slug is taken; the problem document names
 // the holder in its componentId extension, which a caller adopts instead of
 // failing. The slug, not an Idempotency-Key, is what makes a retry converge.
+//
+// doc is a [ComponentDocument] or a document read from a file. Only the latter
+// can hold every field of the specification.
 func (c *Client) CreateComponent(
-	ctx context.Context, orgID, slug string, doc *ComponentDocument,
+	ctx context.Context, orgID, slug string, doc any,
 ) (*ComponentVersion, error) {
 	return createLineage[ComponentVersion](ctx, c, componentLibrary, orgID, slug, doc)
 }
@@ -148,7 +151,7 @@ func (c *Client) GetComponentVersion(ctx context.Context, componentID string, re
 // CreateComponentVersion opens a new draft holding doc. A 409
 // draft-already-open names the open draft in its openDraftVersion extension.
 func (c *Client) CreateComponentVersion(
-	ctx context.Context, componentID string, doc *ComponentDocument,
+	ctx context.Context, componentID string, doc any,
 ) (*ComponentVersion, error) {
 	return createVersion[ComponentVersion](ctx, c, componentLibrary, componentID, doc)
 }
@@ -157,7 +160,7 @@ func (c *Client) CreateComponentVersion(
 // expected is the draft's rowVersion as last read; the write is refused with
 // 409 revision-conflict when someone else wrote first.
 func (c *Client) ReplaceComponentVersion(
-	ctx context.Context, componentID string, revision int, doc *ComponentDocument, expected *int,
+	ctx context.Context, componentID string, revision int, doc any, expected *int,
 ) (*ComponentVersion, error) {
 	return replaceVersion[ComponentVersion](ctx, c, componentLibrary, componentID, revision, doc, expected)
 }
