@@ -157,7 +157,13 @@ func recipeOf(written map[string]any) build.Recipe {
 // ComponentSlug is the slug a project's component is published under. The
 // component named after the project keeps the project's slug, which is the one
 // a deploy from musher.yaml used, so moving to a project updates that
-// component. Any other gets a slug no other project's component has.
+// component. Any other is prefixed with the project's slug.
+//
+// That does not make it unique in the organization: component "web" of project
+// "shop" and the project "shop-web" both publish "shop-web". The two then share
+// one component, and each deploy publishes its own document as the next revision
+// when the other's is the newest. Each blueprint pins the revision it was
+// deployed with, so neither runs the other's.
 func ComponentSlug(projectSlug, stem string) string {
 	if stem == projectSlug {
 		return projectSlug
