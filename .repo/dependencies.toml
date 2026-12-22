@@ -2,7 +2,8 @@
 # (engineering-conventions DEPS).
 #
 # Copied by hand into contracts/vendor/<repository>/ and pinned by digest in
-# its vendored.json, which internal/runner/contract_test.go proves offline.
+# its vendored.json, which internal/runner/contract_test.go (platform-api) and
+# internal/document/vendored_test.go (specifications) prove offline.
 # platform-api 24.0.0 published no release.json, so the copy comes from its tag.
 
 [[dependencies]]
@@ -11,3 +12,34 @@ output = "contracts"
 version = "24.0.0"
 interfaces = ["runner-http"]
 description = "The runner surface (/runner/v1) runner mode calls with the run attempt token: internal/runner/api is generated from openapi/runner.json (task generate:runner-client)."
+
+# The specification families are built on one another and move together.
+[[dependencies]]
+repository = "specifications"
+output = "core-release"
+version = "2.9.0"
+description = "The core specification: the YAML profile internal/document parses by, the diagnostics registry its codes come from, and the parser conformance corpus."
+
+[[dependencies]]
+repository = "specifications"
+output = "component-release"
+version = "2.7.1"
+description = "The component document format: its schema, embedded in the binary, and its conformance corpus."
+
+[[dependencies]]
+repository = "specifications"
+output = "blueprint-release"
+version = "2.7.1"
+description = "The blueprint document format: its schema, embedded in the binary, and its conformance corpus."
+
+[[dependencies]]
+repository = "specifications"
+output = "listing-release"
+version = "2.2.3"
+description = "The listing document format: its schema, embedded in the binary, and its conformance corpus."
+
+[[dependencies]]
+repository = "specifications"
+output = "agent-release"
+version = "2.1.2"
+description = "The agent document format: its schema, embedded in the binary, and its conformance corpus."
