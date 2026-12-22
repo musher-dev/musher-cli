@@ -79,6 +79,11 @@ func runValidate(out *output.Writer, paths []string) error {
 		return nil
 	}
 
+	return clierrors.New(clierrors.ExitInvalidSpec, invalidDocuments(report))
+}
+
+// invalidDocuments says how many documents of a report are invalid.
+func invalidDocuments(report *project.Report) string {
 	invalid := 0
 
 	for i := range report.Documents {
@@ -87,8 +92,7 @@ func runValidate(out *output.Writer, paths []string) error {
 		}
 	}
 
-	return clierrors.New(clierrors.ExitInvalidSpec,
-		fmt.Sprintf("%d of %s invalid", invalid, counted(len(report.Documents), "document is", "documents are")))
+	return fmt.Sprintf("%d of %s invalid", invalid, counted(len(report.Documents), "document is", "documents are"))
 }
 
 // currentProject finds the project around the working directory, as a path
@@ -145,19 +149,12 @@ func validateFailure(err error) error {
 // renderValidation writes the problems to stdout and everything about the check
 // itself to stderr.
 func renderValidation(out *output.Writer, report *project.Report) {
-	files := make([]string, len(report.Documents))
-	for i := range report.Documents {
-		files[i] = report.Documents[i].File
+	for _, line := range problems(report) {
+		out.Print("%s\n", line)
 	}
 
 	for i := range report.Documents {
 		result := &report.Documents[i]
-
-		for j := range result.Diagnostics {
-			if !reportedElsewhere(files, result.File, &result.Diagnostics[j]) {
-				out.Print("%s\n", problem(&result.Diagnostics[j]))
-			}
-		}
 
 		for _, deferred := range result.Deferred {
 			out.Info("%s: %s", printable(result.File), undecided(deferred))
@@ -174,6 +171,28 @@ func renderValidation(out *output.Writer, report *project.Report) {
 
 	out.Muted("Checked the structure and %d rules about how files fit together. "+
 		"The platform checks more on publishing.", len(report.Rules))
+}
+
+// problems are the lines that say what is wrong, one for each problem.
+func problems(report *project.Report) []string {
+	files := make([]string, len(report.Documents))
+	for i := range report.Documents {
+		files[i] = report.Documents[i].File
+	}
+
+	var lines []string
+
+	for i := range report.Documents {
+		result := &report.Documents[i]
+
+		for j := range result.Diagnostics {
+			if !reportedElsewhere(files, result.File, &result.Diagnostics[j]) {
+				lines = append(lines, problem(&result.Diagnostics[j]))
+			}
+		}
+	}
+
+	return lines
 }
 
 // reportedElsewhere says whether a problem only repeats that another file does

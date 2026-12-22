@@ -51,6 +51,9 @@ type ComponentBuild struct {
 // adjust, when set, changes each recipe before it is checked. A build secret
 // is read from the environment variable named as its ID: the document names
 // the input the platform would read, and nothing about this machine.
+//
+// An error about where an image goes comes with the builds, for a caller that
+// asks for the repository.
 func ProjectBuilds(
 	source *project.Project, repository, defaultRepository string, adjust func(*build.Recipe) error,
 ) ([]ComponentBuild, error) {

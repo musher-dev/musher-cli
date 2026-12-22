@@ -36,6 +36,9 @@ func newLogsCmd() *cobra.Command {
 		Short: "Read a deployment's logs",
 		Long: `Print recent log lines for a deployment, or follow them live.
 
+With no name, the deployment of the project around the current directory is
+used, or the one named in ./musher.yaml.
+
 Log lines are the answer, so they go to stdout; everything else goes to
 stderr.`,
 		Example: `  musher logs api
@@ -70,7 +73,7 @@ type logPayload struct {
 func runLogs(cmd *cobra.Command, args []string, flags *logsFlags) error {
 	out := output.FromContext(cmd.Context())
 
-	name, err := resolveDeploymentName(args)
+	name, err := resolveDeploymentName(out, args)
 	if err != nil {
 		return err
 	}

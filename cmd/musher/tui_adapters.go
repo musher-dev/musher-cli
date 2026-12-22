@@ -7,6 +7,7 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/config"
 	"github.com/musher-dev/musher-cli/internal/deployspec"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/project"
 	"github.com/musher-dev/musher-cli/internal/safeio"
 	"github.com/musher-dev/musher-cli/internal/tui"
 	"github.com/musher-dev/musher-cli/internal/workflow"
@@ -242,14 +244,28 @@ type tuiBuild struct {
 func (b *tuiBuild) BuildDefaults(context.Context) tui.BuildDefaults {
 	defaults := tui.BuildDefaults{Platform: b.cfg.BuildPlatform(), Repository: b.cfg.BuildRepository()}
 
-	path := deployspec.Discover(b.dir)
-	if path == "" {
+	found, err := findSource(b.dir)
+	if err != nil {
+		defaults.Err = err
+
 		return defaults
 	}
 
-	defaults.Path = path
+	defaults.Warning = found.warning
 
-	recipe, err := fileRecipe(path)
+	if found.project != "" {
+		b.projectDefaults(&defaults, found.project)
+
+		return defaults
+	}
+
+	if found.file == "" {
+		return defaults
+	}
+
+	defaults.Path = found.file
+
+	recipe, err := fileRecipe(found.file)
 	if err != nil {
 		defaults.Err = err
 
@@ -267,6 +283,53 @@ func (b *tuiBuild) BuildDefaults(context.Context) tui.BuildDefaults {
 	return defaults
 }
 
+// projectDefaults describes the one image a project builds.
+func (b *tuiBuild) projectDefaults(defaults *tui.BuildDefaults, directory string) {
+	source, err := tuiProject(directory)
+	if err != nil {
+		defaults.Err = err
+
+		return
+	}
+
+	// The form asks for the repository, so having none yet is no error here.
+	builds, err := workflow.ProjectBuilds(source, "", b.cfg.BuildRepository(), nil)
+
+	switch len(builds) {
+	case 0:
+		defaults.Err = err
+		defaults.Notice = "Every component of the project in " + shown(directory) + " runs an image that exists, so there is nothing to build."
+	case 1:
+		defaults.Path = shown(filepath.Join(directory, "components", builds[0].Name+".yaml"))
+		defaults.Recipe = describeRecipe(&builds[0].Recipe)
+		defaults.Repository = builds[0].Recipe.Repository
+	default:
+		defaults.Notice = "The project in " + shown(directory) + " builds " + strconv.Itoa(len(builds)) +
+			" images. Run 'musher build' to build them, or open Deploy, which builds them first."
+	}
+}
+
+// tuiProject loads a project for a screen, which has room for one problem.
+func tuiProject(directory string) (*project.Project, error) {
+	source, err := loadProject(directory)
+
+	var invalid *invalidProjectError
+	if errors.As(err, &invalid) {
+		message := invalid.Error()
+		if lines := problems(invalid.report); len(lines) > 0 {
+			message = lines[0]
+		}
+
+		return nil, &clierrors.CLIError{
+			Message: message,
+			Hint:    "Run 'musher validate' to list every problem of the project",
+			Code:    clierrors.ExitInvalidSpec,
+		}
+	}
+
+	return source, err
+}
+
 // describeRecipe names a recipe for humans.
 func describeRecipe(recipe *build.Recipe) string {
 	if recipe.Buildpacks != nil {
@@ -278,26 +341,14 @@ func describeRecipe(recipe *build.Recipe) string {
 
 // Build implements tui.BuildService.
 func (b *tuiBuild) Build(ctx context.Context, req tui.BuildRequest, events func(core.Event)) (core.Result, error) {
-	path := deployspec.Discover(b.dir)
-
-	recipe, err := fileRecipe(path)
+	recipe, root, err := b.recipe(req.Repository)
 	if err != nil {
 		return core.Result{}, err
 	}
 
-	if recipe == nil {
-		return core.Result{}, &clierrors.CLIError{
-			Message: "No build recipe",
-			Hint:    "Run Init to write one to musher.yaml",
-			Code:    clierrors.ExitUsage,
-		}
-	}
-
-	recipe.Repository = req.Repository
-
 	result, err := workflow.Build(ctx, workflow.BuildInput{
 		Recipe:   *recipe,
-		Root:     filepath.Dir(path),
+		Root:     root,
 		Tag:      req.Tag,
 		Platform: req.Platform,
 	}, workflow.BuildOptions{Engine: b.engine, Events: events})
@@ -311,6 +362,50 @@ func (b *tuiBuild) Build(ctx context.Context, req tui.BuildRequest, events func(
 	}
 
 	return result, nil
+}
+
+// recipe reads the recipe again when the form is submitted, and the directory
+// it builds from.
+func (b *tuiBuild) recipe(repository string) (recipe *build.Recipe, root string, err error) {
+	found, err := findSource(b.dir)
+	if err != nil {
+		return nil, "", err
+	}
+
+	if found.project == "" {
+		recipe, err = fileRecipe(found.file)
+		root = filepath.Dir(found.file)
+	} else {
+		source, loadErr := tuiProject(found.project)
+		if loadErr != nil {
+			return nil, "", loadErr
+		}
+
+		builds, buildsErr := workflow.ProjectBuilds(source, repository, "", nil)
+		if buildsErr != nil {
+			return nil, "", buildFailure(buildsErr, "build")
+		}
+
+		if len(builds) == 1 {
+			recipe, root = &builds[0].Recipe, source.Source
+		}
+	}
+
+	if err != nil {
+		return nil, "", err
+	}
+
+	if recipe == nil {
+		return nil, "", &clierrors.CLIError{
+			Message: "No build recipe",
+			Hint:    "Run Init to write one to musher.yaml",
+			Code:    clierrors.ExitUsage,
+		}
+	}
+
+	recipe.Repository = repository
+
+	return recipe, root, nil
 }
 
 // tuiDeploy adapts the deploy workflow to tui.DeployService.
@@ -332,9 +427,20 @@ type tuiDeploy struct {
 func (d *tuiDeploy) DeployDefaults(context.Context) tui.DeployDefaults {
 	input := newDeployInput(d.cfg)
 
-	var defaults tui.DeployDefaults
+	found, err := findSource(d.dir)
+	if err != nil {
+		return tui.DeployDefaults{Err: err}
+	}
 
-	if path := deployspec.Discover(d.dir); path != "" {
+	defaults := tui.DeployDefaults{Warning: found.warning}
+
+	if found.project != "" {
+		d.projectDefaults(&defaults, found.project)
+
+		return defaults
+	}
+
+	if path := found.file; path != "" {
 		defaults.Path = path
 
 		app, err := deployspec.Load(path)
@@ -376,6 +482,40 @@ func (d *tuiDeploy) DeployDefaults(context.Context) tui.DeployDefaults {
 	return defaults
 }
 
+// projectDefaults prefills the form from a project, and keeps the request it
+// makes for the deploy.
+func (d *tuiDeploy) projectDefaults(defaults *tui.DeployDefaults, directory string) {
+	defaults.Path = shown(directory)
+
+	source, err := tuiProject(directory)
+	if err != nil {
+		defaults.Err = err
+
+		return
+	}
+
+	input := newProjectInput(source, d.cfg)
+
+	d.mu.Lock()
+	d.base, d.warnings = input, nil
+	d.mu.Unlock()
+
+	defaults.Project = true
+	defaults.Name = input.Name
+	defaults.Environment = input.Environment
+
+	// The deploy itself says what is wrong with where an image goes.
+	builds, _ := workflow.ProjectBuilds(source, "", d.cfg.BuildRepository(), nil) //nolint:errcheck // see above
+
+	switch len(builds) {
+	case 0:
+	case 1:
+		defaults.Recipe = describeRecipe(&builds[0].Recipe)
+	default:
+		defaults.Recipe = strconv.Itoa(len(builds)) + " recipes of the project"
+	}
+}
+
 // ComputeProfiles implements tui.DeployService.
 func (d *tuiDeploy) ComputeProfiles(ctx context.Context) ([]string, error) {
 	profiles, err := d.api.ListComputeProfiles(ctx)
@@ -394,7 +534,7 @@ func (d *tuiDeploy) ComputeProfiles(ctx context.Context) ([]string, error) {
 	return slugs, nil
 }
 
-// request overlays the form onto the base input from musher.yaml.
+// request overlays the form onto the base input from the project or musher.yaml.
 func (d *tuiDeploy) request(req *tui.DeployRequest) (*workflow.DeployInput, error) {
 	d.mu.Lock()
 	base := d.base
@@ -416,6 +556,11 @@ func (d *tuiDeploy) request(req *tui.DeployRequest) (*workflow.DeployInput, erro
 
 	if req.Replicas > 0 {
 		input.Replicas = req.Replicas
+	}
+
+	if input.Project != nil {
+		// The form does not ask for a port: the documents have them.
+		return &input, nil
 	}
 
 	if err := applyPortFlag(&input, req.Port); err != nil {
@@ -449,7 +594,7 @@ func (d *tuiDeploy) Deploy(ctx context.Context, req *tui.DeployRequest, rep tui.
 		ImageIsPublic: d.probe,
 	}
 
-	if input.Build != nil && strings.TrimSpace(input.Image) == "" {
+	if buildsImages(input) {
 		opts.Build = &workflow.DeployBuild{
 			Engine:   d.engine,
 			Platform: d.cfg.BuildPlatform(),

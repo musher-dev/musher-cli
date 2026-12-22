@@ -160,6 +160,18 @@ type deployPayload struct {
 	Unchanged   bool                `json:"unchanged"`
 	DurationMS  int64               `json:"durationMs"`
 	Error       *deployErrorPayload `json:"error"`
+	// Components are the revisions a project's deploy pins. The key is absent
+	// for any other deploy. Image is then the one component's, or empty when
+	// there are several.
+	Components []deployComponentPayload `json:"components,omitempty"`
+}
+
+// deployComponentPayload is one component a project's deploy published.
+type deployComponentPayload struct {
+	Name     string `json:"name"`
+	Slug     string `json:"slug"`
+	Image    string `json:"image"`
+	Revision int    `json:"revision"`
 }
 
 // newDeployPayload projects a workflow result onto the JSON contract.
@@ -178,6 +190,10 @@ func newDeployPayload(result *workflow.DeployResult) deployPayload {
 		Revision:    result.Revision,
 		Unchanged:   result.Unchanged,
 		DurationMS:  result.Duration.Milliseconds(),
+	}
+
+	for i := range result.Components {
+		payload.Components = append(payload.Components, deployComponentPayload(result.Components[i]))
 	}
 
 	if result.URL != "" {
@@ -283,11 +299,35 @@ func deployFailure(err error, name string) error {
 func convergeFailure(err error, name string) error {
 	var specErr *workflow.SpecError
 	if errors.As(err, &specErr) {
+		what, where := "musher.yaml is", "musher.yaml"
+		if specErr.Project {
+			what, where = "The project's documents are", "the files they name"
+		}
+
 		return &clierrors.CLIError{
-			Message:   "musher.yaml is not valid for the platform: " + specErr.Error(),
-			Hint:      "Fix the fields listed above in musher.yaml and run the command again",
+			Message:   what + " not valid for the platform: " + specErr.Error(),
+			Hint:      "Fix the fields listed above in " + where + " and run the command again",
 			Code:      clierrors.ExitInvalidSpec,
 			ErrorCode: "ERR-DEPLOY-SPEC-INVALID",
+		}
+	}
+
+	var projectErr *workflow.ProjectError
+	if errors.As(err, &projectErr) {
+		return &clierrors.CLIError{
+			Message: "The project cannot be deployed: " + projectErr.Error(),
+			Hint:    "Fix the document and run the command again",
+			Code:    clierrors.ExitInvalidSpec,
+		}
+	}
+
+	var missingErr *workflow.MissingParametersError
+	if errors.As(err, &missingErr) {
+		return &clierrors.CLIError{
+			Message: "Nothing was built or deployed: " + missingErr.Error(),
+			Hint: "Pass --env KEY=VALUE for the environment variable a parameter feeds, " +
+				"or give the parameter a default or a generator in blueprint.yaml",
+			Code: clierrors.ExitUsage,
 		}
 	}
 
@@ -333,7 +373,7 @@ func conflictHint(conflictErr *workflow.ConflictError, name string) string {
 }
 
 // renderSpecDiagnostics prints every located platform finding on stderr, one
-// "musher.yaml path: message [CODE]" line each, before the error summary.
+// "file path: message [CODE]" line each, before the error summary.
 func renderSpecDiagnostics(out *output.Writer, err error) {
 	var specErr *workflow.SpecError
 	if !errors.As(err, &specErr) {

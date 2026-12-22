@@ -137,6 +137,16 @@ func prepareBuild(
 	return req, builder, nil
 }
 
+// CheckBuild runs every check of a build that needs no builder, so that a
+// command with several builds can refuse the last before it pushes the first.
+//
+//nolint:gocritic // hugeParam: mirrors Build.
+func CheckBuild(ctx context.Context, input BuildInput, opts BuildOptions) error {
+	_, err := checkBuild(ctx, &input, &opts)
+
+	return err
+}
+
 // checkBuild runs every check that needs no builder.
 func checkBuild(ctx context.Context, input *BuildInput, opts *BuildOptions) (build.Request, error) {
 	if err := input.Recipe.Validate(); err != nil {

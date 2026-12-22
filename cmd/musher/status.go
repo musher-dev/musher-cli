@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -12,7 +11,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/musher-dev/musher-cli/internal/client"
-	"github.com/musher-dev/musher-cli/internal/deployspec"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/workflow"
@@ -44,7 +42,8 @@ func newStatusCmd() *cobra.Command {
 		Short: "Show the state of a deployment",
 		Long: `Show the phase, health, readiness and URL of a deployment.
 
-With no name, the deployment named in ./musher.yaml is used.`,
+With no name, the deployment of the project around the current directory is
+used, or the one named in ./musher.yaml.`,
 		Example: `  musher status api
   musher status api --watch
   musher status api --replicas --conditions
@@ -108,7 +107,7 @@ type endpointPayload struct {
 func runStatus(cmd *cobra.Command, args []string, flags *statusFlags) error {
 	out := output.FromContext(cmd.Context())
 
-	name, err := resolveDeploymentName(args)
+	name, err := resolveDeploymentName(out, args)
 	if err != nil {
 		return err
 	}
@@ -412,23 +411,19 @@ func renderReplicaTable(out *output.Writer, replicas []replicaPayload) {
 
 // resolveDeploymentName takes the name from the command line, falling back to
 // the deployment file so `musher status` works from a project directory.
-func resolveDeploymentName(args []string) (string, error) {
+func resolveDeploymentName(out *output.Writer, args []string) (string, error) {
 	if len(args) == 1 && strings.TrimSpace(args[0]) != "" {
 		return strings.TrimSpace(args[0]), nil
 	}
 
-	workdir, err := os.Getwd()
-	if err == nil {
-		if path := deployspec.Discover(workdir); path != "" {
-			if app, loadErr := deployspec.Load(path); loadErr == nil && app.Metadata.Name != "" {
-				return app.Metadata.Name, nil
-			}
-		}
+	name, err := deploymentNameHere(out)
+	if err != nil || name != "" {
+		return name, err
 	}
 
 	return "", &clierrors.CLIError{
 		Message: "No deployment name",
-		Hint:    "Pass a name, or run this from a directory containing musher.yaml",
+		Hint:    "Pass a name, or run this from a project or a directory containing musher.yaml",
 		Code:    clierrors.ExitUsage,
 	}
 }

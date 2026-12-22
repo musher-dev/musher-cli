@@ -19,6 +19,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/deployspec"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
+	"github.com/musher-dev/musher-cli/internal/project"
 	"github.com/musher-dev/musher-cli/internal/prompt"
 	"github.com/musher-dev/musher-cli/internal/safeio"
 	"github.com/musher-dev/musher-cli/internal/workflow"
@@ -44,6 +45,7 @@ type deployFlags struct {
 	image         string
 	name          string
 	file          string
+	repository    string
 	environment   string
 	kind          string
 	size          string
@@ -68,12 +70,26 @@ func newDeployCmd() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "deploy [name]",
-		Short: "Deploy a container image",
-		Long: `Deploy a container image to the Musher platform.
+		Short: "Deploy a project or a container image",
+		Long: `Deploy a project or a container image to the Musher platform.
 
-With no --image, the deployment is read from ./musher.yaml. Flags always win
-over the file, so a pinned image can be overridden for one run without editing
-anything.
+With no --image, the project around the current directory is deployed: the
+documents in the nearest .musher/, looking no further up than the root of the
+git repository. They are checked first, as 'musher validate' does. Each
+component with a build and no source is built and pushed, and then the
+components, the blueprint and the deployment are published. They take their
+names from the project's, so deploying again updates the same app.
+
+Without a project, the deployment is read from ./musher.yaml. When there are
+both, the project is used; --file reads a musher.yaml instead. Flags always
+win over the file, so a pinned image can be overridden for one run without
+editing anything. With --image and no --file, neither is read.
+
+For a project, --env, --size and --repository apply when it has one component,
+and --port and --kind are in its documents. --env gives a value to the input
+that sets the variable: to the blueprint's parameter when one supplies it, so
+that a secret never enters a document. A parameter that must have a value and
+has none is refused before anything is built.
 
 The deployment name is the natural key: deploying the same name again updates
 the existing deployment in place, keeping its id, its timeline, and its URL.
@@ -83,14 +99,17 @@ When musher.yaml has a build recipe (spec.workload.build) and no --image is
 given, the image is built and pushed first, and the deployment runs that exact
 digest. --no-build skips the build; it needs --image.
 
-The file is compiled into a v2 component and blueprint, validated by the
-platform before anything is written, and published as new revisions only when
-something changed.`,
+The documents are validated by the platform before anything is written, and
+published as new revisions only when something changed. The platform numbers
+the revisions: a revision written in a project's document is not used.`,
 		Example: `  # Deploy an image directly
   musher deploy api --image ghcr.io/acme/api:v1.4.2 --port 8080
 
-  # Deploy from ./musher.yaml (building first when it has a recipe)
+  # Deploy the project, or ./musher.yaml (building first when there is a recipe)
   musher deploy
+
+  # Give a project's parameter its secret value
+  musher deploy --env API_KEY="$API_KEY"
 
   # Submit and return immediately
   musher deploy api --image ghcr.io/acme/api:v1.4.2 --detach
@@ -112,8 +131,9 @@ func registerDeployFlags(cmd *cobra.Command, flags *deployFlags) {
 	set := cmd.Flags()
 
 	set.StringVar(&flags.image, "image", "", "Container image to run (a digest or version tag is recommended)")
-	set.StringVar(&flags.name, "name", "", "Deployment name (defaults to the positional argument or the file)")
-	set.StringVarP(&flags.file, "file", "f", "", "Deployment file to read (default: ./musher.yaml)")
+	set.StringVar(&flags.name, "name", "", "Deployment name (defaults to the positional argument, the project or the file)")
+	set.StringVarP(&flags.file, "file", "f", "", "A musher.yaml to read (default: the project, or ./musher.yaml)")
+	set.StringVar(&flags.repository, "repository", "", "Image repository to push the built image to (overrides the project and the file)")
 	set.StringVar(&flags.environment, "environment", "", "Environment to deploy into (default: the default STANDARD one)")
 	set.StringVar(&flags.kind, "kind", "", "Workload kind: SERVICE, WORKER, JOB")
 	set.StringVar(&flags.size, "size", "", "Compute profile for the workload")
@@ -129,7 +149,7 @@ func registerDeployFlags(cmd *cobra.Command, flags *deployFlags) {
 	set.StringVar(&flags.waitFor, "wait-for", "ready", "Success condition: ready or url")
 	set.BoolVarP(&flags.yes, "yes", "y", false, "Do not ask for confirmation")
 	set.BoolVar(&flags.force, "force", false, "Roll the deployment even when nothing changed")
-	set.BoolVar(&flags.noBuild, "no-build", false, "Do not build from the recipe; deploy --image instead")
+	set.BoolVar(&flags.noBuild, "no-build", false, "Do not build from a recipe")
 	set.StringVar(&flags.platform, "platform", "", "Platform to build for as os/arch (default: build.platform, linux/amd64)")
 	set.StringVar(&flags.tag, "tag", "", "Tag for the built image (default: the git commit, or a timestamp)")
 }
@@ -149,7 +169,7 @@ func runDeploy(cmd *cobra.Command, args []string, flags *deployFlags) error {
 		return err
 	}
 
-	if input.Build != nil && strings.TrimSpace(input.Image) == "" {
+	if buildsImages(input) && !flags.noBuild {
 		opts.Build = deployBuildOptions(flags, cfg)
 	}
 
@@ -223,7 +243,18 @@ func resolveDeployInput(
 ) (*workflow.DeployInput, error) {
 	input := newDeployInput(cfg)
 
-	path, app, err := loadDeploySpec(flags)
+	found, err := findDeploySource(flags)
+	if err != nil {
+		return nil, err
+	}
+
+	found.warn(out)
+
+	if found.project != "" {
+		return resolveProjectInput(out, found.project, args, flags, cfg)
+	}
+
+	path, app, err := loadDeploySpec(flags, found.file)
 	if err != nil {
 		return nil, err
 	}
@@ -243,6 +274,10 @@ func resolveDeployInput(
 
 	if len(args) == 1 {
 		input.Name = args[0]
+	}
+
+	if flagErr := applyRepositoryFlag(input, flags.repository); flagErr != nil {
+		return nil, flagErr
 	}
 
 	if flags.noBuild && strings.TrimSpace(input.Image) == "" {
@@ -289,29 +324,126 @@ func newDeployInput(cfg *config.Config) *workflow.DeployInput {
 	}
 }
 
+// buildsImages says whether a deploy may have an image to build.
+func buildsImages(input *workflow.DeployInput) bool {
+	return strings.TrimSpace(input.Image) == "" && (input.Build != nil || input.Project != nil)
+}
+
+// applyRepositoryFlag pushes the image that musher.yaml builds to another
+// repository.
+func applyRepositoryFlag(input *workflow.DeployInput, repository string) error {
+	repository = strings.TrimSpace(repository)
+	if repository == "" {
+		return nil
+	}
+
+	if !buildsImages(input) {
+		return &clierrors.CLIError{
+			Message: "--repository says where to push a built image, and this deploy builds none",
+			Hint:    "Leave out --repository",
+			Code:    clierrors.ExitUsage,
+		}
+	}
+
+	recipe := *input.Build
+	recipe.Repository = repository
+	input.Build = &recipe
+
+	return nil
+}
+
+// findDeploySource finds what to deploy when no flag names it.
+func findDeploySource(flags *deployFlags) (deploySource, error) {
+	if path := strings.TrimSpace(flags.file); path != "" {
+		return deploySource{file: path}, nil
+	}
+
+	if strings.TrimSpace(flags.image) != "" {
+		// An explicit image is a complete request; do not surprise the
+		// caller by silently merging a file they did not mention.
+		if found, err := findSource("."); err == nil && found.project != "" {
+			return deploySource{warning: "Not using the project in " + shown(found.project) +
+				": --image deploys an image without its documents"}, nil
+		}
+
+		return deploySource{}, nil
+	}
+
+	return findSource(".")
+}
+
+// resolveProjectInput is the request to deploy a project. Flags that say what
+// its documents say are refused: a value in two places is how they disagree.
+func resolveProjectInput(
+	out *output.Writer, directory string, args []string, flags *deployFlags, cfg *config.Config,
+) (*workflow.DeployInput, error) {
+	for _, flag := range []struct {
+		name, place string
+		set         bool
+	}{
+		{"--port", "the endpoints of a component's spec.workload", flags.port > 0},
+		{"--kind", "a component's spec.type", strings.TrimSpace(flags.kind) != ""},
+	} {
+		if flag.set {
+			return nil, &clierrors.CLIError{
+				Message: flag.name + " does not apply to a project",
+				Hint:    "Set " + flag.place + " in " + shown(directory) + ", or deploy an image without the project by passing --image",
+				Code:    clierrors.ExitUsage,
+			}
+		}
+	}
+
+	source, err := openProject(out, directory)
+	if err != nil {
+		return nil, err
+	}
+
+	input := newProjectInput(source, cfg)
+	input.Project.Repository = strings.TrimSpace(flags.repository)
+
+	if flagErr := applyDeployFlags(input, flags); flagErr != nil {
+		return nil, flagErr
+	}
+
+	if len(args) == 1 {
+		input.Name = args[0]
+	}
+
+	input.Env, err = collectEnv(flags)
+	if err != nil {
+		return nil, err
+	}
+
+	return input, nil
+}
+
+// newProjectInput is the request to deploy a project before flags apply. It
+// asks for no replica count: a new deployment gets the platform's, and one
+// that runs keeps its own.
+func newProjectInput(source *project.Project, cfg *config.Config) *workflow.DeployInput {
+	return &workflow.DeployInput{
+		Name:         source.Slug,
+		Environment:  cfg.Environment(),
+		Organization: cfg.Organization(),
+		Project: &workflow.ProjectInput{
+			Project:           source,
+			DefaultRepository: cfg.BuildRepository(),
+			DefaultSize:       cfg.DeploySize(),
+		},
+	}
+}
+
 // loadDeploySpec reads the deployment file, if there is one to read, and
 // returns its path with it.
-func loadDeploySpec(flags *deployFlags) (string, *deployspec.App, error) {
-	path := strings.TrimSpace(flags.file)
-	if path == "" {
-		if strings.TrimSpace(flags.image) != "" {
-			// An explicit image is a complete request; do not surprise the
-			// caller by silently merging a file they did not mention.
-			return "", nil, nil
-		}
-
-		workdir, err := os.Getwd()
-		if err != nil {
-			return "", nil, clierrors.Wrap(clierrors.ExitGeneral, "Cannot determine the working directory", err)
-		}
-
-		path = deployspec.Discover(workdir)
+func loadDeploySpec(flags *deployFlags, path string) (string, *deployspec.App, error) {
+	if path == "" && strings.TrimSpace(flags.image) != "" {
+		return "", nil, nil
 	}
 
 	if path == "" {
 		return "", nil, &clierrors.CLIError{
 			Message: "Nothing to deploy",
-			Hint:    "Pass --image, or run this from a directory containing musher.yaml",
+			Hint:    "Pass --image, or run this from a project or a directory containing musher.yaml",
 			Code:    clierrors.ExitUsage,
 		}
 	}
@@ -434,7 +566,7 @@ func collectEnv(flags *deployFlags) (map[string]string, error) {
 		key, value, found := strings.Cut(pair, "=")
 		if !found || strings.TrimSpace(key) == "" {
 			return nil, &clierrors.CLIError{
-				Message: "Invalid --env value " + pair,
+				Message: "Invalid --env value: it does not start with KEY=",
 				Hint:    "Use --env KEY=VALUE",
 				Code:    clierrors.ExitUsage,
 			}
@@ -477,9 +609,25 @@ func confirmDeploy(out *output.Writer, input *workflow.DeployInput, yes bool) er
 	}
 
 	out.Muted("Deploy %s", input.Name)
-	out.Muted("  image:       %s", imageLabel(input))
+
+	if input.Project != nil {
+		out.Muted("  project:     %s", shown(input.Project.Project.Directory))
+	}
+
+	images, err := imageLabels(input)
+	if err != nil {
+		return err
+	}
+
+	for _, image := range images {
+		out.Muted("  image:       %s", image)
+	}
+
 	out.Muted("  environment: %s", environmentLabel(input.Environment))
-	out.Muted("  replicas:    %d", input.Replicas)
+
+	if input.Replicas > 0 {
+		out.Muted("  replicas:    %d", input.Replicas)
+	}
 
 	confirmed, err := prompter.Confirm("Continue?", true)
 	if err != nil {
@@ -494,6 +642,26 @@ func confirmDeploy(out *output.Writer, input *workflow.DeployInput, yes bool) er
 	}
 
 	return nil
+}
+
+// imageLabels renders the image, or what will be built and where it is pushed.
+func imageLabels(input *workflow.DeployInput) ([]string, error) {
+	if input.Project == nil {
+		return []string{imageLabel(input)}, nil
+	}
+
+	builds, err := workflow.ProjectBuilds(
+		input.Project.Project, input.Project.Repository, input.Project.DefaultRepository, nil)
+	if err != nil {
+		return nil, deployFailure(err, input.Name)
+	}
+
+	labels := make([]string, len(builds))
+	for i := range builds {
+		labels[i] = builds[i].Name + " (built and pushed to " + builds[i].Recipe.Repository + ")"
+	}
+
+	return labels, nil
 }
 
 // imageLabel renders the image, or says it will come from the build recipe.

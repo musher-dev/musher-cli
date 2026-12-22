@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 
 	"github.com/musher-dev/musher-cli/internal/document"
+	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
 // Project is a project's documents as they were written, for a command that
@@ -59,6 +60,38 @@ func Load(directory string) (*Project, *Report, error) {
 	}
 
 	return newProject(opened), report, nil
+}
+
+// Slug reads a project's name, and nothing else of it, so that it works while a
+// document is being edited. It is empty when the config does not give one. The
+// error is an [IncompleteError] when the directory has no config.
+func Slug(directory string) (string, error) {
+	if err := requireConfig(directory); err != nil {
+		return "", err
+	}
+
+	opened, err := newItem(directory)
+	if err != nil {
+		return "", err
+	}
+
+	config := opened.read(ConfigFile).source
+	if config == nil {
+		return "", nil
+	}
+
+	refused, err := config.ValidateStructure(document.Project)
+	if err != nil {
+		return "", clierrors.Errorf("check %s: %w", ConfigFile, err)
+	}
+
+	if len(refused) > 0 {
+		return "", nil
+	}
+
+	slug, _ := lookup(config.Value(), "metadata", "slug").(string) //nolint:errcheck // the schema requires a string
+
+	return slug, nil
 }
 
 func newProject(opened *item) *Project {
