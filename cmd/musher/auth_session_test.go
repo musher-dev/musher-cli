@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -13,6 +15,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/oauth"
 )
 
 const storedTestKey = "mush_stored12.storedkeyvalue"
@@ -26,11 +29,15 @@ type fakeRefresher struct {
 	gotToken string
 }
 
-func (f *fakeRefresher) RefreshSession(_ context.Context, refreshToken string) (*client.Session, error) {
+func (f *fakeRefresher) renew(_ context.Context, stored *auth.StoredSession) (*auth.StoredSession, error) {
 	f.calls++
-	f.gotToken = refreshToken
+	f.gotToken = stored.RefreshToken
 
-	return f.session, f.err
+	if f.err != nil {
+		return nil, f.err
+	}
+
+	return storedSessionFrom(f.session, time.Now()), nil
 }
 
 // sessionTestConfig isolates credential storage and returns a Config pointed at
@@ -56,7 +63,7 @@ func sessionTestConfig(t *testing.T) *config.Config {
 	return config.LoadWithOverrides(config.Overrides{APIURL: apiURL})
 }
 
-func storeTestSession(t *testing.T, cfg *config.Config, session auth.StoredSession) {
+func storeTestSession(t *testing.T, cfg *config.Config, session *auth.StoredSession) {
 	t.Helper()
 
 	if err := auth.StoreSession(cfg.APIURL(), cfg.ActiveProfileName(), session); err != nil {
@@ -69,7 +76,7 @@ func storeTestSession(t *testing.T, cfg *config.Config, session auth.StoredSessi
 func TestResolveCredentialsRefreshesExpiredSession(t *testing.T) {
 	cfg := sessionTestConfig(t)
 
-	storeTestSession(t, cfg, auth.StoredSession{
+	storeTestSession(t, cfg, &auth.StoredSession{
 		AccessToken:  "stale-token",
 		RefreshToken: "refresh-token",
 		ExpiresAt:    time.Now().Add(-time.Hour),
@@ -83,8 +90,8 @@ func TestResolveCredentialsRefreshesExpiredSession(t *testing.T) {
 		SessionID:    "sess_1",
 	}}
 
-	cred, ok := resolveCredentials(t.Context(), cfg, refresher)
-	if !ok {
+	cred, err := resolveCredentials(t.Context(), cfg, refresher.renew)
+	if err != nil {
 		t.Fatal("resolveCredentials found no credential after a successful refresh")
 	}
 
@@ -93,7 +100,7 @@ func TestResolveCredentialsRefreshesExpiredSession(t *testing.T) {
 	}
 
 	if refresher.calls != 1 {
-		t.Errorf("RefreshSession called %d times, want 1", refresher.calls)
+		t.Errorf("renewed %d times, want 1", refresher.calls)
 	}
 
 	if refresher.gotToken != "refresh-token" {
@@ -120,7 +127,7 @@ func TestResolveCredentialsRefreshesExpiredSession(t *testing.T) {
 func TestResolveCredentialsFallsBackWhenRefreshFails(t *testing.T) {
 	cfg := sessionTestConfig(t)
 
-	storeTestSession(t, cfg, auth.StoredSession{
+	storeTestSession(t, cfg, &auth.StoredSession{
 		AccessToken:  "stale-token",
 		RefreshToken: "refresh-token",
 		ExpiresAt:    time.Now().Add(-time.Hour),
@@ -132,8 +139,8 @@ func TestResolveCredentialsFallsBackWhenRefreshFails(t *testing.T) {
 
 	refresher := &fakeRefresher{err: errors.New("refresh rejected")}
 
-	cred, ok := resolveCredentials(t.Context(), cfg, refresher)
-	if !ok {
+	cred, err := resolveCredentials(t.Context(), cfg, refresher.renew)
+	if err != nil {
 		t.Fatal("resolveCredentials returned nothing, want the stored API key")
 	}
 
@@ -142,14 +149,14 @@ func TestResolveCredentialsFallsBackWhenRefreshFails(t *testing.T) {
 	}
 
 	if refresher.calls != 1 {
-		t.Errorf("RefreshSession called %d times, want exactly one attempt", refresher.calls)
+		t.Errorf("renewed %d times, want exactly one attempt", refresher.calls)
 	}
 }
 
 func TestResolveCredentialsFailedRefreshWithNoFallback(t *testing.T) {
 	cfg := sessionTestConfig(t)
 
-	storeTestSession(t, cfg, auth.StoredSession{
+	storeTestSession(t, cfg, &auth.StoredSession{
 		AccessToken:  "stale-token",
 		RefreshToken: "refresh-token",
 		ExpiresAt:    time.Now().Add(-time.Hour),
@@ -157,8 +164,8 @@ func TestResolveCredentialsFailedRefreshWithNoFallback(t *testing.T) {
 
 	refresher := &fakeRefresher{err: errors.New("refresh rejected")}
 
-	if cred, ok := resolveCredentials(t.Context(), cfg, refresher); ok {
-		t.Errorf("resolveCredentials = %+v (ok=true), want no credential", cred)
+	if cred, err := resolveCredentials(t.Context(), cfg, refresher.renew); err == nil {
+		t.Errorf("resolveCredentials = %+v (no error), want no credential", cred)
 	}
 }
 
@@ -210,7 +217,7 @@ func TestResolveCredentialsSkipsRefreshWhenNotNeeded(t *testing.T) {
 			cfg := sessionTestConfig(t)
 
 			if tt.session != nil {
-				storeTestSession(t, cfg, *tt.session)
+				storeTestSession(t, cfg, tt.session)
 			}
 
 			if tt.envKey != "" {
@@ -223,8 +230,8 @@ func TestResolveCredentialsSkipsRefreshWhenNotNeeded(t *testing.T) {
 
 			refresher := &fakeRefresher{}
 
-			cred, ok := resolveCredentials(t.Context(), cfg, refresher)
-			if !ok {
+			cred, err := resolveCredentials(t.Context(), cfg, refresher.renew)
+			if err != nil {
 				t.Fatal("resolveCredentials found no credential")
 			}
 
@@ -233,7 +240,7 @@ func TestResolveCredentialsSkipsRefreshWhenNotNeeded(t *testing.T) {
 			}
 
 			if refresher.calls != 0 {
-				t.Errorf("RefreshSession called %d times, want none", refresher.calls)
+				t.Errorf("renewed %d times, want none", refresher.calls)
 			}
 		})
 	}
@@ -244,19 +251,19 @@ func TestResolveCredentialsSkipsRefreshWhenNotNeeded(t *testing.T) {
 func TestResolveCredentialsIgnoresUnrenewableSession(t *testing.T) {
 	cfg := sessionTestConfig(t)
 
-	storeTestSession(t, cfg, auth.StoredSession{
+	storeTestSession(t, cfg, &auth.StoredSession{
 		AccessToken: "stale-token",
 		ExpiresAt:   time.Now().Add(-time.Hour),
 	})
 
 	refresher := &fakeRefresher{}
 
-	if cred, ok := resolveCredentials(t.Context(), cfg, refresher); ok {
-		t.Errorf("resolveCredentials = %+v (ok=true), want no credential", cred)
+	if cred, err := resolveCredentials(t.Context(), cfg, refresher.renew); err == nil {
+		t.Errorf("resolveCredentials = %+v (no error), want no credential", cred)
 	}
 
 	if refresher.calls != 0 {
-		t.Errorf("RefreshSession called %d times for a session with no refresh token", refresher.calls)
+		t.Errorf("renewed %d times for a session with no refresh token", refresher.calls)
 	}
 }
 
@@ -286,9 +293,9 @@ func TestStoredSessionFrom(t *testing.T) {
 	}
 }
 
-// TestRunWebLoginRefusesWithoutATerminal is the CI rule: never prompt, and say
+// TestRunPasswordLoginRefusesWithoutATerminal is the CI rule: never prompt, and say
 // what to use instead.
-func TestRunWebLoginRefusesWithoutATerminal(t *testing.T) {
+func TestRunPasswordLoginRefusesWithoutATerminal(t *testing.T) {
 	cfg := sessionTestConfig(t)
 
 	out, _, _ := newTestWriter()
@@ -297,9 +304,9 @@ func TestRunWebLoginRefusesWithoutATerminal(t *testing.T) {
 	cmd := &cobra.Command{Use: "login"}
 	cmd.SetContext(config.WithContext(t.Context(), cfg))
 
-	err := runWebLogin(cmd, out)
+	err := runPasswordLogin(cmd, out)
 	if err == nil {
-		t.Fatal("runWebLogin under --no-input = nil, want a refusal")
+		t.Fatal("runPasswordLogin under --no-input = nil, want a refusal")
 	}
 
 	var cliErr *clierrors.CLIError
@@ -321,6 +328,91 @@ func TestRunWebLoginRefusesWithoutATerminal(t *testing.T) {
 	}
 }
 
+// TestLoginWithNobodyThereDoesNotWait: a script gets an error at once, not a
+// browser that nobody answers.
+func TestLoginWithNobodyThereDoesNotWait(t *testing.T) {
+	t.Setenv("MUSHER_API_KEY", "")
+
+	_, _, err := executeCmd(t, "--no-input", "auth", "login")
+
+	var cliErr *clierrors.CLIError
+	if !clierrors.As(err, &cliErr) || cliErr.Code != clierrors.ExitUsage || !strings.Contains(cliErr.Hint, "MUSHER_API_KEY") {
+		t.Errorf("login with nobody there = %v, want a usage error that names MUSHER_API_KEY", err)
+	}
+}
+
+// TestARenewalThatFailsSaysWhy: only a sign-in that is over is fixed by signing
+// in again.
+func TestARenewalThatFailsSaysWhy(t *testing.T) {
+	for cause, want := range map[error]int{
+		oauth.ErrRefused:                 clierrors.ExitAuth,
+		client.ErrUnauthenticated:        clierrors.ExitAuth,
+		errors.New("connection refused"): clierrors.ExitNetwork,
+	} {
+		cfg := sessionTestConfig(t)
+		storeTestSession(t, cfg, &auth.StoredSession{RefreshToken: "refresh", ExpiresAt: time.Now().Add(-time.Hour)})
+
+		_, err := resolveCredentials(t.Context(), cfg, (&fakeRefresher{err: cause}).renew)
+
+		var cliErr *clierrors.CLIError
+		if !clierrors.As(err, &cliErr) || cliErr.Code != want {
+			t.Errorf("renewal failing with %v = %v, want exit code %d", cause, err, want)
+		}
+	}
+}
+
+// TestCommandsRenewASessionOnce: a refresh token is good once, so commands that
+// find the session expired together must not each present it.
+func TestCommandsRenewASessionOnce(t *testing.T) {
+	cfg := sessionTestConfig(t)
+	storeTestSession(t, cfg, &auth.StoredSession{RefreshToken: "refresh", ExpiresAt: time.Now().Add(-time.Hour)})
+
+	var renewals atomic.Int32
+
+	renew := func(context.Context, *auth.StoredSession) (*auth.StoredSession, error) {
+		renewals.Add(1)
+		time.Sleep(20 * time.Millisecond)
+
+		return &auth.StoredSession{AccessToken: "fresh", RefreshToken: "next", ExpiresAt: time.Now().Add(time.Hour)}, nil
+	}
+
+	var commands sync.WaitGroup
+
+	for range 8 {
+		commands.Go(func() {
+			if token, err := liveSession(cfg, renew)(t.Context()); err != nil || token != "fresh" {
+				t.Errorf("token = %q, %v, want the renewed one", token, err)
+			}
+		})
+	}
+
+	commands.Wait()
+
+	if got := renewals.Load(); got != 1 {
+		t.Errorf("renewed %d times, want once", got)
+	}
+}
+
+// TestALongCommandRenewsMidway: the token is asked for again on each request.
+func TestALongCommandRenewsMidway(t *testing.T) {
+	cfg := sessionTestConfig(t)
+	storeTestSession(t, cfg, &auth.StoredSession{AccessToken: "first", RefreshToken: "one", ExpiresAt: time.Now().Add(31 * time.Second)})
+
+	bearer := liveSession(cfg, func(_ context.Context, stored *auth.StoredSession) (*auth.StoredSession, error) {
+		return &auth.StoredSession{AccessToken: "after-" + stored.RefreshToken, RefreshToken: "two", ExpiresAt: time.Now().Add(time.Hour)}, nil
+	})
+
+	if token, err := bearer(t.Context()); err != nil || token != "first" {
+		t.Fatalf("token = %q, %v, want the stored one", token, err)
+	}
+
+	time.Sleep(1100 * time.Millisecond)
+
+	if token, err := bearer(t.Context()); err != nil || token != "after-one" {
+		t.Errorf("token = %q, %v, want a renewed one", token, err)
+	}
+}
+
 func TestLoginCommandRejectsWebWithAPIKey(t *testing.T) {
 	t.Setenv("MUSHER_API_KEY", "")
 
@@ -335,7 +427,7 @@ func TestLoginCommandRejectsWebWithAPIKey(t *testing.T) {
 func TestRunLogoutClearsBothCredentials(t *testing.T) {
 	cfg := sessionTestConfig(t)
 
-	storeTestSession(t, cfg, auth.StoredSession{
+	storeTestSession(t, cfg, &auth.StoredSession{
 		AccessToken: "live-token",
 		ExpiresAt:   time.Now().Add(time.Hour),
 	})
@@ -371,7 +463,7 @@ func TestStoredSessionStatus(t *testing.T) {
 	}
 
 	expiry := time.Now().Add(-time.Hour)
-	storeTestSession(t, cfg, auth.StoredSession{
+	storeTestSession(t, cfg, &auth.StoredSession{
 		AccessToken:  "stale-token",
 		RefreshToken: "refresh-token",
 		ExpiresAt:    expiry,

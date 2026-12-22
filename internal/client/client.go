@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/musher-dev/musher-cli/internal/client/stream"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
@@ -29,7 +30,7 @@ type Client struct {
 	baseURL    string
 	base       *url.URL
 	baseErr    error
-	apiKey     string
+	bearer     Bearer
 	httpClient *http.Client
 	backoff    BackoffPolicy
 
@@ -154,6 +155,10 @@ type ResponseMeta struct {
 	TraceID   string `json:"traceId,omitempty"`
 }
 
+// Bearer gives a request its credential. It is asked again for every request,
+// so a session that is renewed while a command runs is used from then on.
+type Bearer = stream.Bearer
+
 // New creates a new API client with the given base URL and API key.
 func New(baseURL, apiKey string) *Client {
 	return NewWithHTTPClient(baseURL, apiKey, nil)
@@ -162,6 +167,12 @@ func New(baseURL, apiKey string) *Client {
 // NewWithHTTPClient creates a new API client with an injected HTTP client.
 // If httpClient is nil, a default client with DefaultTimeout is used.
 func NewWithHTTPClient(baseURL, apiKey string, httpClient *http.Client) *Client {
+	return NewWithBearer(baseURL, stream.StaticBearer(apiKey), httpClient)
+}
+
+// NewWithBearer creates a new API client that asks for its credential before
+// each request. A nil bearer sends none.
+func NewWithBearer(baseURL string, bearer Bearer, httpClient *http.Client) *Client {
 	if httpClient == nil {
 		httpClient = &http.Client{Timeout: DefaultTimeout}
 	}
@@ -172,7 +183,7 @@ func NewWithHTTPClient(baseURL, apiKey string, httpClient *http.Client) *Client 
 
 	client := &Client{
 		baseURL:    baseURL,
-		apiKey:     apiKey,
+		bearer:     bearer,
 		httpClient: httpClient,
 		backoff:    DefaultBackoff(),
 		sleep:      sleepContext,
@@ -203,9 +214,9 @@ func (c *Client) BaseURL() string {
 	return c.baseURL
 }
 
-// IsAuthenticated returns true if the client has an API key configured.
+// IsAuthenticated returns true if the client has a credential configured.
 func (c *Client) IsAuthenticated() bool {
-	return c.apiKey != ""
+	return c.bearer != nil
 }
 
 // ErrForbidden signals an authenticated credential that lacks the required

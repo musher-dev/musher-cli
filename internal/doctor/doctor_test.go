@@ -583,7 +583,7 @@ func TestCheckAuthenticationWithAnExpiredSession(t *testing.T) {
 	t.Setenv("MUSHER_API_KEY", "")
 
 	expired := auth.StoredSession{AccessToken: "a", RefreshToken: "r", ExpiresAt: time.Now().Add(-time.Hour)}
-	if err := auth.StoreSession("http://127.0.0.1:1", "", expired); err != nil {
+	if err := auth.StoreSession("http://127.0.0.1:1", "", &expired); err != nil {
 		t.Fatal(err)
 	}
 

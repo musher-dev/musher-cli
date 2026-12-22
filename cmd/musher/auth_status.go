@@ -87,10 +87,11 @@ func describeSession(status *authStatusSession) string {
 	state := "active"
 	if status.Expired {
 		state = "expired"
+	}
 
-		if status.Renewable {
-			state = "expired (renews automatically)"
-		}
+	// Its token's own expiry, minutes away, would only alarm.
+	if status.Renewable {
+		return state + ", renews automatically"
 	}
 
 	if status.ExpiresAt != "" {

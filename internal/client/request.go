@@ -110,13 +110,22 @@ func (c *Client) newHTTPRequest(ctx context.Context, r *request, auth bool) (*ht
 		return nil, repoerrors.Errorf("failed to create request: %w", err)
 	}
 
-	c.setRequestHeaders(req, r, auth, payload != nil)
+	c.setRequestHeaders(req, r, payload != nil)
+
+	if auth && c.bearer != nil {
+		token, err := c.bearer(ctx)
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
 
 	return req, nil
 }
 
-// setRequestHeaders applies correlation, negotiation, and credential headers.
-func (c *Client) setRequestHeaders(req *http.Request, r *request, auth, hasBody bool) {
+// setRequestHeaders applies correlation and negotiation headers.
+func (c *Client) setRequestHeaders(req *http.Request, r *request, hasBody bool) {
 	if req.Header.Get("X-Request-Id") == "" {
 		req.Header.Set("X-Request-Id", uuid.NewString())
 	}
@@ -124,10 +133,6 @@ func (c *Client) setRequestHeaders(req *http.Request, r *request, auth, hasBody 
 	spanCtx := trace.SpanContextFromContext(req.Context())
 	if spanCtx.IsValid() {
 		req.Header.Set("X-Trace-Id", spanCtx.TraceID().String())
-	}
-
-	if auth && c.apiKey != "" {
-		req.Header.Set("Authorization", "Bearer "+c.apiKey)
 	}
 
 	if hasBody {

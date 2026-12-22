@@ -101,7 +101,7 @@ func TestMintTicketSendsBearerAndParsesResponse(t *testing.T) {
 	rec := &recorder{}
 	server := newPlatform(t, rec, http.StatusOK, http.StatusOK, "")
 
-	minter, _ := NewDeploymentEvents(server.URL, "secret-token", server.Client(), testDeploymentID)
+	minter, _ := NewDeploymentEvents(server.URL, StaticBearer("secret-token"), server.Client(), testDeploymentID)
 
 	ticket, ttl, err := minter.MintTicket(t.Context())
 	if err != nil {
@@ -135,7 +135,7 @@ func TestMintTicketDefaultsTTLWhenAbsent(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 
-	minter, _ := NewDeploymentEvents(server.URL, "tok", server.Client(), testDeploymentID)
+	minter, _ := NewDeploymentEvents(server.URL, StaticBearer("tok"), server.Client(), testDeploymentID)
 
 	_, ttl, err := minter.MintTicket(t.Context())
 	if err != nil {
@@ -171,7 +171,7 @@ func TestMintTicketErrors(t *testing.T) {
 			}))
 			t.Cleanup(server.Close)
 
-			minter, _ := NewDeploymentEvents(server.URL, "tok", server.Client(), testDeploymentID)
+			minter, _ := NewDeploymentEvents(server.URL, StaticBearer("tok"), server.Client(), testDeploymentID)
 
 			_, _, err := minter.MintTicket(t.Context())
 			if err == nil || !strings.Contains(err.Error(), tt.wantSub) {
@@ -187,7 +187,7 @@ func TestOpenSendsTicketCursorAndStreamHeaders(t *testing.T) {
 	rec := &recorder{}
 	server := newPlatform(t, rec, http.StatusOK, http.StatusOK, ": ping\n")
 
-	_, opener := NewDeploymentEvents(server.URL, "secret-token", server.Client(), testDeploymentID)
+	_, opener := NewDeploymentEvents(server.URL, StaticBearer("secret-token"), server.Client(), testDeploymentID)
 
 	body, err := opener.Open(t.Context(), "tkt-9", "cursor-7", url.Values{"replica_id": {"rep-1"}})
 	if err != nil {
@@ -237,7 +237,7 @@ func TestOpenOmitsCursorWhenEmpty(t *testing.T) {
 	rec := &recorder{}
 	server := newPlatform(t, rec, http.StatusOK, http.StatusOK, "")
 
-	_, opener := NewDeploymentEvents(server.URL, "tok", server.Client(), testDeploymentID)
+	_, opener := NewDeploymentEvents(server.URL, StaticBearer("tok"), server.Client(), testDeploymentID)
 
 	body, err := opener.Open(t.Context(), "tkt", "", nil)
 	if err != nil {
@@ -263,7 +263,7 @@ func TestOpenDoesNotMutateCallerQuery(t *testing.T) {
 	rec := &recorder{}
 	server := newPlatform(t, rec, http.StatusOK, http.StatusOK, "")
 
-	_, opener := NewDeploymentLogs(server.URL, "tok", server.Client(), testDeploymentID)
+	_, opener := NewDeploymentLogs(server.URL, StaticBearer("tok"), server.Client(), testDeploymentID)
 
 	query := url.Values{"stream": {"RUNTIME"}}
 
@@ -285,7 +285,7 @@ func TestLogTailPathKeepsLiteralColon(t *testing.T) {
 	rec := &recorder{}
 	server := newPlatform(t, rec, http.StatusOK, http.StatusOK, "")
 
-	_, opener := NewDeploymentLogs(server.URL, "tok", server.Client(), testDeploymentID)
+	_, opener := NewDeploymentLogs(server.URL, StaticBearer("tok"), server.Client(), testDeploymentID)
 
 	body, err := opener.Open(t.Context(), "tkt", "", url.Values{"stream": {"RUNTIME"}})
 	if err != nil {
@@ -316,7 +316,7 @@ func TestOpenUnauthorizedMapsToErrUnauthorized(t *testing.T) {
 	rec := &recorder{}
 	server := newPlatform(t, rec, http.StatusOK, http.StatusUnauthorized, "")
 
-	_, opener := NewDeploymentEvents(server.URL, "tok", server.Client(), testDeploymentID)
+	_, opener := NewDeploymentEvents(server.URL, StaticBearer("tok"), server.Client(), testDeploymentID)
 
 	_, err := opener.Open(t.Context(), "stale", "", nil)
 	if !errors.Is(err, ErrUnauthorized) {
@@ -339,7 +339,7 @@ func TestOpenNonUnauthorizedStatusDoesNotUnwrap(t *testing.T) {
 	rec := &recorder{}
 	server := newPlatform(t, rec, http.StatusOK, http.StatusServiceUnavailable, "")
 
-	_, opener := NewDeploymentEvents(server.URL, "tok", server.Client(), testDeploymentID)
+	_, opener := NewDeploymentEvents(server.URL, StaticBearer("tok"), server.Client(), testDeploymentID)
 
 	_, err := opener.Open(t.Context(), "tkt", "", nil)
 	if errors.Is(err, ErrUnauthorized) {
@@ -376,7 +376,7 @@ func TestNewStreamingHTTPClientHasNoTimeout(t *testing.T) {
 func TestRouteConstructorsBuildExpectedURLs(t *testing.T) {
 	t.Parallel()
 
-	minter, opener := NewDeploymentEvents("https://api.example.com/", "tok", nil, "dep/1")
+	minter, opener := NewDeploymentEvents("https://api.example.com/", StaticBearer("tok"), nil, "dep/1")
 
 	route, ok := minter.(*route)
 	if !ok {
@@ -406,7 +406,7 @@ func TestMintTicketWithoutBearerOmitsAuthorization(t *testing.T) {
 	rec := &recorder{}
 	server := newPlatform(t, rec, http.StatusOK, http.StatusOK, "")
 
-	minter, _ := NewDeploymentEvents(server.URL, "", server.Client(), testDeploymentID)
+	minter, _ := NewDeploymentEvents(server.URL, StaticBearer(""), server.Client(), testDeploymentID)
 
 	if _, _, err := minter.MintTicket(t.Context()); err != nil {
 		t.Fatalf("MintTicket() error = %v", err)
@@ -468,7 +468,7 @@ func TestFollowAgainstFakePlatform(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 
-	minter, opener := NewDeploymentEvents(server.URL, "tok", server.Client(), testDeploymentID)
+	minter, opener := NewDeploymentEvents(server.URL, StaticBearer("tok"), server.Client(), testDeploymentID)
 
 	sink := &collector{}
 	reconnects := 0

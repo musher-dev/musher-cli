@@ -2,13 +2,16 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/musher-dev/musher-cli/internal/auth"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/oauth"
 )
 
 // newAPIClientFromContext creates an authenticated API client using stored credentials.
@@ -23,22 +26,41 @@ func newAPIClientFromContext(ctx context.Context) (auth.CredentialSource, *clien
 			WithHint("Set MUSHER_NETWORK_CA_CERT_FILE to a readable PEM bundle, or unset it and retry")
 	}
 
-	// The refresher is unauthenticated on purpose: the refresh endpoint takes
-	// the refresh token in its body, and the only access token available is the
-	// expired one being replaced.
-	cred, ok := resolveCredentials(ctx, cfg, client.NewWithHTTPClient(apiURL, "", httpClient))
-	if !ok || cred.Bearer == "" {
-		return "", nil, clierrors.NotAuthenticated()
+	renew := func(ctx context.Context, stored *auth.StoredSession) (*auth.StoredSession, error) {
+		if stored.Server != nil {
+			tokens, renewErr := stored.Server.Refresh(ctx, httpClient, stored.RefreshToken)
+			if renewErr != nil {
+				return nil, renewErr //nolint:wrapcheck // renewSession says what it was for
+			}
+
+			return browserSession(stored.Server, tokens, time.Now()), nil
+		}
+
+		// Unauthenticated on purpose: the refresh endpoint takes the refresh
+		// token in its body, and the only access token available is the expired
+		// one being replaced.
+		session, renewErr := client.NewWithHTTPClient(apiURL, "", httpClient).RefreshSession(ctx, stored.RefreshToken)
+		if renewErr != nil {
+			return nil, renewErr //nolint:wrapcheck // renewSession says what it was for
+		}
+
+		return storedSessionFrom(session, time.Now()), nil
 	}
 
-	return cred.Source, client.NewWithHTTPClient(apiURL, cred.Bearer, httpClient), nil
+	cred, err := resolveCredentials(ctx, cfg, renew)
+	if err != nil {
+		return "", nil, err
+	}
+
+	if !cred.IsSession {
+		return cred.Source, client.NewWithHTTPClient(apiURL, cred.Bearer, httpClient), nil
+	}
+
+	return cred.Source, client.NewWithBearer(apiURL, liveSession(cfg, renew), httpClient), nil
 }
 
-// sessionRefresher is the slice of the API client that credential resolution
-// needs, so tests can exercise refresh without a server.
-type sessionRefresher interface {
-	RefreshSession(ctx context.Context, refreshToken string) (*client.Session, error)
-}
+// renewal exchanges a session's refresh token for a new session.
+type renewal func(ctx context.Context, stored *auth.StoredSession) (*auth.StoredSession, error)
 
 // resolveCredentials picks the credential for this command, renewing an expired
 // session when it can.
@@ -46,19 +68,25 @@ type sessionRefresher interface {
 // The --api-key flag is held on Config rather than in the environment or viper,
 // so it can never leak into a persisted config file. Below the flag and the
 // environment, an expired-but-renewable session outranks a stored API key: the
-// key authenticates only the identity endpoint, so preferring it would trade a
-// fixable session for a credential that cannot deploy.
-func resolveCredentials(ctx context.Context, cfg *config.Config, refresher sessionRefresher) (auth.Credential, bool) {
-	cred, ok := auth.Resolve(cfg.APIURL(), cfg.ActiveProfileName(), cfg.APIKeyOverride())
-	if ok && !isStoredAPIKey(cred.Source) {
-		return cred, true
+// person signed in after they stored it.
+func resolveCredentials(ctx context.Context, cfg *config.Config, renew renewal) (auth.Credential, error) {
+	cred, found := auth.Resolve(cfg.APIURL(), cfg.ActiveProfileName(), cfg.APIKeyOverride())
+	if found && !isStoredAPIKey(cred.Source) {
+		return cred, nil
 	}
 
-	if renewed, renewedOK := renewSession(ctx, cfg, refresher); renewedOK {
-		return renewed, true
+	renewed, err := renewSession(ctx, cfg, renew)
+	if err == nil {
+		return auth.SessionCredential(renewed), nil
 	}
 
-	return cred, ok
+	if found {
+		slog.Debug("using the stored API key instead of the session", "component", "auth", "error", err.Error())
+
+		return cred, nil
+	}
+
+	return auth.Credential{}, err
 }
 
 // isStoredAPIKey reports whether a source is an API key held on this machine,
@@ -67,40 +95,95 @@ func isStoredAPIKey(source auth.CredentialSource) bool {
 	return source == auth.SourceKeyring || source == auth.SourceFile
 }
 
-// renewSession exchanges an expired session's refresh token for a new session
-// and persists it. A failure is reported as "no session", leaving the caller on
-// whatever the resolver already found.
-func renewSession(ctx context.Context, cfg *config.Config, refresher sessionRefresher) (auth.Credential, bool) {
-	if refresher == nil {
-		return auth.Credential{}, false
+// liveSession gives each request the stored session's access token, and renews
+// it first when it has expired. A browser sign-in's token lasts minutes, so a
+// build and deploy outlives several.
+func liveSession(cfg *config.Config, renew renewal) client.Bearer {
+	var (
+		one     sync.Mutex
+		current *auth.StoredSession
+	)
+
+	return func(ctx context.Context) (string, error) {
+		one.Lock()
+		defer one.Unlock()
+
+		if current == nil || current.Expired(time.Now()) {
+			renewed, err := renewSession(ctx, cfg, renew)
+			if err != nil {
+				return "", err
+			}
+
+			current = renewed
+		}
+
+		return current.AccessToken, nil
+	}
+}
+
+// renewSession answers the stored session, renewed and stored again if it has
+// expired. One command does so at a time, and a command that waited uses what
+// the other one got.
+func renewSession(ctx context.Context, cfg *config.Config, renew renewal) (*auth.StoredSession, error) {
+	apiURL, profile := cfg.APIURL(), cfg.ActiveProfileName()
+
+	stored, found := auth.GetSession(apiURL, profile)
+	if found && !stored.Expired(time.Now()) {
+		return &stored, nil
 	}
 
-	stored, ok := auth.GetSession(cfg.APIURL(), cfg.ActiveProfileName())
-	if !ok || !stored.Expired(time.Now()) || !stored.Renewable() {
-		return auth.Credential{}, false
+	if !found || !stored.Renewable() {
+		return nil, clierrors.NotAuthenticated()
 	}
 
-	session, err := refresher.RefreshSession(ctx, stored.RefreshToken)
-	if err != nil || session == nil || session.AccessToken == "" {
-		slog.Debug("session refresh failed", "component", "auth", "error", errorText(err))
+	unlock := auth.LockSession(ctx, apiURL, profile)
+	defer unlock()
 
-		return auth.Credential{}, false
+	stored, found = auth.GetSession(apiURL, profile)
+	if found && !stored.Expired(time.Now()) {
+		return &stored, nil
 	}
 
-	renewed := storedSessionFrom(session, time.Now())
-	if storeErr := auth.StoreSession(cfg.APIURL(), cfg.ActiveProfileName(), renewed); storeErr != nil {
-		// The new token still works for this command even if it could not be
-		// written; the next command simply refreshes again.
-		slog.Debug("could not persist refreshed session", "component", "auth", "error", storeErr.Error())
+	if !found {
+		return nil, clierrors.NotAuthenticated()
 	}
 
-	return auth.SessionCredential(renewed), true
+	renewed, err := renew(ctx, &stored)
+	if err != nil {
+		return nil, renewalFailed(err)
+	}
+
+	if err := auth.StoreSession(apiURL, profile, renewed); err != nil {
+		// The new token works for this command. The stored refresh token is
+		// spent, so the next one has to sign in again.
+		slog.Warn("could not store the renewed session; sign in again before the next command",
+			"component", "auth", "error", err.Error())
+	}
+
+	return renewed, nil
+}
+
+// renewalFailed tells a session that is over from a server that could not be
+// asked, since only the first is fixed by signing in again.
+func renewalFailed(cause error) *clierrors.CLIError {
+	if errors.Is(cause, oauth.ErrRefused) || errors.Is(cause, client.ErrUnauthenticated) {
+		return &clierrors.CLIError{
+			Message:   "Your sign-in has ended",
+			Hint:      "Run 'musher auth login' to sign in again",
+			Cause:     cause,
+			Code:      clierrors.ExitAuth,
+			ErrorCode: "ERR-AUTH-005",
+		}
+	}
+
+	return clierrors.Wrap(clierrors.ExitNetwork, "Could not renew your sign-in", cause).
+		WithHint("Check your connection and try again. You are still signed in")
 }
 
 // storedSessionFrom converts an API session into its persisted form, turning
 // the server's relative lifetime into an absolute expiry.
-func storedSessionFrom(session *client.Session, now time.Time) auth.StoredSession {
-	stored := auth.StoredSession{
+func storedSessionFrom(session *client.Session, now time.Time) *auth.StoredSession {
+	stored := &auth.StoredSession{
 		AccessToken:  session.AccessToken,
 		RefreshToken: session.RefreshToken,
 		SessionID:    session.SessionID,
@@ -113,13 +196,14 @@ func storedSessionFrom(session *client.Session, now time.Time) auth.StoredSessio
 	return stored
 }
 
-// errorText renders an error for a log field without tripping on nil.
-func errorText(err error) string {
-	if err == nil {
-		return ""
+// browserSession is the persisted form of a sign-in in the browser.
+func browserSession(server *oauth.Server, tokens *oauth.Tokens, now time.Time) *auth.StoredSession {
+	return &auth.StoredSession{
+		AccessToken:  tokens.AccessToken,
+		RefreshToken: tokens.RefreshToken,
+		ExpiresAt:    now.Add(tokens.Lifetime()),
+		Server:       server,
 	}
-
-	return err.Error()
 }
 
 // requireAuthFromContext returns an authenticated API client or a CLIError.

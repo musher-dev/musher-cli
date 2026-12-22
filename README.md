@@ -49,7 +49,7 @@ of it is serving.
 ## What You'll Need
 
 - **Musher CLI** — installed above.
-- **A Musher account and API key** — create or manage keys in the [console](https://console.musher.dev) under **Settings › API keys**.
+- **A Musher account** — sign up in the [console](https://console.musher.dev). For CI, create an API key there under **Settings › API keys**.
 
 ## Quick Start
 
@@ -262,7 +262,9 @@ The CLI covers building (`init`, `validate`, `build`), deploying (`deploy`, `lis
 
 | Command | Description |
 |---------|-------------|
-| `musher auth login` | Authenticate with an API key. `--no-verify` stores without a round trip |
+| `musher auth login` | Sign in with your browser. Where it cannot come back to this machine, paste the code it shows |
+| `musher auth login --no-browser` | Print the sign-in link instead of opening a browser |
+| `musher auth login --api-key -` | Store an API key instead. `--no-verify` stores it without a round trip |
 | `musher auth logout` | Clear stored credentials |
 | `musher auth status` | Show the authenticated identity and organization |
 

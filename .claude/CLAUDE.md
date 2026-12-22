@@ -227,6 +227,8 @@ breaks its typecheck). Docker-backed build tests are behind
 - **Logs**: `~/.local/state/musher/logs/musher.log`
 - **API endpoint**: `api.url` config key or `MUSHER_API_URL`
 - **Auth**: `MUSHER_API_KEY` env var or `musher auth login`
+  (browser sign-in in `internal/oauth`; access tokens last 10 minutes, so
+  requests take a `client.Bearer` that renews them under a file lock)
 - **Exit codes**: 0 ok, 1 general, 2 auth, 3 network, 4 config, 5 timeout,
   6 execution, 64 usage. 7 is retired and must never be reassigned. Runner
   mode adds 20 failure reported, 21 fenced, 22 deadline, 23 unreported

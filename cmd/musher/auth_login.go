@@ -25,52 +25,82 @@ func newAuthLoginCmd() *cobra.Command {
 	var (
 		apiKeyFlag string
 		noVerify   bool
-		webLogin   bool
+		web        bool
+		noBrowser  bool
+		password   bool
 	)
 
 	cmd := &cobra.Command{
 		Use:   "login",
 		Short: "Authenticate with the Musher platform",
-		Long: `Authenticate with the Musher platform using an API key or an account sign-in.
+		Long: `Sign in to the Musher platform with your browser, an API key, or your password.
 
-You can create or manage API keys in the console, under Settings >
-API keys:
+By default, musher opens the Musher console in your browser. You choose
+an organization and a role there, and musher works as you within them. If
+the browser cannot come back to this machine, as over SSH, open the link
+that musher prints and paste the code it shows. You can see and end the
+connection in the console, under Connected agents.
+
+With --api-key, musher stores an API key instead. Give - to type it, or to
+read it from standard input. You can create or manage API keys in the
+console, under Settings > API keys:
   https://console.musher.dev
-
-With --web, musher signs in with your account email and password and
-stores the resulting session. A session reaches every API route; an API
-key today authenticates only the identity endpoint, so deployment
-commands need a session.
 
 Credentials are stored securely in your OS keyring (macOS Keychain,
 Windows Credential Manager, or Linux Secret Service). Falls back
 to a file-based store if the keyring is unavailable.
 
-You can also set MUSHER_API_KEY environment variable instead.`,
+You can also set the MUSHER_API_KEY environment variable. Then musher auth
+login checks and stores that key, unless you give --web or --password.`,
 		Example: `  musher auth login
-  musher auth login --web
-  musher auth login --api-key KEY
+  musher auth login --no-browser
+  musher auth login --api-key -
   musher auth login --api-key KEY --no-verify`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := output.FromContext(cmd.Context())
 
-			if webLogin {
-				return runWebLogin(cmd, out)
+			switch {
+			case password:
+				return runPasswordLogin(cmd, out)
+			case web || noBrowser:
+				return runBrowserLogin(cmd, out, !noBrowser)
+			case apiKeyFlag != "" || noVerify || env.Get(env.APIKey) != "":
+				return runLogin(cmd, out, apiKeyFlag, noVerify)
+			case !prompt.New(out).CanPrompt():
+				return nobodyToSignIn()
+			default:
+				return runBrowserLogin(cmd, out, true)
 			}
-
-			return runLogin(cmd, out, apiKeyFlag, noVerify)
 		},
 	}
 
-	cmd.Flags().StringVar(&apiKeyFlag, "api-key", "", "API key (non-interactive)")
+	cmd.Flags().StringVar(&apiKeyFlag, "api-key", "", "Store this API key; - reads it from the terminal or standard input")
 	cmd.Flags().BoolVar(&noVerify, "no-verify", false, "Store the key without contacting the API")
-	cmd.Flags().BoolVar(&webLogin, "web", false, "Sign in with your account email and password")
+	cmd.Flags().BoolVar(&web, "web", false, "Sign in with your browser, even without a terminal")
+	cmd.Flags().BoolVar(&noBrowser, "no-browser", false, "Print the sign-in link instead of opening a browser")
+	cmd.Flags().BoolVar(&password, "password", false, "Sign in with your account email and password")
 
-	cmd.MarkFlagsMutuallyExclusive("web", "api-key")
-	cmd.MarkFlagsMutuallyExclusive("web", "no-verify")
+	for _, browser := range []string{"web", "no-browser"} {
+		for _, other := range []string{"password", "api-key", "no-verify"} {
+			cmd.MarkFlagsMutuallyExclusive(browser, other)
+		}
+	}
+
+	cmd.MarkFlagsMutuallyExclusive("password", "api-key")
+	cmd.MarkFlagsMutuallyExclusive("password", "no-verify")
 
 	return cmd
+}
+
+// nobodyToSignIn refuses to open a browser from a script, where it would wait
+// for somebody who is not there.
+func nobodyToSignIn() *clierrors.CLIError {
+	return &clierrors.CLIError{
+		Message: "Cannot sign in without an interactive terminal",
+		Hint:    "Set MUSHER_API_KEY, or run 'musher auth login --web' if someone can open a link in a browser on this machine",
+		Code:    clierrors.ExitUsage,
+	}
 }
 
 func runLogin(cmd *cobra.Command, out *output.Writer, apiKeyFlag string, noVerify bool) error {
@@ -103,21 +133,28 @@ func runLogin(cmd *cobra.Command, out *output.Writer, apiKeyFlag string, noVerif
 }
 
 func resolveLoginKey(out *output.Writer, apiKeyFlag string) (key string, fromEnv bool, err error) {
-	if trimmed := strings.TrimSpace(apiKeyFlag); trimmed != "" {
+	trimmed := strings.TrimSpace(apiKeyFlag)
+	if trimmed != "" && trimmed != "-" {
 		return trimmed, false, nil
 	}
 
-	if trimmed := strings.TrimSpace(env.Get(env.APIKey)); trimmed != "" {
-		return trimmed, true, nil
+	if fromEnvironment := strings.TrimSpace(env.Get(env.APIKey)); trimmed == "" && fromEnvironment != "" {
+		return fromEnvironment, true, nil
 	}
 
-	if out.NoInput {
+	asked := prompt.New(out)
+
+	var entered string
+
+	switch {
+	case asked.CanPrompt():
+		entered, err = asked.APIKey()
+	case trimmed == "-":
+		entered, err = asked.Line()
+	default:
 		return "", false, clierrors.CannotPrompt("MUSHER_API_KEY")
 	}
 
-	p := prompt.New(out)
-
-	entered, err := p.APIKey()
 	if err != nil {
 		return "", false, clierrors.Wrap(clierrors.ExitGeneral, "Failed to read API key", err)
 	}

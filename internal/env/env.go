@@ -62,6 +62,16 @@ const (
 	// XDGRuntimeDir is the standard XDG runtime directory.
 	XDGRuntimeDir = "XDG_RUNTIME_DIR"
 
+	// Browser is the command that opens a link, where there is one to prefer.
+	Browser = "BROWSER"
+	// SSHConnection is set in a session that came in over SSH.
+	SSHConnection = "SSH_CONNECTION"
+	// Display and WaylandDisplay are set where a Linux desktop can be reached.
+	Display        = "DISPLAY"
+	WaylandDisplay = "WAYLAND_DISPLAY"
+	// WSLDistro is set inside the Windows Subsystem for Linux.
+	WSLDistro = "WSL_DISTRO_NAME"
+
 	// CI is set by virtually every continuous-integration runner.
 	CI = "CI"
 	// SudoUser is set by sudo and used to detect privilege escalation.
