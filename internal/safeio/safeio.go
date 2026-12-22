@@ -3,9 +3,11 @@ package safeio
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
+	"time"
 
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 )
@@ -102,20 +104,35 @@ func WriteFileAtomic(path string, data []byte, perm os.FileMode) error {
 		return repoerrors.Errorf("close temp file: %w", closeErr)
 	}
 
-	if renameErr := os.Rename(tmp, path); renameErr != nil {
-		// Fallback for Windows: remove dest then retry rename.
-		if removeErr := os.Remove(path); removeErr != nil && !os.IsNotExist(removeErr) {
-			_ = os.Remove(tmp) //nolint:errcheck // best-effort cleanup
-			return repoerrors.Errorf("remove existing file: %w", removeErr)
-		}
-
-		if retryErr := os.Rename(tmp, path); retryErr != nil {
-			_ = os.Remove(tmp) //nolint:errcheck // best-effort cleanup
-			return repoerrors.Errorf("replace file: %w", retryErr)
-		}
+	if renameErr := replace(tmp, path, os.Rename); renameErr != nil {
+		_ = os.Remove(tmp) //nolint:errcheck // best-effort cleanup
+		return repoerrors.Errorf("replace file: %w", renameErr)
 	}
 
 	return nil
+}
+
+// replaceAttempts and replaceDelay bound how long a refused replacement is
+// tried again: about a second in all.
+const (
+	replaceAttempts = 100
+	replaceDelay    = 10 * time.Millisecond
+)
+
+// replace renames a file over another. Windows refuses that for a moment while
+// another process, such as a second musher or a virus scanner, has the
+// destination open. The destination is never removed first: if the rename then
+// failed too, what the file held would be lost.
+func replace(source, target string, rename func(source, target string) error) error {
+	err := rename(source, target)
+
+	for attempt := 1; attempt < replaceAttempts && runtime.GOOS == "windows" && errors.Is(err, fs.ErrPermission); attempt++ {
+		time.Sleep(replaceDelay)
+
+		err = rename(source, target)
+	}
+
+	return err
 }
 
 // CheckFilePermissions returns an error if the file's permission bits exceed maxPerm.

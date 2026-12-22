@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -899,4 +900,27 @@ func TestErrorWrapping(t *testing.T) {
 			t.Errorf("error should wrap os.ErrNotExist, got: %v", err)
 		}
 	})
+}
+
+// A replacement that keeps being refused leaves the destination as it was.
+func TestReplaceNeverRemovesTheDestination(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	from, to := filepath.Join(dir, "new"), filepath.Join(dir, "kept")
+
+	for path, content := range map[string]string{from: "new", to: "kept"} {
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	refuse := func(string, string) error { return fs.ErrPermission }
+	if err := replace(from, to, refuse); !errors.Is(err, fs.ErrPermission) {
+		t.Errorf("replace() = %v, want the refusal", err)
+	}
+
+	if data, err := os.ReadFile(to); err != nil || string(data) != "kept" {
+		t.Errorf("the destination holds %q, %v; want it unchanged", data, err)
+	}
 }
