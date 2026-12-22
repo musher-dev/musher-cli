@@ -9,13 +9,19 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/musher-dev/musher-cli/internal/document"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
 // BlueprintFile is the document that says what a project runs, inside
 // [Directory].
 const BlueprintFile = "blueprint.yaml"
+
+// ListingFile and AgentFile are the documents that present a project, inside
+// [Directory].
+const (
+	ListingFile = "listing.yaml"
+	AgentFile   = "agent.yaml"
+)
 
 // Contents is what the .musher/ directory of a directory holds, finished or
 // not. Paths in it are inside .musher/, with forward slashes.
@@ -91,7 +97,7 @@ func (c *Contents) Slugs() []StatedSlug {
 
 // Listed says whether the directory holds a listing or an agent.
 func (c *Contents) Listed() bool {
-	return c.Has(itemDocuments[document.Listing]) || c.Has(itemDocuments[document.Agent])
+	return c.Has(ListingFile) || c.Has(AgentFile)
 }
 
 // Components are the paths of the component documents.

@@ -304,6 +304,12 @@ func (p *ProjectInit) Files(input *ScaffoldInput) (*InitFiles, error) {
 			return nil, err
 		}
 
+		for _, name := range []string{project.ListingFile, project.AgentFile} {
+			if p.contents.Has(name) {
+				result.keep(name)
+			}
+		}
+
 		if err := p.addComponents(result, documents); err != nil {
 			return nil, err
 		}

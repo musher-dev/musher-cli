@@ -539,6 +539,85 @@ func TestInitLeavesAnItemOfAnotherKindAlone(t *testing.T) {
 	contains(t, after[".musher/config.yaml"], "slug: shop")
 }
 
+// TestInitListsAndHints checks, for projects that hold different things, that
+// each document is listed and that the next command has something to do.
+func TestInitListsAndHints(t *testing.T) {
+	t.Parallel()
+
+	const (
+		listing = "specVersion: v2\nkind: LISTING\nmetadata: {slug: shop}\nspec:\n  itemType: %s\n  displayName: Shop\n" +
+			"  summary: A shop for the tests.\n  category: DEVELOPER_TOOLS\n  lifecycleStage: STABLE\n"
+		build  = "Next: 'musher build' to build and push\n"
+		both   = "Next: 'musher build' to build and push, or 'musher deploy' to build and deploy\n"
+		deploy = "Next: 'musher deploy' to deploy."
+	)
+
+	finished := strings.Replace(handComponent, "build: {dockerfile: api.Dockerfile}", "source: {image: 'ghcr.io/acme/api:v1'}", 1)
+
+	for name, tt := range map[string]struct {
+		files map[string]string
+		flags initFlags
+		found []string
+		next  string
+	}{
+		"a listing beside a blueprint": {
+			files: map[string]string{
+				"blueprint.yaml": handBlueprint, "listing.yaml": strings.Replace(listing, "%s", "BLUEPRINT", 1), "components/api.yaml": handComponent,
+			},
+			found: []string{"blueprint.yaml", "listing.yaml", "components/api.yaml"},
+			next:  both,
+		},
+		"a listing of a component": {
+			files: map[string]string{"listing.yaml": strings.Replace(listing, "%s", "COMPONENT", 1), "components/api.yaml": finished},
+			found: []string{"listing.yaml", "components/api.yaml"},
+		},
+		"nothing to build": {
+			files: map[string]string{"blueprint.yaml": handBlueprint, "components/api.yaml": finished},
+			found: []string{"blueprint.yaml", "components/api.yaml"},
+			next:  deploy,
+		},
+		"nothing to deploy": {
+			files: map[string]string{"components/api.yaml": handComponent, "components/web.yaml": handComponent},
+			found: []string{"components/api.yaml", "components/web.yaml"},
+			next:  build,
+		},
+		"a config and nothing else": {
+			files: map[string]string{"config.yaml": handConfig},
+			flags: initFlags{bare: true},
+			found: []string{"config.yaml"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			dir := projectDir(t, "shop")
+			for file, content := range tt.files {
+				writeTree(t, dir, map[string]string{".musher/" + file: content})
+			}
+
+			stdout, stderr := initialized(t, dir, &tt.flags)
+
+			var found []string
+
+			for line := range strings.Lines(stdout) {
+				if file, isFound := strings.CutPrefix(line, "found    "+filepath.ToSlash(dir)+"/.musher/"); isFound {
+					found = append(found, strings.TrimSpace(file))
+				}
+			}
+
+			if !slices.Equal(found, tt.found) {
+				t.Errorf("found %q, want %q", found, tt.found)
+			}
+
+			contains(t, stderr, tt.next)
+
+			if tt.next == "" && strings.Contains(stderr, "Next:") {
+				t.Errorf("stderr is %q", stderr)
+			}
+		})
+	}
+}
+
 func TestInitRefusals(t *testing.T) {
 	t.Parallel()
 

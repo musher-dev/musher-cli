@@ -90,6 +90,19 @@ func ProjectBuilds(
 	return builds, checkRepositories(builds)
 }
 
+// HasBuilds says whether a component of the project has an image to build.
+func HasBuilds(source *project.Project) bool {
+	return slices.ContainsFunc(source.Components, func(component *project.Component) bool {
+		return awaitsBuild(component.Document.Value())
+	})
+}
+
+// HasNodes says whether the project has a blueprint that runs something, which
+// is what a deploy needs.
+func HasNodes(source *project.Project) bool {
+	return source.Blueprint != nil && len(object(source.Blueprint.Value(), fieldSpec, fieldNodes)) > 0
+}
+
 // checkRepositories refuses a build with nowhere to push to, and two that
 // would push over each other.
 func checkRepositories(builds []ComponentBuild) error {
@@ -196,6 +209,11 @@ type projectComponent struct {
 // component that is still to be built out of them.
 func planProject(input *DeployInput) (*projectPlan, error) {
 	source := input.Project.Project
+
+	if source.ConfigOnly() {
+		return nil, &UsageError{Err: repoerrors.Errorf(
+			"the project has only its config.yaml, so there is nothing to deploy; run 'musher init' where the app is to add it")}
+	}
 
 	if source.Blueprint == nil {
 		return nil, &UsageError{Err: repoerrors.Errorf(

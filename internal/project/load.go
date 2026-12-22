@@ -2,6 +2,7 @@ package project
 
 import (
 	"path/filepath"
+	"slices"
 
 	"github.com/musher-dev/musher-cli/internal/document"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
@@ -92,6 +93,18 @@ func Slug(directory string) (string, error) {
 	slug, _ := lookup(config.Value(), "metadata", "slug").(string) //nolint:errcheck // the schema requires a string
 
 	return slug, nil
+}
+
+// ConfigOnly says that the project has its config and nothing it could run or
+// present: it marks a directory, and has no app yet.
+func (p *Project) ConfigOnly() bool {
+	for _, file := range p.item.files {
+		if slices.Contains([]string{BlueprintFile, ListingFile, AgentFile}, file.path) {
+			return false
+		}
+	}
+
+	return len(p.Components) == 0
 }
 
 func newProject(opened *item) *Project {

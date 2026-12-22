@@ -235,9 +235,38 @@ func executeInit(ctx context.Context, out *output.Writer, dir string, flags *ini
 		return nil
 	}
 
-	_, err = openProject(out, filepath.Join(dir, project.Directory))
+	return checkWritten(out, dir)
+}
 
-	return err
+// checkWritten checks the project init has left, and says what to do next.
+func checkWritten(out *output.Writer, dir string) error {
+	written, err := openProject(out, filepath.Join(dir, project.Directory))
+	if err != nil {
+		return err
+	}
+
+	if next := nextCommands(written); next != "" && !out.JSON {
+		out.Muted("Next: %s", next)
+	}
+
+	return nil
+}
+
+// nextCommands says which commands have something to do with a project, or ""
+// when none has.
+func nextCommands(source *project.Project) string {
+	builds, deploys := workflow.HasBuilds(source), workflow.HasNodes(source)
+
+	switch {
+	case builds && deploys:
+		return "'musher build' to build and push, or 'musher deploy' to build and deploy"
+	case builds:
+		return "'musher build' to build and push"
+	case deploys:
+		return "'musher deploy' to deploy. No component has a recipe, so there is nothing to build"
+	default:
+		return ""
+	}
 }
 
 // waitForApp leaves the app out of a new project when the directory holds
@@ -608,9 +637,5 @@ func renderInitSummary(
 		} else {
 			out.Muted("The image goes to %s, from your build.repository setting. To state it for everyone, set spec.images in config.yaml", repository)
 		}
-	}
-
-	if !flags.bare && !opened.Waits() {
-		out.Muted("Next: 'musher build' to build and push, or 'musher deploy' to build and deploy")
 	}
 }
