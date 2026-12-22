@@ -263,19 +263,11 @@ func checkConfigFile(context.Context) Result {
 }
 
 // checkCredentialsFile checks permissions on the credentials fallback file.
-func checkCredentialsFile(context.Context) Result {
-	cfg := config.Load()
+func checkCredentialsFile(ctx context.Context) Result {
+	cfg := config.FromContext(ctx)
 
-	hostID, err := paths.HostIDFromURL(cfg.APIURL())
-	if err != nil {
-		return Result{
-			Status:  StatusPass,
-			Message: "Not present (using keyring or env)",
-		}
-	}
-
-	credPath, err := paths.CredentialFilePath(hostID)
-	if err != nil {
+	credPath := auth.CredentialFilePath(cfg.APIURL(), cfg.ActiveProfileName())
+	if credPath == "" {
 		return Result{
 			Status:  StatusPass,
 			Message: "Not present (using keyring or env)",
@@ -323,7 +315,7 @@ func checkCredentialsFile(context.Context) Result {
 
 // checkAPIConnectivity tests connection to the API endpoint.
 func checkAPIConnectivity(ctx context.Context) Result {
-	cfg := config.Load()
+	cfg := config.FromContext(ctx)
 	apiURL := cfg.APIURL()
 
 	probe := client.ProbeHealth(ctx, apiURL, cfg.CACertFile())
@@ -343,10 +335,22 @@ func checkAPIConnectivity(ctx context.Context) Result {
 
 // checkAuthentication validates stored credentials.
 func checkAuthentication(ctx context.Context) Result {
-	cfg := config.Load()
-	source, apiKey := auth.GetCredentials(cfg.APIURL(), cfg.ActiveProfileName())
+	cfg := config.FromContext(ctx)
 
-	if apiKey == "" {
+	// Resolved as every other command does, but for the renewal of an expired
+	// session: a diagnosis changes nothing.
+	cred, found := auth.Resolve(cfg.APIURL(), cfg.ActiveProfileName(), cfg.APIKeyOverride())
+	source := cred.Source
+
+	if session, stored := auth.GetSession(cfg.APIURL(), cfg.ActiveProfileName()); !found && stored && session.Renewable() {
+		return Result{
+			Status:  StatusWarn,
+			Message: "The session has expired",
+			Detail:  "The next command that needs it renews it. If that fails, run 'musher auth login'",
+		}
+	}
+
+	if !found {
 		return Result{
 			Status:  StatusFail,
 			Message: "Not authenticated",
@@ -363,7 +367,7 @@ func checkAuthentication(ctx context.Context) Result {
 		}
 	}
 
-	c := client.NewWithHTTPClient(cfg.APIURL(), apiKey, httpClient)
+	c := client.NewWithHTTPClient(cfg.APIURL(), cred.Bearer, httpClient)
 
 	orgs, err := c.ListOrganizations(ctx)
 	if err != nil {
@@ -398,7 +402,7 @@ func checkAuthentication(ctx context.Context) Result {
 }
 
 func checkClockSkew(ctx context.Context) Result {
-	cfg := config.Load()
+	cfg := config.FromContext(ctx)
 
 	probe := client.ProbeHealth(ctx, cfg.APIURL(), cfg.CACertFile())
 	if !probe.Reachable {
@@ -465,8 +469,8 @@ func checkProxyEnvironment(context.Context) Result {
 	}
 }
 
-func checkCustomCABundle(context.Context) Result {
-	cfg := config.Load()
+func checkCustomCABundle(ctx context.Context) Result {
+	cfg := config.FromContext(ctx)
 
 	caPath := strings.TrimSpace(cfg.CACertFile())
 	if caPath == "" {
@@ -640,17 +644,17 @@ var buildProbes = build.DefaultProbes
 
 // checkBuildEngine reports whether a builder is reachable for 'musher build'.
 func checkBuildEngine(ctx context.Context) Result {
-	return fromBuildCheck(build.CheckBuilder(ctx, config.Load().BuildKitHost(), buildProbes()))
+	return fromBuildCheck(build.CheckBuilder(ctx, config.FromContext(ctx).BuildKitHost(), buildProbes()))
 }
 
 // checkImageStore reports the Docker Engine image store.
 func checkImageStore(ctx context.Context) Result {
-	return fromBuildCheck(build.CheckImageStore(ctx, config.Load().BuildKitHost(), buildProbes()))
+	return fromBuildCheck(build.CheckImageStore(ctx, config.FromContext(ctx).BuildKitHost(), buildProbes()))
 }
 
 // checkRegistryCredentials reports whether docker holds credentials for build.repository.
-func checkRegistryCredentials(context.Context) Result {
-	return fromBuildCheck(build.CheckRegistryCredentials(config.Load().BuildRepository(), buildProbes()))
+func checkRegistryCredentials(ctx context.Context) Result {
+	return fromBuildCheck(build.CheckRegistryCredentials(config.FromContext(ctx).BuildRepository(), buildProbes()))
 }
 
 func fromBuildCheck(res build.CheckResult) Result {

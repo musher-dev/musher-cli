@@ -9,13 +9,18 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/zalando/go-keyring"
+
+	"github.com/musher-dev/musher-cli/internal/auth"
 	"github.com/musher-dev/musher-cli/internal/build"
 	"github.com/musher-dev/musher-cli/internal/build/daemon"
 	"github.com/musher-dev/musher-cli/internal/buildinfo"
+	"github.com/musher-dev/musher-cli/internal/config"
 )
 
 func TestNew(t *testing.T) {
@@ -509,6 +514,81 @@ func TestCheckAuthentication(t *testing.T) {
 
 	if result.Status != StatusFail {
 		t.Errorf("status = %d, want Fail with no credentials; message = %q", result.Status, result.Message)
+	}
+}
+
+// TestChecksUseTheCommandsConfig gives the checks a config that differs from
+// what the environment and the config file say, as --api-url, --profile and
+// --api-key do.
+func TestChecksUseTheCommandsConfig(t *testing.T) {
+	var keys []string
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if key := r.Header.Get("Authorization"); key != "" {
+			keys = append(keys, key)
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"data": [{"id": "1", "name": "Acme"}]}`))
+	}))
+	defer server.Close()
+
+	dir := t.TempDir()
+	t.Setenv("MUSHER_CONFIG_HOME", filepath.Join(dir, "config"))
+	t.Setenv("MUSHER_DATA_HOME", filepath.Join(dir, "data"))
+	t.Setenv("MUSHER_API_URL", "http://127.0.0.1:1")
+	t.Setenv("MUSHER_API_KEY", "from-the-environment")
+
+	ctx := config.WithContext(t.Context(), config.LoadWithOverrides(config.Overrides{
+		APIURL: server.URL, APIKey: "from-the-flag", Profile: "staging",
+	}))
+
+	if result := checkAPIConnectivity(ctx); result.Status != StatusPass || !strings.HasPrefix(result.Message, server.URL) {
+		t.Errorf("API connectivity: %+v", result)
+	}
+
+	if result := checkClockSkew(ctx); result.Status != StatusPass {
+		t.Errorf("clock skew: %+v", result)
+	}
+
+	if result := checkAuthentication(ctx); result.Status != StatusPass || result.Message != "Acme (via --api-key flag)" {
+		t.Errorf("authentication: %+v", result)
+	}
+
+	if want := []string{"Bearer from-the-flag"}; !slices.Equal(keys, want) {
+		t.Errorf("sent %q, want %q", keys, want)
+	}
+
+	path := auth.CredentialFilePath(server.URL, "staging")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(path, []byte("key"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if result := checkCredentialsFile(ctx); result.Status != StatusPass || result.Message != path {
+		t.Errorf("credentials file: %+v, want %s", result, path)
+	}
+}
+
+func TestCheckAuthenticationWithAnExpiredSession(t *testing.T) {
+	keyring.MockInitWithError(keyring.ErrUnsupportedPlatform)
+
+	dir := t.TempDir()
+	t.Setenv("MUSHER_CONFIG_HOME", filepath.Join(dir, "config"))
+	t.Setenv("MUSHER_DATA_HOME", filepath.Join(dir, "data"))
+	t.Setenv("MUSHER_API_URL", "http://127.0.0.1:1")
+	t.Setenv("MUSHER_API_KEY", "")
+
+	expired := auth.StoredSession{AccessToken: "a", RefreshToken: "r", ExpiresAt: time.Now().Add(-time.Hour)}
+	if err := auth.StoreSession("http://127.0.0.1:1", "", expired); err != nil {
+		t.Fatal(err)
+	}
+
+	if result := checkAuthentication(t.Context()); result.Status != StatusWarn || !strings.Contains(result.Message, "expired") {
+		t.Errorf("got %+v", result)
 	}
 }
 

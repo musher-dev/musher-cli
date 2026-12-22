@@ -275,6 +275,10 @@ func (b *tuiBuild) projectDefaults(defaults *tui.BuildDefaults, directory string
 	case 0:
 		defaults.Err = err
 		defaults.Notice = "Every component of the project in " + shown(directory) + " runs an image that exists, so there is nothing to build."
+
+		if source.ConfigOnly() {
+			defaults.Notice = "The project in " + shown(directory) + " has only its config.yaml, so there is nothing to build. Init adds an app."
+		}
 	case 1:
 		defaults.Path = shown(filepath.Join(directory, "components", builds[0].Name+".yaml"))
 		defaults.Recipe = describeRecipe(&builds[0].Recipe)
@@ -729,9 +733,14 @@ func (i *tuiInit) WriteInit(ctx context.Context, original *tui.InitRequest) (tui
 		written.Notes = append(written.Notes, "Not in the project: "+lost)
 	}
 
-	_, err = tuiProject(filepath.Join(i.dir, project.Directory))
+	source, err := tuiProject(filepath.Join(i.dir, project.Directory))
+	if err != nil {
+		return written, err
+	}
 
-	return written, err
+	written.Builds, written.Deploys = workflow.HasBuilds(source), workflow.HasNodes(source)
+
+	return written, nil
 }
 
 // newTUIServices wires the screen adapters onto deps for the working directory.

@@ -341,6 +341,14 @@ func resolveProjectInput(
 		return nil, err
 	}
 
+	if source.ConfigOnly() {
+		return nil, &clierrors.CLIError{
+			Message: "The project in " + shown(directory) + " has only its config.yaml, so there is nothing to deploy",
+			Hint:    "Run 'musher init' where the app is to add it, or pass --image to deploy an image without the project",
+			Code:    clierrors.ExitUsage,
+		}
+	}
+
 	input := newProjectInput(source, cfg)
 	input.Project.Repository = strings.TrimSpace(flags.repository)
 

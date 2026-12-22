@@ -332,6 +332,14 @@ func resolveProjectBuilds(
 		return nil, buildFailure(err, "build")
 	}
 
+	if source.ConfigOnly() {
+		return resolveOneOffBuild(source.Source, &clierrors.CLIError{
+			Message: "The project in " + shown(directory) + " has only its config.yaml, so there is nothing to build",
+			Hint:    "Run 'musher init' where the app is to add it, or pass --dockerfile or --builder for a one-off build",
+			Code:    clierrors.ExitUsage,
+		}, flags, cfg)
+	}
+
 	if len(found) == 0 {
 		return resolveOneOffBuild(source.Source, &clierrors.CLIError{
 			Message: "The project has nothing to build",

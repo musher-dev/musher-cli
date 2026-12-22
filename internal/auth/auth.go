@@ -116,7 +116,9 @@ func keyringUserFor(profile string) string {
 	return keyringUser + "@" + profile
 }
 
-func credentialFilePath(apiURL, profile string) string {
+// CredentialFilePath is where the API key of a profile is kept when there is no
+// keyring, or "" when the URL names no host.
+func CredentialFilePath(apiURL, profile string) string {
 	hostID, err := paths.HostIDFromURL(apiURL)
 	if err != nil {
 		return ""
@@ -135,7 +137,7 @@ func credentialFilePath(apiURL, profile string) string {
 }
 
 func readCredentialsFile(apiURL, profile string) string {
-	path := credentialFilePath(apiURL, profile)
+	path := CredentialFilePath(apiURL, profile)
 	if path == "" {
 		return ""
 	}
@@ -162,7 +164,7 @@ func readCredentialsFile(apiURL, profile string) string {
 }
 
 func writeCredentialsFile(apiURL, profile, apiKey string) error {
-	path := credentialFilePath(apiURL, profile)
+	path := CredentialFilePath(apiURL, profile)
 	if path == "" {
 		return errors.New("could not determine credential file path")
 	}
@@ -180,7 +182,7 @@ func writeCredentialsFile(apiURL, profile, apiKey string) error {
 }
 
 func deleteCredentialsFile(apiURL, profile string) error {
-	path := credentialFilePath(apiURL, profile)
+	path := CredentialFilePath(apiURL, profile)
 	if path == "" {
 		return errors.New("could not determine credential file path")
 	}

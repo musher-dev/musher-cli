@@ -97,3 +97,39 @@ func TestUndecidedSaysWhy(t *testing.T) {
 		}
 	}
 }
+
+// TestValidateTreeWithAnIncompleteProject checks that a .musher/ that nothing
+// marks as a project fails the command and is named on stdout.
+func TestValidateTreeWithAnIncompleteProject(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	testutil.WriteFile(t, root, "listings/bare/.musher/README.md", "")
+	testutil.WriteFile(t, root, "listings/shop/.musher/config.yaml", handConfig)
+
+	for asJSON, want := range map[bool]string{
+		false: "/listings/bare/.musher: error: the project is incomplete, and was not checked: it has no config.yaml\n",
+		true:  `/listings/bare/.musher"]`,
+	} {
+		out, stdout, _ := testWriter(false, asJSON)
+		err := runValidate(out, []string{root})
+		wantCLIError(t, err, clierrors.ExitInvalidSpec, "1 project has no config.yaml")
+
+		if !strings.Contains(stdout.String(), want) {
+			t.Errorf("stdout is %q", stdout)
+		}
+	}
+}
+
+func TestInvalidDocumentsCountsBoth(t *testing.T) {
+	t.Parallel()
+
+	report := &project.Report{
+		Documents:  []project.Result{{Status: project.StatusInvalid}, {Status: project.StatusValid}},
+		Incomplete: []string{"a/.musher", "b/.musher"},
+	}
+
+	if got, want := invalidDocuments(report), "1 of 2 documents are invalid, and 2 projects have no config.yaml"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

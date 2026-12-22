@@ -128,7 +128,7 @@ func sessionUserFor(profile string) string {
 // sessionFilePath returns the session file beside the profile's API-key file,
 // or "" when the path cannot be resolved.
 func sessionFilePath(apiURL, profile string) string {
-	keyPath := credentialFilePath(apiURL, profile)
+	keyPath := CredentialFilePath(apiURL, profile)
 	if keyPath == "" {
 		return ""
 	}

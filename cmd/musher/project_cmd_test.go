@@ -635,6 +635,28 @@ func TestBuildProjectWithNothingToBuild(t *testing.T) {
 	}
 }
 
+func TestAConfigOnlyProjectPointsToInit(t *testing.T) {
+	inProject(t, map[string]string{
+		".musher/config.yaml": handConfig, ".musher/blueprint.yaml": "", ".musher/components/shop.yaml": "",
+	})
+
+	_, err := resolveBuilds(discardWriter(), nil, &buildFlags{}, config.Load())
+	wantCLIError(t, err, clierrors.ExitUsage, "nothing to build", "'musher init'")
+
+	_, err = resolveDeployInput(discardWriter(), nil, &deployFlags{}, config.Load())
+	wantCLIError(t, err, clierrors.ExitUsage, "nothing to deploy", "'musher init'")
+
+	if notice := (&tuiBuild{dir: ".", cfg: config.Load()}).BuildDefaults(t.Context()).Notice; !strings.Contains(notice, "only its config.yaml") {
+		t.Errorf("the Build screen says %q", notice)
+	}
+
+	// A one-off build needs no document.
+	builds, err := resolveBuilds(discardWriter(), nil, &buildFlags{dockerfile: "Dockerfile", repository: "ghcr.io/acme/x"}, config.Load())
+	if err != nil || len(builds) != 1 {
+		t.Errorf("one-off build = %+v, %v", builds, err)
+	}
+}
+
 // TestMalformedValuesAreNotRepeated keeps a value out of an error: what looks
 // malformed is often a secret passed without its name.
 func TestMalformedValuesAreNotRepeated(t *testing.T) {

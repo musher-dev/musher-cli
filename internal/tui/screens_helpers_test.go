@@ -347,7 +347,10 @@ func (f *fakeInit) WriteInit(_ context.Context, req *InitRequest) (InitWritten, 
 
 	f.written[f.detection.Target] = string(data)
 
-	return InitWritten{Files: []string{"created " + f.detection.Target}, Notes: f.notes, Warning: f.warning}, nil
+	return InitWritten{
+		Files: []string{"created " + f.detection.Target}, Notes: f.notes, Warning: f.warning,
+		Builds: !f.detection.NothingYet, Deploys: !f.detection.NothingYet,
+	}, nil
 }
 
 func itoaOrEmpty(n int) string {

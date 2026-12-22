@@ -70,6 +70,8 @@ type InitWritten struct {
 	Notes []string
 	// Warning is a non-fatal remark, e.g. the builder could not be pinned.
 	Warning string
+	// Builds and Deploys say what the project has something for.
+	Builds, Deploys bool
 }
 
 // InitService detects, previews and writes the documents of a project.
@@ -452,8 +454,13 @@ func (i *initScreen) formColumn(width int) string {
 			lines = append(lines, sty.warning.Render("! "+i.written.Warning))
 		}
 
-		if !det.NothingYet {
+		switch {
+		case i.written.Builds && i.written.Deploys:
 			lines = append(lines, sty.muted.Render("Next: Build or Deploy from the home screen."))
+		case i.written.Builds:
+			lines = append(lines, sty.muted.Render("Next: Build from the home screen."))
+		case i.written.Deploys:
+			lines = append(lines, sty.muted.Render("Next: Deploy from the home screen."))
 		}
 	}
 

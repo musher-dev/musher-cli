@@ -48,14 +48,14 @@ func TestCredentialFilePath(t *testing.T) {
 			root := t.TempDir()
 			testutil.OverridePaths(t, root)
 
-			path := credentialFilePath(tt.apiURL, tt.profile)
+			path := CredentialFilePath(tt.apiURL, tt.profile)
 
 			if tt.wantOK && path == "" {
-				t.Errorf("credentialFilePath(%q, %q) = empty, want non-empty", tt.apiURL, tt.profile)
+				t.Errorf("CredentialFilePath(%q, %q) = empty, want non-empty", tt.apiURL, tt.profile)
 			}
 
 			if !tt.wantOK && path != "" {
-				t.Errorf("credentialFilePath(%q, %q) = %q, want empty", tt.apiURL, tt.profile, path)
+				t.Errorf("CredentialFilePath(%q, %q) = %q, want empty", tt.apiURL, tt.profile, path)
 			}
 		})
 	}
@@ -67,9 +67,9 @@ func TestCredentialFilePath_ProfileScoping(t *testing.T) {
 	root := t.TempDir()
 	testutil.OverridePaths(t, root)
 
-	defaultPath := credentialFilePath(testAPIURL, DefaultProfile)
-	emptyPath := credentialFilePath(testAPIURL, "")
-	namedPath := credentialFilePath(testAPIURL, testProfile)
+	defaultPath := CredentialFilePath(testAPIURL, DefaultProfile)
+	emptyPath := CredentialFilePath(testAPIURL, "")
+	namedPath := CredentialFilePath(testAPIURL, testProfile)
 
 	if defaultPath == "" || namedPath == "" {
 		t.Fatalf("expected non-empty paths, got default=%q named=%q", defaultPath, namedPath)
@@ -131,7 +131,7 @@ func TestWriteAndReadCredentialsFile(t *testing.T) {
 	}
 
 	// Verify the file was created.
-	path := credentialFilePath(testAPIURL, DefaultProfile)
+	path := CredentialFilePath(testAPIURL, DefaultProfile)
 	if path == "" {
 		t.Fatal("credentialFilePath returned empty")
 	}
@@ -212,7 +212,7 @@ func TestReadCredentialsFile_TooPermissive(t *testing.T) {
 		t.Fatalf("writeCredentialsFile: %v", err)
 	}
 
-	path := credentialFilePath(testAPIURL, DefaultProfile)
+	path := CredentialFilePath(testAPIURL, DefaultProfile)
 	if err := os.Chmod(path, 0o644); err != nil {
 		t.Fatalf("Chmod: %v", err)
 	}
@@ -237,7 +237,7 @@ func TestDeleteCredentialsFile(t *testing.T) {
 	}
 
 	// Verify it's gone.
-	path := credentialFilePath(testAPIURL, DefaultProfile)
+	path := CredentialFilePath(testAPIURL, DefaultProfile)
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Error("credential file still exists after delete")
 	}
@@ -361,7 +361,7 @@ func TestDeleteAPIKey_FileExists(t *testing.T) {
 	}
 
 	// Verify file is deleted.
-	path := credentialFilePath(testAPIURL, DefaultProfile)
+	path := CredentialFilePath(testAPIURL, DefaultProfile)
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Error("credential file still exists after DeleteAPIKey")
 	}
@@ -399,7 +399,7 @@ func TestWriteCredentialsFile_CreatesDirectories(t *testing.T) {
 		t.Fatalf("writeCredentialsFile: %v", err)
 	}
 
-	path := credentialFilePath(testAPIURL, testProfile)
+	path := CredentialFilePath(testAPIURL, testProfile)
 	dir := filepath.Dir(path)
 
 	info, err := os.Stat(dir)
