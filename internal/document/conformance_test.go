@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/musher-dev/musher-cli/internal/document"
+	"github.com/musher-dev/musher-cli/internal/testutil"
 )
 
 // coreFamily is the release with a parser corpus and no schema.
@@ -35,7 +36,7 @@ type expectedDiagnostic struct {
 
 // loadCases reads a release's corpus through its index, which is what decides
 // that a case exists.
-func loadCases(t *testing.T, rel *release) []*conformanceCase {
+func loadCases(t *testing.T, rel *testutil.SpecRelease) []*conformanceCase {
 	t.Helper()
 
 	var index struct {
@@ -43,23 +44,23 @@ func loadCases(t *testing.T, rel *release) []*conformanceCase {
 		Cases  []*conformanceCase `json:"cases"`
 	}
 
-	rel.decode(t, "conformance/cases.json", &index)
+	rel.Decode(t, "conformance/cases.json", &index)
 
-	if index.Family != rel.family() || len(index.Cases) == 0 {
+	if index.Family != rel.Family() || len(index.Cases) == 0 {
 		t.Fatalf("%s indexes %d cases of %q", rel.Tag, len(index.Cases), index.Family)
 	}
 
 	for _, tc := range index.Cases {
 		directory := "conformance/" + tc.Path
 
-		rel.decode(t, directory+"/metadata.json", tc)
+		rel.Decode(t, directory+"/metadata.json", tc)
 
 		file := directory + "/case.yaml"
 		if tc.Document != "" {
 			file = directory + "/tree/" + tc.Document
 		}
 
-		source, ok := rel.files[file]
+		source, ok := rel.Files[file]
 		if !ok {
 			t.Fatalf("%s holds no %s", rel.Archive.Path, file)
 		}
@@ -67,7 +68,7 @@ func loadCases(t *testing.T, rel *release) []*conformanceCase {
 		tc.source = source
 
 		if tc.Expected == "fail" {
-			rel.decode(t, directory+"/diagnostics.json", &tc.want)
+			rel.Decode(t, directory+"/diagnostics.json", &tc.want)
 		}
 	}
 
@@ -98,15 +99,15 @@ func check(t *testing.T, family string, tc *conformanceCase) []document.Diagnost
 func TestConformance(t *testing.T) {
 	t.Parallel()
 
-	for _, rel := range loadReleases(t) {
-		t.Run(rel.family(), func(t *testing.T) {
+	for _, rel := range testutil.LoadSpecReleases(t) {
+		t.Run(rel.Family(), func(t *testing.T) {
 			t.Parallel()
 
 			for _, tc := range loadCases(t, rel) {
 				t.Run(tc.ID, func(t *testing.T) {
 					t.Parallel()
 
-					got := check(t, rel.family(), tc)
+					got := check(t, rel.Family(), tc)
 					ours := tc.Phase == document.PhaseParser || tc.Phase == document.PhaseStructural
 
 					if !ours || tc.Expected != "fail" {
@@ -164,9 +165,9 @@ func render(t *testing.T, diagnostics []document.Diagnostic) string {
 func TestCodesAreRegistered(t *testing.T) {
 	t.Parallel()
 
-	releases := loadReleases(t)
+	releases := testutil.LoadSpecReleases(t)
 
-	core := releases[slices.IndexFunc(releases, func(r *release) bool { return r.family() == coreFamily })]
+	core := releases[slices.IndexFunc(releases, func(r *testutil.SpecRelease) bool { return r.Family() == coreFamily })]
 
 	var registry struct {
 		Diagnostics []struct {
@@ -175,7 +176,7 @@ func TestCodesAreRegistered(t *testing.T) {
 		} `json:"diagnostics"`
 	}
 
-	core.decode(t, "registry/diagnostics.json", &registry)
+	core.Decode(t, "registry/diagnostics.json", &registry)
 
 	phases := map[document.Code][]document.Phase{}
 	for _, entry := range registry.Diagnostics {

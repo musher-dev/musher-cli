@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/musher-dev/musher-cli/internal/document"
+	"github.com/musher-dev/musher-cli/internal/testutil"
 )
 
 const component = `specVersion: v2
@@ -108,8 +109,8 @@ func TestUnknownFieldNamesTheRelease(t *testing.T) {
 
 		var release string
 
-		for _, rel := range loadReleases(t) {
-			if rel.family() == string(family) {
+		for _, rel := range testutil.LoadSpecReleases(t) {
+			if rel.Family() == string(family) {
 				release = string(family) + " v" + rel.Version
 			}
 		}

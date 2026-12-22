@@ -1,156 +1,17 @@
 package document_test
 
 import (
-	"archive/tar"
 	"bytes"
-	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
-	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
-	"sync"
 	"testing"
 
 	"github.com/musher-dev/musher-cli/internal/document"
-	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/testutil"
 )
-
-const (
-	repoRoot   = "../.."
-	vendorRoot = repoRoot + "/contracts/vendor/specifications"
-)
-
-// pinnedFile is a vendored file and the digest its release publishes for it.
-type pinnedFile struct {
-	Path   string `json:"path"`
-	SHA256 string `json:"sha256"`
-}
-
-// pinnedRelease is one release in vendored.json.
-type pinnedRelease struct {
-	Version string      `json:"version"`
-	Tag     string      `json:"tag"`
-	Commit  string      `json:"commit"`
-	Archive pinnedFile  `json:"archive"`
-	Schema  *pinnedFile `json:"schema"`
-}
-
-// family is the specification family the release is of: core, or one with a
-// schema.
-func (r *pinnedRelease) family() string {
-	family, _, _ := strings.Cut(r.Tag, "/")
-
-	return family
-}
-
-// release is a vendored release with its archive read into memory.
-type release struct {
-	pinnedRelease
-
-	archive []byte
-	// files are the archive's files by their path under its one directory.
-	files map[string][]byte
-}
-
-// vendoredReleases reads every vendored release once, in the order pinned.
-var vendoredReleases = sync.OnceValues(func() ([]*release, error) {
-	raw, err := os.ReadFile(filepath.Join(vendorRoot, "vendored.json"))
-	if err != nil {
-		return nil, clierrors.Errorf("read the pins: %w", err)
-	}
-
-	var pin struct {
-		Releases []pinnedRelease `json:"releases"`
-	}
-
-	if err = json.Unmarshal(raw, &pin); err != nil {
-		return nil, clierrors.Errorf("parse the pins: %w", err)
-	}
-
-	releases := make([]*release, len(pin.Releases))
-
-	for i := range pin.Releases {
-		releases[i] = &release{pinnedRelease: pin.Releases[i]}
-
-		releases[i].archive, err = os.ReadFile(filepath.Join(vendorRoot, pin.Releases[i].Archive.Path))
-		if err != nil {
-			return nil, clierrors.Errorf("read an archive: %w", err)
-		}
-
-		releases[i].files, err = readArchive(releases[i].archive)
-		if err != nil {
-			return nil, clierrors.Errorf("extract %s: %w", pin.Releases[i].Archive.Path, err)
-		}
-	}
-
-	return releases, nil
-})
-
-func readArchive(archive []byte) (map[string][]byte, error) {
-	unzipped, err := gzip.NewReader(bytes.NewReader(archive))
-	if err != nil {
-		return nil, clierrors.Errorf("unzip: %w", err)
-	}
-
-	files := map[string][]byte{}
-	entries := tar.NewReader(unzipped)
-
-	for {
-		header, err := entries.Next()
-		if errors.Is(err, io.EOF) {
-			return files, nil
-		}
-
-		if err != nil {
-			return nil, clierrors.Errorf("read the next entry: %w", err)
-		}
-
-		if header.Typeflag != tar.TypeReg {
-			continue
-		}
-
-		data, err := io.ReadAll(entries)
-		if err != nil {
-			return nil, clierrors.Errorf("read %s: %w", header.Name, err)
-		}
-
-		_, path, _ := strings.Cut(header.Name, "/")
-		files[path] = data
-	}
-}
-
-func loadReleases(t *testing.T) []*release {
-	t.Helper()
-
-	releases, err := vendoredReleases()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if len(releases) == 0 {
-		t.Fatal("vendored.json pins nothing")
-	}
-
-	return releases
-}
-
-func (r *release) decode(t *testing.T, path string, into any) {
-	t.Helper()
-
-	data, ok := r.files[path]
-	if !ok {
-		t.Fatalf("%s holds no %s", r.Archive.Path, path)
-	}
-
-	if err := json.Unmarshal(data, into); err != nil {
-		t.Fatalf("%s in %s: %v", path, r.Archive.Path, err)
-	}
-}
 
 func digest(data []byte) string {
 	sum := sha256.Sum256(data)
@@ -164,11 +25,11 @@ func digest(data []byte) string {
 func TestVendoredReleasesMatchTheirPins(t *testing.T) {
 	t.Parallel()
 
-	for _, rel := range loadReleases(t) {
-		t.Run(rel.family(), func(t *testing.T) {
+	for _, rel := range testutil.LoadSpecReleases(t) {
+		t.Run(rel.Family(), func(t *testing.T) {
 			t.Parallel()
 
-			if got := digest(rel.archive); got != rel.Archive.SHA256 {
+			if got := digest(rel.Bytes); got != rel.Archive.SHA256 {
 				t.Errorf("%s has sha256 %s, the pin says %s", rel.Archive.Path, got, rel.Archive.SHA256)
 			}
 
@@ -178,7 +39,7 @@ func TestVendoredReleasesMatchTheirPins(t *testing.T) {
 				Commit  string `json:"commit"`
 			}
 
-			rel.decode(t, "release.json", &record)
+			rel.Decode(t, "release.json", &record)
 
 			if record.Version != rel.Version || record.Tag != rel.Tag || record.Commit != rel.Commit {
 				t.Errorf("%s is %+v, the pin says %s %s", rel.Archive.Path, record, rel.Tag, rel.Commit)
@@ -197,7 +58,7 @@ func TestVendoredReleasesMatchTheirPins(t *testing.T) {
 				t.Errorf("%s has sha256 %s, the pin says %s", rel.Schema.Path, got, rel.Schema.SHA256)
 			}
 
-			if !bytes.Equal(schema, rel.files[rel.family()+".schema.json"]) {
+			if !bytes.Equal(schema, rel.Files[rel.Family()+".schema.json"]) {
 				t.Errorf("%s is not the schema in %s", rel.Schema.Path, rel.Archive.Path)
 			}
 		})
@@ -209,11 +70,11 @@ func TestVendoredReleasesMatchTheirPins(t *testing.T) {
 func TestVendoredReleasesAgree(t *testing.T) {
 	t.Parallel()
 
-	releases := loadReleases(t)
+	releases := testutil.LoadSpecReleases(t)
 	pinned := map[string]string{}
 
 	for _, rel := range releases {
-		pinned[rel.family()] = rel.Version
+		pinned[rel.Family()] = rel.Version
 	}
 
 	for _, rel := range releases {
@@ -221,7 +82,7 @@ func TestVendoredReleasesAgree(t *testing.T) {
 			Requires map[string]string `json:"requires"`
 		}
 
-		rel.decode(t, "specification.json", &specification)
+		rel.Decode(t, "specification.json", &specification)
 
 		for family, version := range specification.Requires {
 			if pinned[family] != version {
@@ -238,18 +99,18 @@ func TestNothingIsVendoredWithoutAPin(t *testing.T) {
 
 	var archives, schemas, families []string
 
-	for _, rel := range loadReleases(t) {
-		archives = append(archives, filepath.Join(vendorRoot, rel.Archive.Path))
+	for _, rel := range testutil.LoadSpecReleases(t) {
+		archives = append(archives, filepath.Join(testutil.SpecVendorDir(), rel.Archive.Path))
 
 		if rel.Schema != nil {
 			schemas = append(schemas, filepath.Join("schemas", filepath.Base(rel.Schema.Path)))
-			families = append(families, rel.family())
+			families = append(families, rel.Family())
 		}
 	}
 
 	for pattern, want := range map[string][]string{
-		filepath.Join(vendorRoot, "*.tar.gz"): archives,
-		filepath.Join("schemas", "*.*"):       schemas,
+		filepath.Join(testutil.SpecVendorDir(), "*.tar.gz"): archives,
+		filepath.Join("schemas", "*.*"):                     schemas,
 	} {
 		got, err := filepath.Glob(pattern)
 		if err != nil {
