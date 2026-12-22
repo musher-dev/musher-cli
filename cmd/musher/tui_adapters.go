@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -21,7 +22,6 @@ import (
 	"github.com/musher-dev/musher-cli/internal/deployspec"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/project"
-	"github.com/musher-dev/musher-cli/internal/safeio"
 	"github.com/musher-dev/musher-cli/internal/tui"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
@@ -642,136 +642,162 @@ func outcomeOf(result *workflow.DeployResult) *tui.DeployOutcome {
 	return outcome
 }
 
-// tuiInit adapts the shared scaffold to tui.InitService.
+// tuiInit adapts `musher init` to tui.InitService.
 type tuiInit struct {
 	dir string
-	cfg *config.Config
 	pin func(ctx context.Context, ref string) (string, error)
-	// write persists the file; safeio.WriteFile in production.
-	write func(path string, data []byte) error
+}
+
+// open reads the directory again, so that what is written fits what is there.
+func (i *tuiInit) open(req *tui.InitRequest) (*workflow.ProjectInit, error) {
+	opened, err := workflow.OpenInit(workflow.InitOptions{Directory: i.dir, Repository: req.Repository})
+	if err != nil {
+		return nil, initFailure(err)
+	}
+
+	if opened.DirectoryName != "" && req.Name != "" {
+		opened.Slug = req.Name
+	}
+
+	return opened, nil
 }
 
 // DetectInit implements tui.InitService.
 func (i *tuiInit) DetectInit(context.Context) (tui.InitDetection, error) {
+	opened, err := i.open(&tui.InitRequest{})
+	if err != nil {
+		return tui.InitDetection{}, err
+	}
+
 	det, err := detect.Detect(i.dir)
 	if err != nil {
 		return tui.InitDetection{}, clierrors.Wrap(clierrors.ExitUsage, "Cannot inspect the project", err)
 	}
 
-	abs, err := filepath.Abs(i.dir)
-	if err != nil {
-		return tui.InitDetection{}, clierrors.Wrap(clierrors.ExitGeneral, "Cannot resolve "+i.dir, err)
-	}
-
 	detection := tui.InitDetection{
-		Target:        filepath.Join(i.dir, deployspec.DefaultFileName),
+		Target:        shown(filepath.Join(i.dir, project.Directory)),
+		Finished:      opened.Finished(),
+		NeedsRecipe:   opened.NeedsRecipe(),
 		Dockerfiles:   det.Dockerfiles,
 		LanguageHints: det.LanguageHints,
 		Builder:       detect.DefaultBuilder,
-		Name:          workflow.SanitizeName(filepath.Base(abs)),
-		Repository:    i.cfg.BuildRepository(),
+		Name:          opened.Slug,
+		NameFixed:     opened.DirectoryName == "",
 	}
 
-	if det.Suggested.Buildpacks != nil && det.Suggested.Buildpacks.BuilderImage != "" {
-		detection.Builder = det.Suggested.Buildpacks.BuilderImage
-	}
-
-	// An existing musher.yml is reused so the directory never ends up with
-	// both spellings.
-	if existing := deployspec.Discover(i.dir); existing != "" {
-		detection.Target = existing
-		detection.Exists = true
+	if opened.Converts != "" {
+		detection.Converts = shown(opened.Converts)
 	}
 
 	return detection, nil
 }
 
-// scaffold assembles the document for req.
-func (i *tuiInit) scaffold(req *tui.InitRequest) ([]byte, error) {
-	recipe := build.Recipe{Context: build.DefaultContext}
-
-	if req.Dockerfile != "" {
-		recipe.Dockerfile = req.Dockerfile
-	} else {
-		builder := strings.TrimSpace(req.Builder)
-		if builder == "" {
-			builder = detect.DefaultBuilder
-		}
-
-		recipe.Buildpacks = &build.Buildpacks{BuilderImage: builder}
-	}
-
-	app, err := workflow.ScaffoldApp(workflow.ScaffoldInput{
-		Name:       req.Name,
-		Repository: req.Repository,
-		Kind:       req.Kind,
-		Port:       req.Port,
-		Recipe:     recipe,
-	})
+// files are the documents for req.
+func (i *tuiInit) files(req *tui.InitRequest) (*workflow.InitFiles, error) {
+	opened, err := i.open(req)
 	if err != nil {
-		return nil, clierrors.Wrap(clierrors.ExitUsage, "Cannot assemble musher.yaml", err)
+		return nil, err
 	}
 
-	data, err := workflow.EncodeScaffold(app)
+	recipe := build.Recipe{Context: build.DefaultContext, Dockerfile: req.Dockerfile}
+	if req.Dockerfile == "" {
+		recipe.Buildpacks = &build.Buildpacks{BuilderImage: builderOf(req)}
+	}
+
+	planned, err := opened.Files(&workflow.ScaffoldInput{Kind: req.Kind, Port: req.Port, Recipe: recipe})
 	if err != nil {
-		return nil, clierrors.Wrap(clierrors.ExitUsage, "The values given do not make a valid musher.yaml", err)
+		return nil, initFailure(err)
 	}
 
-	return data, nil
+	if opened.Converts != "" {
+		planned.Notes = append(planned.Notes, "Nothing reads "+shown(opened.Converts)+" any more: check the new files, then delete it")
+	}
+
+	return planned, nil
+}
+
+func builderOf(req *tui.InitRequest) string {
+	if builder := strings.TrimSpace(req.Builder); builder != "" {
+		return builder
+	}
+
+	return detect.DefaultBuilder
 }
 
 // RenderInit implements tui.InitService.
 func (i *tuiInit) RenderInit(req *tui.InitRequest) ([]byte, error) {
-	return i.scaffold(req)
+	planned, err := i.files(req)
+	if err != nil {
+		return nil, err
+	}
+
+	var preview bytes.Buffer
+
+	for _, file := range planned.Files {
+		if file.Content == nil {
+			continue
+		}
+
+		if preview.Len() > 0 {
+			preview.WriteString("\n")
+		}
+
+		preview.WriteString("# " + file.Path + "\n")
+		preview.Write(file.Content)
+	}
+
+	return preview.Bytes(), nil
 }
 
 // WriteInit implements tui.InitService: pin the builder (best effort, like
-// `musher init`), render, and write.
+// `musher init`), render, and write what is missing.
 func (i *tuiInit) WriteInit(ctx context.Context, original *tui.InitRequest) (tui.InitWritten, error) {
 	var written tui.InitWritten
 
 	req := *original
 
-	if req.Dockerfile == "" && i.pin != nil {
-		builder := strings.TrimSpace(req.Builder)
-		if builder == "" {
-			builder = detect.DefaultBuilder
-		}
+	opened, err := i.open(&req)
+	if err != nil {
+		return written, err
+	}
 
+	if opened.NeedsRecipe() && req.Dockerfile == "" && i.pin != nil {
+		builder := builderOf(&req)
 		pinCtx, cancel := context.WithTimeout(ctx, pinTimeout)
-		pinned, err := i.pin(pinCtx, builder)
+		pinned, pinErr := i.pin(pinCtx, builder)
 
 		cancel()
 
-		if err != nil {
-			written.Warning = "Could not pin " + builder + " to a digest; wrote the tag instead (" + err.Error() + ")"
+		if pinErr != nil {
+			written.Warning = "Could not pin " + builder + " to a digest; wrote the tag instead (" + pinErr.Error() + ")"
 		} else {
 			req.Builder = pinned
 		}
 	}
 
-	data, err := i.scaffold(&req)
+	planned, err := i.files(&req)
 	if err != nil {
 		return written, err
 	}
 
-	path := filepath.Join(i.dir, deployspec.DefaultFileName)
-	if existing := deployspec.Discover(i.dir); existing != "" {
-		path = existing
+	statuses, err := project.Write(i.dir, planned.Files, project.WriteOptions{})
+	if err != nil {
+		return written, initFailure(err)
 	}
 
-	if err := i.write(path, data); err != nil {
-		return written, clierrors.Wrap(clierrors.ExitGeneral, "Cannot write "+path, err)
+	for index, status := range statuses {
+		written.Files = append(written.Files,
+			string(status)+" "+shown(filepath.Join(i.dir, filepath.FromSlash(planned.Files[index].Path))))
 	}
 
-	written.Path = path
+	written.Notes = planned.Notes
+	for _, lost := range planned.Lost {
+		written.Notes = append(written.Notes, "Not in the project: "+lost)
+	}
 
-	return written, nil
-}
+	_, err = tuiProject(filepath.Join(i.dir, project.Directory))
 
-// writeSpecFile is the production writer for tuiInit.
-func writeSpecFile(path string, data []byte) error {
-	return safeio.WriteFile(path, data, specFileMode) //nolint:wrapcheck // wrapped by the caller
+	return written, err
 }
 
 // newTUIServices wires the screen adapters onto deps for the working directory.
@@ -779,7 +805,7 @@ func newTUIServices(deps *tui.HomeDeps, cfg *config.Config, dir string, api *cli
 	engine := engineFor(build.Options{BuildKitAddress: cfg.BuildKitHost()})
 
 	deps.Build = &tuiBuild{dir: dir, cfg: cfg, engine: engine}
-	deps.Init = &tuiInit{dir: dir, cfg: cfg, pin: detect.PinImage, write: writeSpecFile}
+	deps.Init = &tuiInit{dir: dir, pin: detect.PinImage}
 
 	if api == nil {
 		return

@@ -217,7 +217,7 @@ func TestBuildCanceled(t *testing.T) {
 	}
 }
 
-func TestRecipeMappingRoundTrips(t *testing.T) {
+func TestRecipeFromApp(t *testing.T) {
 	t.Parallel()
 
 	app := &deployspec.AppBuild{
@@ -234,15 +234,6 @@ func TestRecipeMappingRoundTrips(t *testing.T) {
 	recipe := workflow.RecipeFromApp(app)
 	if recipe.Kind() != build.KindBuildpacks || recipe.Secrets["CERT"].File != "certs/ca.pem" {
 		t.Fatalf("recipe = %+v", recipe)
-	}
-
-	if back := workflow.AppBuildFromRecipe(recipe); !reflect.DeepEqual(back, app) {
-		t.Errorf("round trip = %+v,\n want %+v", back, app)
-	}
-
-	dockerfile := workflow.AppBuildFromRecipe(build.Recipe{Repository: "r", Context: ".", Dockerfile: "Dockerfile"})
-	if dockerfile.Context != "" || dockerfile.Dockerfile != "Dockerfile" || dockerfile.Buildpacks != nil {
-		t.Errorf("dockerfile mapping = %+v, want the default context omitted", dockerfile)
 	}
 
 	if empty := workflow.RecipeFromApp(nil); empty.Kind() != "" {

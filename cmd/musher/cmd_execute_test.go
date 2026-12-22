@@ -78,8 +78,8 @@ func TestInitViaExecute(t *testing.T) {
 		t.Fatalf("init via Execute error = %v", err)
 	}
 
-	if _, err := os.Stat(filepath.Join(project, "musher.yaml")); err != nil {
-		t.Fatalf("musher.yaml not written: %v", err)
+	if _, err := os.Stat(filepath.Join(project, ".musher", "config.yaml")); err != nil {
+		t.Fatalf("config.yaml not written: %v", err)
 	}
 
 	// build then finds the recipe but rejects a bad progress mode before dialing.

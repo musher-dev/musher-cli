@@ -317,6 +317,7 @@ type fakeInit struct {
 	writeErr  error
 	written   map[string]string
 	warning   string
+	notes     []string
 }
 
 func (f *fakeInit) DetectInit(context.Context) (InitDetection, error) {
@@ -346,7 +347,7 @@ func (f *fakeInit) WriteInit(_ context.Context, req *InitRequest) (InitWritten, 
 
 	f.written[f.detection.Target] = string(data)
 
-	return InitWritten{Path: f.detection.Target, Warning: f.warning}, nil
+	return InitWritten{Files: []string{"created " + f.detection.Target}, Notes: f.notes, Warning: f.warning}, nil
 }
 
 func itoaOrEmpty(n int) string {

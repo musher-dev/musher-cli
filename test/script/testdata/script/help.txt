@@ -9,7 +9,7 @@ stdout 'Authentication:'
 stdout 'Maintenance:'
 
 # the verbs are listed under them
-stdout 'init        Write a musher.yaml for a project'
+stdout 'init        Write a project''s .musher/ directory'
 stdout 'build       Build and push a project''s images'
 stdout 'deploy      Deploy a project or a container image'
 stdout 'auth        Manage authentication'

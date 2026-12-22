@@ -313,36 +313,20 @@ func TestLoad(t *testing.T) {
 	}
 }
 
-func TestEncodeRoundTrips(t *testing.T) {
+func TestHasComments(t *testing.T) {
 	t.Parallel()
 
-	app := &App{
-		APIVersion: APIVersion,
-		Kind:       KindApp,
-		Metadata:   AppMetadata{Name: "web"},
-		Spec: AppSpec{Workload: AppWorkload{
-			Kind: KindService,
-			Build: &AppBuild{
-				Repository: "ghcr.io/acme/web",
-				Dockerfile: "Dockerfile",
-				Arguments:  map[string]string{"NODE_ENV": "production"},
-				Secrets:    map[string]AppBuildSecret{"NPM_TOKEN": {Env: "NPM_TOKEN"}},
-			},
-			Endpoints: map[string]AppEndpoint{"http": {TargetPort: 8080}},
-		}},
-	}
+	const app = "kind: App\nmetadata: {name: web}\n"
 
-	data, err := Encode(app)
-	if err != nil {
-		t.Fatalf("Encode() error = %v", err)
-	}
-
-	parsed, err := Parse(data)
-	if err != nil {
-		t.Fatalf("Parse(Encode()) error = %v\n%s", err, data)
-	}
-
-	if parsed.Spec.Workload.Build.Secrets["NPM_TOKEN"].Env != "NPM_TOKEN" || parsed.Spec.Workload.Endpoints["http"].Port() != 8080 {
-		t.Errorf("parsed = %+v", parsed.Spec.Workload)
+	for content, want := range map[string]bool{
+		app: false,
+		"# Written by 'musher init'. The build block is used locally and never sent.\n" + app: false,
+		"# Ours.\n" + app:                    true,
+		app + "spec:\n  replicas: 2 # two\n": true,
+		"a: [":                               false,
+	} {
+		if got := HasComments([]byte(content)); got != want {
+			t.Errorf("HasComments(%q) = %v", content, got)
+		}
 	}
 }

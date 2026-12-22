@@ -200,7 +200,8 @@ func TestConvertAppWritesReadableDocuments(t *testing.T) {
 	}
 
 	want := map[string]string{
-		".musher/config.yaml": `specVersion: v2
+		".musher/config.yaml": `# yaml-language-server: $schema=https://specifications.musher.dev/project/v2/project.schema.json
+specVersion: v2
 kind: PROJECT
 metadata:
   slug: web
@@ -208,7 +209,8 @@ spec:
   images:
     web: ghcr.io/acme/web
 `,
-		".musher/blueprint.yaml": `specVersion: v2
+		".musher/blueprint.yaml": `# yaml-language-server: $schema=https://specifications.musher.dev/blueprint/v2/blueprint.schema.json
+specVersion: v2
 kind: BLUEPRINT
 metadata:
   slug: web
@@ -235,6 +237,11 @@ spec:
       ui:
         label: SSH_KEY
 `,
+	}
+
+	// The config is last: it is what makes the others a project.
+	if last := converted.Files[len(converted.Files)-1].Path; last != ".musher/config.yaml" {
+		t.Errorf("the last file is %s", last)
 	}
 
 	for _, file := range converted.Files {

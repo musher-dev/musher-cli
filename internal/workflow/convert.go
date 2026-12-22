@@ -6,10 +6,12 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/musher-dev/musher-cli/internal/build"
 	"github.com/musher-dev/musher-cli/internal/deployspec"
 	"github.com/musher-dev/musher-cli/internal/document"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
@@ -20,32 +22,59 @@ import (
 // envInputPrefix, so the two never share a name.
 const buildInputPrefix = "build"
 
-// ProjectFile is one document of a project, to be written.
-type ProjectFile struct {
-	// Path is where it goes, relative to the directory that will hold
-	// .musher/, with forward slashes.
-	Path    string
-	Content []byte
-}
-
 // ConvertedProject is a musher.yaml as the files of a project.
 type ConvertedProject struct {
-	Files []ProjectFile
+	// Files are in the order to write them in.
+	Files []project.File
 	// Lost says what the documents cannot hold, one line for each thing the
 	// file set. All of it is the deployment's, or this machine's.
 	Lost []string
 }
 
 // ConvertApp writes a musher.yaml as a project. Deploying the project
-// publishes the component and the blueprint that deploying the file does, under
+// publishes the component and the blueprint that deploying the file did, under
 // the same slugs, so an app that is deployed already is updated in place.
 //
 // It touches no files. A document it could not write so that it reads back as
 // intended is an error.
 func ConvertApp(app *deployspec.App) (*ConvertedProject, error) {
+	documents, err := convertApp(app)
+	if err != nil {
+		return nil, err
+	}
+
+	files, err := documents.files()
+	if err != nil {
+		return nil, err
+	}
+
+	return &ConvertedProject{Files: files, Lost: lostFrom(app)}, nil
+}
+
+func convertApp(app *deployspec.App) (*projectDocuments, error) {
 	input := &DeployInput{Size: app.Spec.Size}
 	input.ApplyApp(app)
 
+	var recipe *build.Recipe
+	if app.Spec.Workload.Build != nil {
+		recipe = new(RecipeFromApp(app.Spec.Workload.Build))
+	}
+
+	return newProjectDocuments(input, recipe)
+}
+
+// projectDocuments are the documents of a project with one component, named
+// after the project.
+type projectDocuments struct {
+	slug                 string
+	blueprint, component map[string]any
+	// repository is where the config says the component's image goes, or "".
+	repository string
+}
+
+// newProjectDocuments writes a deploy's intent as a project's documents. With a
+// recipe the component is built, and otherwise it runs the input's image.
+func newProjectDocuments(input *DeployInput, recipe *build.Recipe) (*projectDocuments, error) {
 	plan, err := compile(input)
 	if err != nil {
 		return nil, &UsageError{Err: err}
@@ -56,64 +85,82 @@ func ConvertApp(app *deployspec.App) (*ConvertedProject, error) {
 		return nil, err
 	}
 
-	blueprint, err := generic(plan.blueprint(1, "./components/"+plan.slug+".yaml", 0, input.Size))
+	blueprint, err := generic(plan.blueprint(1, "./"+componentPath(plan.slug), 0, input.Size))
 	if err != nil {
 		return nil, err
 	}
 
 	delete(object(blueprint, fieldSpec, fieldNodes, plan.slug), fieldRevision)
 
-	config := map[string]any{
-		"specVersion": "v2",
-		"kind":        "PROJECT",
-		fieldMetadata: map[string]any{"slug": plan.slug},
-		fieldSpec:     map[string]any{},
+	documents := &projectDocuments{slug: plan.slug, blueprint: blueprint, component: component}
+	if recipe == nil {
+		return documents, nil
 	}
 
-	if app.Spec.Workload.Build != nil {
-		if err := convertBuild(app.Spec.Workload.Build, component, blueprint, plan.slug); err != nil {
-			return nil, err
-		}
+	documents.repository = strings.TrimSpace(recipe.Repository)
 
-		config[fieldSpec] = map[string]any{
-			"images": map[string]any{plan.slug: strings.TrimSpace(app.Spec.Workload.Build.Repository)},
-		}
+	return documents, convertBuild(recipe, component, blueprint, plan.slug)
+}
+
+// componentPath is where a component document goes, inside .musher/.
+func componentPath(stem string) string { return "components/" + stem + ".yaml" }
+
+// configDocument is a project's config. It names a repository for a component
+// when there is one.
+func configDocument(slug, stem, repository string) map[string]any {
+	spec := map[string]any{}
+	if repository != "" {
+		spec["images"] = map[string]any{stem: repository}
 	}
 
-	converted := &ConvertedProject{Lost: lostFrom(app)}
+	return map[string]any{
+		"specVersion": "v2", "kind": "PROJECT", fieldMetadata: map[string]any{"slug": slug}, fieldSpec: spec,
+	}
+}
 
-	for _, file := range []struct {
-		path   string
-		family document.Family
-		value  map[string]any
-	}{
-		{project.ConfigFile, document.Project, config},
-		{"blueprint.yaml", document.Blueprint, blueprint},
-		{"components/" + plan.slug + ".yaml", document.Component, component},
-	} {
-		path := project.Directory + "/" + file.path
-
-		content, err := encodeDocument(path, file.family, file.value)
-		if err != nil {
-			return nil, err
-		}
-
-		converted.Files = append(converted.Files, ProjectFile{Path: path, Content: content})
+// files are the documents in the order to write them in. The config is the
+// last, because it is what makes the others a project.
+func (d *projectDocuments) files() ([]project.File, error) {
+	blueprint, err := projectFile(project.BlueprintFile, document.Blueprint, d.blueprint)
+	if err != nil {
+		return nil, err
 	}
 
-	return converted, nil
+	component, err := projectFile(componentPath(d.slug), document.Component, d.component)
+	if err != nil {
+		return nil, err
+	}
+
+	config, err := projectFile(project.ConfigFile, document.Project, configDocument(d.slug, d.slug, d.repository))
+	if err != nil {
+		return nil, err
+	}
+
+	return []project.File{blueprint, component, config}, nil
+}
+
+// projectFile encodes a document for a path inside .musher/.
+func projectFile(name string, family document.Family, value map[string]any) (project.File, error) {
+	path := project.Directory + "/" + name
+
+	content, err := encodeDocument(path, family, value)
+	if err != nil {
+		return project.File{}, err
+	}
+
+	return project.File{Path: path, Content: content}, nil
 }
 
 // generic is a typed document as JSON values.
 func generic(typed any) (map[string]any, error) {
 	raw, err := json.Marshal(typed)
 	if err != nil {
-		return nil, repoerrors.Errorf("convert musher.yaml: %w", err)
+		return nil, repoerrors.Errorf("write the project: %w", err)
 	}
 
 	var value map[string]any
 	if err := json.Unmarshal(raw, &value); err != nil {
-		return nil, repoerrors.Errorf("convert musher.yaml: %w", err)
+		return nil, repoerrors.Errorf("write the project: %w", err)
 	}
 
 	return value, nil
@@ -122,8 +169,7 @@ func generic(typed any) (map[string]any, error) {
 // convertBuild puts the recipe in the component in place of an image. A build
 // secret becomes a sensitive input that only the build reads, bound to a
 // parameter: a deploy that builds here drops all three.
-func convertBuild(app *deployspec.AppBuild, component, blueprint map[string]any, slug string) error {
-	recipe := RecipeFromApp(app)
+func convertBuild(recipe *build.Recipe, component, blueprint map[string]any, slug string) error {
 	written := map[string]any{}
 
 	for name, value := range map[string]string{"context": recipe.Context, "dockerfile": recipe.Dockerfile} {
@@ -183,7 +229,7 @@ func lostFrom(app *deployspec.App) []string {
 	}
 
 	if app.Spec.Replicas > 1 {
-		lost = append(lost, "spec.replicas: pass --replicas to musher deploy; it applies to a new deployment")
+		lost = append(lost, "spec.replicas: pass --replicas "+strconv.Itoa(app.Spec.Replicas)+" to musher deploy")
 	}
 
 	if app.Spec.Workload.Build == nil {
@@ -208,6 +254,13 @@ var memberOrder = []string{
 	fieldSpec,
 }
 
+// schemaLine tells an editor which schema a document has.
+func schemaLine(family document.Family) string {
+	name := string(family)
+
+	return "# yaml-language-server: $schema=https://specifications.musher.dev/" + name + "/v2/" + name + ".schema.json\n"
+}
+
 // encodeDocument writes a document as YAML, and proves that it reads back as
 // the same values and passes its family's schema.
 func encodeDocument(path string, family document.Family, value map[string]any) ([]byte, error) {
@@ -217,6 +270,8 @@ func encodeDocument(path string, family document.Family, value map[string]any) (
 	}
 
 	var buffer bytes.Buffer
+
+	buffer.WriteString(schemaLine(family))
 
 	encoder := yaml.NewEncoder(&buffer)
 	encoder.SetIndent(2)
@@ -238,7 +293,7 @@ func encodeDocument(path string, family document.Family, value map[string]any) (
 
 	if len(refused) > 0 {
 		return nil, &UsageError{Err: repoerrors.Errorf(
-			"musher.yaml cannot be written as a project: %s: %s [%s]", path, refused[0].Message, refused[0].Pointer)}
+			"the values given do not make a valid %s: %s [%s]", path, refused[0].Message, refused[0].Pointer)}
 	}
 
 	read, err := json.Marshal(parsed.Value())

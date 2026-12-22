@@ -3,20 +3,23 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/musher-dev/musher-cli/internal/build/detect"
-	"github.com/musher-dev/musher-cli/internal/deployspec"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/project"
 )
 
 // fakePrompter answers init's questions from a script.
 type fakePrompter struct {
 	selectIndex int
-	confirm     bool
 	inputs      []string
 	asked       []string
 }
@@ -25,12 +28,6 @@ func (f *fakePrompter) Select(message string, _ []string) (int, error) {
 	f.asked = append(f.asked, message)
 
 	return f.selectIndex, nil
-}
-
-func (f *fakePrompter) Confirm(message string, _ bool) (bool, error) {
-	f.asked = append(f.asked, message)
-
-	return f.confirm, nil
 }
 
 func (f *fakePrompter) Input(message, defaultValue string) (string, error) {
@@ -66,48 +63,208 @@ func noPin(context.Context, string) (string, error) {
 	return "", clierrors.Errorf("pin must not be called")
 }
 
-// readInitFile parses what init wrote, proving the round trip.
-func readInitFile(t *testing.T, path string) *deployspec.App {
+// tree is every file under a directory, by its path with forward slashes.
+func tree(t *testing.T, dir string) map[string]string {
 	t.Helper()
 
-	app, err := deployspec.Load(path)
+	files := map[string]string{}
+
+	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+
+		inside, err := filepath.Rel(dir, path)
+		if err != nil {
+			return clierrors.Errorf("place %s: %w", path, err)
+		}
+
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return clierrors.Errorf("read a file: %w", err)
+		}
+
+		files[filepath.ToSlash(inside)] = string(raw)
+
+		return nil
+	})
 	if err != nil {
-		t.Fatalf("written file does not parse: %v", err)
+		t.Fatal(err)
 	}
 
-	return app
+	return files
 }
 
-func TestInitSingleDockerfile(t *testing.T) {
+func writeTree(t *testing.T, dir string, files map[string]string) {
+	t.Helper()
+
+	for name, content := range files {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+
+		writeTestFile(t, path, content)
+	}
+}
+
+// initialized runs init with no terminal and checks what every run promises:
+// the project it leaves passes validate, each new file names its schema, and a
+// second run finds everything and changes nothing.
+func initialized(t *testing.T, dir string, flags *initFlags) (stdout, stderr string) {
+	t.Helper()
+
+	before := tree(t, dir)
+	out, answer, story := testWriter(false, false)
+
+	if err := executeInit(t.Context(), out, dir, flags, &initDeps{pin: noPin}); err != nil {
+		t.Fatalf("executeInit() error = %v\n%s", err, story)
+	}
+
+	after := tree(t, dir)
+
+	report, err := project.Validate(dir)
+	if err != nil || report.Status == project.StatusInvalid {
+		t.Fatalf("validate = %+v, %v", report, err)
+	}
+
+	for name, content := range after {
+		if _, existed := before[name]; !existed && !strings.HasPrefix(content, "# yaml-language-server: $schema=https://specifications.musher.dev/") {
+			t.Errorf("%s does not name its schema:\n%s", name, content)
+		}
+	}
+
+	again := *flags
+	again.force = false
+
+	second, secondAnswer, _ := testWriter(false, false)
+	if err := executeInit(t.Context(), second, dir, &again, &initDeps{pin: noPin}); err != nil {
+		t.Fatalf("a second run: %v", err)
+	}
+
+	for line := range strings.Lines(secondAnswer.String()) {
+		if !strings.HasPrefix(line, "found ") {
+			t.Errorf("a second run says %q", line)
+		}
+	}
+
+	if !maps.Equal(tree(t, dir), after) {
+		t.Error("a second run changed files")
+	}
+
+	return answer.String(), story.String()
+}
+
+// added lists the files a run added.
+func added(before, after map[string]string) []string {
+	var names []string
+
+	for name := range after {
+		if _, existed := before[name]; !existed {
+			names = append(names, name)
+		}
+	}
+
+	slices.Sort(names)
+
+	return names
+}
+
+func wantUsage(t *testing.T, err error, parts ...string) {
+	t.Helper()
+
+	var cliErr *clierrors.CLIError
+	if !clierrors.As(err, &cliErr) || cliErr.Code != clierrors.ExitUsage {
+		t.Fatalf("error = %v, want a usage error", err)
+	}
+
+	for _, part := range parts {
+		if !strings.Contains(cliErr.Message+"\n"+cliErr.Hint, part) {
+			t.Errorf("error = %q (%q), want %q", cliErr.Message, cliErr.Hint, part)
+		}
+	}
+}
+
+func contains(t *testing.T, text string, parts ...string) {
+	t.Helper()
+
+	for _, part := range parts {
+		if !strings.Contains(text, part) {
+			t.Errorf("no %q in:\n%s", part, text)
+		}
+	}
+}
+
+func TestInitDockerfile(t *testing.T) {
 	t.Parallel()
 
 	dir := projectDir(t, "Web_Front", "Dockerfile")
-	out, stdout, stderr := testWriter(false, false)
+	stdout, stderr := initialized(t, dir, &initFlags{})
 
-	err := executeInit(t.Context(), out, dir, &initFlags{repository: "ghcr.io/acme/web", kind: "service"}, &initDeps{pin: noPin})
-	if err != nil {
-		t.Fatalf("executeInit() error = %v", err)
+	want := "created  " + filepath.ToSlash(dir) + "/.musher/blueprint.yaml\n" +
+		"created  " + filepath.ToSlash(dir) + "/.musher/components/web-front.yaml\n" +
+		"created  " + filepath.ToSlash(dir) + "/.musher/config.yaml\n"
+	if stdout != want {
+		t.Errorf("stdout = %q\nwant %q", stdout, want)
 	}
 
-	path := filepath.Join(dir, "musher.yaml")
-	if strings.TrimSpace(stdout.String()) != path {
-		t.Errorf("stdout = %q, want only the path", stdout.String())
+	contains(t, stderr, "Named the project web-front, from the directory Web_Front", "Recipe: Dockerfile Dockerfile",
+		"No image repository yet")
+
+	files := tree(t, dir)
+	contains(t, files[".musher/components/web-front.yaml"], "dockerfile: Dockerfile", "targetPort: 8080", "readiness:")
+	contains(t, files[".musher/blueprint.yaml"], "slug: web-front", "http: PUBLIC")
+	contains(t, files[".musher/config.yaml"], "slug: web-front", "spec: {}")
+}
+
+func TestInitEmptyFolder(t *testing.T) {
+	t.Parallel()
+
+	dir := filepath.Join(t.TempDir(), "web")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
 	}
 
-	app := readInitFile(t, path)
-	build := app.Spec.Workload.Build
+	initialized(t, dir, &initFlags{noPin: true})
 
-	if app.Metadata.Name != "web-front" || build.Dockerfile != "Dockerfile" || build.Repository != "ghcr.io/acme/web" {
-		t.Errorf("app = %+v build = %+v", app.Metadata, build)
+	files := tree(t, dir)
+	contains(t, files[".musher/components/web.yaml"], "builderImage: "+detect.DefaultBuilder)
+
+	if len(files) != 3 {
+		t.Errorf("files = %v", files)
+	}
+}
+
+func TestInitWritesTheRepositoryAndTheShape(t *testing.T) {
+	t.Parallel()
+
+	dir := projectDir(t, "queue", "Dockerfile")
+	initialized(t, dir, &initFlags{repository: "ghcr.io/acme/queue", kind: "worker", name: "jobs", dockerfile: "./Dockerfile"})
+
+	files := tree(t, dir)
+	contains(t, files[".musher/config.yaml"], "jobs: ghcr.io/acme/queue")
+	contains(t, files[".musher/components/jobs.yaml"], "type: WORKER", "dockerfile: Dockerfile")
+
+	if strings.Contains(files[".musher/blueprint.yaml"], "PUBLIC") || strings.Contains(files[".musher/components/jobs.yaml"], "endpoints") {
+		t.Errorf("a worker serves nothing unless it is asked for:\n%v", files)
+	}
+}
+
+func TestInitNeverWritesTheRepositoryOfASetting(t *testing.T) {
+	t.Parallel()
+
+	dir := projectDir(t, "web", "Dockerfile")
+	out, _, stderr := testWriter(false, false)
+
+	if err := executeInit(t.Context(), out, dir, &initFlags{}, &initDeps{pin: noPin, defaultRepository: "ghcr.io/me/all"}); err != nil {
+		t.Fatal(err)
 	}
 
-	if app.Spec.Workload.Endpoints["http"].TargetPort != defaultServicePort {
-		t.Errorf("endpoints = %+v, want the default port", app.Spec.Workload.Endpoints)
+	if config := tree(t, dir)[".musher/config.yaml"]; strings.Contains(config, "ghcr.io/me/all") {
+		t.Errorf("a setting of this user is in a shared file:\n%s", config)
 	}
 
-	if !strings.Contains(stderr.String(), "Recipe: Dockerfile Dockerfile") {
-		t.Errorf("stderr = %q, want the summary", stderr.String())
-	}
+	contains(t, stderr.String(), "ghcr.io/me/all, from your build.repository setting")
 }
 
 func TestInitSeveralDockerfilesNeedsAChoice(t *testing.T) {
@@ -116,257 +273,578 @@ func TestInitSeveralDockerfilesNeedsAChoice(t *testing.T) {
 	dir := projectDir(t, "api", "Dockerfile", "docker/worker.Dockerfile")
 	out, _, _ := testWriter(false, false)
 
-	err := executeInit(t.Context(), out, dir, &initFlags{repository: "ghcr.io/acme/api"}, &initDeps{pin: noPin})
+	wantUsage(t, executeInit(t.Context(), out, dir, &initFlags{}, &initDeps{pin: noPin}), "--dockerfile")
 
-	var cliErr *clierrors.CLIError
-	if !clierrors.As(err, &cliErr) || cliErr.Code != clierrors.ExitUsage || !strings.Contains(cliErr.Hint, "--dockerfile") {
-		t.Fatalf("error = %v, want a usage error asking for --dockerfile", err)
+	if _, err := os.Stat(filepath.Join(dir, ".musher")); err == nil {
+		t.Error("something was written despite the error")
 	}
 
-	if _, statErr := os.Stat(filepath.Join(dir, "musher.yaml")); statErr == nil {
-		t.Error("musher.yaml was written despite the error")
+	// With a terminal, the choice is asked for.
+	prompter := &fakePrompter{selectIndex: 1, inputs: []string{"3000"}}
+	if err := executeInit(t.Context(), out, dir, &initFlags{}, &initDeps{pin: noPin, prompter: prompter}); err != nil {
+		t.Fatal(err)
 	}
 
-	// Interactively, the choice is asked for.
-	prompter := &fakePrompter{selectIndex: 1}
-	if err = executeInit(t.Context(), out, dir, &initFlags{repository: "ghcr.io/acme/api"}, &initDeps{pin: noPin, prompter: prompter}); err != nil {
-		t.Fatalf("interactive executeInit() error = %v", err)
-	}
+	contains(t, tree(t, dir)[".musher/components/api.yaml"], "dockerfile: docker/worker.Dockerfile", "targetPort: 3000")
 
-	if got := readInitFile(t, filepath.Join(dir, "musher.yaml")).Spec.Workload.Build.Dockerfile; got != "docker/worker.Dockerfile" {
-		t.Errorf("dockerfile = %q, want the selected one", got)
-	}
-
-	// --dockerfile settles it without a prompt.
-	err = executeInit(t.Context(), out, dir,
-		&initFlags{repository: "ghcr.io/acme/api", dockerfile: "Dockerfile", force: true}, &initDeps{pin: noPin})
-	if err != nil {
-		t.Fatalf("executeInit(--dockerfile) error = %v", err)
-	}
-}
-
-func TestInitNoDockerfileUsesBuildpacks(t *testing.T) {
-	t.Parallel()
-
-	dir := projectDir(t, "svc", "go.mod")
-	out, _, stderr := testWriter(false, false)
-
-	err := executeInit(t.Context(), out, dir,
-		&initFlags{repository: "ghcr.io/acme/svc", noPin: true, kind: "WORKER"}, &initDeps{pin: noPin})
-	if err != nil {
-		t.Fatalf("executeInit() error = %v", err)
-	}
-
-	app := readInitFile(t, filepath.Join(dir, "musher.yaml"))
-	if bp := app.Spec.Workload.Build.Buildpacks; bp == nil || bp.BuilderImage != detect.DefaultBuilder {
-		t.Errorf("buildpacks = %+v, want the default builder unpinned", bp)
-	}
-
-	if len(app.Spec.Workload.Endpoints) != 0 || app.Spec.Workload.Kind != deployspec.KindWorker {
-		t.Errorf("workload = %+v, want a WORKER without endpoints", app.Spec.Workload)
-	}
-
-	if !strings.Contains(stderr.String(), "detected go") {
-		t.Errorf("stderr = %q, want the language hint", stderr.String())
-	}
+	// A flag answers it without one.
+	other := projectDir(t, "api", "Dockerfile", "docker/worker.Dockerfile")
+	initialized(t, other, &initFlags{dockerfile: "docker/worker.Dockerfile"})
 }
 
 func TestInitPinsTheBuilder(t *testing.T) {
 	t.Parallel()
 
-	const pinned = "paketobuildpacks/builder-jammy-base@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-
-	dir := projectDir(t, "svc")
+	dir := projectDir(t, "web", "package.json")
 	out, _, stderr := testWriter(false, false)
+	pin := func(_ context.Context, ref string) (string, error) { return ref + "@" + testDigest, nil }
 
-	pin := func(_ context.Context, ref string) (string, error) {
-		if ref != detect.DefaultBuilder {
-			t.Errorf("pinned %q", ref)
+	if err := executeInit(t.Context(), out, dir, &initFlags{}, &initDeps{pin: pin}); err != nil {
+		t.Fatal(err)
+	}
+
+	contains(t, tree(t, dir)[".musher/components/web.yaml"], detect.DefaultBuilder+"@"+testDigest)
+	contains(t, stderr.String(), "detected node")
+
+	// Offline, the tag is written and the user is told.
+	offline := projectDir(t, "web")
+	if err := executeInit(t.Context(), out, offline, &initFlags{}, &initDeps{pin: noPin}); err != nil {
+		t.Fatal(err)
+	}
+
+	contains(t, tree(t, offline)[".musher/components/web.yaml"], "builderImage: "+detect.DefaultBuilder+"\n")
+	contains(t, stderr.String(), "Could not pin")
+}
+
+// TestInitContinues is an interrupted run: whatever it left, the next one adds
+// the rest and ends with the same project.
+func TestInitContinues(t *testing.T) {
+	t.Parallel()
+
+	whole := projectDir(t, "web", "Dockerfile")
+	initialized(t, whole, &initFlags{})
+
+	complete := tree(t, whole)
+
+	for name, left := range map[string][]string{
+		"the blueprint":               {".musher/blueprint.yaml"},
+		"the blueprint and component": {".musher/blueprint.yaml", ".musher/components/web.yaml"},
+		"an empty directory":          {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// The name of the directory no longer matters: the documents have it.
+			dirName := "web"
+			if len(left) > 0 {
+				dirName = "moved"
+			}
+
+			dir := projectDir(t, dirName, "Dockerfile")
+			if err := os.Mkdir(filepath.Join(dir, ".musher"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+
+			partial := map[string]string{".musher/.config.yaml.new": "half a fi"}
+			for _, file := range left {
+				partial[file] = complete[file]
+			}
+
+			writeTree(t, dir, partial)
+
+			// Nobody is asked again about what is there.
+			out, stdout, _ := testWriter(false, false)
+			if err := executeInit(t.Context(), out, dir, &initFlags{}, &initDeps{pin: noPin}); err != nil {
+				t.Fatal(err)
+			}
+
+			if got := tree(t, dir); !maps.Equal(got, complete) {
+				t.Errorf("files = %v\nwant %v", got, complete)
+			}
+
+			if found := strings.Count(stdout.String(), "found "); found != len(left) {
+				t.Errorf("stdout = %q, want %d found", stdout, len(left))
+			}
+		})
+	}
+}
+
+const (
+	handBlueprint = `specVersion: v2
+kind: BLUEPRINT
+metadata: {slug: shop, revision: 3, description: A shop.}
+spec:
+  nodes:
+    api: {componentRef: ./components/api.yaml}
+`
+	handComponent = `specVersion: v2
+kind: COMPONENT
+metadata: {revision: 1, description: Serves the shop.}
+spec:
+  type: SERVICE
+  workload:
+    build: {dockerfile: api.Dockerfile}
+    endpoints: {http: {protocol: HTTP, targetPort: 9000}}
+`
+	handConfig = "specVersion: v2\nkind: PROJECT\nmetadata: {slug: shop}\nspec: {}\n"
+	handAgent  = "specVersion: v2\nkind: AGENT\nmetadata: {slug: shop}\n"
+)
+
+// TestInitPartial is a .musher/ that someone wrote a part of.
+func TestInitPartial(t *testing.T) {
+	t.Parallel()
+
+	for name, tt := range map[string]struct {
+		files map[string]string
+		flags initFlags
+		added []string
+		holds map[string]string
+		says  string
+	}{
+		"only the config is missing": {
+			files: map[string]string{".musher/blueprint.yaml": handBlueprint, ".musher/components/api.yaml": handComponent},
+			flags: initFlags{repository: "ghcr.io/acme/api"},
+			added: []string{".musher/config.yaml"},
+			holds: map[string]string{".musher/config.yaml": "slug: shop\nspec:\n  images:\n    api: ghcr.io/acme/api\n"},
+		},
+		"a component with no blueprint": {
+			files: map[string]string{".musher/components/api.yaml": handComponent},
+			added: []string{".musher/blueprint.yaml", ".musher/config.yaml"},
+			holds: map[string]string{".musher/blueprint.yaml": "componentRef: ./components/api.yaml\n"},
+			says:  "makes nothing public",
+		},
+		"several components with no blueprint": {
+			files: map[string]string{".musher/components/api.yaml": handComponent, ".musher/components/web.yaml": handComponent},
+			added: []string{".musher/config.yaml"},
+			says:  "There is no blueprint.yaml",
+		},
+		"only the config": {
+			files: map[string]string{".musher/config.yaml": handConfig},
+			flags: initFlags{repository: "ghcr.io/acme/shop"},
+			added: []string{".musher/blueprint.yaml", ".musher/components/shop.yaml"},
+			says:  "set spec.images.shop to it in",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			dir := projectDir(t, "here", "Dockerfile")
+			writeTree(t, dir, tt.files)
+
+			before := tree(t, dir)
+			_, stderr := initialized(t, dir, &tt.flags)
+			after := tree(t, dir)
+
+			if got := added(before, after); !slices.Equal(got, tt.added) {
+				t.Errorf("added %v, want %v", got, tt.added)
+			}
+
+			for file, content := range before {
+				if after[file] != content {
+					t.Errorf("%s was changed", file)
+				}
+			}
+
+			for file, part := range tt.holds {
+				contains(t, after[file], part)
+			}
+
+			contains(t, stderr, tt.says)
+		})
+	}
+}
+
+// TestInitLeavesAnItemOfAnotherKindAlone keeps an app out of a directory that
+// holds an agent.
+func TestInitLeavesAnItemOfAnotherKindAlone(t *testing.T) {
+	t.Parallel()
+
+	dir := projectDir(t, "here", "Dockerfile")
+	writeTree(t, dir, map[string]string{".musher/agent.yaml": handAgent})
+
+	before := tree(t, dir)
+	out, _, _ := testWriter(false, false)
+
+	// The agent itself is not valid, and it was there before: that is said
+	// after the config is written.
+	var cliErr *clierrors.CLIError
+	if err := executeInit(t.Context(), out, dir, &initFlags{}, &initDeps{pin: noPin}); !clierrors.As(err, &cliErr) ||
+		cliErr.Code != clierrors.ExitInvalidSpec {
+		t.Errorf("error = %v, want the invalid agent", err)
+	}
+
+	after := tree(t, dir)
+	if got := added(before, after); !slices.Equal(got, []string{".musher/config.yaml"}) {
+		t.Errorf("added %v", got)
+	}
+
+	contains(t, after[".musher/config.yaml"], "slug: shop")
+}
+
+func TestInitRefusals(t *testing.T) {
+	t.Parallel()
+
+	const shopApp = "apiVersion: musher.dev/v1\nkind: App\nmetadata: {name: shop}\nspec: {workload: {image: \"ghcr.io/acme/shop:v1\"}}\n"
+
+	for name, tt := range map[string]struct {
+		dir   string
+		files map[string]string
+		flags initFlags
+		says  []string
+	}{
+		"documents that disagree": {
+			files: map[string]string{
+				".musher/config.yaml":    strings.Replace(handConfig, "shop", "store", 1),
+				".musher/blueprint.yaml": handBlueprint, ".musher/components/api.yaml": handComponent,
+			},
+			says: []string{"/.musher/config.yaml says store", "/.musher/blueprint.yaml says shop"},
+		},
+		"a name the documents do not have": {
+			files: map[string]string{".musher/config.yaml": handConfig},
+			flags: initFlags{name: "store"},
+			says:  []string{"/.musher/config.yaml says shop", "--name says store"},
+		},
+		"a musher.yaml with another name": {
+			files: map[string]string{".musher/config.yaml": strings.Replace(handConfig, "shop", "store", 1), "musher.yaml": shopApp},
+			says:  []string{"config.yaml says store", "musher.yaml says shop"},
+		},
+		"a musher.yaml and an app of another make": {
+			files: map[string]string{"musher.yaml": shopApp, ".musher/components/shop.yaml": handComponent},
+			says:  []string{"components/shop.yaml is there already", "--force"},
+		},
+		"a musher.yaml and flags": {
+			files: map[string]string{"musher.yaml": shopApp},
+			flags: initFlags{port: 80, dockerfile: "Dockerfile"},
+			says:  []string{"--dockerfile, --port would change what"},
+		},
+		"a repository for an app that is not built": {
+			files: map[string]string{"musher.yaml": shopApp},
+			flags: initFlags{repository: "ghcr.io/acme/shop"},
+			says:  []string{"--repository"},
+		},
+		"a blueprint that runs what is not there": {
+			files: map[string]string{".musher/blueprint.yaml": handBlueprint},
+			says:  []string{"runs components/api.yaml, which is not there"},
+		},
+		"a blueprint that exposes what would not be there": {
+			files: map[string]string{".musher/blueprint.yaml": strings.ReplaceAll(
+				strings.Replace(handBlueprint, "./components/api.yaml", "./components/shop.yaml, exposure: {admin: PUBLIC}", 1), "api", "web")},
+			says: []string{`the endpoint "admin"`},
+		},
+		"a document that does not parse": {
+			files: map[string]string{".musher/blueprint.yaml": "a: [\n"},
+			says:  []string{"/.musher/blueprint.yaml cannot be used"},
+		},
+		"--force with a component it would orphan": {
+			files: map[string]string{".musher/blueprint.yaml": handBlueprint, ".musher/components/api.yaml": handComponent},
+			flags: initFlags{force: true},
+			says:  []string{"would not run components/api.yaml"},
+		},
+		"--bare with a recipe":     {flags: initFlags{bare: true, dockerfile: "Dockerfile"}, says: []string{"--bare"}},
+		"--bare with an image":     {flags: initFlags{bare: true, repository: "ghcr.io/acme/a"}, says: []string{"--bare"}},
+		"a directory with no name": {dir: "9lives", says: []string{`"9lives"`, "--name"}},
+		"a name in another script": {dir: "caf\u00e9", says: []string{"--name"}},
+		"a name that is no slug":   {flags: initFlags{name: "Web App"}, says: []string{`"Web App" is not a project name`}},
+		"a repository with a tag":  {flags: initFlags{repository: "ghcr.io/acme/web:v1"}, says: []string{"repository"}},
+		"a port that is none":      {flags: initFlags{port: 70000}, says: []string{"Invalid port 70000"}},
+		"a kind that is none":      {flags: initFlags{kind: "CRON"}, says: []string{`"CRON" is not SERVICE`}},
+		"a job with a port":        {flags: initFlags{kind: "JOB", port: 80}, says: []string{"a JOB serves no endpoints"}},
+		"a Dockerfile elsewhere":   {flags: initFlags{dockerfile: "../here/Dockerfile"}, says: []string{"components/here.yaml"}},
+		"a Dockerfile not there":   {flags: initFlags{dockerfile: "nope"}, says: []string{"nope not found"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			if tt.dir == "" {
+				tt.dir = "here"
+			}
+
+			dir := projectDir(t, tt.dir, "Dockerfile")
+			writeTree(t, dir, tt.files)
+
+			before := tree(t, dir)
+			out, stdout, _ := testWriter(false, false)
+
+			err := executeInit(t.Context(), out, dir, &tt.flags, &initDeps{pin: noPin})
+			wantUsage(t, err, tt.says...)
+
+			if after := tree(t, dir); !maps.Equal(before, after) || stdout.String() != "" {
+				t.Errorf("a refused run wrote %v and said %q", added(before, after), stdout)
+			}
+		})
+	}
+}
+
+func TestInitAsksForTheName(t *testing.T) {
+	t.Parallel()
+
+	dir := projectDir(t, "9lives", "Dockerfile")
+	out, _, _ := testWriter(false, false)
+	prompter := &fakePrompter{inputs: []string{"cats"}}
+
+	if err := executeInit(t.Context(), out, dir, &initFlags{}, &initDeps{pin: noPin, prompter: prompter}); err != nil {
+		t.Fatal(err)
+	}
+
+	contains(t, tree(t, dir)[".musher/config.yaml"], "slug: cats")
+}
+
+// TestInitBare is the catalog repository: its package.json is not an app.
+func TestInitBare(t *testing.T) {
+	t.Parallel()
+
+	dir := projectDir(t, "catalog", "package.json")
+	before := tree(t, dir)
+
+	stdout, _ := initialized(t, dir, &initFlags{bare: true})
+
+	if got := added(before, tree(t, dir)); !slices.Equal(got, []string{".musher/config.yaml"}) || strings.Count(stdout, "\n") != 1 {
+		t.Errorf("added %v, stdout = %q", got, stdout)
+	}
+}
+
+func TestInitForceReplacesOnlyItsFiles(t *testing.T) {
+	t.Parallel()
+
+	dir := projectDir(t, "web", "Dockerfile")
+	initialized(t, dir, &initFlags{})
+
+	complete := tree(t, dir)
+
+	writeTree(t, dir, map[string]string{
+		".musher/README.md": "Ours.\n", ".musher/media/logo.svg": "<svg/>\n", ".musher/components/web.yaml": handComponent,
+	})
+
+	out, stdout, _ := testWriter(false, false)
+	if err := executeInit(t.Context(), out, dir, &initFlags{}, &initDeps{pin: noPin}); err != nil {
+		t.Fatal(err)
+	}
+
+	if tree(t, dir)[".musher/components/web.yaml"] != handComponent {
+		t.Error("a file was replaced without --force")
+	}
+
+	stdout.Reset()
+
+	if err := executeInit(t.Context(), out, dir, &initFlags{force: true}, &initDeps{pin: noPin}); err != nil {
+		t.Fatal(err)
+	}
+
+	if strings.Count(stdout.String(), "replaced ") != 3 {
+		t.Errorf("stdout = %q", stdout)
+	}
+
+	after := tree(t, dir)
+	if after[".musher/README.md"] != "Ours.\n" || after[".musher/media/logo.svg"] != "<svg/>\n" {
+		t.Error("--force changed a file init does not write")
+	}
+
+	delete(after, ".musher/README.md")
+	delete(after, ".musher/media/logo.svg")
+
+	if !maps.Equal(after, complete) {
+		t.Errorf("files = %v", after)
+	}
+}
+
+const appFile = `apiVersion: musher.dev/v1
+kind: App
+# Runs in staging first.
+metadata: {name: shop}
+spec:
+  environment: staging
+  replicas: 2
+  workload:
+    build:
+      repository: ghcr.io/acme/shop
+      dockerfile: Dockerfile
+      secrets: {TOKEN: {file: token.txt}}
+    endpoints: {http: {targetPort: 3000}}
+`
+
+func TestInitConvertsAMusherYAML(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range []string{"musher.yaml", "musher.yml"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// Neither the directory's name nor its package.json has a say.
+			dir := projectDir(t, "elsewhere", "package.json")
+			writeTree(t, dir, map[string]string{name: appFile})
+
+			before := tree(t, dir)
+			_, stderr := initialized(t, dir, &initFlags{})
+			after := tree(t, dir)
+
+			if after[name] != appFile {
+				t.Errorf("%s was not left as it was", name)
+			}
+
+			want := []string{".musher/blueprint.yaml", ".musher/components/shop.yaml", ".musher/config.yaml"}
+			if got := added(before, after); !slices.Equal(got, want) {
+				t.Errorf("added %v", got)
+			}
+
+			contains(t, after[".musher/config.yaml"], "shop: ghcr.io/acme/shop")
+			contains(t, after[".musher/components/shop.yaml"], "targetPort: 3000")
+			contains(t, stderr, "--environment staging", "--replicas 2", "secrets.TOKEN", "the comments", "then delete it")
+		})
+	}
+}
+
+// TestInitContinuesAConversion is a conversion interrupted after each file.
+func TestInitContinuesAConversion(t *testing.T) {
+	t.Parallel()
+
+	whole := projectDir(t, "web")
+	writeTree(t, whole, map[string]string{"musher.yaml": appFile})
+	initialized(t, whole, &initFlags{})
+
+	complete := tree(t, whole)
+	order := []string{".musher/blueprint.yaml", ".musher/components/shop.yaml", ".musher/config.yaml"}
+
+	for count := range order {
+		dir := projectDir(t, "web")
+		writeTree(t, dir, map[string]string{"musher.yaml": appFile})
+
+		for _, name := range order[:count] {
+			writeTree(t, dir, map[string]string{name: complete[name]})
 		}
 
-		return pinned, nil
-	}
+		initialized(t, dir, &initFlags{})
 
-	if err := executeInit(t.Context(), out, dir, &initFlags{repository: "ghcr.io/acme/svc", port: 3000}, &initDeps{pin: pin}); err != nil {
-		t.Fatalf("executeInit() error = %v", err)
-	}
-
-	app := readInitFile(t, filepath.Join(dir, "musher.yaml"))
-	if app.Spec.Workload.Build.Buildpacks.BuilderImage != pinned || app.Spec.Workload.Endpoints["http"].TargetPort != 3000 {
-		t.Errorf("workload = %+v", app.Spec.Workload)
-	}
-
-	// Offline: warn and keep the tag.
-	offline := func(context.Context, string) (string, error) { return "", clierrors.Errorf("no network") }
-
-	err := executeInit(t.Context(), out, dir,
-		&initFlags{repository: "ghcr.io/acme/svc", buildpacks: "my/builder:1", force: true},
-		&initDeps{pin: offline, buildpacksSet: true})
-	if err != nil {
-		t.Fatalf("executeInit(offline) error = %v", err)
-	}
-
-	if got := readInitFile(t, filepath.Join(dir, "musher.yaml")).Spec.Workload.Build.Buildpacks.BuilderImage; got != "my/builder:1" {
-		t.Errorf("builder = %q, want the tag kept", got)
-	}
-
-	if !strings.Contains(stderr.String(), "Could not pin my/builder:1") {
-		t.Errorf("stderr = %q, want the pin warning", stderr.String())
+		if got := tree(t, dir); !maps.Equal(got, complete) {
+			t.Errorf("after %d files: %v", count, got)
+		}
 	}
 }
 
-func TestInitRefusesToOverwrite(t *testing.T) {
+func TestInitCannotConvertAnInvalidFile(t *testing.T) {
 	t.Parallel()
 
-	dir := projectDir(t, "api", "Dockerfile")
-	writeTestFile(t, filepath.Join(dir, "musher.yml"), "original\n")
+	dir := projectDir(t, "web")
+	writeTree(t, dir, map[string]string{"musher.yaml": "kind: App\nreplica: 3\n"})
 
 	out, _, _ := testWriter(false, false)
-	flags := &initFlags{repository: "ghcr.io/acme/api"}
-
-	err := executeInit(t.Context(), out, dir, flags, &initDeps{pin: noPin})
-
-	var cliErr *clierrors.CLIError
-	if !clierrors.As(err, &cliErr) || cliErr.Code != clierrors.ExitUsage || !strings.Contains(cliErr.Hint, "--force") {
-		t.Fatalf("error = %v, want a refusal hinting --force", err)
-	}
-
-	// Declining the interactive confirmation leaves the file alone.
-	err = executeInit(t.Context(), out, dir, flags, &initDeps{pin: noPin, prompter: &fakePrompter{confirm: false}})
-	if !clierrors.As(err, &cliErr) || cliErr.Code != clierrors.ExitSuccess {
-		t.Fatalf("error = %v, want a clean cancel", err)
-	}
-
-	if data, _ := os.ReadFile(filepath.Join(dir, "musher.yml")); string(data) != "original\n" {
-		t.Errorf("file = %q, want it untouched", data)
-	}
-
-	// Confirming overwrites the existing spelling instead of adding a second file.
-	if err := executeInit(t.Context(), out, dir, flags, &initDeps{pin: noPin, prompter: &fakePrompter{confirm: true}}); err != nil {
-		t.Fatalf("confirmed executeInit() error = %v", err)
-	}
-
-	readInitFile(t, filepath.Join(dir, "musher.yml"))
-
-	if _, statErr := os.Stat(filepath.Join(dir, "musher.yaml")); statErr == nil {
-		t.Error("init wrote musher.yaml next to musher.yml")
-	}
-}
-
-func TestInitRepositoryResolution(t *testing.T) {
-	t.Parallel()
-
-	dir := projectDir(t, "api", "Dockerfile")
-	out, _, _ := testWriter(false, false)
-
 	err := executeInit(t.Context(), out, dir, &initFlags{}, &initDeps{pin: noPin})
 
 	var cliErr *clierrors.CLIError
-	if !clierrors.As(err, &cliErr) || cliErr.Code != clierrors.ExitUsage || !strings.Contains(cliErr.Hint, "--repository") {
-		t.Fatalf("error = %v, want a usage error asking for --repository", err)
-	}
-
-	// Config supplies it.
-	if err = executeInit(t.Context(), out, dir, &initFlags{}, &initDeps{pin: noPin, defaultRepository: "ghcr.io/acme/cfg"}); err != nil {
-		t.Fatalf("executeInit(config) error = %v", err)
-	}
-
-	if got := readInitFile(t, filepath.Join(dir, "musher.yaml")).Spec.Workload.Build.Repository; got != "ghcr.io/acme/cfg" {
-		t.Errorf("repository = %q, want the configured one", got)
-	}
-
-	// A prompt supplies it, and the port.
-	prompter := &fakePrompter{inputs: []string{"ghcr.io/acme/asked", "9000"}}
-
-	err = executeInit(t.Context(), out, dir, &initFlags{force: true}, &initDeps{pin: noPin, prompter: prompter})
-	if err != nil {
-		t.Fatalf("executeInit(prompt) error = %v", err)
-	}
-
-	app := readInitFile(t, filepath.Join(dir, "musher.yaml"))
-	if app.Spec.Workload.Build.Repository != "ghcr.io/acme/asked" || app.Spec.Workload.Endpoints["http"].TargetPort != 9000 {
-		t.Errorf("workload = %+v", app.Spec.Workload)
-	}
-
-	// A bad port answer is refused.
-	prompter = &fakePrompter{inputs: []string{"ghcr.io/acme/asked", "http"}}
-	if err := executeInit(t.Context(), out, dir, &initFlags{force: true}, &initDeps{pin: noPin, prompter: prompter}); err == nil {
-		t.Error("executeInit accepted a non-numeric port")
+	if !clierrors.As(err, &cliErr) || cliErr.Code != clierrors.ExitInvalidSpec || !strings.Contains(cliErr.Message, "Cannot convert") {
+		t.Errorf("error = %v", err)
 	}
 }
 
-func TestInitRejectsInvalidValues(t *testing.T) {
+func TestInitDryRun(t *testing.T) {
 	t.Parallel()
 
-	dir := projectDir(t, "api", "Dockerfile")
-	out, _, _ := testWriter(false, false)
+	dir := projectDir(t, "web", "Dockerfile")
+	before := tree(t, dir)
+	out, stdout, stderr := testWriter(false, false)
 
-	for name, flags := range map[string]*initFlags{
-		"bad repository":     {repository: "Not A Repo"},
-		"job with port":      {repository: "ghcr.io/acme/api", kind: "JOB", port: 80},
-		"missing dockerfile": {repository: "ghcr.io/acme/api", dockerfile: "nope.Dockerfile"},
-	} {
-		err := executeInit(t.Context(), out, dir, flags, &initDeps{pin: noPin})
+	if err := executeInit(t.Context(), out, dir, &initFlags{dryRun: true}, &initDeps{pin: noPin}); err != nil {
+		t.Fatal(err)
+	}
 
-		var cliErr *clierrors.CLIError
-		if !clierrors.As(err, &cliErr) || cliErr.Code != clierrors.ExitUsage {
-			t.Errorf("%s: error = %v, want a usage error", name, err)
+	if !maps.Equal(tree(t, dir), before) {
+		t.Error("a dry run wrote something")
+	}
+
+	if _, err := os.Stat(filepath.Join(dir, ".musher")); err == nil {
+		t.Error("a dry run made a directory")
+	}
+
+	contains(t, stderr.String(), "Nothing was written")
+
+	// What it prints is what a run writes.
+	initialized(t, dir, &initFlags{})
+
+	for name, content := range tree(t, dir) {
+		if strings.HasPrefix(name, ".musher/") {
+			contains(t, stdout.String(), name+": would be created\n"+content)
+		}
+	}
+}
+
+func TestInitJSON(t *testing.T) {
+	t.Parallel()
+
+	dir := projectDir(t, "web")
+	writeTree(t, dir, map[string]string{"musher.yaml": appFile})
+
+	run := func(flags *initFlags) initPayload {
+		out, stdout, _ := testWriter(false, true)
+		if err := executeInit(t.Context(), out, dir, flags, &initDeps{pin: noPin}); err != nil {
+			t.Fatal(err)
+		}
+
+		var payload initPayload
+		if err := json.Unmarshal(stdout.Bytes(), &payload); err != nil || strings.Count(stdout.String(), "\n") != 1 {
+			t.Fatalf("stdout = %q (%v), want one JSON line", stdout, err)
+		}
+
+		return payload
+	}
+
+	root := filepath.ToSlash(dir) + "/.musher/"
+	want := func(status project.WriteStatus) []initFile {
+		return []initFile{
+			{Path: root + "blueprint.yaml", Status: status},
+			{Path: root + "components/shop.yaml", Status: status},
+			{Path: root + "config.yaml", Status: status},
 		}
 	}
 
-	err := executeInit(t.Context(), out, dir,
-		&initFlags{repository: "ghcr.io/acme/api", dockerfile: "Dockerfile"}, &initDeps{pin: noPin, buildpacksSet: true})
-	if err == nil {
-		t.Error("executeInit accepted --dockerfile with --buildpacks")
+	planned := run(&initFlags{dryRun: true})
+	if !planned.DryRun || !strings.Contains(planned.Files[2].Content, "slug: shop") {
+		t.Errorf("dry run = %+v", planned)
 	}
 
-	if err := executeInit(t.Context(), out, filepath.Join(dir, "missing"), &initFlags{}, &initDeps{}); err == nil {
-		t.Error("executeInit accepted a missing directory")
-	}
-}
-
-func TestInitJSONAnswer(t *testing.T) {
-	t.Parallel()
-
-	dir := projectDir(t, "api", "Dockerfile")
-	out, stdout, stderr := testWriter(false, true)
-
-	if err := executeInit(t.Context(), out, dir, &initFlags{repository: "ghcr.io/acme/api"}, &initDeps{pin: noPin}); err != nil {
-		t.Fatalf("executeInit() error = %v", err)
+	first := run(&initFlags{})
+	if first.Slug != "shop" || !reflect.DeepEqual(first.Files, want(project.StatusCreated)) || len(first.Lost) != 4 ||
+		first.ConvertedFrom != filepath.ToSlash(dir)+"/musher.yaml" {
+		t.Errorf("payload = %+v", first)
 	}
 
-	var payload struct {
-		Path   string               `json:"path"`
-		Recipe *deployspec.AppBuild `json:"recipe"`
-	}
-
-	if err := json.Unmarshal(stdout.Bytes(), &payload); err != nil {
-		t.Fatalf("stdout %q is not one JSON object: %v", stdout.String(), err)
-	}
-
-	if payload.Path != filepath.Join(dir, "musher.yaml") || payload.Recipe.Dockerfile != "Dockerfile" {
-		t.Errorf("payload = %+v", payload)
-	}
-
-	if stderr.Len() != 0 {
-		t.Errorf("stderr = %q, want silence in JSON mode", stderr.String())
+	if second := run(&initFlags{}); !reflect.DeepEqual(second.Files, want(project.StatusFound)) || second.ConvertedFrom != "" {
+		t.Errorf("second payload = %+v", second)
 	}
 }
 
-func TestSanitizeName(t *testing.T) {
+// TestInitWritesNothingThroughALink plants links that lead out of the
+// directory, at every place init writes to.
+func TestInitWritesNothingThroughALink(t *testing.T) {
 	t.Parallel()
 
-	for raw, want := range map[string]string{
-		"My_App":                "my-app",
-		"web":                   "web",
-		"2fast":                 "app-2fast",
-		"---":                   "app",
-		"a":                     "a-app",
-		"Über Service!":         "ber-service",
-		strings.Repeat("x", 80): strings.Repeat("x", 63),
-	} {
-		if got := sanitizeName(raw); got != want {
-			t.Errorf("sanitizeName(%q) = %q, want %q", raw, got, want)
+	for _, link := range []string{".musher", ".musher/components", ".musher/blueprint.yaml", ".musher/components/web.yaml", ".musher/config.yaml"} {
+		for _, force := range []bool{false, true} {
+			t.Run(strings.ReplaceAll(link, "/", "_")+map[bool]string{true: " with --force"}[force], func(t *testing.T) {
+				t.Parallel()
+
+				dir := projectDir(t, "web", "Dockerfile")
+				outside := t.TempDir()
+				location := filepath.Join(dir, filepath.FromSlash(link))
+
+				if err := os.MkdirAll(filepath.Dir(location), 0o755); err != nil {
+					t.Fatal(err)
+				}
+
+				target := outside
+				if strings.HasSuffix(link, ".yaml") {
+					target = filepath.Join(outside, "victim.yaml")
+				}
+
+				if err := os.Symlink(target, location); err != nil {
+					t.Skipf("this system makes no symbolic links: %v", err)
+				}
+
+				out, _, _ := testWriter(false, false)
+				wantUsage(t, executeInit(t.Context(), out, dir, &initFlags{force: force}, &initDeps{pin: noPin}))
+
+				if files := tree(t, outside); len(files) != 0 {
+					t.Errorf("wrote %v outside the directory", files)
+				}
+			})
 		}
 	}
 }

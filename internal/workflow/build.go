@@ -258,31 +258,3 @@ func RecipeFromApp(app *deployspec.AppBuild) build.Recipe {
 
 	return recipe
 }
-
-// AppBuildFromRecipe maps an engine recipe back onto the musher.yaml build
-// block, for writers such as `musher init`. A context of "." is omitted
-// because it is the default.
-func AppBuildFromRecipe(recipe build.Recipe) *deployspec.AppBuild {
-	app := &deployspec.AppBuild{
-		Repository: recipe.Repository,
-		Dockerfile: recipe.Dockerfile,
-		Arguments:  maps.Clone(recipe.Arguments),
-	}
-
-	if recipe.Context != "" && recipe.Context != build.DefaultContext {
-		app.Context = recipe.Context
-	}
-
-	if recipe.Buildpacks != nil {
-		app.Buildpacks = &deployspec.AppBuildpacks{BuilderImage: recipe.Buildpacks.BuilderImage}
-	}
-
-	if len(recipe.Secrets) > 0 {
-		app.Secrets = make(map[string]deployspec.AppBuildSecret, len(recipe.Secrets))
-		for id, src := range recipe.Secrets {
-			app.Secrets[id] = deployspec.AppBuildSecret{Env: src.Env, File: src.File}
-		}
-	}
-
-	return app
-}

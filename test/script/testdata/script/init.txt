@@ -1,37 +1,61 @@
-# init writes an explicit Dockerfile recipe and prints only the path on stdout
+# init writes a project, and stdout has a line for each file
 exec $MUSHER_BIN --no-color --no-input init app --repository ghcr.io/acme/web --port 3000
-stdout 'musher.yaml$'
-! stdout 'Recipe'
+cmp stdout created.txt
 stderr 'Recipe: Dockerfile Dockerfile'
-exists app/musher.yaml
-grep 'dockerfile: Dockerfile' app/musher.yaml
-grep 'repository: ghcr.io/acme/web' app/musher.yaml
-grep 'targetPort: 3000' app/musher.yaml
-grep 'name: app' app/musher.yaml
+grep '^# yaml-language-server: \$schema=https://specifications.musher.dev/component/v2/component.schema.json$' app/.musher/components/app.yaml
+grep 'dockerfile: Dockerfile' app/.musher/components/app.yaml
+grep 'targetPort: 3000' app/.musher/components/app.yaml
+grep 'app: ghcr.io/acme/web' app/.musher/config.yaml
+grep 'slug: app' app/.musher/blueprint.yaml
 
-# it refuses to overwrite without --force
-! exec $MUSHER_BIN --no-color --no-input init app --repository ghcr.io/acme/web
-stderr 'already exists'
-stderr '--force'
+# validate accepts it, before any image is built
+exec $MUSHER_BIN --no-color --no-input validate app
 
-# --force overwrites; --json answers with one object
-exec $MUSHER_BIN --no-color --no-input --json init app --repository ghcr.io/acme/web --force
-stdout '"path":'
-stdout '"dockerfile":"Dockerfile"'
+# again: everything is found
+cp app/.musher/components/app.yaml before.yaml
+exec $MUSHER_BIN --no-color --no-input init app
+cmp stdout found.txt
+cmp app/.musher/components/app.yaml before.yaml
+
+# --json answers with one object
+exec $MUSHER_BIN --no-color --no-input --json init app --force
+stdout '^\{"slug":"app","dryRun":false,"files":\[\{"path":"app/.musher/blueprint.yaml","status":"replaced"\}'
 
 # several Dockerfiles need a choice when prompting is off
-! exec $MUSHER_BIN --no-color --no-input init multi --repository ghcr.io/acme/multi
+! exec $MUSHER_BIN --no-color --no-input init multi
+! stdout .
 stderr 'Found several Dockerfiles'
 stderr '--dockerfile'
+! exists multi/.musher
 
 # no Dockerfile means buildpacks; --no-pin keeps the builder tag offline
-exec $MUSHER_BIN --no-color --no-input init node --repository ghcr.io/acme/node --no-pin
-grep 'builderImage: paketobuildpacks/builder-jammy-base' node/musher.yaml
+exec $MUSHER_BIN --no-color --no-input init node --no-pin
+grep 'builderImage: paketobuildpacks/builder-jammy-base' node/.musher/components/node.yaml
 stderr 'detected node'
 
-# without a repository there is nothing to write
-! exec $MUSHER_BIN --no-color --no-input init bare
-stderr 'No image repository'
+# --bare only marks the project
+exec $MUSHER_BIN --no-color --no-input init catalog --bare
+stdout '^created  catalog/.musher/config.yaml$'
+! exists catalog/.musher/components
+exec $MUSHER_BIN --no-color --no-input validate catalog
+
+# --dry-run prints the files and writes none
+exec $MUSHER_BIN --no-color --no-input init dry --dry-run
+stdout '^# dry/.musher/config.yaml: would be created$'
+stdout '^  slug: dry$'
+! exists dry/.musher
+
+# a musher.yaml is converted and left in place, and what it lost is listed
+exec $MUSHER_BIN --no-color --no-input init old
+stdout '^created  old/.musher/components/shop.yaml$'
+stderr 'pass --environment staging to musher deploy'
+stderr 'Converted old/musher.yaml'
+exists old/musher.yaml
+exec $MUSHER_BIN --no-color --no-input validate old
+
+# a name that makes no slug is asked for, or refused
+! exec $MUSHER_BIN --no-color --no-input init 9lives
+stderr '--name'
 
 # build never guesses a recipe
 ! exec $MUSHER_BIN --no-color --no-input build bare
@@ -45,6 +69,14 @@ stdout '--secret'
 stdout '--progress'
 stdout '--builder'
 
+-- created.txt --
+created  app/.musher/blueprint.yaml
+created  app/.musher/components/app.yaml
+created  app/.musher/config.yaml
+-- found.txt --
+found    app/.musher/blueprint.yaml
+found    app/.musher/components/app.yaml
+found    app/.musher/config.yaml
 -- app/Dockerfile --
 FROM scratch
 -- multi/Dockerfile --
@@ -53,4 +85,15 @@ FROM scratch
 FROM scratch
 -- node/package.json --
 {}
+-- catalog/package.json --
+{}
+-- dry/Dockerfile --
+FROM scratch
+-- 9lives/Dockerfile --
+FROM scratch
+-- old/musher.yaml --
+apiVersion: musher.dev/v1
+kind: App
+metadata: {name: shop}
+spec: {environment: staging, workload: {image: "ghcr.io/acme/shop:v1"}}
 -- bare/.keep --
