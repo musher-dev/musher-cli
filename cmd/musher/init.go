@@ -30,6 +30,9 @@ const (
 	defaultServicePort = workflow.DefaultServicePort
 	// pinTimeout bounds resolving the buildpacks builder to a digest.
 	pinTimeout = 20 * time.Second
+	// sizeTimeout bounds asking the platform which compute profile it
+	// recommends.
+	sizeTimeout = 10 * time.Second
 )
 
 // initFlags holds the parsed command line for `musher init`.
@@ -77,6 +80,8 @@ type initDeps struct {
 	prompter initPrompter
 	// pin resolves an image tag to a digest-pinned reference.
 	pin func(ctx context.Context, ref string) (string, error)
+	// size names the compute profile of a new app. Nil leaves it out.
+	size func(ctx context.Context) (string, error)
 	// defaultRepository is the configured build.repository.
 	defaultRepository string
 	// buildpacksSet and kindSet report whether --buildpacks and --kind were
@@ -111,6 +116,10 @@ A musher.yaml is converted: deploying the project updates the same app. The
 file stays where it is, and what the documents cannot hold is listed. A public
 endpoint gets the readiness probe that the platform asks for. Nothing reads the
 file any more, so delete it once you have checked them.
+
+The app gets the compute profile 'musher deploy' would pick: your deploy.size
+setting, or else the one Musher recommends. Offline it is left out. What is left
+out is listed, and 'musher validate' asks for it.
 
 The image repository is optional. Without one, 'musher build' and
 'musher deploy' ask for it.
@@ -162,6 +171,7 @@ func runInit(cmd *cobra.Command, args []string, flags *initFlags) error {
 	return executeInit(cmd.Context(), out, dir, flags, &initDeps{
 		prompter:          newInitPrompter(out),
 		pin:               detect.PinImage,
+		size:              initialSize(cfg),
 		defaultRepository: cfg.BuildRepository(),
 		buildpacksSet:     cmd.Flags().Changed("buildpacks"),
 		kindSet:           cmd.Flags().Changed("kind"),
@@ -215,6 +225,8 @@ func executeInit(ctx context.Context, out *output.Writer, dir string, flags *ini
 		out.Muted("Not using %s: the project has its component already", strings.Join(recipeFlags, ", "))
 	}
 
+	initSize(ctx, out, opened, deps)
+
 	planned, err := opened.Files(app)
 	if err != nil {
 		return initFailure(err)
@@ -238,6 +250,45 @@ func executeInit(ctx context.Context, out *output.Writer, dir string, flags *ini
 	return checkWritten(out, dir)
 }
 
+// initSize gives a new app its compute profile. Offline, it warns and leaves the
+// profile out rather than failing: the files are still useful.
+func initSize(ctx context.Context, out *output.Writer, opened *workflow.ProjectInit, deps *initDeps) {
+	if !opened.NeedsSize() || deps.size == nil {
+		return
+	}
+
+	size, err := sizeOf(ctx, deps.size)
+	if err != nil {
+		out.Warning("Could not ask Musher which compute profile it recommends, so none is written (%v)", err)
+
+		return
+	}
+
+	opened.Size = size
+	out.Info("Compute: %s. Change compute.profile in %s for another", size, project.BlueprintFile)
+}
+
+// initialSize names the compute profile that deploy would run a new app on: the
+// deploy.size setting, or else the one the platform recommends. Asking for it
+// takes no login.
+func initialSize(cfg *config.Config) func(context.Context) (string, error) {
+	return func(ctx context.Context) (string, error) {
+		if size := cfg.DeploySize(); size != "" {
+			return size, nil
+		}
+
+		return newPublicAPIClient(cfg.APIURL()).GetRecommendedComputeProfile(ctx)
+	}
+}
+
+// sizeOf asks for the compute profile, and gives up before anyone minds.
+func sizeOf(ctx context.Context, size func(context.Context) (string, error)) (string, error) {
+	sizeCtx, cancel := context.WithTimeout(ctx, sizeTimeout)
+	defer cancel()
+
+	return size(sizeCtx)
+}
+
 // checkWritten checks the project init has left, and says what to do next.
 func checkWritten(out *output.Writer, dir string) error {
 	written, err := openProject(out, filepath.Join(dir, project.Directory))
@@ -245,7 +296,19 @@ func checkWritten(out *output.Writer, dir string) error {
 		return err
 	}
 
-	if next := nextCommands(written); next != "" && !out.JSON {
+	if out.JSON {
+		return nil
+	}
+
+	if len(written.Unfinished) > 0 {
+		out.Info("Still to add before 'musher validate' accepts the project:")
+	}
+
+	for i := range written.Unfinished {
+		out.Muted("  %s", problem(&written.Unfinished[i]))
+	}
+
+	if next := nextCommands(written); next != "" {
 		out.Muted("Next: %s", next)
 	}
 

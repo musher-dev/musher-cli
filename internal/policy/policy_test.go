@@ -41,6 +41,7 @@ var (
 		moduleRoot + "/internal/terminal":      true,
 		moduleRoot + "/internal/update":        true,
 		moduleRoot + "/internal/validate":      true,
+		moduleRoot + "/internal/valueschema":   true,
 		moduleRoot + "/internal/workflow":      true,
 		moduleRoot + "/internal/policy":        true,
 	}

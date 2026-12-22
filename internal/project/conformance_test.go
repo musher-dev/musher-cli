@@ -1,12 +1,14 @@
 package project_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/musher-dev/musher-cli/internal/document"
@@ -83,82 +85,154 @@ func write(t *testing.T, location, content string) {
 	}
 }
 
-// decided says whether this package reports a condition: every one of the
-// parser and structural phases, and of the semantic phase those of its rules.
-func decided(rules map[document.Code]project.Rule, want finding) bool {
-	_, ours := rules[want.Code]
-
-	return want.Phase == document.PhaseParser || want.Phase == document.PhaseStructural ||
-		want.Phase == project.PhaseSemantic && ours
+// alsoWrong are the conditions reported beyond what a case declares, which the
+// corpus allows of a case that fails. Each is a second rule the document breaks.
+var alsoWrong = map[string][]finding{
+	// The case links config.yaml to a file outside the item, which core v2 §11
+	// forbids reading, so nothing can show that it parses.
+	"semantic-047-config-linked-from-outside-the-item": {{document.CodeInvalidYAML, project.PhaseSemantic, ""}},
+	// The only binding that could name the parameter is the one that is wrong.
+	"semantic-055-connection-binding-names-unknown-parameter": {unbound("primary")},
+	"semantic-161-template-in-a-namespace-not-permitted":      {unbound("dbPassword")},
+	"semantic-162-template-names-an-unknown-parameter":        {unbound("dbPassword")},
+	"semantic-166-template-names-a-connection-parameter":      {unbound("db")},
+	// The GRPC endpoint is PUBLIC, and its component has no readiness probe.
+	"semantic-084-restricted-access-to-a-grpc-endpoint": {
+		{"ERR_READINESS_REQUIRED", project.PhaseSemantic, "/spec/nodes/web/exposure/web"},
+	},
 }
 
-// unreadLink is the one condition reported beyond what a case declares. The
-// case links config.yaml to a file outside the item, which core v2 §11 forbids
-// reading, so nothing can show that it parses and CORE-ITEM-002 is reported.
-const unreadLink = "semantic-047-config-linked-from-outside-the-item"
+func unbound(parameter string) finding {
+	return finding{"ERR_UNBOUND_PARAMETER", project.PhaseSemantic, document.Pointer("spec", "parameters", parameter)}
+}
 
-// TestConformance runs every semantic and admission case of every vendored
-// corpus, and every case with files around its document, through Validate. It must report each declared condition of a rule it decides, and
-// nothing the case does not declare: a condition of a rule it does not decide
-// must leave the document standing, never be reported as something else.
-func TestConformance(t *testing.T) {
-	t.Parallel()
+// deferrable are the rules that can be left undecided. The others read only the
+// document.
+var deferrable = []project.Rule{
+	project.RuleItemName, project.RuleItemType, project.RuleComponentCount, project.RuleMediaExists,
+	project.RuleProjectLocation, project.RuleImageComponent, project.RuleDependency, project.RuleFinishedComponent,
+}
 
-	rules := codesOfRules(t)
+// reported collects which codes each rule was seen to report.
+type reported struct {
+	mu    sync.Mutex
+	codes map[project.Rule]map[document.Code]bool
+}
 
-	for _, rel := range testutil.LoadSpecReleases(t) {
-		if rel.Schema == nil {
+func (r *reported) add(result *project.Result) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	for i := range result.Diagnostics {
+		if result.Diagnostics[i].Phase != project.PhaseSemantic {
 			continue
 		}
 
-		t.Run(rel.Family(), func(t *testing.T) {
+		rule := project.RuleOf(&result.Diagnostics[i])
+		if r.codes[rule] == nil {
+			r.codes[rule] = map[document.Code]bool{}
+		}
+
+		r.codes[rule][result.Diagnostics[i].Code] = true
+	}
+}
+
+// TestConformance runs every semantic and admission case of every vendored
+// corpus, and every case with files around its document, through Validate. It
+// must report exactly the conditions the case declares, except that nothing here
+// decides the admission phase. The cases, with those of [semanticCases], must
+// also make every rule report every one of its codes.
+//
+//nolint:tparallel // the groups run one after the other, and what they report is read after them
+func TestConformance(t *testing.T) {
+	t.Parallel()
+
+	seen := &reported{codes: map[project.Rule]map[document.Code]bool{}}
+
+	// The cases run in parallel, and are done when this returns.
+	t.Run("corpora", func(t *testing.T) {
+		for _, rel := range testutil.LoadSpecReleases(t) {
+			if rel.Schema != nil {
+				t.Run(rel.Family(), func(t *testing.T) { runCorpus(t, rel, seen) })
+			}
+		}
+	})
+
+	t.Run("own", func(t *testing.T) { runSemanticCases(t, seen) })
+
+	if t.Failed() {
+		return
+	}
+
+	for _, rule := range project.Rules() {
+		for _, code := range project.CodesOf(rule) {
+			if !seen.codes[rule][code] {
+				t.Errorf("no case makes %s report %s", rule, code)
+			}
+		}
+	}
+
+	for rule, codes := range seen.codes {
+		for code := range codes {
+			if !slices.Contains(project.CodesOf(rule), code) {
+				t.Errorf("%s reported %s, which is not registered as one of its codes", rule, code)
+			}
+		}
+	}
+}
+
+func runCorpus(t *testing.T, rel *testutil.SpecRelease, seen *reported) {
+	t.Helper()
+
+	var index struct {
+		Cases []*conformanceCase `json:"cases"`
+	}
+
+	rel.Decode(t, "conformance/cases.json", &index)
+
+	for _, tc := range index.Cases {
+		rel.Decode(t, path.Join("conformance", tc.Path, "metadata.json"), tc)
+
+		// internal/document runs these, told the family. Here only the kind
+		// would say it, and some of these cases are about a wrong one.
+		if tc.Document == "" && (tc.Phase == document.PhaseParser || tc.Phase == document.PhaseStructural) {
+			continue
+		}
+
+		t.Run(tc.ID, func(t *testing.T) {
 			t.Parallel()
 
-			var index struct {
-				Cases []*conformanceCase `json:"cases"`
+			var want []finding
+			if tc.Expected == "fail" {
+				rel.Decode(t, path.Join("conformance", tc.Path, "diagnostics.json"), &want)
 			}
 
-			rel.Decode(t, "conformance/cases.json", &index)
-
-			for _, tc := range index.Cases {
-				rel.Decode(t, path.Join("conformance", tc.Path, "metadata.json"), tc)
-
-				// internal/document runs these, told the family. Here only the kind
-				// would say it, and some of these cases are about a wrong one.
-				if tc.Document == "" && (tc.Phase == document.PhaseParser || tc.Phase == document.PhaseStructural) {
-					continue
-				}
-
-				t.Run(tc.ID, func(t *testing.T) {
-					t.Parallel()
-
-					var want []finding
-					if tc.Expected == "fail" {
-						rel.Decode(t, path.Join("conformance", tc.Path, "diagnostics.json"), &want)
-					}
-
-					expect(t, rules, tc, validateOne(t, extract(t, rel, tc)), want)
-				})
-			}
+			got := validateOne(t, extract(t, rel, tc))
+			seen.add(got)
+			expect(t, tc, got, want)
 		})
 	}
 }
 
-func expect(t *testing.T, rules map[document.Code]project.Rule, tc *conformanceCase, got *project.Result, want []finding) {
+func expect(t *testing.T, tc *conformanceCase, got *project.Result, want []finding) {
 	t.Helper()
 
 	declared := map[finding]bool{}
 
 	for _, diagnostic := range want {
-		diagnostic.Phase = tc.Phase
-		if decided(rules, diagnostic) {
+		if diagnostic.Phase = tc.Phase; tc.Phase != "admission" {
 			declared[diagnostic] = false
 		}
 	}
 
 	for i := range got.Diagnostics {
+		// The corpora do not declare the warnings a document brings.
+		if got.Diagnostics[i].Severity == document.SeverityWarning {
+			continue
+		}
+
 		reported := finding{got.Diagnostics[i].Code, got.Diagnostics[i].Phase, got.Diagnostics[i].Pointer}
-		if _, expected := declared[reported]; !expected && (tc.ID != unreadLink || reported.Code != document.CodeInvalidYAML) {
+		if _, expected := declared[reported]; !expected && !slices.Contains(alsoWrong[tc.ID], reported) {
 			t.Errorf("reported %+v, which the case does not declare", reported)
 		}
 
@@ -175,22 +249,22 @@ func expect(t *testing.T, rules map[document.Code]project.Rule, tc *conformanceC
 		return
 	}
 
+	if got.Status != project.StatusIncomplete {
+		t.Errorf("the status is %s, not INCOMPLETE", got.Status)
+	}
+
 	for _, rule := range tc.Requirements {
-		ours := slices.Contains(project.Rules(), rule) || rule == "BP-REF-003"
-		if ours && !slices.ContainsFunc(got.Deferred, func(d project.Deferred) bool { return d.Rule == rule }) {
+		if slices.Contains(deferrable, rule) && !slices.ContainsFunc(got.Deferred, func(d project.Deferred) bool { return d.Rule == rule }) {
 			t.Errorf("%s was not deferred in:\n%s", rule, render(t, got))
 		}
 	}
 }
 
-// TestEveryRuleHasACase holds the list of rules to what the corpora prove, and
-// each rule to a requirement its family's registry holds.
-func TestEveryRuleHasACase(t *testing.T) {
+// TestEveryRuleIsRegistered holds each rule to a requirement of a family.
+func TestEveryRuleIsRegistered(t *testing.T) {
 	t.Parallel()
 
-	proven := map[project.Rule]bool{}
 	registered := map[project.Rule]bool{}
-	rules := codesOfRules(t)
 
 	for _, rel := range testutil.LoadSpecReleases(t) {
 		var registry struct {
@@ -204,48 +278,51 @@ func TestEveryRuleHasACase(t *testing.T) {
 		for _, requirement := range registry.Requirements {
 			registered[requirement.ID] = true
 		}
-
-		for file, data := range rel.Files {
-			if !strings.HasSuffix(file, "/diagnostics.json") || !strings.Contains(file, "/semantic/") {
-				continue
-			}
-
-			var want []finding
-			if err := json.Unmarshal(data, &want); err != nil {
-				t.Fatal(err)
-			}
-
-			for _, diagnostic := range want {
-				proven[rules[diagnostic.Code]] = true
-			}
-		}
 	}
 
 	for _, rule := range project.Rules() {
 		if !registered[rule] {
 			t.Errorf("no family registers %s", rule)
 		}
-
-		if !proven[rule] {
-			t.Errorf("no case declares a diagnostic of %s", rule)
-		}
 	}
 }
 
-// codesOfRules is the code each rule reports, as this package has it.
-func codesOfRules(t *testing.T) map[document.Code]project.Rule {
-	t.Helper()
+// TestProtocolsAreTheVendoredOnes holds the embedded connection protocols to the
+// component release they come from.
+func TestProtocolsAreTheVendoredOnes(t *testing.T) {
+	t.Parallel()
 
-	rules := map[document.Code]project.Rule{}
-	for _, rule := range project.Rules() {
-		rules[project.CodeOf(rule)] = rule
+	for _, rel := range testutil.LoadSpecReleases(t) {
+		if rel.Family() != "component" {
+			continue
+		}
+
+		vendored := 0
+
+		for name, want := range rel.Files {
+			if path.Dir(name) != "protocols" || path.Base(name) == "categories.json" {
+				continue
+			}
+
+			vendored++
+
+			got, err := project.ProtocolFiles.ReadFile(name)
+			if err != nil {
+				t.Errorf("%s is not embedded; copy it from the release", name)
+			} else if !bytes.Equal(got, want) {
+				t.Errorf("%s is not the release's; copy it from there", name)
+			}
+		}
+
+		embedded, err := project.ProtocolFiles.ReadDir("protocols")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if vendored == 0 || len(embedded) != vendored {
+			t.Errorf("%d protocols are embedded, and the release has %d", len(embedded), vendored)
+		}
 	}
-
-	if len(rules) != len(project.Rules()) {
-		t.Fatal("two rules share a code")
-	}
-
-	return rules
 }
 
 func validateOne(t *testing.T, name string) *project.Result {

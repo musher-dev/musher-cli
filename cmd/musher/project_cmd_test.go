@@ -28,9 +28,12 @@ kind: BLUEPRINT
 metadata: {slug: shop, revision: 1, description: A shop.}
 spec:
   nodes:
-    jobs: {componentRef: ./components/worker.yaml}
-    web: {componentRef: ./components/shop.yaml, bindings: {apiKey: {parameter: apiKey}}}
-  parameters: {apiKey: {}}
+    jobs: {componentRef: ./components/worker.yaml, compute: {profile: general.standard.small}}
+    web:
+      componentRef: ./components/shop.yaml
+      compute: {profile: general.standard.small}
+      bindings: {apiKey: {parameter: apiKey}}
+  parameters: {apiKey: {ui: {label: API key}}}
 `
 	twoImagesConfig = `specVersion: v2
 kind: PROJECT
@@ -301,7 +304,7 @@ func TestDeployProjectRefusals(t *testing.T) {
 		api := &keepingAPI{stubAPI: settledAPI()}
 
 		stdout, stderr, err := deployProjectHere(t, api, &deployFlags{}, false)
-		wantCLIError(t, err, clierrors.ExitInvalidSpec, "1 of 3 documents are invalid", "musher validate")
+		wantCLIError(t, err, clierrors.ExitInvalidSpec, "2 of 3 documents are invalid", "musher validate")
 
 		// The line is the one validate writes.
 		if stdout != "" || !strings.Contains(stderr, ".musher/components/shop.yaml:5:3: error: ") || api.writes != 0 {

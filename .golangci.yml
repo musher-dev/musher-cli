@@ -158,6 +158,8 @@ linters:
             - "**/internal/document/**/*.go"
             - "**/internal/project/*.go"
             - "**/internal/project/**/*.go"
+            - "**/internal/valueschema/*.go"
+            - "**/internal/valueschema/**/*.go"
             - "**/internal/build/*.go"
             - "**/internal/build/**/*.go"
           deny:

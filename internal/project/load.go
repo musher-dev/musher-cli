@@ -23,6 +23,10 @@ type Project struct {
 	Components []*Component
 	// Blueprint is nil when the project has none.
 	Blueprint *document.Document
+	// Unfinished are the problems that say what the documents still lack: a
+	// node's compute, which a deploy fills in, and what the platform wants of a
+	// component before it publishes it.
+	Unfinished []Diagnostic
 
 	item *item
 }
@@ -37,8 +41,9 @@ type Component struct {
 }
 
 // Load validates a project and returns its documents, both from one reading of
-// the files. The project is nil when the report is INVALID. The error is an
-// [IncompleteError] when the directory has no config.
+// the files. The project is nil when a document is wrong, and not when one is
+// only unfinished: see [Project.Unfinished]. The error is an [IncompleteError]
+// when the directory has no config.
 func Load(directory string) (*Project, *Report, error) {
 	if err := requireConfig(directory); err != nil {
 		return nil, nil, err
@@ -56,11 +61,35 @@ func Load(directory string) (*Project, *Report, error) {
 
 	report.conclude()
 
-	if report.Status == StatusInvalid {
+	unfinished, wrong := report.unfinished()
+	if wrong {
 		return nil, report, nil
 	}
 
-	return newProject(opened), report, nil
+	loaded := newProject(opened)
+	loaded.Unfinished = unfinished
+
+	return loaded, report, nil
+}
+
+// unfinished lists what the documents lack, and says whether anything else is
+// wrong with them.
+func (r *Report) unfinished() (lacking []Diagnostic, wrong bool) {
+	for i := range r.Documents {
+		for j := range r.Documents[i].Diagnostics {
+			found := &r.Documents[i].Diagnostics[j]
+
+			switch {
+			case !isError(found):
+			case found.rule == RuleComputeRequired, found.rule == RuleFinishedComponent:
+				lacking = append(lacking, *found)
+			default:
+				wrong = true
+			}
+		}
+	}
+
+	return lacking, wrong
 }
 
 // Slug reads a project's name, and nothing else of it, so that it works while a

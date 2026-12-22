@@ -24,7 +24,7 @@ const (
 )
 
 // scope is the largest scope of core v2 §6.1 that is checked in full.
-const scope = "structural"
+const scope = "document"
 
 // Result is what was found out about one document. A file is named with forward
 // slashes on every system, in every part of a report.
@@ -45,7 +45,7 @@ type Skipped struct {
 }
 
 // Report is the outcome of a validation. A status covers the specifications'
-// structural scope and the rules listed, and says nothing about the others.
+// document scope, and says nothing about what the platform checks after it.
 type Report struct {
 	Status    Status   `json:"status"`
 	Scope     string   `json:"validationScope"`
@@ -287,7 +287,12 @@ func (r *Report) addDocument(around *item, file *itemFile) error {
 		return nil
 	}
 
-	decided := &check{source: file.source}
+	registry, err := protocols()
+	if err != nil {
+		return err
+	}
+
+	decided := &check{source: file.source, protocols: registry}
 
 	if path.Base(file.path) == itemDocuments[family] {
 		decided.item, err = itemOf(around, file)
@@ -296,7 +301,10 @@ func (r *Report) addDocument(around *item, file *itemFile) error {
 		}
 	}
 
-	decided.run(family)
+	if err := decided.run(family); err != nil {
+		return err
+	}
+
 	r.finish(&Result{File: name, Kind: kind, Diagnostics: decided.found, Deferred: decided.deferred})
 
 	return nil
@@ -365,7 +373,7 @@ func (r *Report) finish(result *Result) {
 		result.Status = StatusIncomplete
 	}
 
-	if len(result.Diagnostics) > 0 {
+	if anyError(result.Diagnostics) {
 		result.Status = StatusInvalid
 	}
 
@@ -379,4 +387,18 @@ func (r *Report) finish(result *Result) {
 	}
 
 	r.Documents = append(r.Documents, *result)
+}
+
+func isError(found *Diagnostic) bool {
+	return found.Severity == document.SeverityError
+}
+
+func anyError(found []Diagnostic) bool {
+	for i := range found {
+		if isError(&found[i]) {
+			return true
+		}
+	}
+
+	return false
 }

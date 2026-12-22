@@ -243,3 +243,17 @@ func TestPosition(t *testing.T) {
 		t.Errorf("got %+v, want %+v", warning, want)
 	}
 }
+
+// TestNamesKeepTheirOrder reads the members of an object as they were written,
+// which decides which of two that disagree comes second.
+func TestNamesKeepTheirOrder(t *testing.T) {
+	t.Parallel()
+
+	parsed := parse(t, "z: 1\na/b: {y: 1, x: [{q: 1, p: 2}]}\n")
+
+	for pointer, want := range map[string]string{"": "z a/b", "/a~1b": "y x", "/a~1b/x/0": "q p", "/a~1b/x": "", "/z": "", "/none/at/all": ""} {
+		if got := strings.Join(parsed.Names(pointer), " "); got != want {
+			t.Errorf("%q holds %q, want %q", pointer, got, want)
+		}
+	}
+}

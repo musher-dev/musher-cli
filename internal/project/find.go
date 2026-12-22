@@ -3,10 +3,9 @@
 // listing.yaml or an agent.yaml.
 //
 // It works on local files and never uses a network. [Validate] runs the parser
-// and structural phases of internal/document, then the rules [Rules] lists,
-// which compare a document with the files around it. The other semantic rules of
-// the specifications are not here, so a document that passes is not known to be
-// valid at the specifications' document scope.
+// and structural phases of internal/document, then the rules [Rules] lists: the
+// semantic phase of core v2 §6. Together they are its document scope. The
+// admission and resolution phases need the platform, and are not here.
 package project
 
 import (

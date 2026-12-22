@@ -44,6 +44,10 @@ type ProjectInit struct {
 	Converts string
 	// Unread is a musher.yaml that is left as it is and not converted, or "".
 	Unread string
+	// Size is the compute profile of the node in a new blueprint. Empty leaves
+	// it out, for the project's author to add. Set it before asking for the
+	// files, when [ProjectInit.NeedsSize] says so.
+	Size string
 
 	options  InitOptions
 	contents *project.Contents
@@ -273,6 +277,16 @@ func (p *ProjectInit) NeedsRecipe() bool {
 	}
 }
 
+// NeedsSize says whether a blueprint is written whose node has no compute
+// profile yet: one that runs a workload, and that no musher.yaml gave a size.
+func (p *ProjectInit) NeedsSize() bool {
+	if !p.wantsBlueprint() || (p.Converts != "" && strings.TrimSpace(p.app.Spec.Size) != "") {
+		return false
+	}
+
+	return p.Converts != "" || p.NeedsRecipe() || runs(p.contents.Value(p.contents.Components()[0]))
+}
+
 // Files lists the project's documents and writes those it lacks. input is read
 // when [ProjectInit.NeedsRecipe] says so, and can be nil otherwise.
 func (p *ProjectInit) Files(input *ScaffoldInput) (*InitFiles, error) {
@@ -378,6 +392,12 @@ func (p *ProjectInit) addBlueprint(result *InitFiles, documents *projectDocument
 	blueprint, err := p.newBlueprint(result, documents)
 	if err != nil {
 		return err
+	}
+
+	if size := strings.TrimSpace(p.Size); size != "" && p.NeedsSize() {
+		for _, node := range object(blueprint, fieldSpec, fieldNodes) {
+			ensureObject(object(node), fieldCompute)["profile"] = size
+		}
 	}
 
 	file, err := projectFile(project.BlueprintFile, document.Blueprint, blueprint)

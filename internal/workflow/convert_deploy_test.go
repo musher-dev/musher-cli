@@ -131,18 +131,19 @@ func object(doc map[string]any, keys ...string) map[string]any {
 func TestPlatformRefusesAPublicEndpointWithoutAProbe(t *testing.T) {
 	t.Parallel()
 
-	files := shopFiles()
-	probe := "    health:\n      readiness: {http: {endpoint: http, path: /healthz}}\n"
+	// A project without the probe does not load, so it goes afterwards.
+	shop := loadProject(t, shopFiles())
 
-	component := strings.Replace(files["components/shop.yaml"], probe, "", 1)
-	if component == files["components/shop.yaml"] {
+	workload := object(shop.Components[0].Document.Value().(map[string]any), "spec", "workload")
+	if workload["health"] == nil {
 		t.Fatal("the shop has no probe to take away")
 	}
 
-	files["components/shop.yaml"] = component
+	delete(workload, "health")
+
 	builder := &contentBuilder{}
 
-	_, err := workflow.Deploy(t.Context(), baseAPI(), nil, projectInput(loadProject(t, files), map[string]string{"API_KEY": "k-1"}), builder.options())
+	_, err := workflow.Deploy(t.Context(), baseAPI(), nil, projectInput(shop, map[string]string{"API_KEY": "k-1"}), builder.options())
 
 	var refused *workflow.SpecError
 	if !errors.As(err, &refused) || len(refused.Diagnostics) != 1 || refused.Diagnostics[0].Code != testutil.ReadinessRequired {

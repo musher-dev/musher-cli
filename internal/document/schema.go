@@ -124,7 +124,7 @@ func compileSchema(family Family) (*familySchema, error) {
 	}
 
 	compiler := jsonschema.NewCompiler()
-	compiler.UseRegexpEngine(compilePattern)
+	compiler.UseRegexpEngine(CompilePattern)
 
 	for _, vocabulary := range vocabularies {
 		compiler.RegisterVocabulary(vocabulary)
