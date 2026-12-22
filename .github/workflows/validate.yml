@@ -14,6 +14,12 @@ on:
 permissions:
   contents: read
 
+env:
+  # Every test runs in every run. The restored build cache holds test results
+  # too, and would answer for a package whose inputs did not change; it is here
+  # to save compiling, not testing.
+  GOFLAGS: -count=1
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -29,10 +35,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v6
+      - name: Set up Go
+        uses: ./.github/actions/setup-go
         with:
-          go-version-file: go.mod
-          cache: true
+          build-cache: lint
 
       - name: Install Task
         uses: go-task/setup-task@v2
@@ -67,10 +73,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v6
+      - name: Set up Go
+        uses: ./.github/actions/setup-go
         with:
-          go-version-file: go.mod
-          cache: true
+          build-cache: test
 
       - name: Install Task
         uses: go-task/setup-task@v2
@@ -118,10 +124,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v6
+      - name: Set up Go
+        uses: ./.github/actions/setup-go
         with:
-          go-version-file: go.mod
-          cache: true
+          build-cache: integration
 
       - name: Run integration tests
         run: go test -tags integration -count=1 -v ./internal/runner
@@ -136,10 +142,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v6
+      - name: Set up Go
+        uses: ./.github/actions/setup-go
         with:
-          go-version-file: go.mod
-          cache: true
+          build-cache: build
 
       - name: Install Task
         uses: go-task/setup-task@v2
@@ -167,10 +173,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v6
-        with:
-          go-version-file: go.mod
-          cache: true
+      - name: Set up Go
+        uses: ./.github/actions/setup-go
 
       - name: Install Task
         uses: go-task/setup-task@v2
@@ -196,10 +200,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v6
+      - name: Set up Go
+        uses: ./.github/actions/setup-go
         with:
-          go-version-file: go.mod
-          cache: true
+          build-cache: smoke
 
       - name: Build
         run: go build -o musher${{ matrix.os == 'windows-latest' && '.exe' || '' }} ./cmd/musher
