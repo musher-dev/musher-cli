@@ -478,7 +478,7 @@ func TestTUIInitDetectRenderWrite(t *testing.T) {
 func TestTUIInitPins(t *testing.T) {
 	t.Parallel()
 
-	dir := projectDir(t, "web")
+	dir := projectDir(t, "web", "package.json")
 	pin := func(_ context.Context, ref string) (string, error) { return ref + "@" + testDigest, nil }
 
 	result, err := (&tuiInit{dir: dir, pin: pin}).WriteInit(t.Context(), &tui.InitRequest{Name: "web", Builder: "acme/builder:1"})
@@ -489,7 +489,7 @@ func TestTUIInitPins(t *testing.T) {
 	contains(t, tree(t, dir)[".musher/components/web.yaml"], "acme/builder:1@"+testDigest)
 
 	// Offline, the tag is written and the screen says so.
-	offline := projectDir(t, "web")
+	offline := projectDir(t, "web", "package.json")
 
 	result, err = (&tuiInit{dir: offline, pin: noPin}).WriteInit(t.Context(), &tui.InitRequest{Name: "web"})
 	if err != nil || !strings.Contains(result.Warning, "Could not pin") {
@@ -500,6 +500,40 @@ func TestTUIInitPins(t *testing.T) {
 
 	if _, err := (&tuiInit{dir: filepath.Join(dir, "missing")}).DetectInit(t.Context()); err == nil {
 		t.Error("a missing directory should fail detection")
+	}
+}
+
+// TestTUIInitNothingToBuild writes the config alone, and the rest once there is
+// an app.
+func TestTUIInitNothingToBuild(t *testing.T) {
+	t.Parallel()
+
+	dir := projectDir(t, "web")
+	svc := &tuiInit{dir: dir, pin: noPin}
+
+	det, err := svc.DetectInit(t.Context())
+	if err != nil || !det.NothingYet || det.NeedsRecipe || det.Finished {
+		t.Fatalf("detection = %+v, %v", det, err)
+	}
+
+	result, err := svc.WriteInit(t.Context(), &tui.InitRequest{Name: "shop"})
+	if err != nil || len(result.Files) != 1 || result.Warning != "" || !strings.Contains(strings.Join(result.Notes, "\n"), "Nothing here to build yet") {
+		t.Fatalf("WriteInit() = %+v, %v", result, err)
+	}
+
+	if det, err = svc.DetectInit(t.Context()); err != nil || !det.NothingYet || !det.Finished {
+		t.Errorf("detection after the config = %+v, %v", det, err)
+	}
+
+	writeTree(t, dir, map[string]string{"Dockerfile": "FROM scratch\n"})
+
+	if det, err = svc.DetectInit(t.Context()); err != nil || det.NothingYet || det.Finished || !det.NeedsRecipe || det.Name != "shop" {
+		t.Errorf("detection with a Dockerfile = %+v, %v", det, err)
+	}
+
+	result, err = svc.WriteInit(t.Context(), &tui.InitRequest{Name: "shop", Dockerfile: "Dockerfile"})
+	if err != nil || len(result.Files) != 3 {
+		t.Errorf("WriteInit() = %+v, %v", result, err)
 	}
 }
 

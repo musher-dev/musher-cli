@@ -33,6 +33,18 @@ exec $MUSHER_BIN --no-color --no-input init node --no-pin
 grep 'builderImage: paketobuildpacks/builder-jammy-base' node/.musher/components/node.yaml
 stderr 'detected node'
 
+# with nothing to build, only the config is written; the app is added later
+exec $MUSHER_BIN --no-color --no-input init empty
+cmp stdout empty.txt
+stderr 'Nothing here to build yet'
+! stderr 'Next:'
+exec $MUSHER_BIN --no-color --no-input validate empty
+cp dry/Dockerfile empty/Dockerfile
+exec $MUSHER_BIN --no-color --no-input init empty
+cmp stdout filled.txt
+stderr 'Next:'
+exec $MUSHER_BIN --no-color --no-input validate empty
+
 # --bare only marks the project
 exec $MUSHER_BIN --no-color --no-input init catalog --bare
 stdout '^created  catalog/.musher/config.yaml$'
@@ -77,6 +89,13 @@ created  app/.musher/config.yaml
 found    app/.musher/blueprint.yaml
 found    app/.musher/components/app.yaml
 found    app/.musher/config.yaml
+-- empty.txt --
+created  empty/.musher/config.yaml
+-- filled.txt --
+created  empty/.musher/blueprint.yaml
+created  empty/.musher/components/empty.yaml
+found    empty/.musher/config.yaml
+-- empty/.keep --
 -- app/Dockerfile --
 FROM scratch
 -- multi/Dockerfile --

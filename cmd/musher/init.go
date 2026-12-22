@@ -79,8 +79,9 @@ type initDeps struct {
 	pin func(ctx context.Context, ref string) (string, error)
 	// defaultRepository is the configured build.repository.
 	defaultRepository string
-	// buildpacksSet reports whether --buildpacks was passed.
-	buildpacksSet bool
+	// buildpacksSet and kindSet report whether --buildpacks and --kind were
+	// passed.
+	buildpacksSet, kindSet bool
 }
 
 func newInitCmd() *cobra.Command {
@@ -99,15 +100,17 @@ The recipe comes from what is there. A Dockerfile is built with it; an app
 without one is built with Cloud Native Buildpacks, with the builder pinned to a
 digest. It is written out in full, so 'musher build' and 'musher deploy' never
 have to guess. --bare writes only config.yaml, for a repository that has
-documents of its own or nothing to build.
+documents of its own. The same is written where there is nothing to build yet:
+run this again once there is an app.
 
 A file that exists is left alone, so running this again changes nothing, and an
 interrupted run can be repeated. --force replaces the three files above and no
 others.
 
 A musher.yaml is converted: deploying the project updates the same app. The
-file stays where it is, and what the documents cannot hold is listed. Nothing
-reads it any more, so delete it once you have checked them.
+file stays where it is, and what the documents cannot hold is listed. A public
+endpoint gets the readiness probe that the platform asks for. Nothing reads the
+file any more, so delete it once you have checked them.
 
 The image repository is optional. Without one, 'musher build' and
 'musher deploy' ask for it.
@@ -161,6 +164,7 @@ func runInit(cmd *cobra.Command, args []string, flags *initFlags) error {
 		pin:               detect.PinImage,
 		defaultRepository: cfg.BuildRepository(),
 		buildpacksSet:     cmd.Flags().Changed("buildpacks"),
+		kindSet:           cmd.Flags().Changed("kind"),
 	})
 }
 
@@ -189,6 +193,12 @@ func executeInit(ctx context.Context, out *output.Writer, dir string, flags *ini
 			Message: strings.Join(recipeFlags, ", ") + " would change what " + shown(opened.Converts) + " says",
 			Hint:    "Run 'musher init' without them, then change the documents it writes",
 			Code:    clierrors.ExitUsage,
+		}
+	}
+
+	if len(recipeFlags) == 0 && !deps.kindSet {
+		if waitErr := waitForApp(opened, dir); waitErr != nil {
+			return waitErr
 		}
 	}
 
@@ -228,6 +238,25 @@ func executeInit(ctx context.Context, out *output.Writer, dir string, flags *ini
 	_, err = openProject(out, filepath.Join(dir, project.Directory))
 
 	return err
+}
+
+// waitForApp leaves the app out of a new project when the directory holds
+// nothing to build: a recipe for it would be a guess.
+func waitForApp(opened *workflow.ProjectInit, dir string) error {
+	if !opened.IsNew() {
+		return nil
+	}
+
+	det, err := detect.Detect(dir)
+	if err != nil {
+		return clierrors.Wrap(clierrors.ExitUsage, "Cannot inspect the project", err)
+	}
+
+	if det.Empty() {
+		opened.WaitForApp()
+	}
+
+	return nil
 }
 
 // recipeFlagsOf are the flags on the command line that describe a component.
@@ -581,7 +610,7 @@ func renderInitSummary(
 		}
 	}
 
-	if !flags.bare {
+	if !flags.bare && !opened.Waits() {
 		out.Muted("Next: 'musher build' to build and push, or 'musher deploy' to build and deploy")
 	}
 }

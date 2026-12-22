@@ -49,6 +49,7 @@ type ProjectInit struct {
 	contents *project.Contents
 	app      *deployspec.App
 	comments bool
+	waits    bool
 }
 
 // InitFiles are the documents a directory needs to be a project.
@@ -232,11 +233,25 @@ func (p *ProjectInit) Finished() bool {
 		(p.options.Bare || p.keepsBlueprint() || !p.wantsBlueprint())
 }
 
+// IsNew says that no document describes an app yet, and that one is to be
+// described from what the directory holds.
+func (p *ProjectInit) IsNew() bool {
+	return p.NeedsRecipe() && !p.contents.Has(project.BlueprintFile) && len(p.contents.Components()) == 0
+}
+
+// WaitForApp makes a project of a directory that has nothing to build yet: only
+// its config. Running init again once there is an app adds the rest. It is for
+// a directory that [ProjectInit.IsNew].
+func (p *ProjectInit) WaitForApp() { p.waits = true }
+
+// Waits says that [ProjectInit.WaitForApp] was called.
+func (p *ProjectInit) Waits() bool { return p.waits }
+
 // wantsBlueprint says whether init adds a blueprint. It does not to an item
 // that is published as something else, nor to several components: which of them
 // run, and who can reach them, is for their author to say.
 func (p *ProjectInit) wantsBlueprint() bool {
-	if p.options.Bare || p.keepsBlueprint() {
+	if p.options.Bare || p.waits || p.keepsBlueprint() {
 		return false
 	}
 
@@ -247,7 +262,7 @@ func (p *ProjectInit) wantsBlueprint() bool {
 // NeedsRecipe says whether a component is written from a [ScaffoldInput].
 func (p *ProjectInit) NeedsRecipe() bool {
 	switch {
-	case p.options.Bare || p.Converts != "":
+	case p.options.Bare || p.waits || p.Converts != "":
 		return false
 	case p.keepsBlueprint():
 		return len(p.contents.MissingComponents()) > 0
@@ -337,6 +352,12 @@ func (p *ProjectInit) documents(input *ScaffoldInput) (*projectDocuments, error)
 func (p *ProjectInit) addBlueprint(result *InitFiles, documents *projectDocuments) error {
 	if p.keepsBlueprint() {
 		result.keep(project.BlueprintFile)
+
+		return nil
+	}
+
+	if p.waits {
+		result.Notes = append(result.Notes, "Nothing here to build yet. Run 'musher init' again once there is an app, or pass --dockerfile or --buildpacks")
 
 		return nil
 	}
@@ -514,6 +535,11 @@ func (p *ProjectInit) image(documents *projectDocuments) (stem, repository strin
 
 	if p.options.Repository == "" {
 		return "", "", nil
+	}
+
+	if p.waits {
+		return "", "", usagef("--repository says where to push an image, and there is nothing here to build yet; " +
+			"pass --dockerfile or --buildpacks as well, or leave it out")
 	}
 
 	builds := p.contents.Builds()

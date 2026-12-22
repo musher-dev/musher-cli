@@ -84,6 +84,25 @@ func TestInitScreenFinishedProject(t *testing.T) {
 	}
 }
 
+func TestInitScreenNothingToBuild(t *testing.T) {
+	t.Parallel()
+
+	det := InitDetection{Target: "/src/.musher", Name: "web", NothingYet: true}
+	svc := &fakeInit{detection: det, notes: []string{"Nothing here to build yet."}}
+	scr := newTestInit(t, svc)
+
+	assertAllWidths(t, scr, "Nothing here to build yet")
+	save(t, scr)
+
+	out := view(scr, 160)
+	if !strings.Contains(out, "created /src/.musher") || strings.Contains(out, "Next:") {
+		t.Errorf("after the write:\n%s", out)
+	}
+
+	det.Finished = true
+	assertAllWidths(t, newTestInit(t, &fakeInit{detection: det}), "There is nothing here")
+}
+
 func TestInitScreenConversionAsksNothing(t *testing.T) {
 	t.Parallel()
 

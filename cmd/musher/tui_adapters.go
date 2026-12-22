@@ -588,6 +588,10 @@ func (i *tuiInit) open(req *tui.InitRequest) (*workflow.ProjectInit, error) {
 		opened.Slug = req.Name
 	}
 
+	if err := waitForApp(opened, i.dir); err != nil {
+		return nil, err
+	}
+
 	return opened, nil
 }
 
@@ -607,6 +611,7 @@ func (i *tuiInit) DetectInit(context.Context) (tui.InitDetection, error) {
 		Target:        shown(filepath.Join(i.dir, project.Directory)),
 		Finished:      opened.Finished(),
 		NeedsRecipe:   opened.NeedsRecipe(),
+		NothingYet:    opened.Waits(),
 		Dockerfiles:   det.Dockerfiles,
 		LanguageHints: det.LanguageHints,
 		Builder:       detect.DefaultBuilder,

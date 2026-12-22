@@ -34,7 +34,10 @@ type InitDetection struct {
 	Converts string
 	// NeedsRecipe says that a component is to be written, so the form asks how
 	// it is built.
-	NeedsRecipe   bool
+	NeedsRecipe bool
+	// NothingYet says that there is no app to build here, so that only the
+	// config is written.
+	NothingYet    bool
 	Dockerfiles   []string
 	LanguageHints []string
 	// Builder is the default buildpacks builder.
@@ -392,6 +395,9 @@ func (i *initScreen) body(rows int) string {
 		return renderError(sty, i.detectErr)
 	case i.detection == nil:
 		return sty.placeholder.Render("Inspecting the project…")
+	case i.detection.Finished && i.detection.NothingYet && i.written == nil:
+		return sty.success.Render("This is a project already: "+i.detection.Target+" has its config.") + "\n\n" +
+			"There is nothing here to build yet. Open Init again once there is an app."
 	case i.detection.Finished && i.written == nil:
 		return sty.success.Render("This is a project already: "+i.detection.Target+" has its documents.") + "\n\n" +
 			"Edit them there, and check them with 'musher validate'."
@@ -446,7 +452,9 @@ func (i *initScreen) formColumn(width int) string {
 			lines = append(lines, sty.warning.Render("! "+i.written.Warning))
 		}
 
-		lines = append(lines, sty.muted.Render("Next: Build or Deploy from the home screen."))
+		if !det.NothingYet {
+			lines = append(lines, sty.muted.Render("Next: Build or Deploy from the home screen."))
+		}
 	}
 
 	return strings.Join(lines, "\n")
@@ -457,6 +465,8 @@ func foundText(det *InitDetection) string {
 	switch {
 	case det.Converts != "":
 		return "Converts " + det.Converts + ", which stays where it is"
+	case det.NothingYet:
+		return "Nothing here to build yet: only the config is written"
 	case !det.NeedsRecipe:
 		return "Adds what " + det.Target + " lacks"
 	case len(det.Dockerfiles) > 0:

@@ -156,6 +156,8 @@ stores, kept beside the source. The formats are in the
   valid slug is asked for, and refused without a terminal.
 - `--repository` says where the image goes. It can be left out: `build` and
   `deploy` then ask for it on a terminal, and say what to add to `config.yaml`.
+- With nothing to build yet, only `config.yaml` is written. Run it again once there
+  is an app, or pass `--dockerfile` or `--buildpacks`.
 - `--bare` writes only `config.yaml`, for a repository of blueprints and listings.
 - `--dry-run` prints the files. `--force` replaces the files `init` writes, and no
   others.

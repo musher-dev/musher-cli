@@ -217,21 +217,79 @@ func TestInitDockerfile(t *testing.T) {
 	contains(t, files[".musher/config.yaml"], "slug: web-front", "spec: {}")
 }
 
+// TestInitEmptyFolder starts a project before there is an app: the first run
+// marks the directory, and the next one adds the app once it is there.
 func TestInitEmptyFolder(t *testing.T) {
 	t.Parallel()
 
-	dir := filepath.Join(t.TempDir(), "web")
-	if err := os.Mkdir(dir, 0o755); err != nil {
-		t.Fatal(err)
+	dir := projectDir(t, "web")
+	before := tree(t, dir)
+	stdout, stderr := initialized(t, dir, &initFlags{})
+
+	if names := added(before, tree(t, dir)); !slices.Equal(names, []string{".musher/config.yaml"}) {
+		t.Errorf("added %v, want only the config", names)
 	}
 
-	initialized(t, dir, &initFlags{noPin: true})
+	if want := "created  " + filepath.ToSlash(dir) + "/.musher/config.yaml\n"; stdout != want {
+		t.Errorf("stdout = %q, want %q", stdout, want)
+	}
 
-	files := tree(t, dir)
-	contains(t, files[".musher/components/web.yaml"], "builderImage: "+detect.DefaultBuilder)
+	contains(t, stderr, "Nothing here to build yet", "'musher init' again", "--dockerfile", "--buildpacks")
 
-	if len(files) != 3 {
-		t.Errorf("files = %v", files)
+	for _, unwanted := range []string{"Next:", "No image repository", "Recipe:", "pin"} {
+		if strings.Contains(stderr, unwanted) {
+			t.Errorf("stderr says %q:\n%s", unwanted, stderr)
+		}
+	}
+
+	config := tree(t, dir)[".musher/config.yaml"]
+
+	writeTree(t, dir, map[string]string{"Dockerfile": "FROM scratch\n"})
+	before = tree(t, dir)
+	_, stderr = initialized(t, dir, &initFlags{})
+
+	want := []string{".musher/blueprint.yaml", ".musher/components/web.yaml"}
+	if names := added(before, tree(t, dir)); !slices.Equal(names, want) || tree(t, dir)[".musher/config.yaml"] != config {
+		t.Errorf("the run after a Dockerfile added %v, want %v beside the same config", names, want)
+	}
+
+	contains(t, stderr, "Next: 'musher build'")
+}
+
+// TestInitDescribesAnAppThatIsNotThereYet has a flag say what the directory
+// does not.
+func TestInitDescribesAnAppThatIsNotThereYet(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		flags initFlags
+		deps  initDeps
+	}{
+		"--buildpacks":   {initFlags{noPin: true}, initDeps{buildpacksSet: true}},
+		"--kind SERVICE": {initFlags{noPin: true, kind: "SERVICE"}, initDeps{kindSet: true}},
+		"--port":         {initFlags{noPin: true, port: 3000}, initDeps{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			dir := projectDir(t, "web")
+			out, _, _ := testWriter(false, false)
+
+			if err := executeInit(t.Context(), out, dir, &test.flags, &test.deps); err != nil {
+				t.Fatal(err)
+			}
+
+			contains(t, tree(t, dir)[".musher/components/web.yaml"], "builderImage: "+detect.DefaultBuilder)
+		})
+	}
+
+	dir := projectDir(t, "web")
+	out, _, _ := testWriter(false, false)
+	wantUsage(t, executeInit(t.Context(), out, dir, &initFlags{repository: "ghcr.io/acme/web"}, &initDeps{pin: noPin}),
+		"nothing here to build yet", "--buildpacks")
+
+	if files := tree(t, dir); len(files) != 1 {
+		t.Errorf("a refusal wrote %v", files)
 	}
 }
 
@@ -307,7 +365,7 @@ func TestInitPinsTheBuilder(t *testing.T) {
 	contains(t, stderr.String(), "detected node")
 
 	// Offline, the tag is written and the user is told.
-	offline := projectDir(t, "web")
+	offline := projectDir(t, "web", "package.json")
 	if err := executeInit(t.Context(), out, offline, &initFlags{}, &initDeps{pin: noPin}); err != nil {
 		t.Fatal(err)
 	}
@@ -848,5 +906,26 @@ func TestInitWritesNothingThroughALink(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestInitJSONWithNothingToBuild(t *testing.T) {
+	t.Parallel()
+
+	dir := projectDir(t, "web")
+	out, stdout, _ := testWriter(false, true)
+
+	if err := executeInit(t.Context(), out, dir, &initFlags{}, &initDeps{pin: noPin}); err != nil {
+		t.Fatal(err)
+	}
+
+	var payload initPayload
+	if err := json.Unmarshal(stdout.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(payload.Files) != 1 || payload.Files[0].Status != project.StatusCreated || len(payload.Notes) != 1 ||
+		!strings.Contains(payload.Notes[0], "Nothing here to build yet") {
+		t.Errorf("payload = %+v", payload)
 	}
 }
