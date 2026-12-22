@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -127,15 +128,15 @@ func validateFailure(err error) error {
 	var incomplete *project.IncompleteError
 	if errors.As(err, &incomplete) {
 		return &clierrors.CLIError{
-			Message: "The project is incomplete: " + printable(incomplete.Directory) + " has no " + project.ConfigFile,
+			Message: "The project is incomplete: " + printable(filepath.ToSlash(incomplete.Directory)) + " has no " + project.ConfigFile,
 			Hint:    "Add a " + project.ConfigFile + " that states specVersion: v2, kind: PROJECT, metadata.slug and spec: {}",
 			Code:    clierrors.ExitInvalidSpec,
 		}
 	}
 
-	var path *project.PathError
-	if errors.As(err, &path) {
-		return clierrors.New(clierrors.ExitUsage, printable(path.Path)+" "+path.Reason)
+	var unusable *project.PathError
+	if errors.As(err, &unusable) {
+		return clierrors.New(clierrors.ExitUsage, printable(filepath.ToSlash(unusable.Path))+" "+unusable.Reason)
 	}
 
 	return clierrors.Wrap(clierrors.ExitGeneral, "Could not check the documents", err)
@@ -183,7 +184,7 @@ func reportedElsewhere(files []string, file string, diagnostic *project.Diagnost
 	}
 
 	for _, related := range diagnostic.Related {
-		other := filepath.Join(filepath.Dir(file), filepath.FromSlash(related.Artifact))
+		other := path.Join(path.Dir(file), related.Artifact)
 		if !slices.Contains(files, other) {
 			return false
 		}

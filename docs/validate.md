@@ -80,7 +80,7 @@ With `--json`, stdout is one object:
 | `documents[].deferred[]` | `rule`, `path` and `missing`, which names what the rule needs |
 | `skipped[]` | `file` and `reason` |
 
-Match on `code`, `phase` and `path`, which the specifications define. A `message`
+A `file` uses forward slashes on every system. Match on `code`, `phase` and `path`, which the specifications define. A `message`
 can change, and never holds a configuration value. When a path is unusable
 (exit code 64, or a project with no config) stdout is empty and the reason is on
 stderr.

@@ -26,7 +26,8 @@ const (
 // scope is the largest scope of core v2 §6.1 that is checked in full.
 const scope = "structural"
 
-// Result is what was found out about one document.
+// Result is what was found out about one document. A file is named with forward
+// slashes on every system, in every part of a report.
 type Result struct {
 	File string `json:"file"`
 	// Kind is the document's kind, or "" when the file does not say.
@@ -276,9 +277,9 @@ func familyOf(around *item, file *itemFile, kind string) (document.Family, bool)
 func (r *Report) unknown(name, kind string, source *document.Document) {
 	switch {
 	case kind == unsupportedKind:
-		r.Skipped = append(r.Skipped, Skipped{File: name, Reason: "a desk is not supported yet"})
+		r.Skipped = append(r.Skipped, Skipped{File: filepath.ToSlash(name), Reason: "a desk is not supported yet"})
 	case lookup(source.Value(), "specVersion") == nil:
-		r.Skipped = append(r.Skipped, Skipped{File: name, Reason: "it states no specVersion and no kind of Musher document"})
+		r.Skipped = append(r.Skipped, Skipped{File: filepath.ToSlash(name), Reason: "it states no specVersion and no kind of Musher document"})
 	case lookup(source.Value(), "kind") == nil:
 		r.record(name, "", []document.Diagnostic{source.Diagnose(
 			document.PhaseStructural, document.CodeMissingField, "", `missing field "kind"`)}, nil)
@@ -299,6 +300,11 @@ func (r *Report) record(name, kind string, found []document.Diagnostic, deferred
 }
 
 func (r *Report) finish(result *Result) {
+	result.File = filepath.ToSlash(result.File)
+	for i := range result.Diagnostics {
+		result.Diagnostics[i].File = filepath.ToSlash(result.Diagnostics[i].File)
+	}
+
 	result.Status = StatusValid
 
 	if len(result.Deferred) > 0 {
