@@ -498,6 +498,24 @@ func TestTUIInitPins(t *testing.T) {
 
 	contains(t, tree(t, offline)[".musher/components/web.yaml"], detect.DefaultBuilder)
 
+	// The size is the one deploy would pick, and both warnings fit one line.
+	size := func(context.Context) (string, error) { return "general.standard.small", nil }
+	sized := projectDir(t, "web", "package.json")
+
+	result, err = (&tuiInit{dir: sized, pin: pin, size: size}).WriteInit(t.Context(), &tui.InitRequest{Name: "web", Port: 8080})
+	if err != nil || result.Warning != "" || strings.Contains(strings.Join(result.Notes, "\n"), "Still to add") {
+		t.Fatalf("WriteInit() = %+v, %v", result, err)
+	}
+
+	contains(t, tree(t, sized)[".musher/blueprint.yaml"], "profile: general.standard.small")
+
+	unsized := func(context.Context) (string, error) { return "", clierrors.Errorf("offline") }
+
+	result, err = (&tuiInit{dir: projectDir(t, "web", "package.json"), pin: noPin, size: unsized}).WriteInit(t.Context(), &tui.InitRequest{Name: "web"})
+	if err != nil || !strings.Contains(result.Warning, "Could not pin") || !strings.Contains(result.Warning, "Could not ask Musher") {
+		t.Fatalf("WriteInit() = %+v, %v", result, err)
+	}
+
 	if _, err := (&tuiInit{dir: filepath.Join(dir, "missing")}).DetectInit(t.Context()); err == nil {
 		t.Error("a missing directory should fail detection")
 	}

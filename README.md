@@ -158,8 +158,10 @@ stores, kept beside the source. The formats are in the
   `deploy` then ask for it on a terminal, and say what to add to `config.yaml`.
 - With nothing to build yet, only `config.yaml` is written. Run it again once there
   is an app, or pass `--dockerfile` or `--buildpacks`.
-- What only you can decide is left out and listed, such as a node's compute
-  profile. `musher deploy` picks one until you do, and `musher validate` reports it
+- The app gets the compute profile `musher deploy` would pick: your `deploy.size`
+  setting, or else the one Musher recommends, which takes no login to ask for.
+- What `init` cannot know is left out and listed, such as the compute profile when
+  you are offline or the command of a `JOB`. `musher validate` reports it
   ([what that means](docs/validate.md#a-project-that-is-not-finished)).
 - `--bare` writes only `config.yaml`, for a repository of blueprints and listings.
 - `--dry-run` prints the files. `--force` replaces the files `init` writes, and no

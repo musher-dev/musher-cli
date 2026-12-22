@@ -75,10 +75,11 @@ against. It never makes a document invalid.
 
 ### A project that is not finished
 
-`musher init` leaves out what only you can decide, and lists it. `validate`
-reports it as an error, because a blueprint without it cannot be published:
+`musher init` leaves out what it cannot know, and lists it. `validate` reports it as
+an error, because a blueprint without it cannot be published:
 
-- `ERR_COMPUTE_REQUIRED`: a node has no `compute.profile`. `musher deploy` runs
+- `ERR_COMPUTE_REQUIRED`: a node has no `compute.profile`. `musher init` writes one
+  unless it is offline. Until there is one, `musher deploy` runs
   such a node on your `deploy.size` setting, or else on the platform's recommended
   profile.
 - `ERR_INVALID_DEPENDENCY` with "is not finished": a component lacks something, such

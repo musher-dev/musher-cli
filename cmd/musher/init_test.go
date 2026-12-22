@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/musher-dev/musher-cli/internal/build/detect"
+	settings "github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/project"
 )
@@ -377,6 +378,98 @@ func TestInitPinsTheBuilder(t *testing.T) {
 
 	contains(t, tree(t, offline)[".musher/components/web.yaml"], "builderImage: "+detect.DefaultBuilder+"\n")
 	contains(t, stderr.String(), "Could not pin")
+}
+
+// TestInitSizesTheApp is the compute profile of a new app: with one, the project
+// that init leaves is finished, so validate finds nothing in it.
+func TestInitSizesTheApp(t *testing.T) {
+	t.Parallel()
+
+	size := func(context.Context) (string, error) { return "general.standard.small", nil }
+	external := "specVersion: v2\nkind: COMPONENT\nmetadata: {revision: 1, description: A service elsewhere.}\n" +
+		"spec: {type: EXTERNAL, contract: {inputs: {url: {description: Where it is., schema: {type: string}, presentationHint: ENDPOINT_URL}}}}\n"
+
+	for name, tt := range map[string]struct {
+		files map[string]string
+		asks  bool
+		holds string
+	}{
+		"a new app":                     {map[string]string{"Dockerfile": "FROM scratch\n"}, true, "profile: general.standard.small"},
+		"a component with no blueprint": {map[string]string{".musher/components/web.yaml": handComponent}, true, "profile: general.standard.small"},
+		"a component that runs nothing": {map[string]string{".musher/components/web.yaml": external}, false, ""},
+		"a musher.yaml with no size":    {map[string]string{"musher.yaml": sizedApp("")}, true, "profile: general.standard.small"},
+		"a musher.yaml with a size":     {map[string]string{"musher.yaml": sizedApp("size: general.economy.nano, ")}, false, "profile: general.economy.nano"},
+		"a blueprint that is there":     {map[string]string{".musher/blueprint.yaml": handBlueprint, ".musher/components/api.yaml": handComponent}, false, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			dir := projectDir(t, "web")
+			writeTree(t, dir, tt.files)
+
+			asked := false
+			out, _, stderr := testWriter(false, false)
+			deps := &initDeps{pin: noPin, size: func(ctx context.Context) (string, error) {
+				asked = true
+
+				return size(ctx)
+			}}
+
+			if err := executeInit(t.Context(), out, dir, &initFlags{}, deps); err != nil {
+				t.Fatalf("executeInit() error = %v\n%s", err, stderr)
+			}
+
+			blueprint := tree(t, dir)[".musher/blueprint.yaml"]
+			if asked != tt.asks || !strings.Contains(blueprint, tt.holds) || (tt.holds == "" && strings.Contains(blueprint, "profile:")) {
+				t.Errorf("asked = %v, want %v, and %q in\n%s", asked, tt.asks, tt.holds, blueprint)
+			}
+
+			if tt.asks {
+				contains(t, stderr.String(), "Compute: general.standard.small")
+
+				if report, err := project.Validate(dir); err != nil || report.Status == project.StatusInvalid {
+					t.Errorf("validate = %+v, %v", report, err)
+				}
+			}
+		})
+	}
+}
+
+// TestInitOffline leaves the compute profile out, and says so.
+func TestInitOffline(t *testing.T) {
+	t.Parallel()
+
+	dir := projectDir(t, "web", "Dockerfile")
+	out, _, stderr := testWriter(false, false)
+	offline := func(context.Context) (string, error) { return "", clierrors.Errorf("no route to host") }
+
+	if err := executeInit(t.Context(), out, dir, &initFlags{}, &initDeps{pin: noPin, size: offline}); err != nil {
+		t.Fatal(err)
+	}
+
+	contains(t, stderr.String(), "Could not ask Musher which compute profile it recommends")
+	contains(t, stderr.String(), "ERR_COMPUTE_REQUIRED")
+}
+
+// TestInitialSize takes the user's setting, and otherwise asks the platform.
+func TestInitialSize(t *testing.T) {
+	t.Setenv("MUSHER_API_URL", "http://127.0.0.1:1")
+	t.Setenv("MUSHER_DEPLOY_SIZE", "mine")
+
+	if size, err := initialSize(settings.Load())(t.Context()); err != nil || size != "mine" {
+		t.Errorf("size = %q, %v, want the setting", size, err)
+	}
+
+	t.Setenv("MUSHER_DEPLOY_SIZE", "")
+
+	if size, err := sizeOf(t.Context(), initialSize(settings.Load())); err == nil {
+		t.Errorf("size = %q, want an error from an API that is not there", size)
+	}
+}
+
+func sizedApp(size string) string {
+	return "apiVersion: musher.dev/v1\nkind: App\nmetadata: {name: web}\nspec: {" + size +
+		"workload: {image: \"ghcr.io/acme/web:v1\", endpoints: {http: {targetPort: 8080}}}}\n"
 }
 
 // TestInitContinues is an interrupted run: whatever it left, the next one adds

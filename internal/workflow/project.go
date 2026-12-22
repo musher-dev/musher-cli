@@ -376,8 +376,10 @@ func (c *projectComponent) image() string {
 
 // runs says whether the component is a workload, which takes a compute
 // profile and an environment.
-func (c *projectComponent) runs() bool {
-	return text(object(c.document, fieldSpec), "type") != typeExternal
+func (c *projectComponent) runs() bool { return runs(c.document) }
+
+func runs(component any) bool {
+	return text(object(component, fieldSpec), "type") != typeExternal
 }
 
 // only is the project's one component, when one node runs it and nothing else.

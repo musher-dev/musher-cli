@@ -579,6 +579,8 @@ func outcomeOf(result *workflow.DeployResult) *tui.DeployOutcome {
 type tuiInit struct {
 	dir string
 	pin func(ctx context.Context, ref string) (string, error)
+	// size names the compute profile of a new app. Nil leaves it out.
+	size func(ctx context.Context) (string, error)
 }
 
 // open reads the directory again, so that what is written fits what is there.
@@ -630,12 +632,15 @@ func (i *tuiInit) DetectInit(context.Context) (tui.InitDetection, error) {
 	return detection, nil
 }
 
-// files are the documents for req.
-func (i *tuiInit) files(req *tui.InitRequest) (*workflow.InitFiles, error) {
+// files are the documents for req. size is the compute profile of a new app, or
+// "".
+func (i *tuiInit) files(req *tui.InitRequest, size string) (*workflow.InitFiles, error) {
 	opened, err := i.open(req)
 	if err != nil {
 		return nil, err
 	}
+
+	opened.Size = size
 
 	recipe := build.Recipe{Context: build.DefaultContext, Dockerfile: req.Dockerfile}
 	if req.Dockerfile == "" {
@@ -664,7 +669,7 @@ func builderOf(req *tui.InitRequest) string {
 
 // RenderInit implements tui.InitService.
 func (i *tuiInit) RenderInit(req *tui.InitRequest) ([]byte, error) {
-	planned, err := i.files(req)
+	planned, err := i.files(req, "")
 	if err != nil {
 		return nil, err
 	}
@@ -713,7 +718,16 @@ func (i *tuiInit) WriteInit(ctx context.Context, original *tui.InitRequest) (tui
 		}
 	}
 
-	planned, err := i.files(&req)
+	var size string
+
+	if opened.NeedsSize() && i.size != nil {
+		if size, err = sizeOf(ctx, i.size); err != nil {
+			unsized := "Could not ask Musher which compute profile it recommends, so none is written (" + err.Error() + ")"
+			written.Warning = strings.TrimPrefix(written.Warning+". "+unsized, ". ")
+		}
+	}
+
+	planned, err := i.files(&req, size)
 	if err != nil {
 		return written, err
 	}
@@ -752,7 +766,7 @@ func newTUIServices(deps *tui.HomeDeps, cfg *config.Config, dir string, api *cli
 	engine := engineFor(build.Options{BuildKitAddress: cfg.BuildKitHost()})
 
 	deps.Build = &tuiBuild{dir: dir, cfg: cfg, engine: engine}
-	deps.Init = &tuiInit{dir: dir, pin: detect.PinImage}
+	deps.Init = &tuiInit{dir: dir, pin: detect.PinImage, size: initialSize(cfg)}
 
 	if api == nil {
 		return
