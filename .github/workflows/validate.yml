@@ -190,10 +190,14 @@ jobs:
   # ---------------------------------------------------------------------------
   # Smoke — platform-specific tests (macOS, Windows)
   # ---------------------------------------------------------------------------
+  # Starts with the other jobs: waiting for Lint, Test and Build proved nothing
+  # more, and put Build's whole duration in front of the slowest job. Each leg
+  # runs to its end, so one round names every failure.
   smoke:
     name: Smoke (${{ matrix.os }})
-    needs: [lint, test, build]
+    timeout-minutes: 20
     strategy:
+      fail-fast: false
       matrix:
         os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
