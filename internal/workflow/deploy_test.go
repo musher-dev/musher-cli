@@ -17,6 +17,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/client/stream"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/testutil"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
 
@@ -609,12 +610,48 @@ func (f *fakeAPI) ReplaceBlueprintVersion(
 func (f *fakeAPI) PublishBlueprintVersion(_ context.Context, id string, revision int) (*client.BlueprintVersion, error) {
 	f.record("PublishBlueprintVersion")
 
+	if err := f.refuseUnready(id, revision); err != nil {
+		return nil, err
+	}
+
 	version, err := f.blueprints.publish(id, revision)
 	if err != nil {
 		return nil, err
 	}
 
 	return blueprintVersion(id, version), nil
+}
+
+// refuseUnready is the platform's rule that a public endpoint needs a readiness
+// probe. It looks when a blueprint is published, at the component it names.
+func (f *fakeAPI) refuseUnready(id string, revision int) error {
+	draft, err := f.blueprints.get(id, revision)
+	if err != nil {
+		return err
+	}
+
+	pointer := testutil.UnreadyExposure(draft.document, func(ref string, revision int) any {
+		if component, err := f.components.get(ref, revision); err == nil {
+			return component.document
+		}
+
+		return nil
+	})
+	if pointer == "" {
+		return nil
+	}
+
+	return &client.HTTPStatusError{
+		Operation: "test",
+		Status:    http.StatusUnprocessableEntity,
+		Problem: &client.Problem{
+			Type: "/errors/" + client.SlugSpecDocumentInvalid, Status: http.StatusUnprocessableEntity,
+			Errors: []client.ProblemItem{{
+				Pointer: pointer, Code: testutil.ReadinessRequired, Severity: "ERROR",
+				Message: "a PUBLIC HTTP-family endpoint requires a readiness probe",
+			}},
+		},
+	}
 }
 
 func (f *fakeAPI) DeployBlueprint(

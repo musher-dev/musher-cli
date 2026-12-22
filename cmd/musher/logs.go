@@ -37,7 +37,7 @@ func newLogsCmd() *cobra.Command {
 		Long: `Print recent log lines for a deployment, or follow them live.
 
 With no name, the deployment of the project around the current directory is
-used, or the one named in ./musher.yaml, whichever is nearer.
+used.
 
 Log lines are the answer, so they go to stdout; everything else goes to
 stderr.`,

@@ -14,7 +14,7 @@ import (
 func readyDeploy() *fakeDeploy {
 	return &fakeDeploy{
 		defaults: DeployDefaults{
-			Path: "/src/musher.yaml", Name: "web", Image: "ghcr.io/acme/web@sha256:1",
+			Path: "/src/.musher", Name: "web", Image: "ghcr.io/acme/web@sha256:1",
 			Environment: "production", Port: 8080, Replicas: 2, Size: "small",
 		},
 		sizes: []string{"small", "large"},
@@ -81,7 +81,7 @@ func TestDeployFormPrefill(t *testing.T) {
 	assertAllWidths(t, scr, "Name")
 
 	out := view(scr, 120)
-	for _, want := range []string{"web", "ghcr.io/acme/web@sha256:1", "production", "8080", "small", "/src/musher.yaml"} {
+	for _, want := range []string{"web", "ghcr.io/acme/web@sha256:1", "production", "8080", "small", "/src/.musher"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("form missing %q:\n%s", want, out)
 		}
@@ -352,8 +352,8 @@ func TestDeployStates(t *testing.T) {
 		t.Error("enter should sign in")
 	}
 
-	broken := newTestDeploy(t, &fakeDeploy{defaults: DeployDefaults{Err: errors.New("invalid musher.yaml")}}, "")
-	assertAllWidths(t, broken, "invalid musher.yaml")
+	broken := newTestDeploy(t, &fakeDeploy{defaults: DeployDefaults{Err: errors.New("invalid project")}}, "")
+	assertAllWidths(t, broken, "invalid project")
 
 	if _, cmd := broken.Update(keyCtrlS); cmd != nil {
 		t.Error("an invalid file cannot be deployed")

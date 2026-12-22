@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/musher-dev/musher-cli/internal/client"
-	"github.com/musher-dev/musher-cli/internal/deployspec"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
 
@@ -310,7 +309,7 @@ func TestConvergePublishConflictIsReReadNotFatal(t *testing.T) {
 	}
 }
 
-func TestConvergePublishSpecErrorIsLocatedInMusherYAML(t *testing.T) {
+func TestConvergePublishSpecErrorNamesTheFlag(t *testing.T) {
 	t.Parallel()
 
 	api := baseAPI()
@@ -337,7 +336,7 @@ func TestConvergePublishSpecErrorIsLocatedInMusherYAML(t *testing.T) {
 
 	lines := specErr.Lines()
 	want := []string{
-		"spec.workload.env.LOG_LEVEL: LOG_LEVEL is claimed twice [ERR_ENV_CLAIMED]",
+		"--env LOG_LEVEL: LOG_LEVEL is claimed twice [ERR_ENV_CLAIMED]",
 		"/x/y (generated document): deferred COMP-SRC-003 (needs registry)",
 	}
 
@@ -484,8 +483,8 @@ func TestConvergeRemoteValidationErrorBlocksEveryWrite(t *testing.T) {
 	}
 
 	first, second := specErr.Diagnostics[0], specErr.Diagnostics[1]
-	if first.Path != "spec.workload.endpoints.http.targetPort" || first.Generated {
-		t.Errorf("first = %+v, want it located in musher.yaml", first)
+	if first.Path != "--port" || first.Generated {
+		t.Errorf("first = %+v, want it to name the flag", first)
 	}
 
 	if second.Path != "/metadata/description" || !second.Generated {
@@ -509,7 +508,7 @@ func TestConvergeRemoteValidationErrorBlocksEveryWrite(t *testing.T) {
 	}
 
 	_, _, notes := rep.snapshot()
-	if !slices.ContainsFunc(notes, func(note string) bool { return strings.Contains(note, "spec.workload.image: floats") }) {
+	if !slices.ContainsFunc(notes, func(note string) bool { return strings.Contains(note, "--image: floats") }) {
 		t.Errorf("notes = %v, want the warning passed on", notes)
 	}
 }
@@ -583,8 +582,8 @@ func TestConvergeWithoutARecommendedProfileFails(t *testing.T) {
 	api.profiles = []client.ComputeProfile{{Slug: "general.economy.nano"}}
 
 	_, err := workflow.Deploy(t.Context(), api, nil, baseInput(), detached())
-	if !errors.Is(err, client.ErrNoRecommendedProfile) || !strings.Contains(err.Error(), "spec.size") {
-		t.Fatalf("error = %v, want a hint to set spec.size", err)
+	if !errors.Is(err, client.ErrNoRecommendedProfile) || !strings.Contains(err.Error(), "--size") {
+		t.Fatalf("error = %v, want a hint to pass --size", err)
 	}
 
 	api.profiles, api.profilesErr = nil, statusError(http.StatusBadGateway)
@@ -661,8 +660,8 @@ func TestConvergeUpdateFailureIsLocated(t *testing.T) {
 		t.Fatalf("error = %v, want a deployment SpecError", err)
 	}
 
-	if specErr.Diagnostics[0].Path != "spec.size" {
-		t.Errorf("path = %q, want spec.size", specErr.Diagnostics[0].Path)
+	if specErr.Diagnostics[0].Path != "--size" {
+		t.Errorf("path = %q, want --size", specErr.Diagnostics[0].Path)
 	}
 
 	api.updateErr = statusError(http.StatusInternalServerError)
@@ -695,28 +694,19 @@ func TestConvergeWarnsWhenReplicasCannotChange(t *testing.T) {
 	}
 }
 
-func TestConvergeBuildWithoutABuilderIsAUsageError(t *testing.T) {
+func TestConvergeWithoutAnImageIsAUsageError(t *testing.T) {
 	t.Parallel()
 
 	api := baseAPI()
 	input := baseInput()
 	input.Image = ""
-	input.Build = &deployspec.AppBuild{Repository: "ghcr.io/acme/api", Dockerfile: "Dockerfile"}
 
 	_, err := workflow.Deploy(t.Context(), api, nil, input, detached())
 
 	var usage *workflow.UsageError
-	if !errors.As(err, &usage) || !strings.Contains(err.Error(), "this deploy does not build") {
-		t.Fatalf("error = %v, want a usage error asking for --image", err)
+	if !errors.As(err, &usage) || len(api.recorded()) != 0 {
+		t.Fatalf("error = %v, calls = %v, want a usage error before any call", err, api.recorded())
 	}
-
-	if len(api.recorded()) != 0 {
-		t.Errorf("calls = %v, want none", api.recorded())
-	}
-
-	// An explicit image wins over the recipe.
-	input.Image = "ghcr.io/acme/api:v1"
-	deployOnce(t, api, input, detached())
 }
 
 func TestConvergeRejectsAnUnmappableEnvKey(t *testing.T) {

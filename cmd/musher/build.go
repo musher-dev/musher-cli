@@ -8,7 +8,6 @@ import (
 	"maps"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -16,7 +15,6 @@ import (
 
 	"github.com/musher-dev/musher-cli/internal/build"
 	"github.com/musher-dev/musher-cli/internal/config"
-	"github.com/musher-dev/musher-cli/internal/deployspec"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/workflow"
@@ -27,7 +25,6 @@ const progressQuiet = "quiet"
 
 // buildFlags holds the parsed command line for `musher build`.
 type buildFlags struct {
-	file         string
 	repository   string
 	tag          string
 	platform     string
@@ -49,25 +46,24 @@ func newBuildCmd() *cobra.Command {
 
 A project is a .musher/ directory, found from the current directory up to the
 root of the git repository. Every component there with a build and no source is
-built, from the directory that holds .musher/. Without a project, the recipe in
-./musher.yaml is built. It is also built when the project is further up, and
-not when .musher/ is beside it.
+built, from the directory that holds .musher/. 'musher init' writes a project,
+and converts a musher.yaml.
 
 A recipe is the build of a workload: a Dockerfile (built with BuildKit) or a
 Cloud Native Buildpacks builder. Flags override the recipe's fields for one
 run, when there is one image to build. Without a recipe, pass --dockerfile or
---builder for a one-off build; the recipe is never guessed. 'musher init'
-writes one.
+--builder for a one-off build; the recipe is never guessed.
 
 An image goes to --repository, else to spec.images of the project's
-config.yaml or build.repository in musher.yaml, else to the build.repository
-setting. A project's build secret is read from the environment variable named
-as its ID, unless --secret says otherwise.
+config.yaml, else to the build.repository setting. On a terminal, build asks
+for the repository of a project that names none. A project's build secret is
+read from the environment variable named as its ID, unless --secret says
+otherwise.
 
 stdout carries only each pushed reference (repository:tag@sha256:...) on its
 own line, so the result can be fed straight to a deploy. Progress goes to
 stderr.`,
-		Example: `  # Build and push the images of the project, or of ./musher.yaml
+		Example: `  # Build and push the images of the project
   musher build
 
   # Build, then deploy exactly that digest
@@ -85,7 +81,6 @@ stderr.`,
 	}
 
 	set := cmd.Flags()
-	set.StringVarP(&flags.file, "file", "f", "", "A musher.yaml to read the recipe from (default: the project, or musher.yaml in dir)")
 	set.StringVar(&flags.repository, "repository", "", "Image repository to push to (overrides the project and build.repository)")
 	set.StringVar(&flags.tag, "tag", "", "Image tag (default: the git commit, or a timestamp)")
 	set.StringVar(&flags.platform, "platform", "", "Target platform as os/arch (default: build.platform, linux/amd64)")
@@ -289,21 +284,17 @@ func buildFailure(err error, command string) error {
 	}
 }
 
-// resolveBuilds finds what to build: a project's images, or the one image of
-// a musher.yaml or of a one-off build.
+// resolveBuilds finds what to build: a project's images, or the one image of a
+// one-off build.
 func resolveBuilds(out *output.Writer, args []string, flags *buildFlags, cfg *config.Config) ([]namedBuild, error) {
 	directory := "."
 	if len(args) == 1 {
 		directory = args[0]
 	}
 
-	var found deploySource
-
-	if strings.TrimSpace(flags.file) == "" {
-		var err error
-		if found, err = findSource(directory); err != nil {
-			return nil, err
-		}
+	found, err := findSource(directory)
+	if err != nil {
+		return nil, err
 	}
 
 	found.warn(out)
@@ -312,12 +303,11 @@ func resolveBuilds(out *output.Writer, args []string, flags *buildFlags, cfg *co
 		return resolveProjectBuilds(out, found.project, flags, cfg)
 	}
 
-	input, err := resolveBuildInput(args, flags, cfg)
-	if err != nil {
-		return nil, err
-	}
-
-	return []namedBuild{{input: input}}, nil
+	return resolveOneOffBuild(directory, &clierrors.CLIError{
+		Message: "No build recipe",
+		Hint:    "Run 'musher init' to write a project with one, or pass --dockerfile or --builder for a one-off build",
+		Code:    clierrors.ExitUsage,
+	}, flags, cfg)
 }
 
 // resolveProjectBuilds is every build of a project. Flags that change a recipe
@@ -330,6 +320,12 @@ func resolveProjectBuilds(
 		return nil, err
 	}
 
+	if strings.TrimSpace(flags.repository) == "" {
+		if askErr := askRepositories(out, newInitPrompter(out), source, cfg.BuildRepository()); askErr != nil {
+			return nil, askErr
+		}
+	}
+
 	found, err := workflow.ProjectBuilds(source, flags.repository, cfg.BuildRepository(),
 		func(recipe *build.Recipe) error { return applyBuildFlags(recipe, flags) })
 	if err != nil {
@@ -337,7 +333,12 @@ func resolveProjectBuilds(
 	}
 
 	if len(found) == 0 {
-		return resolveOneOffBuild(source.Source, flags, cfg)
+		return resolveOneOffBuild(source.Source, &clierrors.CLIError{
+			Message: "The project has nothing to build",
+			Hint: "Give a component a spec.workload.build and no source, " +
+				"or pass --dockerfile or --builder for a one-off build",
+			Code: clierrors.ExitUsage,
+		}, flags, cfg)
 	}
 
 	if len(found) > 1 && changesRecipe(flags) {
@@ -356,64 +357,17 @@ func resolveProjectBuilds(
 	return builds, nil
 }
 
-// resolveOneOffBuild builds what the flags describe, in a project whose
-// components all run images that exist already.
-func resolveOneOffBuild(root string, flags *buildFlags, cfg *config.Config) ([]namedBuild, error) {
+// resolveOneOffBuild builds what the flags describe, where no document has a
+// recipe. When they describe nothing it returns none: guessing how to build is
+// how a wrong image ships.
+func resolveOneOffBuild(root string, none error, flags *buildFlags, cfg *config.Config) ([]namedBuild, error) {
 	if strings.TrimSpace(flags.dockerfile) == "" && strings.TrimSpace(flags.builder) == "" {
-		return nil, &clierrors.CLIError{
-			Message: "The project has nothing to build",
-			Hint: "Give a component a spec.workload.build and no source, " +
-				"or pass --dockerfile or --builder for a one-off build",
-			Code: clierrors.ExitUsage,
-		}
+		return nil, none
 	}
 
-	input, err := overlayBuild(&build.Recipe{}, root, flags, cfg)
-	if err != nil {
-		return nil, err
-	}
-
-	return []namedBuild{{input: input}}, nil
-}
-
-func changesRecipe(flags *buildFlags) bool {
-	return strings.TrimSpace(flags.dockerfile) != "" || strings.TrimSpace(flags.builder) != "" ||
-		len(flags.buildArgs) > 0 || len(flags.secrets) > 0
-}
-
-// resolveBuildInput finds the recipe and overlays the flags. Flags win, and a
-// missing recipe is an error: guessing how to build is how a wrong image ships.
-func resolveBuildInput(args []string, flags *buildFlags, cfg *config.Config) (workflow.BuildInput, error) {
-	root, path, err := buildPaths(args, flags.file)
-	if err != nil {
-		return workflow.BuildInput{}, err
-	}
-
-	recipe, err := fileRecipe(path)
-	if err != nil {
-		return workflow.BuildInput{}, err
-	}
-
-	if recipe == nil && strings.TrimSpace(flags.dockerfile) == "" && strings.TrimSpace(flags.builder) == "" {
-		return workflow.BuildInput{}, &clierrors.CLIError{
-			Message: "No build recipe",
-			Hint: "Run 'musher init' to write one to musher.yaml, " +
-				"or pass --dockerfile or --builder for a one-off build",
-			Code: clierrors.ExitUsage,
-		}
-	}
-
-	if recipe == nil {
-		recipe = &build.Recipe{}
-	}
-
-	return overlayBuild(recipe, root, flags, cfg)
-}
-
-// overlayBuild applies the flags and the configuration to a recipe.
-func overlayBuild(recipe *build.Recipe, root string, flags *buildFlags, cfg *config.Config) (workflow.BuildInput, error) {
+	recipe := &build.Recipe{}
 	if err := applyBuildFlags(recipe, flags); err != nil {
-		return workflow.BuildInput{}, err
+		return nil, err
 	}
 
 	if recipe.Repository == "" {
@@ -421,14 +375,19 @@ func overlayBuild(recipe *build.Recipe, root string, flags *buildFlags, cfg *con
 	}
 
 	if recipe.Repository == "" {
-		return workflow.BuildInput{}, &clierrors.CLIError{
+		return nil, &clierrors.CLIError{
 			Message: "No image repository to push to",
-			Hint:    "Pass --repository (e.g. ghcr.io/acme/web), set build.repository in musher.yaml, or run 'musher config set build.repository ...'",
+			Hint:    "Pass --repository (e.g. ghcr.io/acme/web), or run 'musher config set build.repository ...'",
 			Code:    clierrors.ExitUsage,
 		}
 	}
 
-	return buildInputFor(recipe, root, flags, cfg), nil
+	return []namedBuild{{input: buildInputFor(recipe, root, flags, cfg)}}, nil
+}
+
+func changesRecipe(flags *buildFlags) bool {
+	return strings.TrimSpace(flags.dockerfile) != "" || strings.TrimSpace(flags.builder) != "" ||
+		len(flags.buildArgs) > 0 || len(flags.secrets) > 0
 }
 
 // buildInputFor is the request to build a finished recipe.
@@ -444,53 +403,6 @@ func buildInputFor(recipe *build.Recipe, root string, flags *buildFlags, cfg *co
 		Tag:      strings.TrimSpace(flags.tag),
 		Platform: platform,
 	}
-}
-
-// buildPaths returns the source root and the deployment file ("" for none).
-// The root is the positional dir, else the file's directory, else ".".
-func buildPaths(args []string, file string) (root, path string, err error) {
-	file = strings.TrimSpace(file)
-
-	switch {
-	case len(args) == 1:
-		root = args[0]
-	case file != "":
-		root = filepath.Dir(file)
-	default:
-		root = "."
-	}
-
-	if file != "" {
-		if _, statErr := os.Stat(file); statErr != nil {
-			return "", "", clierrors.Wrap(clierrors.ExitUsage, "Cannot read the deployment file", statErr)
-		}
-
-		return root, file, nil
-	}
-
-	return root, deployspec.Discover(root), nil
-}
-
-// fileRecipe returns the build recipe in path, or nil when there is no file
-// or the file deploys an existing image.
-func fileRecipe(path string) (*build.Recipe, error) {
-	if path == "" {
-		return nil, nil //nolint:nilnil // "no recipe" is a valid answer
-	}
-
-	app, err := deployspec.Load(path)
-	if err != nil {
-		return nil, clierrors.Wrap(clierrors.ExitInvalidSpec, "Invalid deployment file", err).
-			WithHint("Fix " + path + " and run the command again")
-	}
-
-	if app.Spec.Workload.Build == nil {
-		return nil, nil //nolint:nilnil // the file names an image, not a recipe
-	}
-
-	recipe := workflow.RecipeFromApp(app.Spec.Workload.Build)
-
-	return &recipe, nil
 }
 
 // applyBuildFlags overlays the command line onto the recipe.

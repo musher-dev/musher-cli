@@ -1,0 +1,113 @@
+{
+  "blueprint": {
+    "kind": "BLUEPRINT",
+    "metadata": {
+      "description": "from-file, deployed with musher deploy.",
+      "revision": 1,
+      "slug": "from-file"
+    },
+    "spec": {
+      "nodes": {
+        "from-file": {
+          "bindings": {
+            "envEmpty": {
+              "value": ""
+            },
+            "envFromFile": {
+              "value": "yes"
+            },
+            "envGreeting": {
+              "value": "hello: \"world\" # not a comment\nsecond line"
+            },
+            "envPort": {
+              "value": "9000"
+            },
+            "envRatio": {
+              "value": "1e3"
+            }
+          },
+          "componentRef": "cmp-1",
+          "compute": {
+            "profile": "general.standard.small"
+          },
+          "exposure": {
+            "http": "PUBLIC"
+          },
+          "revision": 1
+        }
+      }
+    },
+    "specVersion": "v2"
+  },
+  "component": {
+    "kind": "COMPONENT",
+    "metadata": {
+      "description": "The from-file workload, deployed with musher deploy.",
+      "revision": 1
+    },
+    "spec": {
+      "contract": {
+        "inputs": {
+          "envEmpty": {
+            "description": "Value of the EMPTY environment variable.",
+            "schema": {
+              "type": "string"
+            },
+            "target": {
+              "envVar": "EMPTY"
+            }
+          },
+          "envFromFile": {
+            "description": "Value of the FROM_FILE environment variable.",
+            "schema": {
+              "type": "string"
+            },
+            "target": {
+              "envVar": "FROM_FILE"
+            }
+          },
+          "envGreeting": {
+            "description": "Value of the GREETING environment variable.",
+            "schema": {
+              "type": "string"
+            },
+            "target": {
+              "envVar": "GREETING"
+            }
+          },
+          "envPort": {
+            "description": "Value of the PORT environment variable.",
+            "schema": {
+              "type": "string"
+            },
+            "target": {
+              "envVar": "PORT"
+            }
+          },
+          "envRatio": {
+            "description": "Value of the RATIO environment variable.",
+            "schema": {
+              "type": "string"
+            },
+            "target": {
+              "envVar": "RATIO"
+            }
+          }
+        }
+      },
+      "type": "SERVICE",
+      "workload": {
+        "endpoints": {
+          "http": {
+            "protocol": "HTTP",
+            "targetPort": 9000
+          }
+        },
+        "source": {
+          "image": "ghcr.io/acme/api:v1.0.0"
+        }
+      }
+    },
+    "specVersion": "v2"
+  }
+}

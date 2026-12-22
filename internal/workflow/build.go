@@ -9,7 +9,6 @@ import (
 
 	"github.com/musher-dev/musher-cli/internal/build"
 	"github.com/musher-dev/musher-cli/internal/build/registry"
-	"github.com/musher-dev/musher-cli/internal/deployspec"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
@@ -27,7 +26,7 @@ type BuildInput struct {
 	// Recipe says how to build and where to push.
 	Recipe build.Recipe
 	// Root is the source root the recipe's context is relative to: the
-	// directory holding musher.yaml.
+	// directory that holds .musher/.
 	Root string
 	// Tag is the image tag. Empty derives one from git.
 	Tag string
@@ -229,60 +228,4 @@ func containsAny(text string, markers []string) bool {
 	}
 
 	return false
-}
-
-// RecipeFromApp maps a musher.yaml build block onto the engine's recipe. It is
-// the one place the two shapes meet.
-func RecipeFromApp(app *deployspec.AppBuild) build.Recipe {
-	if app == nil {
-		return build.Recipe{}
-	}
-
-	recipe := build.Recipe{
-		Repository: strings.TrimSpace(app.Repository),
-		Context:    strings.TrimSpace(app.Context),
-		Dockerfile: strings.TrimSpace(app.Dockerfile),
-		Arguments:  maps.Clone(app.Arguments),
-	}
-
-	if app.Buildpacks != nil {
-		recipe.Buildpacks = &build.Buildpacks{BuilderImage: strings.TrimSpace(app.Buildpacks.BuilderImage)}
-	}
-
-	if len(app.Secrets) > 0 {
-		recipe.Secrets = make(map[string]build.SecretSource, len(app.Secrets))
-		for id, src := range app.Secrets {
-			recipe.Secrets[id] = build.SecretSource{Env: src.Env, File: src.File}
-		}
-	}
-
-	return recipe
-}
-
-// AppBuildFromRecipe maps an engine recipe back onto the musher.yaml build
-// block, for writers such as `musher init`. A context of "." is omitted
-// because it is the default.
-func AppBuildFromRecipe(recipe build.Recipe) *deployspec.AppBuild {
-	app := &deployspec.AppBuild{
-		Repository: recipe.Repository,
-		Dockerfile: recipe.Dockerfile,
-		Arguments:  maps.Clone(recipe.Arguments),
-	}
-
-	if recipe.Context != "" && recipe.Context != build.DefaultContext {
-		app.Context = recipe.Context
-	}
-
-	if recipe.Buildpacks != nil {
-		app.Buildpacks = &deployspec.AppBuildpacks{BuilderImage: recipe.Buildpacks.BuilderImage}
-	}
-
-	if len(recipe.Secrets) > 0 {
-		app.Secrets = make(map[string]deployspec.AppBuildSecret, len(recipe.Secrets))
-		for id, src := range recipe.Secrets {
-			app.Secrets[id] = deployspec.AppBuildSecret{Env: src.Env, File: src.File}
-		}
-	}
-
-	return app
 }

@@ -62,6 +62,7 @@ func TestCompileServiceComponentGolden(t *testing.T) {
 			"workload": {
 				"source": {"image": "ghcr.io/acme/api:v1.4.2"},
 				"command": ["serve", "--port", "8080"],
+				"health": {"readiness": {"tcp": {"endpoint": "http"}}},
 				"endpoints": {
 					"http": {"targetPort": 8080, "protocol": "HTTP"},
 					"metrics": {"targetPort": 9090, "protocol": "HTTP"}
@@ -160,6 +161,51 @@ func TestCompileWorkerEndpointsDefaultToPrivate(t *testing.T) {
 	}
 }
 
+// TestCompileAddsAReadinessProbe holds the condition of the platform's rule: a
+// public HTTP-family endpoint needs a probe, and nothing else gets one.
+func TestCompileAddsAReadinessProbe(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		kind      string
+		endpoints map[string]DeployEndpoint
+		want      string
+	}{
+		"public by default": {"SERVICE", map[string]DeployEndpoint{"web": {TargetPort: 80}}, "web"},
+		"HTTPS":             {"SERVICE", map[string]DeployEndpoint{"web": {TargetPort: 80, Protocol: "https"}}, "web"},
+		"WS":                {"SERVICE", map[string]DeployEndpoint{"web": {TargetPort: 80, Protocol: "WS"}}, "web"},
+		"GRPC":              {"SERVICE", map[string]DeployEndpoint{"web": {TargetPort: 80, Protocol: "GRPC", Visibility: "public"}}, "web"},
+		"TCP":               {"SERVICE", map[string]DeployEndpoint{"db": {TargetPort: 80, Protocol: "TCP"}}, ""},
+		"private":           {"SERVICE", map[string]DeployEndpoint{"web": {TargetPort: 80, Visibility: "PRIVATE"}}, ""},
+		"no endpoint":       {"SERVICE", nil, ""},
+		"worker":            {"WORKER", map[string]DeployEndpoint{"web": {TargetPort: 80}}, ""},
+		"public worker":     {"WORKER", map[string]DeployEndpoint{"web": {TargetPort: 80, Visibility: "PUBLIC"}}, ""},
+		"job":               {"JOB", nil, ""},
+		"the first public one by name": {"SERVICE", map[string]DeployEndpoint{
+			"admin": {TargetPort: 1, Visibility: "PRIVATE"}, "db": {TargetPort: 2, Protocol: "TCP"},
+			"web": {TargetPort: 3}, "grpc": {TargetPort: 4, Protocol: "GRPC"}, "zoo": {TargetPort: 5},
+		}, "grpc"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			plan, err := compile(&DeployInput{Name: "api", Image: "ghcr.io/acme/api:v1", Kind: test.kind, Endpoints: test.endpoints})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			got := ""
+			if health := plan.component(1).Spec.Workload.Health; health != nil {
+				got = health.Readiness.TCP.Endpoint
+			}
+
+			if got != test.want {
+				t.Errorf("the probe is on %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
 func TestCompileRejections(t *testing.T) {
 	t.Parallel()
 
@@ -227,13 +273,13 @@ func TestProvenanceLocatesServerPointers(t *testing.T) {
 		want    string
 		found   bool
 	}{
-		{"/spec/workload/source/image", "spec.workload.image", true},
-		{"/spec/workload/endpoints/http/targetPort", "spec.workload.endpoints.http.targetPort", true},
-		{"/spec/workload/endpoints/http/tls/verify", "spec.workload.endpoints.http", true},
-		{"/spec/workload/command/0", "spec.workload.command", true},
-		{"/spec/contract/inputs/envLogLevel/target/envVar", "spec.workload.env.LOG_LEVEL", true},
-		{"/spec/type", "spec.workload.kind", true},
-		{"/spec/workload/health", "spec.workload", true},
+		{"/spec/workload/source/image", "--image", true},
+		{"/spec/workload/endpoints/http/targetPort", "--port", true},
+		{"/spec/workload/endpoints/http/tls/verify", "--port", true},
+		{"/spec/workload/command/0", "", false},
+		{"/spec/contract/inputs/envLogLevel/target/envVar", "--env LOG_LEVEL", true},
+		{"/spec/type", "--kind", true},
+		{"/spec/workload/health", "", false},
 		{"/metadata/description", "", false},
 		{"", "", false},
 	}
@@ -246,12 +292,12 @@ func TestProvenanceLocatesServerPointers(t *testing.T) {
 	}
 
 	blueprint := map[string]string{
-		"/spec/nodes/api/compute/profile":          "spec.size",
-		"/spec/nodes/api/exposure/metrics":         "spec.workload.endpoints.metrics.visibility",
-		"/spec/nodes/api/bindings/envLogLevel":     "spec.workload.env.LOG_LEVEL",
-		"/spec/nodes/api/bindings/envLogLevel/val": "spec.workload.env.LOG_LEVEL",
-		"/spec/nodes/api":                          "metadata.name",
-		"/metadata/slug":                           "metadata.name",
+		"/spec/nodes/api/compute/profile":          "--size",
+		"/spec/nodes/api/exposure/metrics":         "--port",
+		"/spec/nodes/api/bindings/envLogLevel":     "--env LOG_LEVEL",
+		"/spec/nodes/api/bindings/envLogLevel/val": "--env LOG_LEVEL",
+		"/spec/nodes/api":                          "the deployment name",
+		"/metadata/slug":                           "the deployment name",
 	}
 
 	for pointer, want := range blueprint {
@@ -281,12 +327,12 @@ func TestSpecErrorRendering(t *testing.T) {
 		t.Errorf("Error() = %q", got)
 	}
 
-	one := &SpecError{Document: DocumentComponent, Diagnostics: []Diagnostic{{Path: "spec.size", Message: "m"}}}
+	one := &SpecError{Document: DocumentComponent, Diagnostics: []Diagnostic{{Path: "--size", Message: "m"}}}
 	if got := one.Error(); !strings.HasSuffix(got, "(1 problem)") {
 		t.Errorf("Error() = %q", got)
 	}
 
-	if got := one.Lines(); len(got) != 1 || got[0] != "spec.size: m" {
+	if got := one.Lines(); len(got) != 1 || got[0] != "--size: m" {
 		t.Errorf("Lines() = %q", got)
 	}
 
@@ -295,8 +341,8 @@ func TestSpecErrorRendering(t *testing.T) {
 		t.Errorf("String() = %q", got)
 	}
 
-	deferral := Deferral{Path: "spec.workload.image", Rule: "COMP-SRC-003"}
-	if got := deferral.String(); got != "spec.workload.image: deferred COMP-SRC-003" {
+	deferral := Deferral{Path: "--image", Rule: "COMP-SRC-003"}
+	if got := deferral.String(); got != "--image: deferred COMP-SRC-003" {
 		t.Errorf("String() = %q", got)
 	}
 }
@@ -318,12 +364,12 @@ func TestSameDocumentIgnoresOnlyTheRevision(t *testing.T) {
 		t.Error("documents differing only in revision must compare equal")
 	}
 
-	withHealth := []byte(strings.Replace(string(stored), `"workload":{`, `"workload":{"health":{"readiness":"x"},`, 1))
-	if bytes.Equal(withHealth, stored) {
+	withVolumes := []byte(strings.Replace(string(stored), `"workload":{`, `"workload":{"volumes":{"data":{"mountPath":"/data"}},`, 1))
+	if bytes.Equal(withVolumes, stored) {
 		t.Fatal("test setup: the workload member was not found")
 	}
 
-	if sameDocument(withHealth, plan.component(1)) {
+	if sameDocument(withVolumes, plan.component(1)) {
 		t.Error("a stored field this CLI does not write must count as a difference")
 	}
 

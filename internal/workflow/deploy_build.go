@@ -18,8 +18,7 @@ const buildLogTail = 15
 // an advisory check never holds up a deploy.
 const registryCheckTimeout = 10 * time.Second
 
-// DeployBuild configures the build step of a deploy whose input carries a
-// recipe and no image.
+// DeployBuild configures the builds of a project's deploy.
 type DeployBuild struct {
 	// Engine constructs the Builder. Required for the step to run.
 	Engine BuildEngine
@@ -44,37 +43,6 @@ type RegistryCredentialLister interface {
 
 // ImageProbe reports whether an image can be pulled anonymously.
 type ImageProbe func(ctx context.Context, ref string) (bool, error)
-
-// needsBuild reports whether this deploy builds its image first.
-func needsBuild(input *DeployInput) bool {
-	return input.Build != nil && strings.TrimSpace(input.Image) == "" && strings.TrimSpace(input.Name) != ""
-}
-
-// buildImage runs StepBuild and StepPush and points the input at the pushed,
-// digest-pinned image. Without a configured engine it does nothing, and
-// validate refuses the recipe.
-func (r *deployRun) buildImage(ctx context.Context, input *DeployInput) (*build.Result, error) {
-	cfg := r.opts.Build
-	if !needsBuild(input) || cfg == nil || cfg.Engine == nil {
-		return nil, nil //nolint:nilnil // "no build ran" is a valid answer
-	}
-
-	recipe := RecipeFromApp(input.Build)
-
-	result, err := r.runBuild(ctx, BuildInput{
-		Recipe:   recipe,
-		Root:     input.BuildRoot,
-		Tag:      cfg.Tag,
-		Platform: cfg.Platform,
-	}, recipeLabel(&recipe))
-	if err != nil {
-		return nil, err
-	}
-
-	input.Image = result.Ref
-
-	return result, nil
-}
 
 // runBuild runs one build and push as two steps. note says what is built.
 //

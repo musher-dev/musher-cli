@@ -12,10 +12,6 @@ import (
 // workload.build field for field. Repository is CLI-only: it names where the
 // built image is pushed. Secret sources are CLI-only too — the spec only names
 // secret ids; where their values come from on this machine is local.
-//
-// The whole block is consumed by the CLI and never sent. The platform refuses
-// git and upload sources today, so the server only ever sees the pushed image
-// as source.image, pinned by digest.
 type AppBuild struct {
 	Repository string                    `yaml:"repository"           json:"repository"`
 	Context    string                    `yaml:"context,omitempty"    json:"context,omitempty"`
@@ -35,20 +31,6 @@ type AppBuildpacks struct {
 type AppBuildSecret struct {
 	Env  string `yaml:"env,omitempty"  json:"env,omitempty"`
 	File string `yaml:"file,omitempty" json:"file,omitempty"`
-}
-
-// ContextDir returns the build context, defaulting to the file's directory.
-func (b *AppBuild) ContextDir() string {
-	if strings.TrimSpace(b.Context) == "" {
-		return "."
-	}
-
-	return b.Context
-}
-
-// Validate checks the recipe on its own, outside a musher.yaml document.
-func (b *AppBuild) Validate() []string {
-	return b.validate("build")
 }
 
 // validate returns every problem with the recipe, each prefixed with the

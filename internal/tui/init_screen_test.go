@@ -8,14 +8,13 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
-func sampleDetection(exists bool) InitDetection {
+func sampleDetection() InitDetection {
 	return InitDetection{
-		Target:      "/src/musher.yaml",
-		Exists:      exists,
+		Target:      "/src/.musher",
+		NeedsRecipe: true,
 		Dockerfiles: []string{"Dockerfile", "docker/api.Dockerfile"},
 		Builder:     "paketobuildpacks/builder-jammy-base",
 		Name:        "web",
-		Repository:  "ghcr.io/acme/web",
 	}
 }
 
@@ -28,105 +27,110 @@ func newTestInit(t *testing.T, svc *fakeInit) *initScreen {
 	return scr
 }
 
-// save presses ctrl+s and delivers what follows, answering a confirm with
-// answer when one appears. It reports whether a confirm was shown.
-func save(t *testing.T, scr *initScreen, answer string) bool {
+// save presses ctrl+s and delivers what follows.
+func save(t *testing.T, scr *initScreen) {
 	t.Helper()
 
 	_, cmd := scr.Update(keyCtrlS)
-
 	for _, msg := range runCmd(cmd) {
-		push, ok := msg.(pushScreenMsg)
-		if !ok {
-			scr.Update(msg)
-
-			continue
-		}
-
-		confirm := push.screen.(*confirmScreen)
-		assertAllWidths(t, confirm, "Overwrite /src/musher.yaml?")
-
-		_, reply := confirm.Update(keyPress(answer))
-		for _, replyMsg := range runCmd(reply) {
-			if _, owned := replyMsg.(ownedMsg); owned {
-				pump(t, scr, func() tea.Msg { return replyMsg }, 2)
-			}
-		}
-
-		return true
+		scr.Update(msg)
 	}
-
-	return false
 }
 
 func TestInitScreenPreviewAndWrite(t *testing.T) {
 	t.Parallel()
 
-	svc := &fakeInit{detection: sampleDetection(false)}
+	svc := &fakeInit{detection: sampleDetection()}
 	scr := newTestInit(t, svc)
 
 	assertAllWidths(t, scr, "Found Dockerfile")
 
 	out := view(scr, 120)
-	for _, want := range []string{"musher.yaml", "name: web", "dockerfile: Dockerfile", "repository: ghcr.io/acme/web", "port: 8080"} {
+	for _, want := range []string{"/src/.musher", "name: web", "dockerfile: Dockerfile", "port: 8080"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("preview missing %q:\n%s", want, out)
 		}
 	}
 
-	if save(t, scr, "y") {
-		t.Fatal("a new file should be written without asking")
-	}
+	save(t, scr)
 
-	if got := svc.written["/src/musher.yaml"]; !strings.Contains(got, "name: web") || !strings.Contains(got, "dockerfile: Dockerfile") {
+	if got := svc.written["/src/.musher"]; !strings.Contains(got, "name: web") || !strings.Contains(got, "dockerfile: Dockerfile") {
 		t.Errorf("written = %q", got)
 	}
 
 	// The written file round-trips: it is exactly what the preview showed.
-	if svc.written["/src/musher.yaml"] != scr.preview {
-		t.Errorf("written file differs from preview:\n%s\n---\n%s", svc.written["/src/musher.yaml"], scr.preview)
+	if svc.written["/src/.musher"] != scr.preview {
+		t.Errorf("written file differs from preview:\n%s\n---\n%s", svc.written["/src/.musher"], scr.preview)
 	}
 
-	if out := view(scr, 120); !strings.Contains(out, "Wrote /src/musher.yaml") {
+	if out := view(scr, 120); !strings.Contains(out, "created /src/.musher") {
 		t.Errorf("expected the write notice:\n%s", out)
 	}
 }
 
-func TestInitScreenOverwriteConfirm(t *testing.T) {
+func TestInitScreenFinishedProject(t *testing.T) {
 	t.Parallel()
 
-	svc := &fakeInit{detection: sampleDetection(true), warning: "could not pin builder"}
+	det := sampleDetection()
+	det.Finished = true
+	svc := &fakeInit{detection: det}
 	scr := newTestInit(t, svc)
 
-	if !strings.Contains(view(scr, 120), "exists; writing replaces it") {
-		t.Error("expected the exists warning")
-	}
-
-	if !save(t, scr, "n") {
-		t.Fatal("an existing file should ask first")
-	}
+	assertAllWidths(t, scr, "This is a project already")
+	save(t, scr)
 
 	if len(svc.written) != 0 {
-		t.Fatal("declining must not write")
+		t.Error("a finished project is not written again")
+	}
+}
+
+func TestInitScreenNothingToBuild(t *testing.T) {
+	t.Parallel()
+
+	det := InitDetection{Target: "/src/.musher", Name: "web", NothingYet: true}
+	svc := &fakeInit{detection: det, notes: []string{"Nothing here to build yet."}}
+	scr := newTestInit(t, svc)
+
+	assertAllWidths(t, scr, "Nothing here to build yet")
+	save(t, scr)
+
+	out := view(scr, 160)
+	if !strings.Contains(out, "created /src/.musher") || strings.Contains(out, "Next:") {
+		t.Errorf("after the write:\n%s", out)
 	}
 
-	if !save(t, scr, "y") {
-		t.Fatal("an existing file should ask first")
+	det.Finished = true
+	assertAllWidths(t, newTestInit(t, &fakeInit{detection: det}), "There is nothing here")
+}
+
+func TestInitScreenConversionAsksNothing(t *testing.T) {
+	t.Parallel()
+
+	svc := &fakeInit{
+		detection: InitDetection{Target: "/src/.musher", Converts: "/src/musher.yaml", Name: "web", NameFixed: true},
+		warning:   "could not pin builder", notes: []string{"Not in the project: replicas"},
+	}
+	scr := newTestInit(t, svc)
+
+	if scr.form != nil {
+		t.Error("the file answers everything")
 	}
 
-	if len(svc.written) != 1 {
-		t.Fatal("confirming should write")
-	}
+	assertAllWidths(t, scr, "Converts /src/musher.yaml")
+	save(t, scr)
 
-	if !strings.Contains(view(scr, 120), "could not pin builder") {
-		t.Error("expected the pin warning")
+	out := view(scr, 160)
+	for _, want := range []string{"created /src/.musher", "Not in the project: replicas", "could not pin builder"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %q in:\n%s", want, out)
+		}
 	}
 }
 
 func TestInitScreenRecipeSelectBuildpacks(t *testing.T) {
 	t.Parallel()
 
-	svc := &fakeInit{detection: sampleDetection(false)}
+	svc := &fakeInit{detection: sampleDetection()}
 	scr := newTestInit(t, svc)
 
 	// Navigate to Recipe (Name, Kind, Port, Recipe) and pick the last option.
@@ -157,15 +161,15 @@ func TestInitScreenRecipeSelectBuildpacks(t *testing.T) {
 func TestInitScreenValidationBlocksWrite(t *testing.T) {
 	t.Parallel()
 
-	det := sampleDetection(false)
-	det.Repository = ""
+	det := sampleDetection()
+	det.Name = ""
 	svc := &fakeInit{detection: det}
 	scr := newTestInit(t, svc)
 
-	save(t, scr, "y")
+	save(t, scr)
 
 	if len(svc.written) != 0 {
-		t.Error("an empty repository must block the write")
+		t.Error("an empty name must block the write")
 	}
 }
 
@@ -186,14 +190,14 @@ func TestInitScreenStates(t *testing.T) {
 		t.Error("esc should pop")
 	}
 
-	writeFails := newTestInit(t, &fakeInit{detection: sampleDetection(false), writeErr: errors.New("disk full")})
-	save(t, writeFails, "y")
+	writeFails := newTestInit(t, &fakeInit{detection: sampleDetection(), writeErr: errors.New("disk full")})
+	save(t, writeFails)
 
 	if !strings.Contains(view(writeFails, 120), "disk full") {
 		t.Error("expected the write error")
 	}
 
-	hints := sampleDetection(false)
+	hints := sampleDetection()
 	hints.Dockerfiles = nil
 	hints.LanguageHints = []string{"go"}
 	scr := newTestInit(t, &fakeInit{detection: hints})

@@ -299,14 +299,14 @@ func deployFailure(err error, name string) error {
 func convergeFailure(err error, name string) error {
 	var specErr *workflow.SpecError
 	if errors.As(err, &specErr) {
-		what, where := "musher.yaml is", "musher.yaml"
+		what, hint := "The deployment is", "Change the flags listed above. What no flag sets needs a project: 'musher init' writes one"
 		if specErr.Project {
-			what, where = "The project's documents are", "the files they name"
+			what, hint = "The project's documents are", "Fix the fields listed above in the files they name and run the command again"
 		}
 
 		return &clierrors.CLIError{
 			Message:   what + " not valid for the platform: " + specErr.Error(),
-			Hint:      "Fix the fields listed above in " + where + " and run the command again",
+			Hint:      hint,
 			Code:      clierrors.ExitInvalidSpec,
 			ErrorCode: "ERR-DEPLOY-SPEC-INVALID",
 		}
@@ -335,7 +335,7 @@ func convergeFailure(err error, name string) error {
 	if errors.As(err, &foreignErr) {
 		return &clierrors.CLIError{
 			Message: "Refusing to update " + strconv.Quote(foreignErr.Name) + ": " + foreignErr.Error(),
-			Hint: "Deploy under another name (--name or metadata.name), or delete the existing " +
+			Hint: "Deploy under another name (--name), or delete the existing " +
 				"deployment with the Console first",
 			Code:      clierrors.ExitConflict,
 			ErrorCode: "ERR-DEPLOY-FOREIGN-BLUEPRINT",

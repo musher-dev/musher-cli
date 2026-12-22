@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 
@@ -11,7 +13,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/safeio"
 )
 
-// DefaultFileName is the file `musher deploy` looks for in the working directory.
+// DefaultFileName is the file that `musher deploy` read before projects.
 const DefaultFileName = "musher.yaml"
 
 // alternateFileName is accepted because both spellings are conventional and
@@ -63,22 +65,24 @@ func Parse(data []byte) (*App, error) {
 	return &app, nil
 }
 
-// Encode renders an App document as YAML, the inverse of Parse for the
-// fields it sets. Writers such as `musher init` use it so the file they
-// produce is exactly what Parse reads back.
-func Encode(app *App) ([]byte, error) {
-	var buf bytes.Buffer
-
-	encoder := yaml.NewEncoder(&buf)
-	encoder.SetIndent(2)
-
-	if err := encoder.Encode(app); err != nil {
-		return nil, repoerrors.Errorf("encode deployment file: %w", err)
+// HasComments says whether a file has comments that say something, which a
+// conversion of its values leaves behind. The line that `musher init` once
+// wrote above every file does not.
+func HasComments(data []byte) bool {
+	var node yaml.Node
+	if yaml.Unmarshal(data, &node) != nil {
+		return false
 	}
 
-	if err := encoder.Close(); err != nil {
-		return nil, repoerrors.Errorf("encode deployment file: %w", err)
+	return commented(&node)
+}
+
+func commented(node *yaml.Node) bool {
+	for _, comment := range []string{node.HeadComment, node.LineComment, node.FootComment} {
+		if comment != "" && !strings.HasPrefix(comment, "# Written by 'musher init'.") {
+			return true
+		}
 	}
 
-	return buf.Bytes(), nil
+	return slices.ContainsFunc(node.Content, commented)
 }

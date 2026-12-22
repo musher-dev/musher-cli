@@ -43,7 +43,7 @@ func newStatusCmd() *cobra.Command {
 		Long: `Show the phase, health, readiness and URL of a deployment.
 
 With no name, the deployment of the project around the current directory is
-used, or the one named in ./musher.yaml, whichever is nearer.`,
+used.`,
 		Example: `  musher status api
   musher status api --watch
   musher status api --replicas --conditions
@@ -410,7 +410,7 @@ func renderReplicaTable(out *output.Writer, replicas []replicaPayload) {
 }
 
 // resolveDeploymentName takes the name from the command line, falling back to
-// the deployment file so `musher status` works from a project directory.
+// the project's so `musher status` works from its directory.
 func resolveDeploymentName(out *output.Writer, args []string) (string, error) {
 	if len(args) == 1 && strings.TrimSpace(args[0]) != "" {
 		return strings.TrimSpace(args[0]), nil
@@ -423,7 +423,7 @@ func resolveDeploymentName(out *output.Writer, args []string) (string, error) {
 
 	return "", &clierrors.CLIError{
 		Message: "No deployment name",
-		Hint:    "Pass a name, or run this from a project or a directory containing musher.yaml",
+		Hint:    "Pass a name, or run this from a project",
 		Code:    clierrors.ExitUsage,
 	}
 }

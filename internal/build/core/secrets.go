@@ -39,7 +39,7 @@ func ResolveSecrets(secrets map[string]SecretSource, root string, lookup LookupF
 				path = filepath.Join(root, path)
 			}
 
-			data, err := os.ReadFile(path) //nolint:gosec // G304: the user names their own secret file in musher.yaml or --secret
+			data, err := os.ReadFile(path) //nolint:gosec // G304: the user names their own secret file with --secret
 			if err != nil {
 				return nil, clierrors.Errorf("build secret %s: read %s: %w", id, path, err)
 			}

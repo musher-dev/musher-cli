@@ -1,0 +1,47 @@
+{
+  "blueprint": {
+    "kind": "BLUEPRINT",
+    "metadata": {
+      "description": "queue, deployed with musher deploy.",
+      "revision": 1,
+      "slug": "queue"
+    },
+    "spec": {
+      "nodes": {
+        "queue": {
+          "componentRef": "cmp-1",
+          "compute": {
+            "profile": "general.standard.small"
+          },
+          "exposure": {
+            "metrics": "PRIVATE"
+          },
+          "revision": 1
+        }
+      }
+    },
+    "specVersion": "v2"
+  },
+  "component": {
+    "kind": "COMPONENT",
+    "metadata": {
+      "description": "The queue workload, deployed with musher deploy.",
+      "revision": 1
+    },
+    "spec": {
+      "type": "WORKER",
+      "workload": {
+        "endpoints": {
+          "metrics": {
+            "protocol": "HTTP",
+            "targetPort": 9090
+          }
+        },
+        "source": {
+          "image": "nginx:1.27"
+        }
+      }
+    },
+    "specVersion": "v2"
+  }
+}

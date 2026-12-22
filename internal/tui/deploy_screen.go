@@ -19,11 +19,10 @@ const (
 	recommendedSize = "(recommended)"
 )
 
-// DeployDefaults prefills the deploy form from the project or musher.yaml, and
+// DeployDefaults prefills the deploy form from the project, and
 // from configuration.
 type DeployDefaults struct {
-	// Path is the .musher/ directory or the musher.yaml the defaults came
-	// from; empty when none.
+	// Path is the .musher/ directory the defaults came from; empty when none.
 	Path string
 	// Project says that Path is a project. Its documents then say what to run
 	// and which ports it serves, so no image is required and no port is asked.
@@ -66,7 +65,7 @@ type DeployOutcome struct {
 	BuiltRef string
 }
 
-// DeployService deploys the working directory's project or musher.yaml.
+// DeployService deploys the working directory's project.
 type DeployService interface {
 	DeployDefaults(ctx context.Context) DeployDefaults
 	// ComputeProfiles lists the size slugs the platform offers.
@@ -547,7 +546,7 @@ func (d *deployScreen) submit() tea.Cmd {
 
 	req := d.request()
 	if req.Image == "" && d.defaults.Recipe == "" && !d.defaults.Project {
-		d.formErrs = []string{"an image is required: there is no build recipe in musher.yaml"}
+		d.formErrs = []string{"an image is required: there is no project here to build one from"}
 
 		return nil
 	}

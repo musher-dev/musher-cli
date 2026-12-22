@@ -14,14 +14,13 @@ const (
 	DocumentDeployment = "deployment"
 )
 
-// generatedLabel marks a pointer that nothing in musher.yaml explains.
+// generatedLabel marks a pointer that no flag explains.
 const generatedLabel = "(generated document)"
 
-// Diagnostic is one platform finding, located in the user's musher.yaml when
+// Diagnostic is one platform finding, located in what the user wrote when
 // the CLI can tell where it came from.
 type Diagnostic struct {
-	// Path is the musher.yaml path, such as spec.workload.endpoints.http, or
-	// the place in a project's file, or the raw JSON pointer when Generated is
+	// Path is the place in a project's file, or the flag, such as --port, or the raw JSON pointer when Generated is
 	// true.
 	Path string
 	// Generated is true when the finding is about a field the CLI generated,
@@ -57,8 +56,7 @@ func (d *Deferral) String() string {
 }
 
 // SpecError means the platform judged a document invalid. It is the user's to
-// fix, in musher.yaml or in their project, and nothing was written when it came from the
-// pre-write validation.
+// fix, and nothing was written when it came from the pre-write validation.
 type SpecError struct {
 	// Document is DocumentComponent, DocumentBlueprint or DocumentDeployment.
 	Document    string
@@ -67,7 +65,7 @@ type SpecError struct {
 	// Detail is the server's own summary, when it sent one.
 	Detail string
 	// Project is true when the document is one of a project's own, and not
-	// compiled from musher.yaml. Each Path is then a file, line and column.
+	// compiled from flags. Each Path is then a file, line and column.
 	Project bool
 }
 
@@ -83,12 +81,7 @@ func (e *SpecError) Error() string {
 		noun = "problem"
 	}
 
-	origin := " compiled from musher.yaml"
-	if e.Project {
-		origin = ""
-	}
-
-	return "the platform rejected the " + e.Document + origin + " (" + strconv.Itoa(count) + " " + noun + ")"
+	return "the platform rejected the " + e.Document + " (" + strconv.Itoa(count) + " " + noun + ")"
 }
 
 // Lines renders every diagnostic and deferral, one per line.
@@ -163,7 +156,7 @@ func codeSuffix(code string) string {
 	return " [" + code + "]"
 }
 
-// mapDiagnostics locates server diagnostics in musher.yaml.
+// mapDiagnostics locates server diagnostics in what the user wrote.
 func mapDiagnostics(source locator, diagnostics []client.SpecDiagnostic) []Diagnostic {
 	mapped := make([]Diagnostic, 0, len(diagnostics))
 
@@ -201,7 +194,7 @@ func mapProblemItems(source locator, items []client.ProblemItem) []Diagnostic {
 	return mapped
 }
 
-// mapDeferred locates deferred obligations in musher.yaml.
+// mapDeferred locates deferred obligations in what the user wrote.
 func mapDeferred(source locator, deferred []client.SpecDeferredObligation) []Deferral {
 	mapped := make([]Deferral, 0, len(deferred))
 
@@ -219,8 +212,8 @@ func mapDeferred(source locator, deferred []client.SpecDeferredObligation) []Def
 	return mapped
 }
 
-// place returns the musher.yaml path for pointer, or the pointer itself and
-// generated=true when the user's file does not explain it.
+// place returns where the user wrote what pointer names, or the pointer itself
+// and generated=true when they did not write it.
 func place(source locator, pointer string) (string, bool) {
 	if path, ok := source.lookup(pointer); ok {
 		return path, false

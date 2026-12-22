@@ -14,6 +14,29 @@ import (
 
 const convertedImage = "ghcr.io/acme/built:v1@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
+// publishedGolden is where the documents that a musher.yaml publishes are kept.
+func publishedGolden(t *testing.T, fixture string) string {
+	t.Helper()
+
+	return filepath.Join("testdata", "published", strings.TrimSuffix(filepath.Base(fixture), ".yaml")+".json")
+}
+
+func readGolden(t *testing.T, path string) map[string]any {
+	t.Helper()
+
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var golden map[string]any
+	if err := json.Unmarshal(raw, &golden); err != nil {
+		t.Fatal(err)
+	}
+
+	return golden
+}
+
 func writeProject(t *testing.T, converted *ConvertedProject) *project.Project {
 	t.Helper()
 
@@ -58,9 +81,21 @@ func asJSON(t *testing.T, value any) map[string]any {
 	return decoded
 }
 
+// probedFixtures are the fixtures with a public HTTP endpoint, by file name, and
+// the endpoint that their readiness probe checks.
+var probedFixtures = map[string]string{
+	"build-with-secrets": "http", "buildpacks": "http", "endpoints": "http", "env-and-size": "http",
+}
+
 // TestConvertedAppPublishesTheSameDocuments is the check that moving from
-// musher.yaml to a project changes nothing on the platform: for every fixture,
-// both publish the same component and blueprint under the same slugs.
+// musher.yaml to a project keeps the app as it is: for every fixture, the
+// project publishes the component and the blueprint that deploying the file did.
+// testdata/published holds those. They were recorded from that deploy, before it
+// was removed, so they are not to be written again.
+//
+// There is one difference, and it is exact. The deploy of a file sent no
+// readiness probe, and the platform refuses a public HTTP-family endpoint
+// without one. So such a component has the probe now, and no other has.
 func TestConvertedAppPublishesTheSameDocuments(t *testing.T) {
 	t.Parallel()
 
@@ -78,34 +113,24 @@ func TestConvertedAppPublishesTheSameDocuments(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			input := &DeployInput{}
-			input.ApplyApp(app)
-
-			if input.Build != nil {
-				input.Image = convertedImage
-			}
-
-			want, err := compile(input)
-			if err != nil {
-				t.Fatal(err)
-			}
+			name := app.Metadata.Name
 
 			converted, err := ConvertApp(app)
 			if err != nil {
 				t.Fatal(err)
 			}
 
-			got, err := planProject(&DeployInput{Name: app.Metadata.Name, Project: &ProjectInput{Project: writeProject(t, converted)}})
+			got, err := planProject(&DeployInput{Name: name, Project: &ProjectInput{Project: writeProject(t, converted)}})
 			if err != nil {
 				t.Fatal(err)
 			}
 
-			if len(got.components) != 1 || got.components[0].slug != want.slug || got.project.Slug != want.slug {
-				t.Fatalf("the project publishes %+v, want one component and a blueprint named %q", got.components, want.slug)
+			if len(got.components) != 1 || got.components[0].slug != name || got.project.Slug != name {
+				t.Fatalf("the project publishes %+v, want one component and a blueprint named %q", got.components, name)
 			}
 
 			if app.Spec.Workload.Build != nil {
-				recipe := RecipeFromApp(app.Spec.Workload.Build)
+				recipe := recipeOfApp(app.Spec.Workload.Build)
 				if built := got.components[0].recipe; built == nil || built.Repository != recipe.Repository ||
 					built.Context != recipe.Context || built.Dockerfile != recipe.Dockerfile ||
 					!reflect.DeepEqual(built.Buildpacks, recipe.Buildpacks) || !reflect.DeepEqual(built.Arguments, recipe.Arguments) ||
@@ -116,19 +141,31 @@ func TestConvertedAppPublishesTheSameDocuments(t *testing.T) {
 				got.components[0].setImage(convertedImage)
 			}
 
-			size := input.Size
+			size := app.Spec.Size
 			if size == "" {
 				size = "general.standard.small"
 			}
 
-			published := map[string]*ensured{want.slug: {versionRef: versionRef{id: "cmp", revision: 7}}}
+			published := map[string]*ensured{name: {versionRef: versionRef{id: "cmp-1", revision: 1}}}
 
-			if got, want := asJSON(t, got.plan().components[0].render(7)), asJSON(t, want.component(7)); !reflect.DeepEqual(got, want) {
-				t.Errorf("component\n got %v\nwant %v", got, want)
+			fromProject := map[string]any{
+				"component": asJSON(t, got.plan().components[0].render(1)), "blueprint": asJSON(t, got.render(1, published, size)),
 			}
 
-			if got, want := asJSON(t, got.render(4, published, size)), asJSON(t, want.blueprint(4, "cmp", 7, size)); !reflect.DeepEqual(got, want) {
-				t.Errorf("blueprint\n got %v\nwant %v", got, want)
+			recorded := publishedGolden(t, fixture)
+			golden := readGolden(t, recorded)
+
+			if endpoint, probed := probedFixtures[strings.TrimSuffix(filepath.Base(fixture), ".yaml")]; probed {
+				workload := object(golden, "component", fieldSpec, fieldWorkload)
+				if _, stated := workload["health"]; stated {
+					t.Fatalf("%s was recorded without a probe, and has one", recorded)
+				}
+
+				workload["health"] = map[string]any{"readiness": map[string]any{"tcp": map[string]any{"endpoint": endpoint}}}
+			}
+
+			if !reflect.DeepEqual(fromProject, golden) {
+				t.Errorf("the project publishes\n%v\nand %s holds\n%v", fromProject, recorded, golden)
 			}
 		})
 	}
@@ -148,7 +185,8 @@ func TestConvertAppWritesReadableDocuments(t *testing.T) {
 	}
 
 	want := map[string]string{
-		".musher/config.yaml": `specVersion: v2
+		".musher/config.yaml": `# yaml-language-server: $schema=https://specifications.musher.dev/project/v2/project.schema.json
+specVersion: v2
 kind: PROJECT
 metadata:
   slug: web
@@ -156,7 +194,8 @@ spec:
   images:
     web: ghcr.io/acme/web
 `,
-		".musher/blueprint.yaml": `specVersion: v2
+		".musher/blueprint.yaml": `# yaml-language-server: $schema=https://specifications.musher.dev/blueprint/v2/blueprint.schema.json
+specVersion: v2
 kind: BLUEPRINT
 metadata:
   slug: web
@@ -183,6 +222,11 @@ spec:
       ui:
         label: SSH_KEY
 `,
+	}
+
+	// The config is last: it is what makes the others a project.
+	if last := converted.Files[len(converted.Files)-1].Path; last != ".musher/config.yaml" {
+		t.Errorf("the last file is %s", last)
 	}
 
 	for _, file := range converted.Files {

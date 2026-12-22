@@ -76,7 +76,7 @@ func RecommendedComputeProfile(profiles []ComputeProfile) (string, error) {
 }
 
 // GetRecommendedComputeProfile returns the slug of the server's recommended
-// compute profile: the default a deploy uses when musher.yaml names no size.
+// compute profile: the default a deploy uses when nothing names a size.
 func (c *Client) GetRecommendedComputeProfile(ctx context.Context) (string, error) {
 	profiles, err := c.ListComputeProfiles(ctx)
 	if err != nil {

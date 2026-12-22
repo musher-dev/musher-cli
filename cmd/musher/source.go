@@ -5,71 +5,74 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/musher-dev/musher-cli/internal/deployspec"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/project"
+	"github.com/musher-dev/musher-cli/internal/workflow"
 )
 
-// deploySource is what a directory says to build and deploy. At most one of
-// its fields is set: a project, or a musher.yaml.
+// deploySource is what a directory says to build and deploy.
 type deploySource struct {
 	// project is the .musher/ directory of the project around the directory,
-	// relative to the working directory when it can be.
+	// relative to the working directory when it can be. It is empty when there
+	// is none.
 	project string
-	// file is the directory's musher.yaml.
-	file string
 	// warning says what was passed over, or is empty.
 	warning string
-	// instead says how a command line asks for what was passed over.
-	instead string
 }
 
 // warn writes the warning, if there is one.
 func (s *deploySource) warn(out *output.Writer) {
 	if s.warning != "" {
-		out.Warning("%s%s", s.warning, s.instead)
+		out.Warning("%s", s.warning)
 	}
 }
 
-// findSource looks for a project as validate does, and for a musher.yaml in
-// the directory itself. The nearest one wins: a project further up does not
-// replace the directory's own musher.yaml, and a project beside it does.
+// findSource looks for a project as validate does. A musher.yaml is not read
+// any more. In a project's own directory it is what init converted, and it is
+// passed over. Anywhere else it is refused, also below a project: that project
+// is another app than the one the file describes.
 func findSource(directory string) (deploySource, error) {
 	file := deployspec.Discover(directory)
 
 	root, err := project.Find(directory)
 
 	var incomplete *project.IncompleteError
-	if errors.As(err, &incomplete) && file != "" {
-		return deploySource{file: file, warning: fmt.Sprintf("%s has no %s, so it is not a project yet; using %s",
-			shown(incomplete.Directory), project.ConfigFile, shown(file))}, nil
-	}
-
-	if err != nil {
+	if err != nil && (file == "" || !errors.As(err, &incomplete)) {
 		return deploySource{}, validateFailure(err)
 	}
 
+	if file != "" && (err != nil || root == "" || !sameDirectory(filepath.Dir(root), directory)) {
+		return deploySource{}, retiredFile(directory, file)
+	}
+
 	if root == "" {
-		return deploySource{file: file}, nil
+		return deploySource{}, nil
 	}
 
 	found := deploySource{project: fromWorkingDirectory(root)}
-	if file != "" && !sameDirectory(filepath.Dir(root), directory) {
-		return deploySource{
-			file:    file,
-			warning: fmt.Sprintf("Using %s, and not the project in %s", shown(file), shown(found.project)),
-			instead: "; run this in " + shown(filepath.Dir(found.project)) + " to use that",
-		}, nil
-	}
-
 	if file != "" {
-		found.warning = fmt.Sprintf("Using the project in %s, and not %s", shown(found.project), shown(file))
-		found.instead = "; pass --file " + shown(file) + " to use that"
+		found.warning = fmt.Sprintf("Using the project in %s. Nothing reads %s any more: delete it", shown(found.project), shown(file))
 	}
 
 	return found, nil
+}
+
+// retiredFile refuses a musher.yaml that no project took over from.
+func retiredFile(directory, file string) error {
+	command := "musher init"
+	if filepath.Clean(directory) != "." {
+		command += " " + shown(directory)
+	}
+
+	return &clierrors.CLIError{
+		Message: shown(file) + " is not read any more: a project is a " + project.Directory + "/ directory",
+		Hint:    "Run '" + command + "' to convert it. Deploying the project updates the same app",
+		Code:    clierrors.ExitUsage,
+	}
 }
 
 // sameDirectory reports whether two paths name one directory. They are
@@ -146,28 +149,61 @@ func openProject(out *output.Writer, directory string) (*project.Project, error)
 	}
 }
 
-// deploymentNameHere is the name of what the working directory deploys: its
-// project's slug, or the name in its musher.yaml. It is empty when neither
-// gives one.
-func deploymentNameHere(out *output.Writer) (string, error) {
-	found, err := findSource(".")
-	if err != nil {
-		return "", err
+// askRepositories asks where to push each image that the project builds and
+// nothing says where to. The answers are for this run: the config is a shared
+// file, so its owner is told what to add. Without a prompter the project stays
+// as it is, and ProjectBuilds then says what is missing.
+func askRepositories(out *output.Writer, prompter initPrompter, source *project.Project, fallback string) error {
+	if prompter == nil {
+		return nil
 	}
 
-	if found.project == "" {
-		if found.file == "" {
-			return "", nil
+	// An error here is about where images go, which is what is asked.
+	builds, _ := workflow.ProjectBuilds(source, "", fallback, nil) //nolint:errcheck // see above
+
+	var answers []string
+
+	for i := range builds {
+		if builds[i].Recipe.Repository != "" {
+			continue
 		}
 
-		app, loadErr := deployspec.Load(found.file)
-		if loadErr != nil {
-			return "", nil //nolint:nilerr // the caller asks for a name instead
+		answer, err := prompter.Input("Image repository to push "+builds[i].Name+" to (e.g. ghcr.io/acme/"+builds[i].Name+")", "")
+		if err != nil {
+			return clierrors.Wrap(clierrors.ExitGeneral, "Could not read the image repository", err)
 		}
 
-		found.warn(out)
+		if answer = strings.TrimSpace(answer); answer == "" {
+			return nil
+		}
 
-		return app.Metadata.Name, nil
+		if err := deployspec.ValidateRepository(answer); err != nil {
+			return clierrors.Wrap(clierrors.ExitUsage, "Invalid image repository", err).
+				WithHint("Give a repository without a tag, like ghcr.io/acme/" + builds[i].Name)
+		}
+
+		if source.Images == nil {
+			source.Images = map[string]string{}
+		}
+
+		source.Images[builds[i].Name] = answer
+		answers = append(answers, builds[i].Name+": "+answer)
+	}
+
+	if len(answers) > 0 {
+		out.Info("To push there every time, add to spec.images in %s: %s",
+			shown(filepath.Join(source.Directory, project.ConfigFile)), strings.Join(answers, ", "))
+	}
+
+	return nil
+}
+
+// deploymentNameHere is the slug of the project around the working directory,
+// or empty when there is none.
+func deploymentNameHere(out *output.Writer) (string, error) {
+	found, err := findSource(".")
+	if err != nil || found.project == "" {
+		return "", err
 	}
 
 	slug, err := project.Slug(found.project)
@@ -175,13 +211,7 @@ func deploymentNameHere(out *output.Writer) (string, error) {
 		return "", validateFailure(err)
 	}
 
-	// The name is all that is read here, so a musher.yaml passed over matters
-	// only when it has another.
-	if file := deployspec.Discover("."); file != "" {
-		if app, loadErr := deployspec.Load(file); loadErr == nil && app.Metadata.Name != slug {
-			out.Warning("Using the name of the project in %s, and not %s from %s", shown(found.project), app.Metadata.Name, shown(file))
-		}
-	}
+	found.warn(out)
 
 	return slug, nil
 }

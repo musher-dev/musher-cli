@@ -1,0 +1,47 @@
+{
+  "blueprint": {
+    "kind": "BLUEPRINT",
+    "metadata": {
+      "description": "node, deployed with musher deploy.",
+      "revision": 1,
+      "slug": "node"
+    },
+    "spec": {
+      "nodes": {
+        "node": {
+          "componentRef": "cmp-1",
+          "compute": {
+            "profile": "general.standard.small"
+          },
+          "exposure": {
+            "http": "PUBLIC"
+          },
+          "revision": 1
+        }
+      }
+    },
+    "specVersion": "v2"
+  },
+  "component": {
+    "kind": "COMPONENT",
+    "metadata": {
+      "description": "The node workload, deployed with musher deploy.",
+      "revision": 1
+    },
+    "spec": {
+      "type": "SERVICE",
+      "workload": {
+        "endpoints": {
+          "http": {
+            "protocol": "HTTP",
+            "targetPort": 8080
+          }
+        },
+        "source": {
+          "image": "ghcr.io/acme/built:v1@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        }
+      }
+    },
+    "specVersion": "v2"
+  }
+}

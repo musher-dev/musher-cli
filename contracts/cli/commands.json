@@ -221,14 +221,6 @@
           "persistent": false
         },
         {
-          "name": "file",
-          "shorthand": "f",
-          "type": "string",
-          "default": "",
-          "usage": "A musher.yaml to read the recipe from (default: the project, or musher.yaml in dir)",
-          "persistent": false
-        },
-        {
           "name": "help",
           "shorthand": "h",
           "type": "bool",
@@ -507,14 +499,6 @@
           "persistent": false
         },
         {
-          "name": "file",
-          "shorthand": "f",
-          "type": "string",
-          "default": "",
-          "usage": "A musher.yaml to read (default: the project, or ./musher.yaml)",
-          "persistent": false
-        },
-        {
           "name": "force",
           "shorthand": "",
           "type": "bool",
@@ -551,7 +535,7 @@
           "shorthand": "",
           "type": "string",
           "default": "",
-          "usage": "Deployment name (defaults to the positional argument, the project or the file)",
+          "usage": "Deployment name (defaults to the positional argument, or the project)",
           "persistent": false
         },
         {
@@ -591,7 +575,7 @@
           "shorthand": "",
           "type": "string",
           "default": "",
-          "usage": "Image repository to push the built image to (overrides the project and the file)",
+          "usage": "Image repository to push the built image to (overrides the project)",
           "persistent": false
         },
         {
@@ -682,12 +666,20 @@
     },
     {
       "path": "musher init",
-      "short": "Write a musher.yaml for a project",
+      "short": "Write a project's .musher/ directory",
       "usage": "musher init [dir] [flags]",
       "aliases": [],
       "group": "Build",
       "runnable": true,
       "flags": [
+        {
+          "name": "bare",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write only config.yaml",
+          "persistent": false
+        },
         {
           "name": "buildpacks",
           "shorthand": "",
@@ -705,11 +697,19 @@
           "persistent": false
         },
         {
+          "name": "dry-run",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Print the files, and write nothing",
+          "persistent": false
+        },
+        {
           "name": "force",
           "shorthand": "",
           "type": "bool",
           "default": "false",
-          "usage": "Overwrite an existing musher.yaml",
+          "usage": "Replace the files that init writes when they exist",
           "persistent": false
         },
         {
@@ -733,7 +733,7 @@
           "shorthand": "",
           "type": "string",
           "default": "",
-          "usage": "Deployment name (default: the directory name)",
+          "usage": "Project name, which its app is deployed under (default: the directory name)",
           "persistent": false
         },
         {
@@ -757,7 +757,7 @@
           "shorthand": "",
           "type": "string",
           "default": "",
-          "usage": "Image repository to push to (default: build.repository)",
+          "usage": "Image repository to push to, written to config.yaml",
           "persistent": false
         }
       ]

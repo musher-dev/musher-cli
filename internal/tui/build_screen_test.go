@@ -131,7 +131,7 @@ func newTestBuild(t *testing.T, svc *fakeBuild) *buildScreen {
 func readyBuild() *fakeBuild {
 	return &fakeBuild{
 		defaults: BuildDefaults{
-			Path: "/src/musher.yaml", Recipe: "Dockerfile Dockerfile",
+			Path: "/src/.musher/components/web.yaml", Recipe: "Dockerfile Dockerfile",
 			Repository: "ghcr.io/acme/web", Platform: "linux/amd64",
 		},
 		events: buildEvents()[:5],
@@ -147,7 +147,7 @@ func TestBuildScreenFormPrefill(t *testing.T) {
 	assertAllWidths(t, scr, "Recipe")
 
 	out := view(scr, 120)
-	for _, want := range []string{"Dockerfile Dockerfile", "/src/musher.yaml", "ghcr.io/acme/web", "linux/amd64", "ctrl+s"} {
+	for _, want := range []string{"Dockerfile Dockerfile", "/src/.musher/components/web.yaml", "ghcr.io/acme/web", "linux/amd64", "ctrl+s"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("form missing %q:\n%s", want, out)
 		}
@@ -292,8 +292,8 @@ func TestBuildScreenStates(t *testing.T) {
 		t.Error("nothing to build without a recipe")
 	}
 
-	broken := newTestBuild(t, &fakeBuild{defaults: BuildDefaults{Err: errors.New("invalid musher.yaml")}})
-	assertAllWidths(t, broken, "invalid musher.yaml")
+	broken := newTestBuild(t, &fakeBuild{defaults: BuildDefaults{Err: errors.New("invalid project")}})
+	assertAllWidths(t, broken, "invalid project")
 
 	none := newBuildScreen(t.Context(), testEnv(nil))
 	if none.Init() != nil {

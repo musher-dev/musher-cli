@@ -65,6 +65,11 @@ func (d *Detection) Ambiguous() bool {
 	return len(d.Dockerfiles) > 1
 }
 
+// Empty reports whether nothing found says that there is an app to build.
+func (d *Detection) Empty() bool {
+	return len(d.Dockerfiles) == 0 && len(d.LanguageHints) == 0
+}
+
 // Detect inspects root.
 func Detect(root string) (Detection, error) {
 	info, err := os.Stat(root)

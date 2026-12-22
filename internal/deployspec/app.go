@@ -12,14 +12,8 @@ import (
 // APIVersion is the only apiVersion this CLI understands.
 const APIVersion = "musher.dev/v1"
 
-// KindApp is the CLI-owned intent document.
-//
-// This is deliberately NOT a platform spec document. A component v2 document
-// has no slug, a blueprint addresses components by UUID and revision, and
-// neither can be hand-authored, reviewed in a diff, and moved between orgs
-// the way one short file can. An App file is a compiler input: the CLI expands
-// it into the component and blueprint documents and the deployment request
-// the API actually wants.
+// KindApp is the document that `musher deploy` read before projects. Nothing
+// runs from one any more: `musher init` converts it.
 const KindApp = "App"
 
 // Workload kinds accepted in spec.workload.kind. They map one-to-one onto a
@@ -123,8 +117,8 @@ func (e AppEndpoint) Port() int {
 	return e.ContainerPort
 }
 
-// DefaultVisibility is the exposure an endpoint gets when musher.yaml names
-// none: a SERVICE is meant to be reached, anything else is not.
+// DefaultVisibility is the exposure an endpoint gets when nothing names
+// one: a SERVICE is meant to be reached, anything else is not.
 func DefaultVisibility(kind string) string {
 	if kind == "" || kind == KindService {
 		return VisibilityPublic
@@ -164,29 +158,11 @@ func (a *App) ApplyDefaults() {
 	}
 }
 
-// Warnings returns advice about a valid document, such as deprecated
-// spellings. Image advice is not repeated here: the deploy workflow gives it
-// for every image, wherever it came from.
-func (a *App) Warnings() []string {
-	var warnings []string
-
-	for _, name := range sortedKeys(a.Spec.Workload.Endpoints) {
-		if a.Spec.Workload.Endpoints[name].ContainerPort > 0 {
-			warnings = append(warnings,
-				"spec.workload.endpoints."+name+".containerPort is deprecated; rename it to targetPort")
-		}
-	}
-
-	return warnings
-}
-
 // Validate checks what only the CLI knows: the file's own shape and the
 // mapping onto platform documents.
 //
-// It is intentionally not a copy of the platform's schema. The server is the
-// authority and `musher deploy` asks it to validate the compiled documents
-// before writing anything; this catches the mistakes that are cheap to detect
-// and expensive to debug from a 422.
+// It is intentionally not a copy of the platform's schema: what a file converts
+// to is checked as documents.
 func (a *App) Validate() error {
 	var problems []string
 

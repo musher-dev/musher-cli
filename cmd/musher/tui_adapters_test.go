@@ -1,12 +1,10 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"io"
 	"net/url"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -19,7 +17,6 @@ import (
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/client/stream"
 	"github.com/musher-dev/musher-cli/internal/config"
-	"github.com/musher-dev/musher-cli/internal/deployspec"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/tui"
 	"github.com/musher-dev/musher-cli/internal/workflow"
@@ -251,33 +248,18 @@ func TestTUIPlatformTailLogs(t *testing.T) {
 	}
 }
 
-const tuiRecipeFile = `apiVersion: musher.dev/v1
-kind: App
-metadata:
-  name: web
-spec:
-  environment: staging
-  replicas: 2
-  workload:
-    endpoints:
-      http: {targetPort: 3000}
-    build:
-      repository: ghcr.io/acme/web
-      dockerfile: Dockerfile
-`
-
 func TestTUIBuildDefaultsAndBuild(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	writeTestFile(t, filepath.Join(dir, "musher.yaml"), tuiRecipeFile)
+	writeTree(t, dir, appFiles("web"))
 
 	builder := &stubBuilder{events: []build.Event{{Kind: build.EventLog, Message: "step"}}}
 	svc := &tuiBuild{dir: dir, cfg: config.Load(), engine: builder.engine()}
 
 	defaults := svc.BuildDefaults(t.Context())
 	if defaults.Recipe != "Dockerfile Dockerfile" || defaults.Repository != "ghcr.io/acme/web" ||
-		defaults.Path != filepath.Join(dir, "musher.yaml") || defaults.Err != nil {
+		!strings.HasSuffix(defaults.Path, ".musher/components/web.yaml") || defaults.Err != nil {
 		t.Errorf("defaults = %+v", defaults)
 	}
 
@@ -312,10 +294,10 @@ func TestTUIBuildDefaultsWithoutRecipe(t *testing.T) {
 	}
 
 	dir := t.TempDir()
-	writeTestFile(t, filepath.Join(dir, "musher.yaml"), "apiVersion: nope\n")
+	writeTree(t, dir, map[string]string{".musher/config.yaml": "a: ["})
 
 	if defaults := (&tuiBuild{dir: dir, cfg: config.Load()}).BuildDefaults(t.Context()); defaults.Err == nil {
-		t.Error("an invalid file should be reported")
+		t.Error("an invalid project should be reported")
 	}
 }
 
@@ -364,15 +346,14 @@ func TestTUIDeployDefaultsAndBuildingDeploy(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	writeTestFile(t, filepath.Join(dir, "musher.yaml"), tuiRecipeFile)
+	writeTree(t, dir, appFiles("web"))
 
 	api := &recordingAPI{stubAPI: settledAPI()}
 	builder := &stubBuilder{events: []build.Event{{Kind: build.EventLog, Message: "step"}}}
 	svc := newTestTUIDeploy(t, dir, api, builder.engine())
 
 	defaults := svc.DeployDefaults(t.Context())
-	if defaults.Name != "web" || defaults.Port != 3000 || defaults.Replicas != 2 ||
-		defaults.Environment != "staging" || defaults.Recipe != "Dockerfile Dockerfile" || defaults.Image != "" {
+	if defaults.Name != "web" || !defaults.Project || defaults.Recipe != "Dockerfile Dockerfile" || defaults.Image != "" {
 		t.Errorf("defaults = %+v", defaults)
 	}
 
@@ -383,7 +364,7 @@ func TestTUIDeployDefaultsAndBuildingDeploy(t *testing.T) {
 
 	rep := &recordingReporter{}
 
-	outcome, err := svc.Deploy(t.Context(), &tui.DeployRequest{Name: "web", Port: 3001, Replicas: 1}, rep)
+	outcome, err := svc.Deploy(t.Context(), &tui.DeployRequest{Name: "web", Replicas: 1}, rep)
 	if err != nil {
 		t.Fatalf("Deploy() error = %v", err)
 	}
@@ -433,21 +414,10 @@ func TestTUIDeployImageAndFailures(t *testing.T) {
 	}
 
 	dir := t.TempDir()
-	writeTestFile(t, filepath.Join(dir, "musher.yaml"), "apiVersion: nope\n")
+	writeTree(t, dir, map[string]string{".musher/config.yaml": "a: ["})
 
 	if defaults := newTestTUIDeploy(t, dir, settledAPI(), nil).DeployDefaults(t.Context()); defaults.Err == nil {
-		t.Error("an invalid file should be reported")
-	}
-}
-
-func TestTUIDeployAmbiguousPort(t *testing.T) {
-	t.Parallel()
-
-	svc := newTestTUIDeploy(t, t.TempDir(), settledAPI(), nil)
-	svc.base = &workflow.DeployInput{Endpoints: map[string]workflow.DeployEndpoint{"a": {TargetPort: 1}, "b": {TargetPort: 2}}}
-
-	if _, err := svc.Deploy(t.Context(), &tui.DeployRequest{Name: "x", Image: "i", Port: 9}, &recordingReporter{}); err == nil {
-		t.Error("a port with several endpoints is ambiguous")
+		t.Error("an invalid project should be reported")
 	}
 }
 
@@ -467,30 +437,20 @@ func TestDeployStepsHaveTUILabels(t *testing.T) {
 func TestTUIInitDetectRenderWrite(t *testing.T) {
 	t.Parallel()
 
-	dir := filepath.Join(t.TempDir(), "My App")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-
-	writeTestFile(t, filepath.Join(dir, "Dockerfile"), "FROM scratch\n")
-
-	written := map[string][]byte{}
-	svc := &tuiInit{
-		dir: dir, cfg: config.Load(),
-		write: func(path string, data []byte) error { written[path] = data; return nil },
-		pin:   func(context.Context, string) (string, error) { return "", errors.New("offline") },
-	}
+	dir := projectDir(t, "My App", "Dockerfile")
+	svc := &tuiInit{dir: dir, pin: noPin}
 
 	det, err := svc.DetectInit(t.Context())
 	if err != nil {
 		t.Fatalf("DetectInit() error = %v", err)
 	}
 
-	if det.Name != "my-app" || len(det.Dockerfiles) != 1 || det.Exists || det.Target != filepath.Join(dir, "musher.yaml") {
+	if det.Name != "my-app" || det.NameFixed || len(det.Dockerfiles) != 1 || det.Finished || !det.NeedsRecipe ||
+		det.Target != filepath.ToSlash(dir)+"/.musher" {
 		t.Errorf("detection = %+v", det)
 	}
 
-	req := tui.InitRequest{Name: "my-app", Repository: "ghcr.io/acme/app", Kind: "SERVICE", Port: 8080, Dockerfile: "Dockerfile"}
+	req := tui.InitRequest{Name: "other", Repository: "ghcr.io/acme/app", Kind: "SERVICE", Port: 8080, Dockerfile: "Dockerfile"}
 
 	preview, err := svc.RenderInit(&req)
 	if err != nil {
@@ -498,68 +458,104 @@ func TestTUIInitDetectRenderWrite(t *testing.T) {
 	}
 
 	result, err := svc.WriteInit(t.Context(), &req)
-	if err != nil || result.Path != det.Target {
+	if err != nil || len(result.Files) != 3 || !strings.HasPrefix(result.Files[0], "created ") {
 		t.Fatalf("WriteInit() = %+v, %v", result, err)
 	}
 
-	if !bytes.Equal(written[det.Target], preview) {
-		t.Error("the written file should be the previewed one")
+	for name, content := range tree(t, dir) {
+		if strings.HasPrefix(name, ".musher/") {
+			contains(t, string(preview), content)
+		}
 	}
 
-	app, err := deployspec.Parse(written[det.Target])
-	if err != nil || app.Spec.Workload.Build.Dockerfile != "Dockerfile" || app.Metadata.Name != "my-app" {
-		t.Errorf("written file does not round-trip: %v", err)
-	}
+	contains(t, string(preview), "slug: other", "other: ghcr.io/acme/app")
 
-	// Buildpacks: an offline pin keeps the tag and warns.
-	req.Dockerfile, req.Builder = "", ""
-
-	result, err = svc.WriteInit(t.Context(), &req)
-	if err != nil || !strings.Contains(result.Warning, "offline") {
-		t.Errorf("WriteInit() = %+v, %v", result, err)
-	}
-
-	if !strings.Contains(string(written[det.Target]), detect.DefaultBuilder) {
-		t.Errorf("expected the default builder tag:\n%s", written[det.Target])
-	}
-
-	if _, err := svc.RenderInit(&tui.InitRequest{Name: "x"}); err == nil {
-		t.Error("a missing repository should not render")
+	if det, err = svc.DetectInit(t.Context()); err != nil || !det.Finished || det.Name != "other" || !det.NameFixed {
+		t.Errorf("detection after writing = %+v, %v", det, err)
 	}
 }
 
-func TestTUIInitPinsAndOverwrites(t *testing.T) {
+func TestTUIInitPins(t *testing.T) {
 	t.Parallel()
 
-	dir := t.TempDir()
-	writeTestFile(t, filepath.Join(dir, "musher.yml"), "old\n")
+	dir := projectDir(t, "web", "package.json")
+	pin := func(_ context.Context, ref string) (string, error) { return ref + "@" + testDigest, nil }
 
-	var path string
-
-	svc := &tuiInit{
-		dir: dir, cfg: config.Load(),
-		write: func(p string, _ []byte) error { path = p; return nil },
-		pin:   func(_ context.Context, ref string) (string, error) { return ref + "@" + testDigest, nil },
+	result, err := (&tuiInit{dir: dir, pin: pin}).WriteInit(t.Context(), &tui.InitRequest{Name: "web", Builder: "acme/builder:1"})
+	if err != nil || result.Warning != "" {
+		t.Fatalf("WriteInit() = %+v, %v", result, err)
 	}
 
+	contains(t, tree(t, dir)[".musher/components/web.yaml"], "acme/builder:1@"+testDigest)
+
+	// Offline, the tag is written and the screen says so.
+	offline := projectDir(t, "web", "package.json")
+
+	result, err = (&tuiInit{dir: offline, pin: noPin}).WriteInit(t.Context(), &tui.InitRequest{Name: "web"})
+	if err != nil || !strings.Contains(result.Warning, "Could not pin") {
+		t.Fatalf("WriteInit() = %+v, %v", result, err)
+	}
+
+	contains(t, tree(t, offline)[".musher/components/web.yaml"], detect.DefaultBuilder)
+
+	if _, err := (&tuiInit{dir: filepath.Join(dir, "missing")}).DetectInit(t.Context()); err == nil {
+		t.Error("a missing directory should fail detection")
+	}
+}
+
+// TestTUIInitNothingToBuild writes the config alone, and the rest once there is
+// an app.
+func TestTUIInitNothingToBuild(t *testing.T) {
+	t.Parallel()
+
+	dir := projectDir(t, "web")
+	svc := &tuiInit{dir: dir, pin: noPin}
+
 	det, err := svc.DetectInit(t.Context())
-	if err != nil || !det.Exists || det.Target != filepath.Join(dir, "musher.yml") {
+	if err != nil || !det.NothingYet || det.NeedsRecipe || det.Finished {
 		t.Fatalf("detection = %+v, %v", det, err)
 	}
 
-	result, err := svc.WriteInit(t.Context(), &tui.InitRequest{Name: "web", Repository: "ghcr.io/acme/web", Builder: "acme/builder:1"})
-	if err != nil || result.Warning != "" || path != det.Target {
-		t.Errorf("WriteInit() = %+v, %v, path %s", result, err, path)
+	result, err := svc.WriteInit(t.Context(), &tui.InitRequest{Name: "shop"})
+	if err != nil || len(result.Files) != 1 || result.Warning != "" || !strings.Contains(strings.Join(result.Notes, "\n"), "Nothing here to build yet") {
+		t.Fatalf("WriteInit() = %+v, %v", result, err)
 	}
 
-	failing := &tuiInit{dir: dir, cfg: config.Load(), write: func(string, []byte) error { return errors.New("disk full") }}
-	if _, err := failing.WriteInit(t.Context(), &tui.InitRequest{Name: "web", Repository: "r", Dockerfile: "Dockerfile"}); err == nil {
-		t.Error("a failed write should be reported")
+	if det, err = svc.DetectInit(t.Context()); err != nil || !det.NothingYet || !det.Finished {
+		t.Errorf("detection after the config = %+v, %v", det, err)
 	}
 
-	if _, err := (&tuiInit{dir: filepath.Join(dir, "missing"), cfg: config.Load()}).DetectInit(t.Context()); err == nil {
-		t.Error("a missing directory should fail detection")
+	writeTree(t, dir, map[string]string{"Dockerfile": "FROM scratch\n"})
+
+	if det, err = svc.DetectInit(t.Context()); err != nil || det.NothingYet || det.Finished || !det.NeedsRecipe || det.Name != "shop" {
+		t.Errorf("detection with a Dockerfile = %+v, %v", det, err)
 	}
+
+	result, err = svc.WriteInit(t.Context(), &tui.InitRequest{Name: "shop", Dockerfile: "Dockerfile"})
+	if err != nil || len(result.Files) != 3 {
+		t.Errorf("WriteInit() = %+v, %v", result, err)
+	}
+}
+
+func TestTUIInitConverts(t *testing.T) {
+	t.Parallel()
+
+	dir := projectDir(t, "web")
+	writeTree(t, dir, map[string]string{"musher.yml": appFile})
+
+	svc := &tuiInit{dir: dir, pin: noPin}
+
+	det, err := svc.DetectInit(t.Context())
+	if err != nil || det.Converts != filepath.ToSlash(dir)+"/musher.yml" || det.NeedsRecipe || !det.NameFixed || det.Name != "shop" {
+		t.Fatalf("detection = %+v, %v", det, err)
+	}
+
+	result, err := svc.WriteInit(t.Context(), &tui.InitRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	contains(t, strings.Join(result.Notes, "\n"), "--environment staging", "then delete it")
 }
 
 func TestNewTUIServices(t *testing.T) {
