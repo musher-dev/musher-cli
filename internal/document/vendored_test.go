@@ -65,6 +65,11 @@ func TestVendoredReleasesMatchTheirPins(t *testing.T) {
 	}
 }
 
+// awaitingRebuild is the one release built on older ones than those pinned:
+// agent 2.1.3, built on them, was not out when they were vendored. Moving agent
+// to it means removing this, and the test fails until then.
+const awaitingRebuild = "agent/v2.1.2"
+
 // TestVendoredReleasesAgree holds every family to the releases it was built on,
 // so that one cannot move without the others it names.
 func TestVendoredReleasesAgree(t *testing.T) {
@@ -77,12 +82,29 @@ func TestVendoredReleasesAgree(t *testing.T) {
 		pinned[rel.Family()] = rel.Version
 	}
 
+	if !slices.ContainsFunc(releases, func(r *testutil.SpecRelease) bool { return r.Tag == awaitingRebuild }) {
+		t.Errorf("%s is not vendored any more: remove awaitingRebuild", awaitingRebuild)
+	}
+
 	for _, rel := range releases {
 		var specification struct {
 			Requires map[string]string `json:"requires"`
 		}
 
 		rel.Decode(t, "specification.json", &specification)
+
+		if rel.Tag == awaitingRebuild {
+			behind := false
+			for family, version := range specification.Requires {
+				behind = behind || pinned[family] != version
+			}
+
+			if !behind {
+				t.Errorf("%s agrees with the others: remove awaitingRebuild", rel.Tag)
+			}
+
+			continue
+		}
 
 		for family, version := range specification.Requires {
 			if pinned[family] != version {

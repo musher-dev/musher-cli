@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://specifications.musher.dev/component/v2.7.1/component.schema.json",
+  "$id": "https://specifications.musher.dev/component/v2.7.2/component.schema.json",
   "title": "Musher Component Document",
   "description": "A reusable, versioned definition that a blueprint node deploys: what the platform runs (a workload, with its source, build recipe, command, endpoints, storage and probes, or nothing, for an EXTERNAL component) and the component contract, the inputs it consumes and the outputs it produces.",
   "$comment": "Structural rules only. Semantic rules (what an origin, a probe or a build secret names, value schemas, mounts and schedules) and the admission rules of publication are separate validation phases. See spec.md.",

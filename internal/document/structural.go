@@ -102,7 +102,7 @@ func (r *structuralReport) add(invalid *jsonschema.ValidationError) {
 }
 
 func (r *structuralReport) report(code Code, where []string, place Position, message string) {
-	r.found = append(r.found, r.doc.diagnose(PhaseStructural, code, joinPointer(where), message, place))
+	r.found = append(r.found, r.doc.diagnose(PhaseStructural, code, Pointer(where...), message, place))
 }
 
 func (r *structuralReport) missing(where, names []string, reason string) {

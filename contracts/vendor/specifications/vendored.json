@@ -4,57 +4,57 @@
   "releases": [
     {
       "output": "core-release",
-      "version": "2.9.0",
-      "tag": "core/v2.9.0",
-      "commit": "b3f9509035369688a09de4211a0ec67fca320d4b",
+      "version": "2.10.0",
+      "tag": "core/v2.10.0",
+      "commit": "1651819c87703f3cffb4649e15640c592e5e1adb",
       "archive": {
-        "path": "core-v2.9.0.tar.gz",
-        "sha256": "7c68d4c21778034a3bc5a75ee220b59463b1d37d64fad30917cebea1601d35fa"
+        "path": "core-v2.10.0.tar.gz",
+        "sha256": "9a58be315384f0ee4ed7494f20a94b8b34cf7534209c2f1fa5aceca78fcfa9f6"
       }
     },
     {
       "output": "component-release",
-      "version": "2.7.1",
-      "tag": "component/v2.7.1",
-      "commit": "4e8cc12582d5602b4fa119a36f9544af267c7b5f",
+      "version": "2.7.2",
+      "tag": "component/v2.7.2",
+      "commit": "493325a976b7bfd561e9d117ebac1634f9c854ec",
       "archive": {
-        "path": "component-v2.7.1.tar.gz",
-        "sha256": "f1b031e4dcd6aff3fdce67d32cce07af92e74757d1d128fdc7e3a341762e823d"
+        "path": "component-v2.7.2.tar.gz",
+        "sha256": "4b69bc31487f2d713492cc2a3f58743a2ba4e9550115705daaa2abe2be5358c8"
       },
       "schema": {
         "path": "internal/document/schemas/component.schema.json",
         "source": "component.schema.json",
-        "sha256": "ed689204b59c690f56e1bc6612fdb38746e95300fbc2ceb877998683c6515e80"
+        "sha256": "9b8c16c2a0c07c1024f5345a1caab4302b548d06eecffc6994cc83fd58c76512"
       }
     },
     {
       "output": "blueprint-release",
-      "version": "2.7.1",
-      "tag": "blueprint/v2.7.1",
-      "commit": "3a7897c9618f928289e9390f891c83018bb986e6",
+      "version": "2.8.0",
+      "tag": "blueprint/v2.8.0",
+      "commit": "1bd90ddb526c9708a8f4dc14f280311bc1d77c03",
       "archive": {
-        "path": "blueprint-v2.7.1.tar.gz",
-        "sha256": "fced9a67c9147af92dee33bfda3249275e62dd41d851846edca0b83e56022df0"
+        "path": "blueprint-v2.8.0.tar.gz",
+        "sha256": "6d56b1a1b66e46eef93fbf23c1a0d0806153374f5085d8dc7c1e7e926f9ff2f9"
       },
       "schema": {
         "path": "internal/document/schemas/blueprint.schema.json",
         "source": "blueprint.schema.json",
-        "sha256": "6732c37cfdf01ca0a7e6b2d9a355da113d30457a6fe2a379fd49741d34036138"
+        "sha256": "662d546e05a6d2ef0f3b32a83c59516e392c49ecd5dfb1e5af5549553377e93b"
       }
     },
     {
       "output": "listing-release",
-      "version": "2.2.3",
-      "tag": "listing/v2.2.3",
-      "commit": "4da5fbe2298a2a1ed03515ffba07088cf7d511a1",
+      "version": "2.3.0",
+      "tag": "listing/v2.3.0",
+      "commit": "91d233ce1f73e8848f2ac304fff519dc2ca537fd",
       "archive": {
-        "path": "listing-v2.2.3.tar.gz",
-        "sha256": "4d6ca607db9b7d0b73e28fd242854d9e51291a69ca845d63481ccb0aa255b560"
+        "path": "listing-v2.3.0.tar.gz",
+        "sha256": "5ca2a8017055f6b7900f3dfca31c7469be2bd08e5c03a9651f7b75aec817ea09"
       },
       "schema": {
         "path": "internal/document/schemas/listing.schema.json",
         "source": "listing.schema.json",
-        "sha256": "66110ee3982482bdf7bd759e8d4655f4c19a80eabd89ec970dfb0f0e19f7ce34"
+        "sha256": "323abd26d4f6c0285ad5cadd09c2163bf5f507a2334274649f1a32609aafab29"
       }
     },
     {
@@ -70,6 +70,21 @@
         "path": "internal/document/schemas/agent.schema.json",
         "source": "agent.schema.json",
         "sha256": "e3df2cda2e3616be380e7a93862ab6973f8327c9c44b1b80807ead5ab71e217c"
+      }
+    },
+    {
+      "output": "project-release",
+      "version": "2.0.0",
+      "tag": "project/v2.0.0",
+      "commit": "860a836bb174f69c76facceb0f1f70672f81a552",
+      "archive": {
+        "path": "project-v2.0.0.tar.gz",
+        "sha256": "dd443c3a703fac9a3bc2f311fff89c7d3620e64ec2c643d36c3a3632ddb40637"
+      },
+      "schema": {
+        "path": "internal/document/schemas/project.schema.json",
+        "source": "project.schema.json",
+        "sha256": "72b0efd58ffbca3adcdbe5b8febd1ef3d6a1bfa179dc65a62b608341edcc8421"
       }
     }
   ]

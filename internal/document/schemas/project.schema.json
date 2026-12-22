@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://specifications.musher.dev/project/v2.0.0/project.schema.json",
+  "title": "Musher Project Document",
+  "description": "A project config, .musher/config.yaml: the file that marks a directory as a Musher project and states the project's slug. It holds no deployment setting, no local state and no secret, and its presence grants no trust.",
+  "$comment": "Structural validation only. Where the file sits and which component documents the image keys name are semantic rules, because each reads the item around the document. See spec.md §6.",
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "description": "Document kind discriminator. Must be PROJECT.",
+      "const": "PROJECT",
+      "type": "string"
+    },
+    "metadata": {
+      "$ref": "#/$defs/ProjectMetadata"
+    },
+    "spec": {
+      "$ref": "#/$defs/ProjectSpec"
+    },
+    "specVersion": {
+      "description": "Major version of the Musher document format.",
+      "enum": [
+        "v2"
+      ],
+      "type": "string"
+    }
+  },
+  "required": [
+    "specVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "type": "object",
+  "$defs": {
+    "ProjectImageRepository": {
+      "description": "Image repository, such as ghcr.io/acme/storefront: the name of an OCI image reference, with no tag and no digest. At most 512 characters.",
+      "$comment": "spec.md §4 PROJ-IMG-001. Component's image reference grammar (component spec.md §5.1 COMP-SRC-002) with its optional tag and digest removed; tools/src/validation/project.test.ts holds the two together. The final segment has no colon, so a registry port (localhost:5000/app) is not read as a tag.",
+      "maxLength": 512,
+      "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9.-]*(?::[0-9]+)?/)?(?:[a-z0-9][a-z0-9._-]*/)*[a-z0-9][a-z0-9._-]*$",
+      "type": "string"
+    },
+    "ProjectMetadata": {
+      "description": "The project's identity: its slug and nothing else.",
+      "additionalProperties": false,
+      "properties": {
+        "slug": {
+          "description": "The project's slug, in the DNS-label grammar. Every other item document in .musher/ carries the same one. It need not equal the name of the directory holding .musher/.",
+          "maxLength": 63,
+          "pattern": "^[a-z][a-z0-9-]{0,61}[a-z0-9]$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "slug"
+      ],
+      "type": "object"
+    },
+    "ProjectSpec": {
+      "description": "The project's configuration. Write {} when there is none.",
+      "additionalProperties": false,
+      "properties": {
+        "images": {
+          "description": "Where the image built from each component document is pushed, keyed by the component document's file name without its .yaml or .yml ending. Omitted, the config does not say.",
+          "$comment": "spec.md §4 PROJ-IMG-001 is the key's and the value's grammar. PROJ-IMG-002, that a key names exactly one component document, is semantic.",
+          "additionalProperties": {
+            "$ref": "#/$defs/ProjectImageRepository"
+          },
+          "propertyNames": {
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9-]{0,61}[a-z0-9]$"
+          },
+          "type": "object",
+          "x-additionalPropertiesName": "component"
+        }
+      },
+      "type": "object"
+    }
+  }
+}

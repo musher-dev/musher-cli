@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://specifications.musher.dev/blueprint/v2.7.1/blueprint.schema.json",
+  "$id": "https://specifications.musher.dev/blueprint/v2.8.0/blueprint.schema.json",
   "title": "Musher Blueprint Document",
   "description": "A blueprint: a graph of nodes, each deploying one component, with the compute, storage, exposure and bindings that node gives it, and the deployment parameters the graph takes from outside the documents.",
   "$comment": "Structural and type validation only: document references, slug and directory agreement, admission and resolution are later validation phases. See spec.md §6.",
@@ -443,7 +443,7 @@
           "type": "integer"
         },
         "slug": {
-          "description": "Item slug, which must equal the item's directory name.",
+          "description": "Item slug, which must equal the item name: the item directory's name, or in .musher/ the slug its config.yaml states.",
           "maxLength": 63,
           "pattern": "^[a-z][a-z0-9-]{0,61}[a-z0-9]$",
           "type": "string"

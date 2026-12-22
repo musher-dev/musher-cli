@@ -1,5 +1,5 @@
-// Package document reads Musher documents (components, blueprints, listings and
-// agents) and checks them against the released specifications, without a
+// Package document reads Musher documents (components, blueprints, listings, agents
+// and project configs) and checks them against the released specifications, without a
 // network.
 //
 // It runs the first two phases of core v2 §6. [Parse] is the parser phase: the
@@ -100,7 +100,9 @@ var (
 	pointerUnescaper = strings.NewReplacer("~1", "/", "~0", "~")
 )
 
-func joinPointer(tokens []string) string {
+// Pointer is the JSON Pointer to a member or item, given each name or index on
+// the way to it.
+func Pointer(tokens ...string) string {
 	var pointer strings.Builder
 
 	for _, token := range tokens {

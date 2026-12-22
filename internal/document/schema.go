@@ -24,6 +24,7 @@ const (
 	Blueprint Family = "blueprint"
 	Listing   Family = "listing"
 	Agent     Family = "agent"
+	Project   Family = "project"
 )
 
 // schemas holds each family's schema, compiled on first use. To add a family,
@@ -35,6 +36,7 @@ var schemas = map[Family]func() (*familySchema, error){
 	Blueprint: schemaOf(Blueprint),
 	Listing:   schemaOf(Listing),
 	Agent:     schemaOf(Agent),
+	Project:   schemaOf(Project),
 }
 
 //go:embed schemas/*.schema.json

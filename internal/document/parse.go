@@ -15,9 +15,12 @@ import (
 
 // The bounds of the profile (core v2 §6.2).
 const (
-	maxDocumentBytes = 1 << 20
-	maxDepth         = 64
-	maxScalarBytes   = 64 << 10
+	// MaxBytes is the size of the largest document. A reader of untrusted files
+	// needs no more than one byte beyond it.
+	MaxBytes = 1 << 20
+
+	maxDepth       = 64
+	maxScalarBytes = 64 << 10
 )
 
 // Parse reads a document under the Musher YAML profile (core v2 §6.2), the
@@ -28,9 +31,9 @@ func Parse(file string, raw []byte) (*Document, []Diagnostic) {
 	reader := &profileReader{doc: &Document{file: file}}
 
 	// Size is measured first, because it bounds the work of everything after.
-	if len(raw) > maxDocumentBytes {
+	if len(raw) > MaxBytes {
 		reader.reject(CodeDocumentTooLarge, Position{},
-			fmt.Sprintf("the document is %d bytes; the limit is %d", len(raw), maxDocumentBytes))
+			fmt.Sprintf("the document is over the limit of %d bytes", MaxBytes))
 
 		return nil, reader.found
 	}
