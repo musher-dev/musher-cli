@@ -105,7 +105,7 @@ runs:
     # sixth day the job's first command deleted what the next one needed: on
     # 2026-12-21, a week after the save, both smoke jobs restored 750 MB and
     # compiled it all again. A fresh trim time holds that off for the job.
-    - name: Record a fresh trim time, so Go keeps what was restored
+    - name: Set up a fresh trim time, so Go keeps what was restored
       if: inputs.build-cache != ''
       shell: bash
       env:
@@ -113,3 +113,14 @@ runs:
       run: |
         mkdir -p "${BUILD_PATH}"
         date +%s > "${BUILD_PATH}/trim.txt"
+
+    # A job that starts from nothing takes minutes longer, so say so on the
+    # run's summary page: expected in main's first run of a week or after a
+    # Go or go.sum change, a regression anywhere else.
+    - name: Warn when no compiled package was restored
+      if: inputs.build-cache != '' && steps.main_build.outputs.cache-hit != 'true' && !steps.build.outputs.cache-matched-key
+      shell: bash
+      env:
+        KEY: ${{ steps.keys.outputs.build }}
+      run: |
+        echo "No compiled packages restored for \`${KEY}\`: this job compiled everything." >> "${GITHUB_STEP_SUMMARY}"

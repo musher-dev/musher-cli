@@ -252,6 +252,39 @@ jobs:
               exit 1
             fi
           done
+
+  # ===========================================================================
+  # Timings: where this run's time went, on its summary page. The last job to
+  # end comes first: it is the one a faster run has to shorten. Set up Go adds a
+  # line to the same page for each job that found no compiled packages to reuse.
+  # Not needed by Required: a refused API call must not block a merge.
+  # ===========================================================================
+  timings:
+    name: Timings
+    needs: [required]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read # the run's jobs and their steps
+    steps:
+      - name: Summarize where the run's time went
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOBS: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=100
+          TABLE: |
+            def seconds($from; $to): if $from and $to then ($to | fromdate) - ($from | fromdate) else 0 end;
+            (.jobs | map(select(.completed_at and .conclusion != "skipped"
+              and .name != "Timings" and .name != "Validate / Required"))) as $jobs
+            | ($jobs | map(.created_at) | min) as $start
+            | "| Job | Waited | Ran | Ended after | Slowest steps |",
+              "| --- | --: | --: | --: | --- |",
+              ($jobs | sort_by(.completed_at) | reverse | .[]
+                | (.steps | map({name, ran: seconds(.started_at; .completed_at)}) | sort_by(-.ran) | .[:3]
+                    | map("\(.name) (\(.ran) s)") | join(", ")) as $slowest
+                | "| \(.name) | \(seconds(.created_at; .started_at)) s | \(seconds(.started_at; .completed_at)) s | \(seconds($start; .completed_at)) s | \($slowest) |")
+        run: gh api "${JOBS}" --jq "${TABLE}" >> "${GITHUB_STEP_SUMMARY}"
+
   # ===========================================================================
   # Report: a red main alerts. Only on a push to main, only when Required
   # failed, it opens one "main is red" issue or comments on the open one,
