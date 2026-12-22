@@ -1,0 +1,38 @@
+{
+  "blueprint": {
+    "kind": "BLUEPRINT",
+    "metadata": {
+      "description": "api, deployed with musher deploy.",
+      "revision": 1,
+      "slug": "api"
+    },
+    "spec": {
+      "nodes": {
+        "api": {
+          "componentRef": "cmp-1",
+          "compute": {
+            "profile": "general.standard.small"
+          },
+          "revision": 1
+        }
+      }
+    },
+    "specVersion": "v2"
+  },
+  "component": {
+    "kind": "COMPONENT",
+    "metadata": {
+      "description": "The api workload, deployed with musher deploy.",
+      "revision": 1
+    },
+    "spec": {
+      "type": "SERVICE",
+      "workload": {
+        "source": {
+          "image": "ghcr.io/acme/api:v1.4.2"
+        }
+      }
+    },
+    "specVersion": "v2"
+  }
+}

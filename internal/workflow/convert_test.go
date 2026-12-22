@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"encoding/json"
+	"flag"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -13,6 +14,45 @@ import (
 )
 
 const convertedImage = "ghcr.io/acme/built:v1@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+// updateGolden records what deploying each musher.yaml publishes.
+var updateGolden = flag.Bool("update-golden", false, "write testdata/published from what a musher.yaml publishes")
+
+// publishedGolden is where the documents that a musher.yaml publishes are kept.
+func publishedGolden(t *testing.T, fixture string) string {
+	t.Helper()
+
+	return filepath.Join("testdata", "published", strings.TrimSuffix(filepath.Base(fixture), ".yaml")+".json")
+}
+
+func readGolden(t *testing.T, path string) map[string]any {
+	t.Helper()
+
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var golden map[string]any
+	if err := json.Unmarshal(raw, &golden); err != nil {
+		t.Fatal(err)
+	}
+
+	return golden
+}
+
+func writeGolden(t *testing.T, path string, value map[string]any) {
+	t.Helper()
+
+	raw, err := json.MarshalIndent(value, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(path, append(raw, '\n'), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func writeProject(t *testing.T, converted *ConvertedProject) *project.Project {
 	t.Helper()
@@ -121,14 +161,26 @@ func TestConvertedAppPublishesTheSameDocuments(t *testing.T) {
 				size = "general.standard.small"
 			}
 
-			published := map[string]*ensured{want.slug: {versionRef: versionRef{id: "cmp", revision: 7}}}
+			published := map[string]*ensured{want.slug: {versionRef: versionRef{id: "cmp-1", revision: 1}}}
 
-			if got, want := asJSON(t, got.plan().components[0].render(7)), asJSON(t, want.component(7)); !reflect.DeepEqual(got, want) {
-				t.Errorf("component\n got %v\nwant %v", got, want)
+			fromFile := map[string]any{
+				"component": asJSON(t, want.component(1)), "blueprint": asJSON(t, want.blueprint(1, "cmp-1", 1, size)),
+			}
+			fromProject := map[string]any{
+				"component": asJSON(t, got.plan().components[0].render(1)), "blueprint": asJSON(t, got.render(1, published, size)),
 			}
 
-			if got, want := asJSON(t, got.render(4, published, size)), asJSON(t, want.blueprint(4, "cmp", 7, size)); !reflect.DeepEqual(got, want) {
-				t.Errorf("blueprint\n got %v\nwant %v", got, want)
+			if !reflect.DeepEqual(fromProject, fromFile) {
+				t.Errorf("the project publishes\n%v\nand musher.yaml\n%v", fromProject, fromFile)
+			}
+
+			recorded := publishedGolden(t, fixture)
+			if *updateGolden {
+				writeGolden(t, recorded, fromFile)
+			}
+
+			if golden := readGolden(t, recorded); !reflect.DeepEqual(fromProject, golden) {
+				t.Errorf("the project publishes\n%v\nand %s holds\n%v", fromProject, recorded, golden)
 			}
 		})
 	}
