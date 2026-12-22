@@ -688,7 +688,9 @@ func TestInitConvertsAMusherYAML(t *testing.T) {
 
 			contains(t, after[".musher/config.yaml"], "shop: ghcr.io/acme/shop")
 			contains(t, after[".musher/components/shop.yaml"], "targetPort: 3000")
-			contains(t, stderr, "--environment staging", "--replicas 2", "secrets.TOKEN", "the comments", "then delete it")
+			contains(t, stderr, "--environment staging", "--replicas 2", "secrets.TOKEN", "the comments", "then delete it",
+				"Added a readiness probe to "+filepath.ToSlash(dir)+"/.musher/components/shop.yaml", "the port of http")
+			contains(t, after[".musher/components/shop.yaml"], "readiness:", "endpoint: http")
 		})
 	}
 }

@@ -47,6 +47,23 @@ type ComponentWorkload struct {
 	Command   []string                     `json:"command,omitempty"`
 	Endpoints map[string]ComponentEndpoint `json:"endpoints,omitempty"`
 	Schedule  *ComponentSchedule           `json:"schedule,omitempty"`
+	Health    *ComponentHealth             `json:"health,omitempty"`
+}
+
+// ComponentHealth says how the platform tells the workload's state.
+type ComponentHealth struct {
+	Readiness *ComponentProbe `json:"readiness,omitempty"`
+}
+
+// ComponentProbe is a check that the platform runs. The CLI writes only the
+// one that needs to know nothing of the app: that a port takes connections.
+type ComponentProbe struct {
+	TCP *ComponentTCPProbe `json:"tcp,omitempty"`
+}
+
+// ComponentTCPProbe succeeds when the named endpoint takes a connection.
+type ComponentTCPProbe struct {
+	Endpoint string `json:"endpoint"`
 }
 
 // ComponentSource names the artifact a workload runs. The CLI only ever

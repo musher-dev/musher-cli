@@ -191,9 +191,9 @@ the recipe. Last come the blueprint and the deployment.
 ### Moving from `musher.yaml`
 
 `deploy`, `build`, `status` and `logs` refuse a `musher.yaml` (`kind: App`). Run
-`musher init` beside it. It writes the project that publishes the same documents
-under the same names, so the next `musher deploy` updates the app you have, and
-lists what the documents cannot hold:
+`musher init` beside it. It writes the project with the same documents under the
+same names, so the next `musher deploy` updates the app you have, and lists what
+the documents cannot hold:
 
 | In `musher.yaml` | Now |
 |---|---|
@@ -201,6 +201,12 @@ lists what the documents cannot hold:
 | `build.secrets` from a file, or from a variable of another name | `musher build --secret`, or a variable named as the secret's ID for `deploy` |
 | `build.repository` | `spec.images` of `config.yaml` |
 | comments | copy them by hand |
+
+One thing is added. The platform refuses a public HTTP, HTTPS, WebSocket or gRPC
+endpoint whose component has no readiness probe, and a `musher.yaml` could not
+state one. So the component gets a probe that waits for the port to accept
+connections (`health.readiness.tcp`), and the first deploy publishes one new
+revision. Change it if your app has a better check, such as an HTTP path.
 
 The file stays where it is. Check the new ones with `musher validate`, then delete
 it. `--file` is gone from `build` and `deploy`: run them in the project's directory.

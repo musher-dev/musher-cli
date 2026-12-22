@@ -81,11 +81,21 @@ func asJSON(t *testing.T, value any) map[string]any {
 	return decoded
 }
 
+// probedFixtures are the fixtures with a public HTTP endpoint, by file name, and
+// the endpoint that their readiness probe checks.
+var probedFixtures = map[string]string{
+	"build-with-secrets": "http", "buildpacks": "http", "endpoints": "http", "env-and-size": "http",
+}
+
 // TestConvertedAppPublishesTheSameDocuments is the check that moving from
-// musher.yaml to a project changes nothing on the platform: for every fixture,
-// the project publishes the component and the blueprint that deploying the file
-// did. testdata/published holds those. They were recorded from that deploy,
-// before it was removed, so they are not to be written again.
+// musher.yaml to a project keeps the app as it is: for every fixture, the
+// project publishes the component and the blueprint that deploying the file did.
+// testdata/published holds those. They were recorded from that deploy, before it
+// was removed, so they are not to be written again.
+//
+// There is one difference, and it is exact. The deploy of a file sent no
+// readiness probe, and the platform refuses a public HTTP-family endpoint
+// without one. So such a component has the probe now, and no other has.
 func TestConvertedAppPublishesTheSameDocuments(t *testing.T) {
 	t.Parallel()
 
@@ -143,7 +153,18 @@ func TestConvertedAppPublishesTheSameDocuments(t *testing.T) {
 			}
 
 			recorded := publishedGolden(t, fixture)
-			if golden := readGolden(t, recorded); !reflect.DeepEqual(fromProject, golden) {
+			golden := readGolden(t, recorded)
+
+			if endpoint, probed := probedFixtures[strings.TrimSuffix(filepath.Base(fixture), ".yaml")]; probed {
+				workload := object(golden, "component", fieldSpec, fieldWorkload)
+				if _, stated := workload["health"]; stated {
+					t.Fatalf("%s was recorded without a probe, and has one", recorded)
+				}
+
+				workload["health"] = map[string]any{"readiness": map[string]any{"tcp": map[string]any{"endpoint": endpoint}}}
+			}
+
+			if !reflect.DeepEqual(fromProject, golden) {
 				t.Errorf("the project publishes\n%v\nand %s holds\n%v", fromProject, recorded, golden)
 			}
 		})

@@ -18,6 +18,7 @@ import (
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/terminal"
+	"github.com/musher-dev/musher-cli/internal/testutil"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
 
@@ -34,6 +35,9 @@ type stubAPI struct {
 	existing     *client.Deployment
 	validation   *client.SpecValidationResult
 	componentErr error
+
+	// component is the last one that was sent.
+	component any
 }
 
 func (s *stubAPI) ListOrganizations(context.Context) ([]client.Organization, error) {
@@ -80,11 +84,13 @@ func (s *stubAPI) ListComponentsBySlug(context.Context, string, string) ([]clien
 }
 
 func (s *stubAPI) CreateComponent(
-	context.Context, string, string, any,
+	_ context.Context, _, _ string, doc any,
 ) (*client.ComponentVersion, error) {
 	if s.componentErr != nil {
 		return nil, s.componentErr
 	}
+
+	s.component = doc
 
 	return stubComponentVersion(client.VersionStatusDraft), nil
 }
@@ -117,9 +123,21 @@ func (s *stubAPI) ListBlueprintsBySlug(context.Context, string, string) ([]clien
 	return nil, nil
 }
 
+// statusUnprocessable is HTTP 422, spelled out as [statusNotFound] is.
+const statusUnprocessable = 422
+
+// CreateBlueprint refuses a public endpoint without a readiness probe, as the
+// platform does when the blueprint is published.
 func (s *stubAPI) CreateBlueprint(
-	context.Context, string, string, any,
+	_ context.Context, _, _ string, doc any,
 ) (*client.BlueprintVersion, error) {
+	if pointer := testutil.UnreadyExposure(doc, func(string, int) any { return s.component }); pointer != "" {
+		return nil, &client.HTTPStatusError{Operation: "test", Status: statusUnprocessable, Problem: &client.Problem{
+			Type: "/errors/" + client.SlugSpecDocumentInvalid, Status: statusUnprocessable,
+			Errors: []client.ProblemItem{{Pointer: pointer, Code: testutil.ReadinessRequired, Severity: "ERROR"}},
+		}}
+	}
+
 	return stubBlueprintVersion(client.VersionStatusDraft), nil
 }
 

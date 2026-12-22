@@ -44,12 +44,15 @@ Key API facts that constrain the design:
   `:deployBlueprint` / `:update`. An unchanged deploy writes nothing.
 - **A `.musher/` project deploys the documents as written.**
   `internal/workflow/project.go` works on raw documents, never on the client's
-  structs, which would drop a field they do not know.   The component file named after the project keeps the project's slug, so that an
-  app deployed before projects is updated and not duplicated.
+  structs, which would drop a field they do not know. The component file named
+  after the project keeps the project's slug, so that an app deployed before
+  projects is updated and not duplicated.
 - **Nothing runs from a musher.yaml (`kind: App`).** Every command refuses one and
   names `musher init`, which converts it (`workflow.ConvertApp`). `convert_test.go`
   compares the result with `testdata/published`: what deploying each file
-  published, recorded before that deploy was removed. Never regenerate those.
+  published, recorded before that deploy was removed. Never regenerate those. The
+  one difference is the readiness probe that `compile.go` now adds: the platform
+  refuses a public HTTP-family endpoint without one (`ERR_READINESS_REQUIRED`).
 - **`musher init` only adds.** It writes `config.yaml` last, because that file is
   what makes the others a project, so an interrupted run can be repeated. It
   never replaces a file without `--force`, nor writes through a symbolic link

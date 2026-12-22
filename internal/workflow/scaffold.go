@@ -5,7 +5,6 @@ import (
 
 	"github.com/musher-dev/musher-cli/internal/build"
 	"github.com/musher-dev/musher-cli/internal/client"
-	"github.com/musher-dev/musher-cli/internal/deployspec"
 )
 
 const (
@@ -41,21 +40,7 @@ func scaffold(slug, repository string, input *ScaffoldInput) (*projectDocuments,
 		recipe.Context = ""
 	}
 
-	documents, err := newProjectDocuments(intent, &recipe)
-	if err != nil {
-		return nil, err
-	}
-
-	// A blueprint may make an HTTP endpoint public only when its component says
-	// how to tell that it is ready (component v2, COMP-EP-003). That the port
-	// takes connections is all that is known of an app nobody has described.
-	if object(documents.blueprint, fieldSpec, fieldNodes, slug, "exposure")[DefaultEndpointName] == deployspec.VisibilityPublic {
-		ensureObject(object(documents.component, fieldSpec, fieldWorkload), "health")["readiness"] = map[string]any{
-			"tcp": map[string]any{"endpoint": DefaultEndpointName},
-		}
-	}
-
-	return documents, nil
+	return newProjectDocuments(intent, &recipe)
 }
 
 // separators are the characters that a directory name uses where a slug has a

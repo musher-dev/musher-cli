@@ -62,6 +62,7 @@ func TestCompileServiceComponentGolden(t *testing.T) {
 			"workload": {
 				"source": {"image": "ghcr.io/acme/api:v1.4.2"},
 				"command": ["serve", "--port", "8080"],
+				"health": {"readiness": {"tcp": {"endpoint": "http"}}},
 				"endpoints": {
 					"http": {"targetPort": 8080, "protocol": "HTTP"},
 					"metrics": {"targetPort": 9090, "protocol": "HTTP"}
@@ -157,6 +158,51 @@ func TestCompileWorkerEndpointsDefaultToPrivate(t *testing.T) {
 
 	if got := plan.blueprint(1, "cmp", 1, "p").Spec.Nodes["queue"].Exposure["metrics"]; got != "PRIVATE" {
 		t.Errorf("exposure = %q, want PRIVATE for a WORKER", got)
+	}
+}
+
+// TestCompileAddsAReadinessProbe holds the condition of the platform's rule: a
+// public HTTP-family endpoint needs a probe, and nothing else gets one.
+func TestCompileAddsAReadinessProbe(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		kind      string
+		endpoints map[string]DeployEndpoint
+		want      string
+	}{
+		"public by default": {"SERVICE", map[string]DeployEndpoint{"web": {TargetPort: 80}}, "web"},
+		"HTTPS":             {"SERVICE", map[string]DeployEndpoint{"web": {TargetPort: 80, Protocol: "https"}}, "web"},
+		"WS":                {"SERVICE", map[string]DeployEndpoint{"web": {TargetPort: 80, Protocol: "WS"}}, "web"},
+		"GRPC":              {"SERVICE", map[string]DeployEndpoint{"web": {TargetPort: 80, Protocol: "GRPC", Visibility: "public"}}, "web"},
+		"TCP":               {"SERVICE", map[string]DeployEndpoint{"db": {TargetPort: 80, Protocol: "TCP"}}, ""},
+		"private":           {"SERVICE", map[string]DeployEndpoint{"web": {TargetPort: 80, Visibility: "PRIVATE"}}, ""},
+		"no endpoint":       {"SERVICE", nil, ""},
+		"worker":            {"WORKER", map[string]DeployEndpoint{"web": {TargetPort: 80}}, ""},
+		"public worker":     {"WORKER", map[string]DeployEndpoint{"web": {TargetPort: 80, Visibility: "PUBLIC"}}, ""},
+		"job":               {"JOB", nil, ""},
+		"the first public one by name": {"SERVICE", map[string]DeployEndpoint{
+			"admin": {TargetPort: 1, Visibility: "PRIVATE"}, "db": {TargetPort: 2, Protocol: "TCP"},
+			"web": {TargetPort: 3}, "grpc": {TargetPort: 4, Protocol: "GRPC"}, "zoo": {TargetPort: 5},
+		}, "grpc"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			plan, err := compile(&DeployInput{Name: "api", Image: "ghcr.io/acme/api:v1", Kind: test.kind, Endpoints: test.endpoints})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			got := ""
+			if health := plan.component(1).Spec.Workload.Health; health != nil {
+				got = health.Readiness.TCP.Endpoint
+			}
+
+			if got != test.want {
+				t.Errorf("the probe is on %q, want %q", got, test.want)
+			}
+		})
 	}
 }
 
@@ -318,12 +364,12 @@ func TestSameDocumentIgnoresOnlyTheRevision(t *testing.T) {
 		t.Error("documents differing only in revision must compare equal")
 	}
 
-	withHealth := []byte(strings.Replace(string(stored), `"workload":{`, `"workload":{"health":{"readiness":"x"},`, 1))
-	if bytes.Equal(withHealth, stored) {
+	withVolumes := []byte(strings.Replace(string(stored), `"workload":{`, `"workload":{"volumes":{"data":{"mountPath":"/data"}},`, 1))
+	if bytes.Equal(withVolumes, stored) {
 		t.Fatal("test setup: the workload member was not found")
 	}
 
-	if sameDocument(withHealth, plan.component(1)) {
+	if sameDocument(withVolumes, plan.component(1)) {
 		t.Error("a stored field this CLI does not write must count as a difference")
 	}
 

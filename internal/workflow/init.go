@@ -58,7 +58,8 @@ type InitFiles struct {
 	Files []project.File
 	// Lost says what a musher.yaml set that no document can hold.
 	Lost []string
-	// Notes say what the user has to do for the project to be of use.
+	// Notes say what the user has to do for the project to be of use, and what
+	// a conversion added.
 	Notes []string
 }
 
@@ -274,6 +275,12 @@ func (p *ProjectInit) Files(input *ScaffoldInput) (*InitFiles, error) {
 		result.Lost = lostFrom(p.app)
 		if p.comments {
 			result.Lost = append(result.Lost, "the comments")
+		}
+
+		if probe := object(documents.component, fieldSpec, fieldWorkload, "health", "readiness", "tcp"); probe != nil {
+			result.Notes = append(result.Notes, "Added a readiness probe to "+shownPath(p.options.Directory, project.Directory, componentPath(p.Slug))+
+				", because the platform refuses a public endpoint without one. It waits for the port of "+text(probe, "endpoint")+
+				" to accept connections. Change it if the app has a better check")
 		}
 	}
 

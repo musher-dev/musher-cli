@@ -58,6 +58,7 @@ spec:
   workload:
     build: {dockerfile: Dockerfile, arguments: {MODE: release}}
     endpoints: {http: {protocol: HTTP, targetPort: 8080}}
+    health: {readiness: {tcp: {endpoint: http}}}
   contract:
     inputs:
       apiKey: {description: The key., schema: {type: string}, sensitive: true, target: {envVar: API_KEY}}

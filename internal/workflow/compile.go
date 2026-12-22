@@ -191,6 +191,10 @@ func (c *compiled) component(revision int) *client.ComponentDocument {
 		}
 	}
 
+	if endpoint := c.probedEndpoint(); endpoint != "" {
+		workload.Health = &client.ComponentHealth{Readiness: &client.ComponentProbe{TCP: &client.ComponentTCPProbe{Endpoint: endpoint}}}
+	}
+
 	doc := &client.ComponentDocument{
 		SpecVersion: client.SpecVersionV2,
 		Kind:        client.DocumentKindComponent,
@@ -221,6 +225,44 @@ func (c *compiled) component(revision int) *client.ComponentDocument {
 	return doc
 }
 
+// probedEndpoint is the endpoint whose port says that the workload is ready,
+// or "" when no probe is needed. The platform refuses a blueprint that makes an
+// HTTP, HTTPS, WS or GRPC endpoint public when its component has no readiness
+// probe (component v2, COMP-EP-003), and nothing in a [DeployInput] states one.
+// That a port takes connections is all that is known of the app. A component
+// has one readiness probe, so with several such endpoints it checks the first
+// by name: any would do, and the choice must not change between deploys.
+//
+// A WORKER gets none: the platform refuses to make its endpoints public at all.
+func (c *compiled) probedEndpoint() string {
+	if c.kind == client.ComponentTypeWorker {
+		return ""
+	}
+
+	for _, name := range sortedKeys(c.input.Endpoints) {
+		endpoint := c.input.Endpoints[name]
+		if c.visibility(endpoint) != deployspec.VisibilityPublic {
+			continue
+		}
+
+		switch protocolOrDefault(endpoint.Protocol) {
+		case "HTTP", "HTTPS", "WS", "GRPC":
+			return name
+		}
+	}
+
+	return ""
+}
+
+// visibility is the exposure of an endpoint in the blueprint.
+func (c *compiled) visibility(endpoint DeployEndpoint) string {
+	if visibility := strings.ToUpper(strings.TrimSpace(endpoint.Visibility)); visibility != "" {
+		return visibility
+	}
+
+	return deployspec.DefaultVisibility(c.kind)
+}
+
 // blueprint renders the single-node blueprint document at revision, pinning
 // the component revision it runs.
 func (c *compiled) blueprint(revision int, componentID string, componentRevision int, profile string) *client.BlueprintDocument {
@@ -237,12 +279,7 @@ func (c *compiled) blueprint(revision int, componentID string, componentRevision
 		node.Exposure = make(map[string]string, len(c.input.Endpoints))
 
 		for name, endpoint := range c.input.Endpoints {
-			visibility := strings.ToUpper(strings.TrimSpace(endpoint.Visibility))
-			if visibility == "" {
-				visibility = deployspec.DefaultVisibility(c.kind)
-			}
-
-			node.Exposure[name] = visibility
+			node.Exposure[name] = c.visibility(endpoint)
 		}
 	}
 
