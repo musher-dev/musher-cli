@@ -31,6 +31,7 @@ var (
 		moduleRoot + "/internal/config":        true,
 		moduleRoot + "/internal/deployspec":    true,
 		moduleRoot + "/internal/document":      true,
+		moduleRoot + "/internal/project":       true,
 		moduleRoot + "/internal/env":           true,
 		moduleRoot + "/internal/errors":        true,
 		moduleRoot + "/internal/observability": true,
