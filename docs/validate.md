@@ -10,7 +10,7 @@ reference for what it reads, what it decides, its exit codes and its JSON.
 | You run | It checks |
 |---|---|
 | `musher validate` | The project around the current directory: the nearest `.musher/` |
-| `musher validate <directory>` | The directory's `.musher/`; or the directory itself, if it holds a `blueprint.yaml`, `listing.yaml` or `agent.yaml` |
+| `musher validate <directory>` | The directory's `.musher/`; or the directory itself, if it holds a `blueprint.yaml`, `listing.yaml` or `agent.yaml`; or every project and item below it, if it is neither |
 | `musher validate <file>` | That one document |
 
 Several paths can be given at once.
@@ -22,9 +22,19 @@ project, and is an error. `musher build`, `musher deploy`, `musher status` and
 `musher logs` look for a project the same way. [`musher init`](../README.md#a-project-in-musher)
 writes one.
 
-In a directory, every `.yaml` and `.yml` file is read except those under
+`musher validate catalog hosted-agents` therefore checks a whole repository of
+projects, whatever its directories are called. The search below a directory:
+
+- goes to any depth, in the order of the paths, and also below a project it
+  finds;
+- leaves out `node_modules` and hidden directories, and follows no symbolic link;
+- lists a `.musher/` with no `config.yaml` as incomplete, does not check its
+  documents, and goes on with the rest. The command then exits 11.
+
+In a project or an item, every `.yaml` and `.yml` file is read except those under
 `media/`. A file with no `specVersion` that is not a Musher document is listed as
-skipped. A symbolic link that leads out of the directory is not followed.
+skipped, and so is a directory that cannot be read. A symbolic link that leads
+out of the directory is not followed.
 
 `blueprint.yaml`, `listing.yaml`, `agent.yaml` and `.musher/config.yaml` are
 checked against the files around them. A blueprint in a file of another name is
@@ -74,15 +84,16 @@ With `--json`, stdout is one object:
 
 | Field | Meaning |
 |---|---|
-| `status` | `INVALID` if any document is; otherwise `INCOMPLETE` if a rule was deferred; otherwise `VALID` |
+| `status` | `INVALID` if any document is, or a project is incomplete; otherwise `INCOMPLETE` if a rule was deferred; otherwise `VALID` |
 | `validationScope` | Always `structural`: the largest scope checked in full |
 | `rules` | The rules decided beyond that scope |
 | `documents[]` | `file`, `kind` (`""` when unknown), `status`, `diagnostics` and `deferred` of each document |
 | `documents[].diagnostics[]` | `code`, `severity`, `phase`, `path` (a JSON Pointer), `message`, and `file`, `line`, `column` and `related` when known |
 | `documents[].deferred[]` | `rule`, `path` and `missing`, which names what the rule needs |
+| `incomplete[]` | Each `.musher/` with no `config.yaml` that a search found |
 | `skipped[]` | `file` and `reason` |
 
 A `file` uses forward slashes on every system. Match on `code`, `phase` and `path`, which the specifications define. A `message`
 can change, and never holds a configuration value. When a path is unusable
-(exit code 64, or a project with no config) stdout is empty and the reason is on
+(exit code 64, or a path that is itself a project with no config) stdout is empty and the reason is on
 stderr.

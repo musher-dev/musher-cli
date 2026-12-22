@@ -27,7 +27,9 @@ func newValidateCmd() *cobra.Command {
 With no path, it checks the project around the current directory: every
 document in the nearest .musher/, looking no further up than the root of the
 git repository. A path is a project, a directory that holds a blueprint.yaml,
-a listing.yaml or an agent.yaml, or one document.
+a listing.yaml or an agent.yaml, or one document. Any other directory is
+searched, and every project and item below it is checked. The search follows no
+symbolic link, and leaves out node_modules and hidden directories.
 
 It checks each document's YAML and structure, and how the documents and images
 in a directory fit together. It does not check everything the platform checks
@@ -35,14 +37,16 @@ on publishing, and says so: a document that passes can still be refused.
 
 Each problem is a line on stdout: the file, line and column, what is wrong, and
 in brackets the specification's code and the place in the document. Exits 0
-when nothing is wrong, 11 when a document is invalid, 64 when a path names
-nothing to check.`,
+when nothing is wrong, 11 when a document is invalid or a .musher/ has no
+config.yaml, 64 when a path names nothing to check.`,
 		Example: `  # Check the project you are in
   musher validate
 
-  # Check one document, or several items
+  # Check one document
   musher validate .musher/blueprint.yaml
-  musher validate items/*
+
+  # Check every project and item below two directories
+  musher validate catalog hosted-agents
 
   # List the codes of every problem
   musher validate --json | jq -r '.documents[].diagnostics[].code'`,
@@ -82,7 +86,8 @@ func runValidate(out *output.Writer, paths []string) error {
 	return clierrors.New(clierrors.ExitInvalidSpec, invalidDocuments(report))
 }
 
-// invalidDocuments says how many documents of a report are invalid.
+// invalidDocuments says how many documents of a report are invalid, and how
+// many projects are incomplete.
 func invalidDocuments(report *project.Report) string {
 	invalid := 0
 
@@ -92,7 +97,17 @@ func invalidDocuments(report *project.Report) string {
 		}
 	}
 
-	return fmt.Sprintf("%d of %s invalid", invalid, counted(len(report.Documents), "document is", "documents are"))
+	documents := fmt.Sprintf("%d of %s invalid", invalid, counted(len(report.Documents), "document is", "documents are"))
+	incomplete := counted(len(report.Incomplete), "project has", "projects have") + " no " + project.ConfigFile
+
+	switch {
+	case len(report.Incomplete) == 0:
+		return documents
+	case invalid == 0:
+		return incomplete
+	default:
+		return documents + ", and " + incomplete
+	}
 }
 
 // currentProject finds the project around the working directory, as a path
@@ -181,6 +196,10 @@ func problems(report *project.Report) []string {
 	}
 
 	var lines []string
+
+	for _, directory := range report.Incomplete {
+		lines = append(lines, printable(directory)+": error: the project is incomplete, and was not checked: it has no "+project.ConfigFile)
+	}
 
 	for i := range report.Documents {
 		result := &report.Documents[i]

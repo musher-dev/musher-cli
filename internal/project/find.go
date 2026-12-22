@@ -71,11 +71,15 @@ func find(start, home string) (string, error) {
 }
 
 func requireConfig(root string) error {
-	if !isRegular(filepath.Join(root, ConfigFile)) {
+	if !hasConfig(root) {
 		return &IncompleteError{Directory: root}
 	}
 
 	return nil
+}
+
+func hasConfig(root string) bool {
+	return isRegular(filepath.Join(root, ConfigFile))
 }
 
 func sameFile(one, other string) bool {

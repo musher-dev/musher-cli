@@ -37,7 +37,8 @@ type Result struct {
 	Deferred    []Deferred   `json:"deferred"`
 }
 
-// Skipped is a YAML file of an item that was not checked as a document.
+// Skipped is a YAML file of an item that was not checked as a document, or a
+// directory that a search did not look in.
 type Skipped struct {
 	File   string `json:"file"`
 	Reason string `json:"reason"`
@@ -46,11 +47,14 @@ type Skipped struct {
 // Report is the outcome of a validation. A status covers the specifications'
 // structural scope and the rules listed, and says nothing about the others.
 type Report struct {
-	Status    Status    `json:"status"`
-	Scope     string    `json:"validationScope"`
-	Rules     []Rule    `json:"rules"`
-	Documents []Result  `json:"documents"`
-	Skipped   []Skipped `json:"skipped"`
+	Status    Status   `json:"status"`
+	Scope     string   `json:"validationScope"`
+	Rules     []Rule   `json:"rules"`
+	Documents []Result `json:"documents"`
+	// Incomplete are the .musher/ directories with no config that a search found.
+	// They make the report INVALID, and their documents are not checked.
+	Incomplete []string  `json:"incomplete"`
+	Skipped    []Skipped `json:"skipped"`
 }
 
 // PathError reports a path that names nothing to validate.
@@ -67,9 +71,9 @@ func (e *PathError) Error() string {
 // itemDocuments is the file name each family fixes for its item document. A
 // component has none: it sits inside an item.
 var itemDocuments = map[document.Family]string{
-	document.Blueprint: "blueprint.yaml",
-	document.Listing:   "listing.yaml",
-	document.Agent:     "agent.yaml",
+	document.Blueprint: BlueprintFile,
+	document.Listing:   ListingFile,
+	document.Agent:     AgentFile,
 	document.Project:   ConfigFile,
 }
 
@@ -86,8 +90,9 @@ var kinds = map[string]document.Family{
 const unsupportedKind = "DESK"
 
 // Validate checks the documents each path names: every document of a project or
-// an item for a directory, and one document for a file. The error is a
-// [PathError] or an [IncompleteError] when a path is not usable.
+// an item for a directory, or of all those below it when it is neither, and one
+// document for a file. The error is a [PathError] or an [IncompleteError] when a
+// path is not usable.
 func Validate(paths ...string) (*Report, error) {
 	report := newReport()
 
@@ -104,12 +109,19 @@ func Validate(paths ...string) (*Report, error) {
 
 func newReport() *Report {
 	return &Report{
-		Status: StatusValid, Scope: scope, Rules: Rules(), Documents: []Result{}, Skipped: []Skipped{},
+		Status: StatusValid, Scope: scope, Rules: Rules(),
+		Documents: []Result{}, Incomplete: []string{}, Skipped: []Skipped{},
 	}
 }
 
 // conclude settles the report's status from its documents'.
 func (r *Report) conclude() {
+	if len(r.Incomplete) > 0 {
+		r.Status = StatusInvalid
+
+		return
+	}
+
 	for i := range r.Documents {
 		switch r.Documents[i].Status {
 		case StatusInvalid:
@@ -138,12 +150,34 @@ func (r *Report) add(name string) error {
 		return err
 	}
 
+	if root == "" {
+		return r.addTree(name)
+	}
+
 	opened, err := openItem(root)
 	if err != nil {
 		return err
 	}
 
 	return r.addItem(opened)
+}
+
+// addTree checks everything below a directory that is neither a project nor an
+// item.
+func (r *Report) addTree(directory string) error {
+	found, err := r.search(directory)
+	if err != nil {
+		return err
+	}
+
+	if !found {
+		return &PathError{
+			Path:   directory,
+			Reason: "holds no " + Directory + " directory, blueprint.yaml, listing.yaml or agent.yaml, and neither does any directory below it",
+		}
+	}
+
+	return nil
 }
 
 func (r *Report) addItem(opened *item) error {
@@ -156,8 +190,8 @@ func (r *Report) addItem(opened *item) error {
 	return nil
 }
 
-// itemRoot is the item a directory means: its project if it has one, or itself
-// if it holds an item document.
+// itemRoot is the item a directory means: its project if it has one, itself if
+// it holds an item document, or "" when it is neither.
 func itemRoot(directory string) (string, error) {
 	absolute, err := filepath.Abs(directory)
 	if err != nil {
@@ -172,16 +206,23 @@ func itemRoot(directory string) (string, error) {
 		return project, requireConfig(project)
 	}
 
+	if holdsItem(directory) {
+		return directory, nil
+	}
+
+	return "", nil
+}
+
+// holdsItem says whether a directory outside a project is an item: it holds an
+// item document.
+func holdsItem(directory string) bool {
 	for _, family := range []document.Family{document.Blueprint, document.Listing, document.Agent} {
 		if exists(filepath.Join(directory, itemDocuments[family])) {
-			return directory, nil
+			return true
 		}
 	}
 
-	return "", &PathError{
-		Path:   directory,
-		Reason: "holds no " + Directory + " directory, blueprint.yaml, listing.yaml or agent.yaml",
-	}
+	return false
 }
 
 // addFile checks one file, against its item when it is an item document.
