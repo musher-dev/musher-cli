@@ -19,10 +19,17 @@ const (
 	recommendedSize = "(recommended)"
 )
 
-// DeployDefaults prefills the deploy form from musher.yaml and configuration.
+// DeployDefaults prefills the deploy form from the project or musher.yaml, and
+// from configuration.
 type DeployDefaults struct {
-	// Path is the musher.yaml the defaults came from; empty when none.
-	Path        string
+	// Path is the .musher/ directory or the musher.yaml the defaults came
+	// from; empty when none.
+	Path string
+	// Project says that Path is a project. Its documents then say what to run
+	// and which ports it serves, so no image is required and no port is asked.
+	Project bool
+	// Warning is a remark about Path to show above the form.
+	Warning     string
 	Name        string
 	Image       string
 	Environment string
@@ -59,7 +66,7 @@ type DeployOutcome struct {
 	BuiltRef string
 }
 
-// DeployService deploys from the working directory's musher.yaml.
+// DeployService deploys the working directory's project or musher.yaml.
 type DeployService interface {
 	DeployDefaults(ctx context.Context) DeployDefaults
 	// ComputeProfiles lists the size slugs the platform offers.
@@ -335,6 +342,10 @@ func (d *deployScreen) newForm(sizes []string) *FormContainer {
 	name.SetValue(defaults.Name)
 
 	imagePlaceholder := "registry/repo@sha256:…"
+	if defaults.Project {
+		imagePlaceholder = "(from the project)"
+	}
+
 	if defaults.Recipe != "" {
 		imagePlaceholder = "(build from recipe)"
 	}
@@ -353,6 +364,12 @@ func (d *deployScreen) newForm(sizes []string) *FormContainer {
 	replicas := NewTextField("Replicas", sty, WithValidation(validateReplicas))
 	replicas.SetValue(strconv.Itoa(max(defaults.Replicas, 1)))
 
+	if defaults.Project {
+		// Its documents hold no replica count, so an empty field keeps the
+		// count of a deployment that runs.
+		replicas = NewTextField("Replicas", sty, WithPlaceholder("(unchanged)"), WithValidation(validateOptionalReplicas))
+	}
+
 	var size FormField
 
 	if len(sizes) > 0 {
@@ -366,10 +383,23 @@ func (d *deployScreen) newForm(sizes []string) *FormContainer {
 		size = text
 	}
 
+	runtime := []FormField{port, replicas, size}
+	if defaults.Project {
+		runtime = []FormField{replicas, size}
+	}
+
 	return NewFormContainer([]FormSection{
 		{Name: "DEPLOYMENT", Fields: []FormField{name, image, environment}},
-		{Name: "RUNTIME", Fields: []FormField{port, replicas, size}},
+		{Name: "RUNTIME", Fields: runtime},
 	}, sty, d.keys)
+}
+
+func validateOptionalReplicas(value string) []string {
+	if strings.TrimSpace(value) == "" {
+		return nil
+	}
+
+	return validateReplicas(value)
 }
 
 func validateDeployName(value string) []string {
@@ -516,7 +546,7 @@ func (d *deployScreen) submit() tea.Cmd {
 	}
 
 	req := d.request()
-	if req.Image == "" && d.defaults.Recipe == "" {
+	if req.Image == "" && d.defaults.Recipe == "" && !d.defaults.Project {
 		d.formErrs = []string{"an image is required: there is no build recipe in musher.yaml"}
 
 		return nil
@@ -531,7 +561,14 @@ func (d *deployScreen) submit() tea.Cmd {
 
 // request reads the form.
 func (d *deployScreen) request() DeployRequest {
-	value := func(label string) string { return strings.TrimSpace(d.form.FieldByLabel(label).Value()) }
+	value := func(label string) string {
+		field := d.form.FieldByLabel(label)
+		if field == nil {
+			return ""
+		}
+
+		return strings.TrimSpace(field.Value())
+	}
 
 	port, _ := strconv.Atoi(value("Port"))         //nolint:errcheck // validated by the field
 	replicas, _ := strconv.Atoi(value("Replicas")) //nolint:errcheck // validated by the field
@@ -556,8 +593,18 @@ func (d *deployScreen) plan(req *DeployRequest) string {
 	sty := d.frame.styles
 
 	image := req.Image
-	if image == "" {
+
+	switch {
+	case image != "":
+	case d.defaults.Recipe != "":
 		image = "(built from " + d.defaults.Recipe + ")"
+	default:
+		image = "(from the project)"
+	}
+
+	replicas := "(unchanged)"
+	if req.Replicas > 0 {
+		replicas = strconv.Itoa(req.Replicas)
 	}
 
 	environment := req.Environment
@@ -568,7 +615,7 @@ func (d *deployScreen) plan(req *DeployRequest) string {
 	return strings.Join([]string{
 		labelValue(sty, "Image", image),
 		labelValue(sty, "Environment", environment),
-		labelValue(sty, "Replicas", strconv.Itoa(req.Replicas)),
+		labelValue(sty, "Replicas", replicas),
 	}, "\n")
 }
 
@@ -639,7 +686,7 @@ func (d *deployScreen) body(rows int) string {
 	case d.service == nil:
 		return signInBody(sty, "Deploying")
 	case d.phase == deployPhaseLoading:
-		return sty.placeholder.Render("Reading musher.yaml…")
+		return sty.placeholder.Render("Reading the project…")
 	case d.phase == deployPhaseForm:
 		return d.formBody()
 	}
@@ -662,9 +709,19 @@ func (d *deployScreen) formBody() string {
 		return renderError(sty, d.defaults.Err)
 	}
 
-	lines := []string{}
+	var lines []string
+
 	if d.defaults.Path != "" {
-		lines = append(lines, labelValue(sty, "File", d.defaults.Path))
+		label := "File"
+		if d.defaults.Project {
+			label = "Project"
+		}
+
+		lines = append(lines, labelValue(sty, label, d.defaults.Path))
+	}
+
+	if d.defaults.Warning != "" {
+		lines = append(lines, sty.warning.Render("! "+d.defaults.Warning))
 	}
 
 	if d.defaults.Recipe != "" {

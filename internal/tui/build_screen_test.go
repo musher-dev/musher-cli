@@ -154,6 +154,30 @@ func TestBuildScreenFormPrefill(t *testing.T) {
 	}
 }
 
+func TestBuildScreenForAProject(t *testing.T) {
+	t.Parallel()
+
+	svc := readyBuild()
+	svc.defaults.Path = ".musher/components/web.yaml"
+	svc.defaults.Warning = "Using the project in .musher"
+
+	out := view(newTestBuild(t, svc), 120)
+	for _, want := range []string{svc.defaults.Path, svc.defaults.Warning} {
+		if !strings.Contains(out, want) {
+			t.Errorf("form missing %q:\n%s", want, out)
+		}
+	}
+
+	several := newTestBuild(t, &fakeBuild{defaults: BuildDefaults{Notice: "The project builds 2 images."}})
+	if out := view(several, 120); !strings.Contains(out, "builds 2 images") || strings.Contains(out, "Run Init") {
+		t.Errorf("screen = %s, want the notice and no advice to run Init", out)
+	}
+
+	if _, cmd := several.Update(keyCtrlS); cmd != nil {
+		t.Error("there is nothing to submit")
+	}
+}
+
 func TestBuildScreenRunsAndOffersDeploy(t *testing.T) {
 	t.Parallel()
 
