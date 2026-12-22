@@ -738,6 +738,10 @@ func (i *tuiInit) WriteInit(ctx context.Context, original *tui.InitRequest) (tui
 		return written, err
 	}
 
+	for index := range source.Unfinished {
+		written.Notes = append(written.Notes, "Still to add: "+problem(&source.Unfinished[index]))
+	}
+
 	written.Builds, written.Deploys = workflow.HasBuilds(source), workflow.HasNodes(source)
 
 	return written, nil

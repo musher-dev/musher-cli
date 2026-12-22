@@ -6,7 +6,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -31,9 +30,11 @@ a listing.yaml or an agent.yaml, or one document. Any other directory is
 searched, and every project and item below it is checked. The search follows no
 symbolic link, and leaves out node_modules and hidden directories.
 
-It checks each document's YAML and structure, and how the documents and images
-in a directory fit together. It does not check everything the platform checks
-on publishing, and says so: a document that passes can still be refused.
+It checks each document against the rules the specifications set before it is
+published: its YAML and structure, its values, probes and placeholders, and how
+a blueprint fits the components beside it. What needs the platform, such as a
+component from its catalog or a compute profile, is checked on publishing, so a
+document that passes can still be refused.
 
 Each problem is a line on stdout: the file, line and column, what is wrong, and
 in brackets the specification's code and the place in the document. Exits 0
@@ -184,15 +185,15 @@ func renderValidation(out *output.Writer, report *project.Report) {
 		out.Success("Found nothing wrong in %s", counted(len(report.Documents), "document", "documents"))
 	}
 
-	out.Muted("Checked the structure and %d rules about how files fit together. "+
+	out.Muted("Checked the structure and %d rules of the specifications. "+
 		"The platform checks more on publishing.", len(report.Rules))
 }
 
 // problems are the lines that say what is wrong, one for each problem.
 func problems(report *project.Report) []string {
-	files := make([]string, len(report.Documents))
+	invalid := map[string]bool{}
 	for i := range report.Documents {
-		files[i] = report.Documents[i].File
+		invalid[report.Documents[i].File] = report.Documents[i].Status == project.StatusInvalid
 	}
 
 	var lines []string
@@ -205,7 +206,7 @@ func problems(report *project.Report) []string {
 		result := &report.Documents[i]
 
 		for j := range result.Diagnostics {
-			if !reportedElsewhere(files, result.File, &result.Diagnostics[j]) {
+			if !reportedElsewhere(invalid, result.File, &result.Diagnostics[j]) {
 				lines = append(lines, problem(&result.Diagnostics[j]))
 			}
 		}
@@ -214,16 +215,15 @@ func problems(report *project.Report) []string {
 	return lines
 }
 
-// reportedElsewhere says whether a problem only repeats that another file does
-// not parse, when that file's own problems are listed too.
-func reportedElsewhere(files []string, file string, diagnostic *project.Diagnostic) bool {
-	if diagnostic.Phase != project.PhaseSemantic || diagnostic.Code != project.CodeUnparsedFile {
+// reportedElsewhere says whether a problem only repeats that another file is
+// invalid, when that file's own problems are listed too.
+func reportedElsewhere(invalid map[string]bool, file string, diagnostic *project.Diagnostic) bool {
+	if !diagnostic.Repeats() {
 		return false
 	}
 
 	for _, related := range diagnostic.Related {
-		other := path.Join(path.Dir(file), related.Artifact)
-		if !slices.Contains(files, other) {
+		if !invalid[path.Join(path.Dir(file), related.Artifact)] {
 			return false
 		}
 	}

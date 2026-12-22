@@ -42,33 +42,57 @@ checked alone, because nothing says which directory it belongs to.
 
 ## What it decides
 
-First each document's YAML and structure, in full: the `structural` scope of the
-core specification. A document that passes is then checked by these rules:
+First each document's YAML and structure. A document that passes is then held to
+every rule of the specifications' `semantic` phase. Together these are the
+`document` scope of the core specification: what makes a document valid before it
+is published. `--json` lists the rules by ID. They are about:
 
-| Rule | What it requires |
+| Family | What the rules cover |
 |---|---|
-| `CORE-ITEM-001` | The slug is the project's slug, or the directory's name outside a project |
-| `CORE-ITEM-002` | Every YAML file of the directory parses |
-| `BP-ID-003` | A blueprint uses every component document beside it |
-| `BP-REF-004`, `BP-REF-005` | A `componentRef` that is a path leads to a file, inside the directory |
-| `LIST-ITEM-001`, `LIST-ITEM-002` | A listing's `itemType` matches the documents beside it |
-| `LIST-MEDIA-001` to `LIST-MEDIA-004` | Each image exists, is inside the directory, is used by one screenshot only and is not too large. This includes the images in Markdown fields |
-| `PROJ-LOC-001`, `PROJ-IMG-002` | The config is in `.musher/`, and each key of `images` names one component document |
+| Core | The slug is the project's, or the directory's name outside a project. Every YAML file of the directory parses. Placeholders are written correctly, in a namespace their field permits |
+| Component | Endpoints, probes, inputs and build secrets that are named exist and fit. Mount paths are clear of each other. Schedules, time limits and compute figures make sense. Value schemas are valid, and defaults and outputs satisfy them. No secret is written in the document |
+| Blueprint | Each component file exists, is valid, is used and has what a published one needs. Nodes carry the compute and volumes their component asks for. A public HTTP, HTTPS, WS or GRPC endpoint has a readiness probe. Bindings, parameters, connections, exports, mounts and the start order lead to something that fits, with no circle |
+| Listing | `itemType` matches the documents beside it. Markdown has no raw HTML, only `https`, `http`, `mailto` and `#` links, and only images of the item. Each image exists, is inside the directory and is not too large |
+| Agent | Channels, accounts and credentials that are named are declared, and the front door is a channel the agent reads. The listing's rules about Markdown and images hold too |
+| Project | The config is in `.musher/`, and each key of `images` names one component document |
 
-It does not decide the specifications' other rules, such as those about Markdown,
-bindings, parameters and schedules, or anything that depends on the platform. **A
-document that passes here can still be refused on publishing.**
+What needs the platform is not decided here: the specifications' `admission` and
+`resolution` phases. Among those are whether a compute profile, a licence or a
+listing exists, whether a revision is new, the pixel size of an image, and what a
+document must hold before it is published by itself. **A document that passes here
+can still be refused on publishing.**
 
 Some rules cannot be decided yet, and are listed as deferred. That is not an
 error:
 
 - `BP-REF-003`: a component has a `build` and no image until it is built.
-- `BP-REF-002`: a component comes from a catalog, so its contract is not here.
+- `BP-REF-002`: a component comes from a catalog, so its contract is not here, and
+  no rule that reads it is decided for that node.
 - Any rule that needs the directory, for a document that is checked alone.
+
+A warning, whose code starts with `WARN_`, is something the specifications advise
+against. It never makes a document invalid.
+
+### A project that is not finished
+
+`musher init` leaves out what only you can decide, and lists it. `validate`
+reports it as an error, because a blueprint without it cannot be published:
+
+- `ERR_COMPUTE_REQUIRED`: a node has no `compute.profile`. `musher deploy` runs
+  such a node on your `deploy.size` setting, or else on the platform's recommended
+  profile.
+- `ERR_INVALID_DEPENDENCY` with "is not finished": a component lacks something, such
+  as the command of a `JOB`, the endpoint of a `SERVICE`, or the description of an
+  input.
+
+`musher init`, `musher build` and `musher deploy` go on with a project whose only
+errors are these. The platform then decides about the second.
 
 ## Output and exit codes
 
-Each problem is one line on stdout. Everything else goes to stderr.
+Each problem is one line on stdout. Everything else goes to stderr. A blueprint
+that is invalid only because a component file is has no line of its own when that
+file's problems are listed; `--json` has its diagnostic.
 
 ```text
 .musher/blueprint.yaml:4:3: error: must be the project's slug, which config.yaml states [ERR_SLUG_MISMATCH /metadata/slug]
@@ -85,8 +109,8 @@ With `--json`, stdout is one object:
 | Field | Meaning |
 |---|---|
 | `status` | `INVALID` if any document is, or a project is incomplete; otherwise `INCOMPLETE` if a rule was deferred; otherwise `VALID` |
-| `validationScope` | Always `structural`: the largest scope checked in full |
-| `rules` | The rules decided beyond that scope |
+| `validationScope` | Always `document`: the largest scope checked in full |
+| `rules` | The rules of the semantic phase that are decided |
 | `documents[]` | `file`, `kind` (`""` when unknown), `status`, `diagnostics` and `deferred` of each document |
 | `documents[].diagnostics[]` | `code`, `severity`, `phase`, `path` (a JSON Pointer), `message`, and `file`, `line`, `column` and `related` when known |
 | `documents[].deferred[]` | `rule`, `path` and `missing`, which names what the rule needs |

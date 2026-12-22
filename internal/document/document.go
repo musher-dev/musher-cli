@@ -9,6 +9,7 @@
 package document
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -25,7 +26,9 @@ type node struct {
 	// at is where to send a reader: a member's key, an item's first character.
 	at      Position
 	members map[string]*node
-	items   []*node
+	// names are the members' in the order they were written.
+	names []string
+	items []*node
 }
 
 // File is the name the document was parsed under.
@@ -38,6 +41,21 @@ func (d *Document) File() string {
 // so 8080 and 8080.0 are one value, as they are to JSON Schema.
 func (d *Document) Value() any {
 	return d.root.value
+}
+
+// Names lists the members of the object at a JSON Pointer in the order they were
+// written, which [Document.Value] does not keep. It is empty when no object is
+// there.
+func (d *Document) Names(pointer string) []string {
+	current := d.root
+
+	for _, token := range splitPointer(pointer) {
+		if current = current.child(token); current == nil {
+			return nil
+		}
+	}
+
+	return slices.Clone(current.names)
 }
 
 // Position finds where the value at a JSON Pointer was written: a member at its

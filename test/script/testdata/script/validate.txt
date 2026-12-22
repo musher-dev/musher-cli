@@ -8,7 +8,7 @@ stderr 'The platform checks more on publishing'
 
 # --json answers with one object and says what was decided
 exec $MUSHER_BIN --json validate
-stdout '^{"status":"INCOMPLETE","validationScope":"structural","rules":\["BP-ID-003",'
+stdout '^{"status":"INCOMPLETE","validationScope":"document","rules":\["AGENT-ACCESS-001",'
 stdout '"file":"../.musher/config.yaml","kind":"PROJECT","status":"VALID"'
 ! stderr .
 

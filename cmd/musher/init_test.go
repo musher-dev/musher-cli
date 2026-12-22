@@ -123,9 +123,14 @@ func initialized(t *testing.T, dir string, flags *initFlags) (stdout, stderr str
 
 	after := tree(t, dir)
 
-	report, err := project.Validate(dir)
-	if err != nil || report.Status == project.StatusInvalid {
-		t.Fatalf("validate = %+v, %v", report, err)
+	// What is left for the author to add is told, and nothing is wrong.
+	written, report, err := project.Load(filepath.Join(dir, project.Directory))
+	if err != nil || written == nil {
+		t.Fatalf("load = %+v, %v", report, err)
+	}
+
+	for i := range written.Unfinished {
+		contains(t, story.String(), problem(&written.Unfinished[i]))
 	}
 
 	for name, content := range after {
@@ -443,6 +448,7 @@ spec:
   workload:
     build: {dockerfile: api.Dockerfile}
     endpoints: {http: {protocol: HTTP, targetPort: 9000}}
+    health: {readiness: {tcp: {endpoint: http}}}
 `
 	handConfig = "specVersion: v2\nkind: PROJECT\nmetadata: {slug: shop}\nspec: {}\n"
 	handAgent  = "specVersion: v2\nkind: AGENT\nmetadata: {slug: shop}\n"

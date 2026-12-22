@@ -1,0 +1,107 @@
+{
+  "id": "MYSQL",
+  "title": "MySQL",
+  "category": "DATABASE",
+  "description": "The MySQL client/server protocol, as MySQL and MariaDB both speak it, reached at a host and port.",
+  "status": "stable",
+  "introduced": "2.7.0",
+  "references": [
+    {
+      "title": "MySQL: connecting using URI-like strings",
+      "url": "https://dev.mysql.com/doc/refman/8.4/en/connecting-using-uri-or-key-value-pairs.html"
+    },
+    {
+      "title": "MySQL: command options for connection establishment, --ssl-mode",
+      "url": "https://dev.mysql.com/doc/refman/8.4/en/connection-options.html"
+    }
+  ],
+  "capabilities": [],
+  "members": [
+    {
+      "name": "host",
+      "role": "parameter",
+      "presence": "required",
+      "sensitive": false,
+      "schema": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 253,
+        "pattern": "^(?:[A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?|[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*)$"
+      },
+      "description": "DNS name, IPv4 address, or IPv6 address without brackets, of the server; never with a port."
+    },
+    {
+      "name": "port",
+      "role": "parameter",
+      "presence": "required",
+      "sensitive": false,
+      "schema": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 65535
+      },
+      "description": "Port the server listens on."
+    },
+    {
+      "name": "database",
+      "role": "parameter",
+      "presence": "required",
+      "sensitive": false,
+      "schema": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Database the client connects to."
+    },
+    {
+      "name": "username",
+      "role": "parameter",
+      "presence": "required",
+      "sensitive": false,
+      "schema": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Account the client authenticates as."
+    },
+    {
+      "name": "password",
+      "role": "credential",
+      "presence": "required",
+      "sensitive": true,
+      "schema": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Password of the account."
+    },
+    {
+      "name": "sslMode",
+      "role": "parameter",
+      "presence": "required",
+      "sensitive": false,
+      "schema": {
+        "type": "string",
+        "enum": [
+          "DISABLED",
+          "PREFERRED",
+          "REQUIRED",
+          "VERIFY_CA",
+          "VERIFY_IDENTITY"
+        ]
+      },
+      "description": "MySQL's ssl-mode, which fixes how the client uses TLS."
+    },
+    {
+      "name": "url",
+      "role": "derived",
+      "presence": "derived",
+      "sensitive": true,
+      "schema": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Connection URL resolution composes from the other members and the credential."
+    }
+  ]
+}

@@ -158,6 +158,9 @@ stores, kept beside the source. The formats are in the
   `deploy` then ask for it on a terminal, and say what to add to `config.yaml`.
 - With nothing to build yet, only `config.yaml` is written. Run it again once there
   is an app, or pass `--dockerfile` or `--buildpacks`.
+- What only you can decide is left out and listed, such as a node's compute
+  profile. `musher deploy` picks one until you do, and `musher validate` reports it
+  ([what that means](docs/validate.md#a-project-that-is-not-finished)).
 - `--bare` writes only `config.yaml`, for a repository of blueprints and listings.
 - `--dry-run` prints the files. `--force` replaces the files `init` writes, and no
   others.
@@ -167,7 +170,8 @@ project as `musher validate` does: the nearest `.musher/`, looking no further up
 than the root of the git repository.
 
 `musher deploy` checks the documents, and refuses an invalid project with the
-lines `musher validate` prints and exit code 11. Then, for each component with a
+lines `musher validate` prints and exit code 11, unless it is only
+[not finished](docs/validate.md#a-project-that-is-not-finished). Then, for each component with a
 `build` and no `source`, it builds the image from the directory that holds
 `.musher/`, pushes it, and publishes the component with that digest in place of
 the recipe. Last come the blueprint and the deployment.

@@ -112,6 +112,9 @@ file stays where it is, and what the documents cannot hold is listed. A public
 endpoint gets the readiness probe that the platform asks for. Nothing reads the
 file any more, so delete it once you have checked them.
 
+What only you can decide is left out and listed, such as the compute profile of
+a node: 'musher deploy' picks one, and 'musher validate' asks for it.
+
 The image repository is optional. Without one, 'musher build' and
 'musher deploy' ask for it.
 
@@ -245,7 +248,19 @@ func checkWritten(out *output.Writer, dir string) error {
 		return err
 	}
 
-	if next := nextCommands(written); next != "" && !out.JSON {
+	if out.JSON {
+		return nil
+	}
+
+	if len(written.Unfinished) > 0 {
+		out.Info("Still to add before 'musher validate' accepts the project:")
+	}
+
+	for i := range written.Unfinished {
+		out.Muted("  %s", problem(&written.Unfinished[i]))
+	}
+
+	if next := nextCommands(written); next != "" {
 		out.Muted("Next: %s", next)
 	}
 

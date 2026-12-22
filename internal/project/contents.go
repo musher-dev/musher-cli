@@ -116,7 +116,7 @@ func (c *Contents) Builds() []string {
 	var stems []string
 
 	for _, file := range c.item.components() {
-		if awaitsBuild(file) {
+		if awaitsBuild(rootOf(file.source)) {
 			stems = append(stems, file.stem())
 		}
 	}

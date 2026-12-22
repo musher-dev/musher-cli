@@ -8,8 +8,15 @@ grep 'targetPort: 3000' app/.musher/components/app.yaml
 grep 'app: ghcr.io/acme/web' app/.musher/config.yaml
 grep 'slug: app' app/.musher/blueprint.yaml
 
-# validate accepts it, before any image is built
+# init says what is left to add, and that is all validate reports
+stderr 'Still to add before ''musher validate'' accepts the project:'
+stderr 'needs compute.profile.*ERR_COMPUTE_REQUIRED /spec/nodes/app'
+! exec $MUSHER_BIN --no-color --no-input validate app
+stdout '^app/.musher/blueprint.yaml:10:5: error: needs compute.profile.*\[ERR_COMPUTE_REQUIRED /spec/nodes/app\]$'
+stderr '1 of 3 documents are invalid'
+cp sized.yaml app/.musher/blueprint.yaml
 exec $MUSHER_BIN --no-color --no-input validate app
+! stdout .
 
 # again: everything is found
 cp app/.musher/components/app.yaml before.yaml
@@ -43,7 +50,8 @@ cp dry/Dockerfile empty/Dockerfile
 exec $MUSHER_BIN --no-color --no-input init empty
 cmp stdout filled.txt
 stderr 'Next:'
-exec $MUSHER_BIN --no-color --no-input validate empty
+! exec $MUSHER_BIN --no-color --no-input validate empty
+stdout 'ERR_COMPUTE_REQUIRED'
 
 # --bare only marks the project
 exec $MUSHER_BIN --no-color --no-input init catalog --bare
@@ -63,7 +71,8 @@ stdout '^created  old/.musher/components/shop.yaml$'
 stderr 'pass --environment staging to musher deploy'
 stderr 'Converted old/musher.yaml'
 exists old/musher.yaml
-exec $MUSHER_BIN --no-color --no-input validate old
+! exec $MUSHER_BIN --no-color --no-input validate old
+stdout 'the component is not finished, so it cannot run: /spec/workload has no endpoint'
 
 # a name that makes no slug is asked for, or refused
 ! exec $MUSHER_BIN --no-color --no-input init 9lives
@@ -116,3 +125,13 @@ kind: App
 metadata: {name: shop}
 spec: {environment: staging, workload: {image: "ghcr.io/acme/shop:v1"}}
 -- bare/.keep --
+-- sized.yaml --
+specVersion: v2
+kind: BLUEPRINT
+metadata: {slug: app, revision: 1, description: An app.}
+spec:
+  nodes:
+    app:
+      componentRef: ./components/app.yaml
+      compute: {profile: general.standard.small}
+      exposure: {http: PUBLIC}

@@ -251,6 +251,7 @@ func (r *profileReader) readMapping(from *yaml.Node, into *node, depth int) {
 				fmt.Sprintf("the key %q is already on line %d", name, into.members[name].at.Line))
 		default:
 			into.members[name] = member
+			into.names = append(into.names, name)
 			value[name] = member.value
 		}
 	}
