@@ -941,6 +941,24 @@
       ]
     },
     {
+      "path": "musher validate",
+      "short": "Check a project's Musher documents without a network",
+      "usage": "musher validate [path...] [flags]",
+      "aliases": [],
+      "group": "Build",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for validate",
+          "persistent": false
+        }
+      ]
+    },
+    {
       "path": "musher version",
       "short": "Show version information",
       "usage": "musher version [flags]",

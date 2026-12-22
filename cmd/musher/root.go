@@ -32,7 +32,10 @@ const (
 )
 
 // Command names referenced in multiple locations.
-const cmdNameUpdate = "update"
+const (
+	cmdNameUpdate   = "update"
+	cmdNameValidate = "validate"
+)
 
 func newRootCmd() *cobra.Command {
 	return newRootCmdWithOutput(defaultOutput())
@@ -88,7 +91,10 @@ terminal to open the interactive UI.`,
 			cfg := config.LoadWithOverrides(overrides)
 			cmd.SetContext(config.WithContext(cmd.Context(), cfg))
 
-			maybeStartAgent(buildinfo.Version)
+			// Checking documents is local work, so it looks for no update either.
+			if cmd.Name() != cmdNameValidate {
+				maybeStartAgent(buildinfo.Version)
+			}
 
 			return nil
 		},
@@ -185,7 +191,7 @@ func registerRootCommands(rootCmd *cobra.Command) {
 	)
 
 	// Build group
-	for _, buildCmd := range []*cobra.Command{newInitCmd(), newBuildCmd()} {
+	for _, buildCmd := range []*cobra.Command{newInitCmd(), newValidateCmd(), newBuildCmd()} {
 		buildCmd.GroupID = groupBuild
 		rootCmd.AddCommand(buildCmd)
 	}
