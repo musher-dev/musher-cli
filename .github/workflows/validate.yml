@@ -14,6 +14,12 @@ on:
 permissions:
   contents: read
 
+env:
+  # Every test runs in every run. The restored build cache holds test results
+  # too, and would answer for a package whose inputs did not change; it is here
+  # to save compiling, not testing.
+  GOFLAGS: -count=1
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -27,15 +33,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v6
+      - name: Set up Go
+        uses: ./.github/actions/setup-go
         with:
-          go-version-file: go.mod
-          cache: true
+          build-cache: lint
 
       - name: Install Task
-        uses: go-task/setup-task@v2
+        uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
         with:
           version: 3.x
 
@@ -43,18 +50,18 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y shellcheck
 
       - name: Install golangci-lint
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           version: v2.11.4
           args: --help
           install-mode: binary
 
-      - name: Install tools
+      - name: Install shfmt and actionlint
         run: |
           go install mvdan.cc/sh/v3/cmd/shfmt@v3.13.0
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.11
 
-      - name: Run lint suite
+      - name: Lint the repository
         run: task check:ci:lint
 
   # ---------------------------------------------------------------------------
@@ -65,30 +72,31 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v6
+      - name: Set up Go
+        uses: ./.github/actions/setup-go
         with:
-          go-version-file: go.mod
-          cache: true
+          build-cache: test
 
       - name: Install Task
-        uses: go-task/setup-task@v2
+        uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
         with:
           version: 3.x
 
       - name: Install govulncheck
         run: go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
 
-      - name: Run tests with coverage
+      - name: Test with coverage and scan for vulnerabilities
         run: task check:ci:test
 
-      - name: Coverage summary
+      - name: Show the total coverage
         run: go tool cover -func=coverage.out | tail -1
 
       - name: Upload coverage artifact
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage
           path: coverage.out
@@ -96,7 +104,7 @@ jobs:
 
       - name: Upload to Codecov
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: codecov/codecov-action@v7
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           files: coverage.out
           fail_ci_if_error: false
@@ -116,14 +124,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v6
+      - name: Set up Go
+        uses: ./.github/actions/setup-go
         with:
-          go-version-file: go.mod
-          cache: true
+          build-cache: integration
 
-      - name: Run integration tests
+      - name: Test runner mode against BuildKit and zot
         run: go test -tags integration -count=1 -v ./internal/runner
 
   # ---------------------------------------------------------------------------
@@ -134,22 +143,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v6
+      - name: Set up Go
+        uses: ./.github/actions/setup-go
         with:
-          go-version-file: go.mod
-          cache: true
+          build-cache: build
 
       - name: Install Task
-        uses: go-task/setup-task@v2
+        uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
         with:
           version: 3.x
 
-      - name: Run build verification
+      - name: Build every target and check the CLI contracts
         run: task check:ci:build
 
-      - name: Validate GoReleaser config
+      - name: Validate the GoReleaser configuration
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7
         with:
           distribution: goreleaser
@@ -165,55 +175,59 @@ jobs:
     timeout-minutes: 15
     continue-on-error: true
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v6
-        with:
-          go-version-file: go.mod
-          cache: true
+      - name: Set up Go
+        uses: ./.github/actions/setup-go
 
       - name: Install Task
-        uses: go-task/setup-task@v2
+        uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
         with:
           version: 3.x
 
       - name: Install NilAway
         run: go install go.uber.org/nilaway/cmd/nilaway@v0.0.0-20260318203545-ad240b12fb4c
 
-      - name: Run NilAway analysis
+      - name: Check nil safety
         run: task check:nilaway
 
   # ---------------------------------------------------------------------------
   # Smoke — platform-specific tests (macOS, Windows)
   # ---------------------------------------------------------------------------
+  # Starts with the other jobs: waiting for Lint, Test and Build proved nothing
+  # more, and put Build's whole duration in front of the slowest job. Each leg
+  # runs to its end, so one round names every failure.
   smoke:
     name: Smoke (${{ matrix.os }})
-    needs: [lint, test, build]
+    timeout-minutes: 20
     strategy:
+      fail-fast: false
       matrix:
         os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v6
+      - name: Set up Go
+        uses: ./.github/actions/setup-go
         with:
-          go-version-file: go.mod
-          cache: true
+          build-cache: smoke
 
-      - name: Build
+      - name: Build musher
         run: go build -o musher${{ matrix.os == 'windows-latest' && '.exe' || '' }} ./cmd/musher
 
-      - name: Version smoke test
+      - name: Test musher version
         run: go run ./cmd/musher version
 
-      - name: Help smoke test
+      - name: Test musher --help
         run: go run ./cmd/musher --help
 
-      - name: Run policy tests
+      - name: Test the repository policy
         run: go test ./internal/policy
 
-      - name: Run tests
+      - name: Test every package with the race detector
         run: go test -race ./...
 
   # ===========================================================================
@@ -238,6 +252,39 @@ jobs:
               exit 1
             fi
           done
+
+  # ===========================================================================
+  # Timings: where this run's time went, on its summary page. The last job to
+  # end comes first: it is the one a faster run has to shorten. Set up Go adds a
+  # line to the same page for each job that found no compiled packages to reuse.
+  # Not needed by Required: a refused API call must not block a merge.
+  # ===========================================================================
+  timings:
+    name: Timings
+    needs: [required]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read # the run's jobs and their steps
+    steps:
+      - name: Summarize where the run's time went
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOBS: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=100
+          TABLE: |
+            def seconds($from; $to): if $from and $to then ($to | fromdate) - ($from | fromdate) else 0 end;
+            (.jobs | map(select(.completed_at and .conclusion != "skipped"
+              and .name != "Timings" and .name != "Validate / Required"))) as $jobs
+            | ($jobs | map(.created_at) | min) as $start
+            | "| Job | Waited | Ran | Ended after | Slowest steps |",
+              "| --- | --: | --: | --: | --- |",
+              ($jobs | sort_by(.completed_at) | reverse | .[]
+                | (.steps | map({name, ran: seconds(.started_at; .completed_at)}) | sort_by(-.ran) | .[:3]
+                    | map("\(.name) (\(.ran) s)") | join(", ")) as $slowest
+                | "| \(.name) | \(seconds(.created_at; .started_at)) s | \(seconds(.started_at; .completed_at)) s | \(seconds($start; .completed_at)) s | \($slowest) |")
+        run: gh api "${JOBS}" --jq "${TABLE}" >> "${GITHUB_STEP_SUMMARY}"
+
   # ===========================================================================
   # Report: a red main alerts. Only on a push to main, only when Required
   # failed, it opens one "main is red" issue or comments on the open one,

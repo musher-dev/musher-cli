@@ -1,0 +1,126 @@
+name: Setup Go
+description: >-
+  Installs the Go go.mod names, then restores the module downloads and the calling job's compiled packages from
+  main's newest entries. Only main saves them: a pull request restores and never writes, so nothing it runs
+  reaches another run.
+
+inputs:
+  build-cache:
+    description: >-
+      The name of the compiled packages to restore, one per job, because each job compiles differently (race,
+      cross-compiled, tagged). setup-go's own cache has one key for every Linux job, so the first job to finish,
+      NilAway, saved the only entry, without what the others compile. Leave empty for a job that compiles little.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Install Go
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v6
+      with:
+        go-version-file: go.mod
+        cache: false
+
+    # A hosted Windows runner checks out on its work drive (D:) and keeps the
+    # profile, where Go's caches and temporary files go by default, on C:.
+    # Unpacking the restored caches onto C: took 63 to 112 s of each run.
+    - name: Set up Go's directories on the work drive
+      if: runner.os == 'Windows'
+      shell: bash
+      run: |
+        set -euo pipefail
+        work="${GITHUB_WORKSPACE%\\*}"
+        mkdir -p "${work}/go-tmp"
+        {
+          echo "GOCACHE=${work}\\go-build"
+          echo "GOMODCACHE=${work}\\go-mod"
+          echo "GOTMPDIR=${work}\\go-tmp"
+        } >> "${GITHUB_ENV}"
+
+    # Modules change only with go.sum. Compiled packages also change with Go
+    # and with the runner image's C compiler, which nothing here names, so
+    # their key turns over each ISO week and main compiles them afresh.
+    - name: Compute the cache keys
+      id: keys
+      shell: bash
+      env:
+        BUILD_CACHE: ${{ inputs.build-cache }}
+        GO_SUM: ${{ hashFiles('go.sum') }}
+      run: |
+        set -euo pipefail
+        platform="${RUNNER_OS}-${RUNNER_ARCH}"
+        build="go-build-v1-${BUILD_CACHE}-${platform}-${ImageOS:-any}-$(go env GOVERSION)-"
+        {
+          echo "modules-path=$(go env GOMODCACHE)"
+          echo "modules-prefix=go-modules-v1-${platform}-"
+          echo "modules=go-modules-v1-${platform}-${GO_SUM:0:16}"
+          echo "build-path=$(go env GOCACHE)"
+          echo "build-prefix=${build}"
+          echo "build-sum-prefix=${build}${GO_SUM:0:16}-"
+          echo "build=${build}${GO_SUM:0:16}-$(date -u +%G-W%V)"
+        } >> "${GITHUB_OUTPUT}"
+
+    # On main: the exact entry or nothing, so what main saves holds only what
+    # this tree uses. actions/cache saves after the job, when it passed.
+    - name: Restore main's module downloads, and save them if new
+      if: github.ref == 'refs/heads/main'
+      id: main_modules
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      with:
+        path: ${{ steps.keys.outputs.modules-path }}
+        key: ${{ steps.keys.outputs.modules }}
+
+    - name: Restore main's compiled packages, and save them if new
+      if: github.ref == 'refs/heads/main' && inputs.build-cache != ''
+      id: main_build
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      with:
+        path: ${{ steps.keys.outputs.build-path }}
+        key: ${{ steps.keys.outputs.build }}
+
+    # Anywhere else: main's closest entry. An older one still holds every
+    # package whose source did not change.
+    - name: Restore the module downloads
+      if: github.ref != 'refs/heads/main'
+      id: modules
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      with:
+        path: ${{ steps.keys.outputs.modules-path }}
+        key: ${{ steps.keys.outputs.modules }}
+        restore-keys: ${{ steps.keys.outputs.modules-prefix }}
+
+    - name: Restore the compiled packages
+      if: github.ref != 'refs/heads/main' && inputs.build-cache != ''
+      id: build
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      with:
+        path: ${{ steps.keys.outputs.build-path }}
+        key: ${{ steps.keys.outputs.build }}
+        restore-keys: |
+          ${{ steps.keys.outputs.build-sum-prefix }}
+          ${{ steps.keys.outputs.build-prefix }}
+
+    # Once a day a go command ends by deleting what the cache has not used for
+    # five days. A restored file keeps the time it was saved with, so from the
+    # sixth day the job's first command deleted what the next one needed: on
+    # 2026-12-21, a week after the save, both smoke jobs restored 750 MB and
+    # compiled it all again. A fresh trim time holds that off for the job.
+    - name: Set up a fresh trim time, so Go keeps what was restored
+      if: inputs.build-cache != ''
+      shell: bash
+      env:
+        BUILD_PATH: ${{ steps.keys.outputs.build-path }}
+      run: |
+        mkdir -p "${BUILD_PATH}"
+        date +%s > "${BUILD_PATH}/trim.txt"
+
+    # A job that starts from nothing takes minutes longer, so say so on the
+    # run's summary page: expected in main's first run of a week or after a
+    # Go or go.sum change, a regression anywhere else.
+    - name: Warn when no compiled package was restored
+      if: inputs.build-cache != '' && steps.main_build.outputs.cache-hit != 'true' && !steps.build.outputs.cache-matched-key
+      shell: bash
+      env:
+        KEY: ${{ steps.keys.outputs.build }}
+      run: |
+        echo "No compiled packages restored for \`${KEY}\`: this job compiled everything." >> "${GITHUB_STEP_SUMMARY}"

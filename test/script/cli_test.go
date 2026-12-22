@@ -92,8 +92,6 @@ func buildCLI() (string, error) {
 		cmd := exec.CommandContext(context.Background(), "go", "build", "-o", buildPath, "./cmd/musher")
 		cmd.Dir = repoRoot
 
-		cmd.Env = append(os.Environ(), "GOCACHE="+filepath.Join(os.TempDir(), "musher-script-gocache"))
-
 		output, err := cmd.CombinedOutput()
 		if err != nil {
 			errBuildFail = repoerrors.Errorf("build musher test binary: %w\n%s", err, output)
