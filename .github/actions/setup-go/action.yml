@@ -21,6 +21,22 @@ runs:
         go-version-file: go.mod
         cache: false
 
+    # A hosted Windows runner checks out on its work drive (D:) and keeps the
+    # profile, where Go's caches and temporary files go by default, on C:.
+    # Unpacking the restored caches onto C: took 63 to 112 s of each run.
+    - name: Set up Go's directories on the work drive
+      if: runner.os == 'Windows'
+      shell: bash
+      run: |
+        set -euo pipefail
+        work="${GITHUB_WORKSPACE%\\*}"
+        mkdir -p "${work}/go-tmp"
+        {
+          echo "GOCACHE=${work}\\go-build"
+          echo "GOMODCACHE=${work}\\go-mod"
+          echo "GOTMPDIR=${work}\\go-tmp"
+        } >> "${GITHUB_ENV}"
+
     # Modules change only with go.sum. Compiled packages also change with Go
     # and with the runner image's C compiler, which nothing here names, so
     # their key turns over each ISO week and main compiles them afresh.
