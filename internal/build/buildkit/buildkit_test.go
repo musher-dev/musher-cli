@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -364,4 +365,104 @@ func TestDialDockerEngineUnreachable(t *testing.T) {
 	if _, err := New(Options{}).dial(ctx); err == nil || !strings.Contains(err.Error(), "not reachable") {
 		t.Errorf("dial = %v, want unreachable daemon", err)
 	}
+}
+
+// refusingSolver is a Docker Engine whose BuildKit cannot rewrite the times in
+// the layers of an image it unpacks.
+type refusingSolver struct {
+	fakeSolver
+
+	exports []map[string]string
+}
+
+//nolint:gocritic // hugeParam: signature fixed by the solver interface.
+func (r *refusingSolver) Solve(ctx context.Context, def *llb.Definition, opt client.SolveOpt, ch chan *client.SolveStatus) (*client.SolveResponse, error) {
+	r.exports = append(r.exports, maps.Clone(opt.Exports[0].Attrs))
+
+	if opt.Exports[0].Attrs["rewrite-timestamp"] == "true" {
+		close(ch)
+
+		return nil, errors.New(`failed to solve: exporter option "rewrite-timestamp" conflicts with "unpack"`)
+	}
+
+	return r.fakeSolver.Solve(ctx, def, opt, ch)
+}
+
+func TestBuildSourceDate(t *testing.T) {
+	t.Parallel()
+
+	resp := &client.SolveResponse{ExporterResponse: map[string]string{exporterDigestKey: "sha256:manifest"}}
+
+	t.Run("none", func(t *testing.T) {
+		t.Parallel()
+
+		slv := &fakeSolver{resp: resp}
+		if _, err := newTestDriver(slv, Options{}).Build(t.Context(), testRequest(t), nil); err != nil {
+			t.Fatal(err)
+		}
+
+		if value, ok := slv.gotOpt.FrontendAttrs["build-arg:SOURCE_DATE_EPOCH"]; ok {
+			t.Errorf("SOURCE_DATE_EPOCH = %q, want none", value)
+		}
+
+		if value, ok := slv.gotOpt.Exports[0].Attrs["rewrite-timestamp"]; ok {
+			t.Errorf("rewrite-timestamp = %q, want none", value)
+		}
+	})
+
+	t.Run("the build argument and the layers", func(t *testing.T) {
+		t.Parallel()
+
+		slv, req := &fakeSolver{resp: resp}, testRequest(t)
+		req.SourceDate = time.Unix(1700000000, 0)
+
+		if _, err := newTestDriver(slv, Options{}).Build(t.Context(), req, nil); err != nil {
+			t.Fatal(err)
+		}
+
+		if got := slv.gotOpt.FrontendAttrs["build-arg:SOURCE_DATE_EPOCH"]; got != "1700000000" {
+			t.Errorf("SOURCE_DATE_EPOCH = %q", got)
+		}
+
+		if got := slv.gotOpt.Exports[0].Attrs["rewrite-timestamp"]; got != "true" {
+			t.Errorf("rewrite-timestamp = %q", got)
+		}
+	})
+
+	t.Run("a recipe's own argument stays", func(t *testing.T) {
+		t.Parallel()
+
+		slv, req := &fakeSolver{resp: resp}, testRequest(t)
+		req.SourceDate = time.Unix(1700000000, 0)
+		req.Recipe.Arguments = map[string]string{"SOURCE_DATE_EPOCH": "1"}
+
+		if _, err := newTestDriver(slv, Options{}).Build(t.Context(), req, nil); err != nil {
+			t.Fatal(err)
+		}
+
+		if got := slv.gotOpt.FrontendAttrs["build-arg:SOURCE_DATE_EPOCH"]; got != "1" {
+			t.Errorf("SOURCE_DATE_EPOCH = %q, want the recipe's", got)
+		}
+	})
+
+	t.Run("an engine that cannot rewrite the layers", func(t *testing.T) {
+		t.Parallel()
+
+		slv, req := &refusingSolver{fakeSolver: fakeSolver{resp: resp}}, testRequest(t)
+		req.SourceDate = time.Unix(1700000000, 0)
+
+		drv := newTestDriver(&fakeSolver{}, Options{})
+		drv.connect = func(context.Context) (*connection, error) {
+			return &connection{solver: slv, release: func() {}}, nil
+		}
+
+		result, err := drv.Build(t.Context(), req, nil)
+		if err != nil || result.Digest != "sha256:manifest" {
+			t.Fatalf("Build() = %+v, %v", result, err)
+		}
+
+		if len(slv.exports) != 2 || slv.exports[1]["rewrite-timestamp"] != "" || slv.exports[1]["push"] != "true" {
+			t.Errorf("exports = %v, want a second one without rewrite-timestamp", slv.exports)
+		}
+	})
 }

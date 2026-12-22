@@ -147,6 +147,12 @@ func (d *Driver) buildOptions(req *core.Request) (pack.BuildOptions, error) {
 
 	builder := req.Recipe.Buildpacks.BuilderImage
 
+	// The lifecycle gives every image one fixed time unless it is told another.
+	var created *time.Time
+	if !req.SourceDate.IsZero() {
+		created = &req.SourceDate
+	}
+
 	return pack.BuildOptions{
 		AppPath:            appPath,
 		Builder:            builder,
@@ -154,6 +160,7 @@ func (d *Driver) buildOptions(req *core.Request) (pack.BuildOptions, error) {
 		Publish:            true,
 		Env:                envVars,
 		Platform:           req.Platform,
+		CreationTime:       created,
 		TrustBuilder:       IsTrustedBuilder,
 		InsecureRegistries: d.opts.InsecureRegistries,
 		ContainerConfig:    pack.ContainerConfig{Network: d.opts.Network},

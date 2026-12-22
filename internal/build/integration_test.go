@@ -261,6 +261,8 @@ func TestIntegrationBuildpacksBuild(t *testing.T) {
 		t.Skip("MUSHER_IT_SKIP_BUILDPACKS is set")
 	}
 
+	t.Setenv("SOURCE_DATE_EPOCH", "")
+
 	host := startRegistry(t)
 	root := t.TempDir()
 
@@ -275,15 +277,78 @@ func TestIntegrationBuildpacksBuild(t *testing.T) {
 		}
 	}
 
+	commitAll(t, root)
+
 	recipe := build.Recipe{
 		Repository: host + "/it/buildpacks",
 		Buildpacks: &build.Buildpacks{BuilderImage: "paketobuildpacks/builder-jammy-base"},
 	}
 
-	res := runBuild(t, recipe, root, &build.Options{
-		Network:            "host",
-		InsecureRegistries: []string{host},
-	})
+	opts := &build.Options{Network: "host", InsecureRegistries: []string{host}}
+	res := runBuild(t, recipe, root, opts)
 
 	assertPushed(t, &res, recipe)
+
+	if again := runBuild(t, recipe, root, opts); again.Digest != res.Digest {
+		t.Errorf("the second build is %s, want %s", again.Digest, res.Digest)
+	}
+}
+
+// commitAll makes a git repository of root with everything in it committed.
+func commitAll(t *testing.T, root string) {
+	t.Helper()
+
+	for _, args := range [][]string{
+		{"init", "-q"},
+		{"add", "."},
+		{"-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "source"},
+	} {
+		cmd := exec.CommandContext(t.Context(), "git", args...)
+		cmd.Dir = root
+
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+}
+
+// TestIntegrationRebuildKeepsTheDigest builds one commit twice, some seconds
+// apart, and then with a file in it that git ignores.
+func TestIntegrationRebuildKeepsTheDigest(t *testing.T) {
+	requireDocker(t)
+	t.Setenv("MUSHER_BUILDKIT_HOST", "")
+	t.Setenv("BUILDKIT_HOST", "")
+	t.Setenv("SOURCE_DATE_EPOCH", "")
+
+	host := startRegistry(t)
+	root := t.TempDir()
+
+	for file, content := range map[string]string{
+		"Dockerfile": "FROM busybox:1.36\nWORKDIR /app\nCOPY . .\nRUN date > /built && mkdir made\n",
+		"main.txt":   "source\n",
+		".gitignore": "*.local\n",
+	} {
+		if err := os.WriteFile(filepath.Join(root, file), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	commitAll(t, root)
+
+	recipe := build.Recipe{Repository: host + "/it/rebuild", Dockerfile: "Dockerfile"}
+
+	first := runBuild(t, recipe, root, &build.Options{})
+	time.Sleep(2 * time.Second)
+
+	if second := runBuild(t, recipe, root, &build.Options{}); second.Digest != first.Digest {
+		t.Errorf("the second build is %s, want %s", second.Digest, first.Digest)
+	}
+
+	if err := os.WriteFile(filepath.Join(root, "new.local"), []byte("other source\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if other := runBuild(t, recipe, root, &build.Options{}); other.Digest == first.Digest {
+		t.Errorf("another source is also %s", other.Digest)
+	}
 }

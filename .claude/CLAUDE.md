@@ -81,6 +81,9 @@ is no upload API, build worker, or Musher registry (Pelorus `SourceBuild` /
   server-side driver (upload → ImageBuild) can replace them without UX changes.
 - Default platform `linux/amd64`: compute hosts are x86_64.
 - The digest deployed is the pushed **manifest** digest, never an image ID.
+- From a clean checkout, an image's times are the commit's (`Request.SourceDate`,
+  `SOURCE_DATE_EPOCH` first), so that a rebuild keeps its digest and a second
+  deploy writes nothing. Put nothing in an image that varies between two builds.
 - Pelorus exclusion **X-19** (no deploy client for a team's own code until the
   CLI's deploy/build-runner/preview roles are designed together) and bet B-08
   (Musher-side builds in Firecracker guests) are in tension with local builds.

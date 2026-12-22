@@ -4,10 +4,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/musher-dev/musher-cli/internal/env"
 )
 
 var fixedNow = time.Date(2026, 11, 1, 12, 34, 56, 0, time.FixedZone("EST", -5*3600))
@@ -199,4 +202,99 @@ func TestNewRequestOverridesAndValidation(t *testing.T) {
 	if _, err := NewRequest(t.Context(), recipe, ".", RequestOptions{Tag: "ok", Platform: "not/a/valid/platform"}); err == nil {
 		t.Error("invalid platform accepted")
 	}
+}
+
+// commitTime is when newDatedRepo's commit was made.
+var commitTime = time.Unix(1700000000, 0).UTC()
+
+// newDatedRepo is a clean checkout of one commit made at commitTime, in which
+// git ignores *.local.
+func newDatedRepo(t *testing.T) string {
+	t.Helper()
+	t.Setenv(env.SourceDateEpoch, "")
+	t.Setenv("GIT_COMMITTER_DATE", "1700000000 +0200")
+
+	dir := newRepo(t)
+	writeFile(t, filepath.Join(dir, ".gitignore"), "*.local\n")
+	runGit(t, dir, "add", ".")
+	runGit(t, dir, "commit", "-q", "-m", "ignore")
+
+	return dir
+}
+
+func TestNewRequestSourceDate(t *testing.T) {
+	recipe := Recipe{Repository: "ghcr.io/acme/web", Dockerfile: "Dockerfile"}
+
+	request := func(t *testing.T, dir string, now time.Time) Request {
+		t.Helper()
+
+		req, err := NewRequest(t.Context(), recipe, dir, RequestOptions{Now: func() time.Time { return now }})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return req
+	}
+
+	t.Run("a clean checkout gives its commit's time, every time", func(t *testing.T) {
+		dir := newDatedRepo(t)
+
+		first, second := request(t, dir, fixedNow), request(t, dir, fixedNow.Add(time.Hour))
+		if !first.SourceDate.Equal(commitTime) || first.Labels[LabelCreated] != "2023-11-14T22:13:20Z" {
+			t.Errorf("source date = %v, created = %q", first.SourceDate, first.Labels[LabelCreated])
+		}
+
+		if !reflect.DeepEqual(first, second) {
+			t.Errorf("a later build asks for %+v, want %+v", second, first)
+		}
+	})
+
+	t.Run("a changed or untracked file keeps the current time", func(t *testing.T) {
+		for _, name := range []string{"Dockerfile", "new.txt"} {
+			dir := newDatedRepo(t)
+			runGit(t, dir, "config", "status.showUntrackedFiles", "no")
+			writeFile(t, filepath.Join(dir, name), "FROM other\n")
+
+			req := request(t, dir, fixedNow)
+			if !req.SourceDate.IsZero() || req.Labels[LabelCreated] != fixedNow.UTC().Format(time.RFC3339) || !strings.Contains(req.Tag, "-dirty.") {
+				t.Errorf("%s: request = %+v", name, req)
+			}
+		}
+	})
+
+	t.Run("outside git, and before a first commit", func(t *testing.T) {
+		t.Setenv(env.SourceDateEpoch, "")
+		requireGit(t)
+
+		empty := t.TempDir()
+		runGit(t, empty, "init", "-q")
+
+		for _, dir := range []string{t.TempDir(), empty} {
+			if req := request(t, dir, fixedNow); !req.SourceDate.IsZero() || req.Labels[LabelCreated] != fixedNow.UTC().Format(time.RFC3339) {
+				t.Errorf("request = %+v", req)
+			}
+		}
+	})
+
+	t.Run("SOURCE_DATE_EPOCH wins", func(t *testing.T) {
+		clean := newDatedRepo(t)
+		t.Setenv(env.SourceDateEpoch, "86400")
+
+		for _, dir := range []string{clean, t.TempDir()} {
+			req := request(t, dir, fixedNow)
+			if req.SourceDate.Unix() != 86400 || req.Labels[LabelCreated] != "1970-01-02T00:00:00Z" {
+				t.Errorf("request = %+v", req)
+			}
+		}
+	})
+
+	t.Run("a SOURCE_DATE_EPOCH that is no time is refused", func(t *testing.T) {
+		for _, value := range []string{"yesterday", "-1", "1.5", "253402300800"} {
+			t.Setenv(env.SourceDateEpoch, value)
+
+			if _, err := NewRequest(t.Context(), recipe, t.TempDir(), RequestOptions{}); err == nil || !strings.Contains(err.Error(), "SOURCE_DATE_EPOCH") {
+				t.Errorf("%s: err = %v", value, err)
+			}
+		}
+	})
 }

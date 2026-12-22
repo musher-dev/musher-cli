@@ -7,11 +7,13 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/containerd/platforms"
 
+	"github.com/musher-dev/musher-cli/internal/env"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
@@ -80,16 +82,78 @@ func NewRequest(ctx context.Context, recipe Recipe, root string, opts RequestOpt
 		return Request{}, clierrors.Errorf("platform %q is invalid (want os/arch, e.g. linux/amd64): %w", platform, err)
 	}
 
-	labels := Labels(ctx, absRoot, recipe, stamp)
+	date, dateErr := sourceDate(ctx, absRoot)
+	if dateErr != nil {
+		return Request{}, dateErr
+	}
+
+	created := stamp
+	if !date.IsZero() {
+		created = date
+	}
+
+	labels := Labels(ctx, absRoot, recipe, created)
 	maps.Copy(labels, opts.Labels)
 
 	return Request{
-		Recipe:   recipe,
-		Root:     absRoot,
-		Tag:      tag,
-		Platform: platform,
-		Labels:   labels,
+		Recipe:     recipe,
+		Root:       absRoot,
+		Tag:        tag,
+		Platform:   platform,
+		Labels:     labels,
+		SourceDate: date,
 	}, nil
+}
+
+// maxEpoch is the last second of the year 9999, the last one RFC 3339 can hold.
+const maxEpoch = 253402300799
+
+// sourceDate is the time of the source, which a second build of it has too:
+// SOURCE_DATE_EPOCH when it is set, or the time of the commit when the working
+// tree has no uncommitted changes. It is zero when neither gives one.
+//
+// The time only stops equal content from getting a new digest. The digest still
+// covers every file in the image, so content git does not report, such as an
+// ignored file, makes another image.
+func sourceDate(ctx context.Context, root string) (time.Time, error) {
+	if value := strings.TrimSpace(env.Get(env.SourceDateEpoch)); value != "" {
+		date, ok := parseEpoch(value)
+		if !ok {
+			return time.Time{}, clierrors.Errorf("%s must be a whole number of seconds since 1970", env.SourceDateEpoch)
+		}
+
+		return date, nil
+	}
+
+	if !cleanCheckout(ctx, root) {
+		return time.Time{}, nil
+	}
+
+	value, err := git(ctx, root, "log", "-1", "--no-show-signature", "--format=%ct")
+	if err != nil {
+		return time.Time{}, nil //nolint:nilerr // without a commit there is no time to take
+	}
+
+	date, _ := parseEpoch(value)
+
+	return date, nil
+}
+
+func parseEpoch(value string) (time.Time, bool) {
+	seconds, err := strconv.ParseInt(value, 10, 64)
+	if err != nil || seconds < 0 || seconds > maxEpoch {
+		return time.Time{}, false
+	}
+
+	return time.Unix(seconds, 0).UTC(), true
+}
+
+// cleanCheckout reports whether root is in a git checkout with no uncommitted
+// changes. Untracked files count, whatever the user's git configuration says.
+func cleanCheckout(ctx context.Context, root string) bool {
+	status, err := git(ctx, root, "status", "--porcelain", "--untracked-files=normal")
+
+	return err == nil && status == ""
 }
 
 // DefaultTag returns the tag a build pushes when none is given: the short git
@@ -105,8 +169,7 @@ func DefaultTag(ctx context.Context, root string, now time.Time) string {
 		return "build." + stamp
 	}
 
-	status, err := git(ctx, root, "status", "--porcelain")
-	if err != nil || status != "" {
+	if !cleanCheckout(ctx, root) {
 		return short + "-dirty." + stamp
 	}
 
@@ -115,10 +178,11 @@ func DefaultTag(ctx context.Context, root string, now time.Time) string {
 
 // Labels returns the image labels a build writes: the OCI revision, source and
 // created annotations (revision and source only inside a git checkout) and the
-// recipe digest.
-func Labels(ctx context.Context, root string, recipe Recipe, now time.Time) map[string]string {
+// recipe digest. created is the source's time when it has one, so that no label
+// differs between two builds of the same source.
+func Labels(ctx context.Context, root string, recipe Recipe, created time.Time) map[string]string {
 	labels := map[string]string{
-		LabelCreated:      now.UTC().Format(time.RFC3339),
+		LabelCreated:      created.UTC().Format(time.RFC3339),
 		LabelRecipeDigest: recipe.Digest(),
 	}
 

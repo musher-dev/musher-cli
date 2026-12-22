@@ -115,6 +115,17 @@ spec:
       http: {targetPort: 8080}
 ```
 
+Building a clean git checkout twice on the same machine gives the same digest,
+so a second deploy of an unchanged commit publishes nothing. The image takes the
+time of the commit in place of the current one. `SOURCE_DATE_EPOCH`, when it is
+set, wins over both. The digest still changes:
+
+- with uncommitted changes, or outside git: each build takes the current time;
+- with each commit, because the image is labelled with it;
+- when a base image tag has moved, or a step the machine has not cached has
+  another result, as `apt-get install` can;
+- when `.git` is copied into the image, which `.dockerignore` prevents.
+
 A build never guesses a recipe: `musher init` detects one and writes it down,
 so what you review is what builds.
 
@@ -151,7 +162,8 @@ the recipe. Last come the blueprint and the deployment.
   project's name, and any other as `<project>-<file>`. An app first deployed from
   a `musher.yaml` with the same name is updated in place.
 - **Revisions**: the platform numbers them. Deploying an unchanged image and
-  unchanged documents publishes nothing. A `revision` in a file is not used.
+  unchanged documents publishes nothing; an image built again is unchanged only
+  [from the same commit](#building-from-source-code). A `revision` in a file is not used.
 - **Values**: `--env KEY=VALUE` sets the input that feeds a variable. When a
   blueprint parameter supplies that input, the value goes to the deployment and
   never into a document. `--env` and `--size` need a project with one component.

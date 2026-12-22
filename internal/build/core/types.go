@@ -18,6 +18,9 @@ type Request struct {
 	Platform string
 	// Labels are image labels added to the built image.
 	Labels map[string]string
+	// SourceDate is the time the image gives as its own, so that building the
+	// same source again gives the same image. Zero is the time of the build.
+	SourceDate time.Time
 }
 
 // Ref returns the repository:tag the request pushes.
