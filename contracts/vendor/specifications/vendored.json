@@ -59,17 +59,17 @@
     },
     {
       "output": "agent-release",
-      "version": "2.1.2",
-      "tag": "agent/v2.1.2",
-      "commit": "2203534c65cf6cb57b761251e7c9be69edd051b1",
+      "version": "2.1.3",
+      "tag": "agent/v2.1.3",
+      "commit": "765e296476cfdb325865d481a76e96b12a0a2ae3",
       "archive": {
-        "path": "agent-v2.1.2.tar.gz",
-        "sha256": "f51d6cebdfa02f620ace1c5a46c408439a21979ab47208c3fc2ff4a079e4c42d"
+        "path": "agent-v2.1.3.tar.gz",
+        "sha256": "e5c647458414fd556abfd259e01e5f5efaccef735023621db30733ca0400dd08"
       },
       "schema": {
         "path": "internal/document/schemas/agent.schema.json",
         "source": "agent.schema.json",
-        "sha256": "e3df2cda2e3616be380e7a93862ab6973f8327c9c44b1b80807ead5ab71e217c"
+        "sha256": "3d39a674c6edcb660ab00c0c052f06e9b3ed0d7e4039650fa1cb9f40835deea1"
       }
     },
     {

@@ -41,7 +41,7 @@ description = "The listing document format: its schema, embedded in the binary, 
 [[dependencies]]
 repository = "specifications"
 output = "agent-release"
-version = "2.1.2"
+version = "2.1.3"
 description = "The agent document format: its schema, embedded in the binary, and its conformance corpus."
 
 [[dependencies]]
