@@ -135,7 +135,7 @@ func TestSessionProfileScoping(t *testing.T) {
 func TestSessionFilePathBesideAPIKey(t *testing.T) {
 	setupPaths(t)
 
-	keyPath := credentialFilePath(testAPIURL, DefaultProfile)
+	keyPath := CredentialFilePath(testAPIURL, DefaultProfile)
 
 	sessionPath := sessionFilePath(testAPIURL, DefaultProfile)
 	if sessionPath != filepath.Join(filepath.Dir(keyPath), "session.json") {
