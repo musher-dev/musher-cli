@@ -154,6 +154,10 @@ linters:
             - "**/internal/workflow/**/*.go"
             - "**/internal/deployspec/*.go"
             - "**/internal/deployspec/**/*.go"
+            - "**/internal/document/*.go"
+            - "**/internal/document/**/*.go"
+            - "**/internal/project/*.go"
+            - "**/internal/project/**/*.go"
             - "**/internal/build/*.go"
             - "**/internal/build/**/*.go"
           deny:

@@ -1,0 +1,2352 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://specifications.musher.dev/component/v2.7.2/component.schema.json",
+  "title": "Musher Component Document",
+  "description": "A reusable, versioned definition that a blueprint node deploys: what the platform runs (a workload, with its source, build recipe, command, endpoints, storage and probes, or nothing, for an EXTERNAL component) and the component contract, the inputs it consumes and the outputs it produces.",
+  "$comment": "Structural rules only. Semantic rules (what an origin, a probe or a build secret names, value schemas, mounts and schedules) and the admission rules of publication are separate validation phases. See spec.md.",
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "description": "Document kind discriminator. Must be COMPONENT.",
+      "const": "COMPONENT",
+      "type": "string"
+    },
+    "metadata": {
+      "$ref": "#/$defs/ComponentMetadata"
+    },
+    "spec": {
+      "$ref": "#/$defs/ComponentSpec"
+    },
+    "specVersion": {
+      "description": "Major version of the Musher document format.",
+      "enum": [
+        "v2"
+      ],
+      "type": "string"
+    }
+  },
+  "required": [
+    "specVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "type": "object",
+  "$defs": {
+    "ComponentBasicAuth": {
+      "additionalProperties": false,
+      "properties": {
+        "password": {
+          "description": "Password; a sensitive input, never a literal.",
+          "$ref": "#/$defs/ComponentProbeCredential"
+        },
+        "username": {
+          "description": "User name, literal or from an input.",
+          "$ref": "#/$defs/ComponentProbeCredential"
+        }
+      },
+      "required": [
+        "username",
+        "password"
+      ],
+      "type": "object"
+    },
+    "ComponentBearerAuth": {
+      "additionalProperties": false,
+      "properties": {
+        "token": {
+          "description": "Token; a sensitive input, never a literal.",
+          "$ref": "#/$defs/ComponentProbeCredential"
+        }
+      },
+      "required": [
+        "token"
+      ],
+      "type": "object"
+    },
+    "ComponentBuild": {
+      "description": "The build recipe: how the platform builds an image from a git or upload source.",
+      "$comment": "spec.md §5.1 COMP-BUILD-001..004 / ADR 0040 §3. The build recipe: the context, exactly one of dockerfile and buildpacks, arguments and secrets. Named in the document and never detected (COMP-BUILD-007). A path segment holds a character other than a dot, so none is . or .., and the patterns are lookahead-free so they compile under RE2 as well as ECMA-262.",
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "dockerfile": true
+          },
+          "required": [
+            "dockerfile"
+          ]
+        },
+        {
+          "properties": {
+            "buildpacks": true
+          },
+          "required": [
+            "buildpacks"
+          ]
+        }
+      ],
+      "properties": {
+        "arguments": {
+          "description": "Build arguments keyed by name (Docker ARG, or a buildpacks build environment variable). Non-sensitive literals only: a value that must stay secret is a build secret.",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "propertyNames": {
+            "$comment": "spec.md §5.1 COMP-BUILD-003 / ADR 0007 §4. A build argument becomes an environment variable of the build, so it takes the environment-variable grammar.",
+            "maxLength": 128,
+            "pattern": "^[A-Z_][A-Z0-9_]*$"
+          },
+          "type": "object",
+          "x-additionalPropertiesName": "argumentName"
+        },
+        "buildpacks": {
+          "description": "Build with Cloud Native Buildpacks.",
+          "$ref": "#/$defs/ComponentBuildpacks"
+        },
+        "context": {
+          "description": "Directory, relative to the source root, that is the whole build context, at most 512 characters. The build reads nothing outside it. Omitted, the source root.",
+          "default": ".",
+          "maxLength": 512,
+          "pattern": "^(?:\\.|[^/\\\\\\u0000-\\u001f\\u007f]*[^/.\\\\\\u0000-\\u001f\\u007f][^/\\\\\\u0000-\\u001f\\u007f]*(?:/[^/\\\\\\u0000-\\u001f\\u007f]*[^/.\\\\\\u0000-\\u001f\\u007f][^/\\\\\\u0000-\\u001f\\u007f]*)*)$",
+          "type": "string"
+        },
+        "dockerfile": {
+          "description": "Build with the Dockerfile at this path, relative to context, at most 512 characters.",
+          "maxLength": 512,
+          "pattern": "^[^/\\\\\\u0000-\\u001f\\u007f]*[^/.\\\\\\u0000-\\u001f\\u007f][^/\\\\\\u0000-\\u001f\\u007f]*(?:/[^/\\\\\\u0000-\\u001f\\u007f]*[^/.\\\\\\u0000-\\u001f\\u007f][^/\\\\\\u0000-\\u001f\\u007f]*)*$",
+          "type": "string"
+        },
+        "secrets": {
+          "description": "Build secrets keyed by ID, each read from one of the component’s own sensitive inputs. Mounted for the build only, and never written into an image layer, the build provenance, the build log or the launch environment.",
+          "additionalProperties": {
+            "description": "Own sensitive, required string input supplying the secret.",
+            "$ref": "#/$defs/ComponentInputReference"
+          },
+          "propertyNames": {
+            "$comment": "spec.md §5.1 COMP-BUILD-004. The ID is the BuildKit secret id and the buildpacks env file name, in the environment-variable grammar so that it cannot collide with an argument in a different spelling.",
+            "maxLength": 128,
+            "pattern": "^[A-Z_][A-Z0-9_]*$"
+          },
+          "type": "object",
+          "x-additionalPropertiesName": "secretID"
+        }
+      },
+      "type": "object"
+    },
+    "ComponentBuildpacks": {
+      "additionalProperties": false,
+      "properties": {
+        "builderImage": {
+          "description": "Cloud Native Buildpacks builder, as an OCI image reference.",
+          "$ref": "#/$defs/ComponentImageReference"
+        }
+      },
+      "required": [
+        "builderImage"
+      ],
+      "type": "object"
+    },
+    "ComponentCapabilities": {
+      "description": "Linux capabilities to drop and to add, from the OCI default set.",
+      "$comment": "spec.md §5.10 COMP-SECURITY-001. The allowlist is the OCI default capability set: a component gives privilege up freely and asks back only for what a container ordinarily holds. drop applies first, then add.",
+      "additionalProperties": false,
+      "properties": {
+        "add": {
+          "description": "Capabilities to add after drop. The platform may refuse one at admission.",
+          "items": {
+            "description": "One capability from the OCI default set, named without its CAP_ prefix.",
+            "enum": [
+              "AUDIT_WRITE",
+              "CHOWN",
+              "DAC_OVERRIDE",
+              "FOWNER",
+              "FSETID",
+              "KILL",
+              "MKNOD",
+              "NET_BIND_SERVICE",
+              "NET_RAW",
+              "SETFCAP",
+              "SETGID",
+              "SETPCAP",
+              "SETUID",
+              "SYS_CHROOT"
+            ],
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "drop": {
+          "description": "Capabilities to drop, or ALL.",
+          "items": {
+            "description": "One capability from the OCI default set, named without its CAP_ prefix, or ALL.",
+            "enum": [
+              "AUDIT_WRITE",
+              "CHOWN",
+              "DAC_OVERRIDE",
+              "FOWNER",
+              "FSETID",
+              "KILL",
+              "MKNOD",
+              "NET_BIND_SERVICE",
+              "NET_RAW",
+              "SETFCAP",
+              "SETGID",
+              "SETPCAP",
+              "SETUID",
+              "SYS_CHROOT",
+              "ALL"
+            ],
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "type": "object"
+    },
+    "ComponentCompute": {
+      "description": "The compute the workload needs.",
+      "$comment": "spec.md §5.9. Figures, never a profile slug: a slug names one platform catalog's offering, and a component is deployed by many items. Blueprint judges a node's profile against the minimum (COMP-COMPUTE-003).",
+      "additionalProperties": false,
+      "properties": {
+        "minimum": {
+          "description": "The least compute the workload runs on.",
+          "$ref": "#/$defs/ComponentComputeResources"
+        },
+        "recommended": {
+          "description": "The compute a deploy form pre-selects. At or above the minimum.",
+          "$ref": "#/$defs/ComponentComputeResources"
+        }
+      },
+      "type": "object"
+    },
+    "ComponentComputeResources": {
+      "description": "vCPUs and memory.",
+      "additionalProperties": false,
+      "properties": {
+        "memoryMiB": {
+          "description": "Memory, in MiB.",
+          "maximum": 4194304,
+          "minimum": 64,
+          "type": "integer"
+        },
+        "vcpus": {
+          "description": "vCPUs; fractions allowed.",
+          "exclusiveMinimum": 0,
+          "maximum": 256,
+          "type": "number"
+        }
+      },
+      "required": [
+        "vcpus",
+        "memoryMiB"
+      ],
+      "type": "object"
+    },
+    "ComponentConnection": {
+      "description": "The connection this input stands for: the members of one protocol, acquired together.",
+      "$comment": "spec.md §6.4 COMP-CONNECTION-002 / COMP-CONNECTION-003 / ADR 0039 §3. The protocol fixes the members, their types and their sensitivity, so a connection input carries no schema of its own. capabilities exists only on the language-model protocols.",
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "else": {
+            "properties": {
+              "capabilities": false
+            }
+          },
+          "if": {
+            "properties": {
+              "protocol": {
+                "enum": [
+                  "OPENAI_CHAT_COMPLETIONS",
+                  "ANTHROPIC_MESSAGES"
+                ]
+              }
+            },
+            "required": [
+              "protocol"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "capabilities": {
+          "description": "Required protocol features, on a language-model protocol only. Omitted, only ordinary non-streaming text conversation is required.",
+          "items": {
+            "enum": [
+              "STREAMING",
+              "TOOL_CALLS",
+              "STRUCTURED_OUTPUT"
+            ],
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "protocol": {
+          "description": "The wire contract a client speaks, named for that contract rather than for whoever serves it. It fixes the members.",
+          "enum": [
+            "OPENAI_CHAT_COMPLETIONS",
+            "ANTHROPIC_MESSAGES",
+            "OPENAI_EMBEDDINGS",
+            "POSTGRES",
+            "MYSQL",
+            "REDIS",
+            "S3",
+            "TELEGRAM_BOT",
+            "SLACK_APP",
+            "DISCORD_BOT"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "protocol"
+      ],
+      "type": "object"
+    },
+    "ComponentContract": {
+      "additionalProperties": false,
+      "properties": {
+        "inputs": {
+          "description": "Typed input declarations keyed by input name.",
+          "additionalProperties": {
+            "$ref": "#/$defs/ComponentInput"
+          },
+          "propertyNames": {
+            "maxLength": 64,
+            "pattern": "^[a-z][a-zA-Z0-9]{0,63}$"
+          },
+          "type": "object"
+        },
+        "outputs": {
+          "description": "Typed output declarations keyed by output name.",
+          "additionalProperties": {
+            "$ref": "#/$defs/ComponentOutput"
+          },
+          "propertyNames": {
+            "maxLength": 64,
+            "pattern": "^[a-z][a-zA-Z0-9]{0,63}$"
+          },
+          "type": "object"
+        },
+        "providedConnections": {
+          "description": "Connections the workload serves, keyed by name, each assembled from the component's own outputs. A blueprint binds a sibling's connection input to one with { node, connection }. SERVICE and WORKER only.",
+          "additionalProperties": {
+            "$ref": "#/$defs/ComponentProvidedConnection"
+          },
+          "propertyNames": {
+            "maxLength": 64,
+            "pattern": "^[a-z][a-zA-Z0-9]{0,63}$"
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "ComponentDirectory": {
+      "description": "A tree of files the platform mounts read-only at its path before the workload starts, at every start, from an archive pinned by digest.",
+      "$comment": "spec.md §5.11 COMP-DIR-001 / ADR 0064 §1. A tree mounted beside the source, never a source: the image still comes from source, and no build reads it. That the path is canonical and overlaps no volume, file or other directory is a semantic rule (COMP-DIR-002, ERR_INVALID_MOUNT).",
+      "additionalProperties": false,
+      "properties": {
+        "archive": {
+          "description": "The archive whose content the directory holds.",
+          "$ref": "#/$defs/ComponentDirectoryArchive"
+        },
+        "path": {
+          "description": "Absolute path the directory is mounted at in the container.",
+          "$ref": "#/$defs/ComponentDirectoryPath"
+        }
+      },
+      "required": [
+        "path",
+        "archive"
+      ],
+      "type": "object",
+      "x-additionalPropertiesName": "directoryName"
+    },
+    "ComponentDirectoryArchive": {
+      "$comment": "spec.md §5.11 COMP-DIR-001, COMP-DIR-004 / ADR 0064 §1. The same archive and digest grammar as upload.digest (COMP-SRC-005): a POSIX tar, optionally gzip-compressed, extracted under COMP-SRC-007. A digest pins content and never names where a platform keeps it.",
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "description": "SHA-256 digest of the archive’s bytes, compressed or not.",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "digest"
+      ],
+      "type": "object"
+    },
+    "ComponentDirectoryPath": {
+      "description": "Absolute path of a directory in the container. Not /proc, /sys or /dev or below them, nor /etc/hosts, /etc/hostname or /etc/resolv.conf.",
+      "$comment": "spec.md §5.11 COMP-DIR-003. The paths COMP-FILE-005 reserves, for its reason: the runtime mounts them itself. Lookahead-free, so it compiles under RE2 as well as ECMA-262.",
+      "maxLength": 512,
+      "not": {
+        "pattern": "^/(?:proc|sys|dev)(?:/|$)|^/etc/(?:hosts|hostname|resolv\\.conf)$"
+      },
+      "pattern": "^/",
+      "type": "string"
+    },
+    "ComponentEndpoint": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "$comment": "spec.md §5.2 COMP-EP-005. Only HTTPS is TLS on the hop to the workload in v2, so only an HTTPS endpoint carries a trust policy.",
+          "if": {
+            "not": {
+              "properties": {
+                "protocol": {
+                  "const": "HTTPS"
+                }
+              },
+              "required": [
+                "protocol"
+              ]
+            }
+          },
+          "then": {
+            "properties": {
+              "tls": false
+            }
+          }
+        },
+        {
+          "$comment": "spec.md §5.2 COMP-EP-013 / COMP-EP-015. An OpenID Connect client and exemptible requests exist only on an HTTP-routed endpoint (HTTP, HTTPS, WS), where the platform can sign a viewer in.",
+          "if": {
+            "not": {
+              "properties": {
+                "protocol": {
+                  "enum": [
+                    "HTTP",
+                    "HTTPS",
+                    "WS"
+                  ]
+                }
+              },
+              "required": [
+                "protocol"
+              ]
+            }
+          },
+          "then": {
+            "properties": {
+              "exemptibleRequests": false,
+              "oidc": false
+            }
+          }
+        }
+      ],
+      "properties": {
+        "exemptibleRequests": {
+          "description": "Requests to this endpoint the workload can safely take without a signed-in viewer: the offer a blueprint node may grant with accessExemptions on a RESTRICTED exposure. HTTP-routed endpoints (HTTP, HTTPS, WS) only.",
+          "$ref": "#/$defs/ComponentEndpointExemptibleRequests"
+        },
+        "oidc": {
+          "description": "Declares the endpoint an OpenID Connect client, which a blueprint node selects with viewerIdentity OIDC. HTTP-routed endpoints (HTTP, HTTPS, WS) only.",
+          "$ref": "#/$defs/ComponentEndpointOidc"
+        },
+        "protocol": {
+          "description": "Protocol the platform speaks to the workload on targetPort: HTTP, HTTPS, WS or GRPC (URL-addressed), or TCP or UDP (port-addressed).",
+          "enum": [
+            "HTTP",
+            "HTTPS",
+            "WS",
+            "GRPC",
+            "TCP",
+            "UDP"
+          ],
+          "type": "string"
+        },
+        "targetPort": {
+          "description": "Port the workload listens on, where traffic for this endpoint is forwarded. Never the public port, which the platform allocates. A port below 1024 is structurally valid; where the platform's runtime cannot bind one, admission rejects it with ERR_PRIVILEGED_PORT (COMP-EP-019).",
+          "maximum": 65535,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "tls": {
+          "description": "How the platform trusts the workload's certificate. Only on an HTTPS endpoint; omitted, the certificate is verified against publicly trusted roots.",
+          "$ref": "#/$defs/ComponentEndpointTls"
+        }
+      },
+      "required": [
+        "targetPort",
+        "protocol"
+      ],
+      "type": "object",
+      "x-additionalPropertiesName": "endpointName"
+    },
+    "ComponentEndpointExemptibleRequests": {
+      "description": "Requests the workload can take without a signed-in viewer: paths, bearerToken true, or both.",
+      "$comment": "spec.md §5.2 COMP-EP-015. paths, or bearerToken true, or both: bearerToken false alone offers nothing. bearerToken true states that every route of the endpoint checks the bearer token a request carries.",
+      "additionalProperties": false,
+      "if": {
+        "not": {
+          "properties": {
+            "paths": true
+          },
+          "required": [
+            "paths"
+          ]
+        }
+      },
+      "minProperties": 1,
+      "properties": {
+        "bearerToken": {
+          "description": "True when every route of the endpoint checks the bearer token a request carries, so that a request presenting one may be forwarded without a viewer for the workload to judge.",
+          "type": "boolean"
+        },
+        "paths": {
+          "description": "Routes that serve machines, each a bare endpoint path or { prefix } or { exact }. A bare path is the prefix form. prefix covers the path and every path under it, segment by segment, so /webhook covers /webhook and /webhook/abc, never /webhooks; exact covers the path alone (blueprint BP-ACCESS-017).",
+          "items": {
+            "$ref": "#/$defs/ComponentExemptPath"
+          },
+          "maxItems": 32,
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "then": {
+        "properties": {
+          "bearerToken": {
+            "const": true
+          }
+        },
+        "required": [
+          "bearerToken"
+        ]
+      },
+      "type": "object"
+    },
+    "ComponentEndpointOidc": {
+      "description": "The endpoint as an OpenID Connect client of the platform.",
+      "$comment": "spec.md §5.2 COMP-EP-013. The platform registers the endpoint publicURL followed by each path, compared exactly.",
+      "additionalProperties": false,
+      "properties": {
+        "redirectPaths": {
+          "description": "Paths the workload receives the authorization response on. The platform registers publicURL followed by each one as a redirect URI.",
+          "items": {
+            "$ref": "#/$defs/ComponentEndpointPath"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "redirectPaths"
+      ],
+      "type": "object"
+    },
+    "ComponentEndpointPath": {
+      "description": "A literal path on the endpoint: an exempt path covers requests by blueprint BP-ACCESS-009's rule, and a redirect path is compared exactly. Never /.musher or a path under it, which the platform serves its sign-in on.",
+      "$comment": "spec.md §5.2 COMP-EP-016. Lookahead-free, so it compiles under RE2 as well as ECMA-262. Segments of RFC 3986 unreserved characters, sub-delimiters other than ;, colon and at; each segment holds a character other than a dot, so none is . or ..; no empty segment, no trailing slash, and never / alone. The not excludes the platform sign-in prefix.",
+      "maxLength": 256,
+      "not": {
+        "pattern": "^/\\.musher(?:/|$)"
+      },
+      "pattern": "^(?:/[A-Za-z0-9._~!$&'()*+,=:@-]*[A-Za-z0-9_~!$&'()*+,=:@-][A-Za-z0-9._~!$&'()*+,=:@-]*)+$",
+      "type": "string"
+    },
+    "ComponentEndpointTls": {
+      "$comment": "spec.md §5.2 COMP-EP-005 / COMP-EP-007. One policy for every network connection the platform makes to the endpoint, forwarded traffic and probes alike. BUNDLE names its roots and the name to verify; the other modes carry no bundle. serverName is a DNS name, never an IP literal: its last label starts with a letter.",
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "else": {
+            "properties": {
+              "trustBundle": false
+            }
+          },
+          "if": {
+            "properties": {
+              "verify": {
+                "const": "BUNDLE"
+              }
+            },
+            "required": [
+              "verify"
+            ]
+          },
+          "then": {
+            "properties": {
+              "serverName": true,
+              "trustBundle": true
+            },
+            "required": [
+              "trustBundle",
+              "serverName"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "serverName": {
+          "description": "Name sent in SNI and matched against the certificate. Never changes the address connected to or the HTTP Host header. Omitted, the certificate must be valid for the host the platform connects to. Required with BUNDLE.",
+          "maxLength": 253,
+          "pattern": "^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)*[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+          "type": "string"
+        },
+        "trustBundle": {
+          "description": "Own string input holding the PEM certificates that are the only trusted roots. Required with BUNDLE, and forbidden otherwise.",
+          "$ref": "#/$defs/ComponentInputReference"
+        },
+        "verify": {
+          "description": "How the certificate is verified: SYSTEM (publicly trusted roots), BUNDLE (the roots in trustBundle), or NONE (no chain or name verification; an explicit exception for this endpoint).",
+          "default": "SYSTEM",
+          "enum": [
+            "SYSTEM",
+            "BUNDLE",
+            "NONE"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ComponentEntryMapSchema": {
+      "description": "An entry map: an object whose keys are environment-variable names chosen at deployment and whose values are strings.",
+      "$comment": "spec.md §5.3.1 COMP-ENVFROM-002 / ADR 0066 §1. The one open object form: names arrive with the value, at deployment, and resolution checks them (COMP-ENVFROM-003). Valid only as the schema of an input whose target is envFrom.",
+      "additionalProperties": false,
+      "properties": {
+        "additionalProperties": {
+          "description": "Value schema of every entry's value: a string value schema.",
+          "$ref": "#/$defs/ComponentValueSchema",
+          "properties": {
+            "type": {
+              "const": "string"
+            }
+          }
+        },
+        "type": {
+          "const": "object",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "additionalProperties"
+      ],
+      "type": "object"
+    },
+    "ComponentExecProbe": {
+      "description": "A command run inside the workload’s container, with its environment and user; succeeds when it exits 0 within timeoutSeconds.",
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "description": "Arguments, as a list, with no shell.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "type": "object"
+    },
+    "ComponentExemptPath": {
+      "description": "One exempt path: a bare endpoint path, which is the prefix form, or an object holding exactly one of prefix and exact.",
+      "$comment": "spec.md §5.2 COMP-EP-021 / ADR 0061 §2, §3. A bare path is the prefix form, so every released offer keeps its meaning. Written as if/then on the instance type rather than oneOf, so a malformed bare path reports only the path's own error.",
+      "else": {
+        "additionalProperties": false,
+        "maxProperties": 1,
+        "minProperties": 1,
+        "properties": {
+          "exact": {
+            "description": "Covers a request whose normalised path equals this one, and no other.",
+            "$ref": "#/$defs/ComponentEndpointPath"
+          },
+          "prefix": {
+            "description": "Covers a request whose normalised path equals this one or continues it with /.",
+            "$ref": "#/$defs/ComponentEndpointPath"
+          }
+        },
+        "type": "object"
+      },
+      "if": {
+        "type": "string"
+      },
+      "then": {
+        "$ref": "#/$defs/ComponentEndpointPath"
+      }
+    },
+    "ComponentFile": {
+      "description": "A file the platform places before the workload starts, at every start, overlaid at its path.",
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "description": "What the file holds, as UTF-8, with nothing added.",
+          "$ref": "#/$defs/ComponentFileContent"
+        },
+        "mode": {
+          "description": "Permission bits, as four octal digits.",
+          "$comment": "spec.md §5.8 COMP-FILE-001. A string, because YAML 1.1 reads an unquoted 0644 as octal and YAML 1.2 as decimal.",
+          "default": "0444",
+          "pattern": "^0[0-7]{3}$",
+          "type": "string"
+        },
+        "path": {
+          "description": "Absolute path of the file in the container.",
+          "$ref": "#/$defs/ComponentFilePath"
+        }
+      },
+      "required": [
+        "path",
+        "content"
+      ],
+      "type": "object",
+      "x-additionalPropertiesName": "fileName"
+    },
+    "ComponentFileContent": {
+      "description": "Where a file's content comes from.",
+      "$comment": "spec.md §5.8 COMP-FILE-001, COMP-FILE-002 / ADR 0031 §1. Where the content comes from is the key that is present. An input may be sensitive, which makes the file sensitive.",
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "value": true
+          },
+          "required": [
+            "value"
+          ]
+        },
+        {
+          "properties": {
+            "input": true
+          },
+          "required": [
+            "input"
+          ]
+        }
+      ],
+      "properties": {
+        "input": {
+          "description": "Own string input supplying the content; may be sensitive.",
+          "maxLength": 64,
+          "pattern": "^[a-z][a-zA-Z0-9]{0,63}$",
+          "type": "string"
+        },
+        "value": {
+          "description": "Literal content.",
+          "maxLength": 65536,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ComponentFilePath": {
+      "description": "Absolute path of a file in the container. Not /proc, /sys or /dev or below them, nor /etc/hosts, /etc/hostname or /etc/resolv.conf.",
+      "$comment": "spec.md §5.8 COMP-FILE-005. Lookahead-free, so it compiles under RE2 as well as ECMA-262; the not excludes what the runtime mounts itself, the kernel interfaces, the devices and the network identity files, which a file would hide or be hidden by.",
+      "maxLength": 512,
+      "not": {
+        "pattern": "^/(?:proc|sys|dev)(?:/|$)|^/etc/(?:hosts|hostname|resolv\\.conf)$"
+      },
+      "pattern": "^/",
+      "type": "string"
+    },
+    "ComponentGitRef": {
+      "$comment": "spec.md §5.1 COMP-SRC-001 and COMP-SRC-006. Exactly one of branch, tag and commit.",
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "branch": true
+          },
+          "required": [
+            "branch"
+          ]
+        },
+        {
+          "properties": {
+            "tag": true
+          },
+          "required": [
+            "tag"
+          ]
+        },
+        {
+          "properties": {
+            "commit": true
+          },
+          "required": [
+            "commit"
+          ]
+        }
+      ],
+      "properties": {
+        "branch": {
+          "description": "Branch to build from. A request, not a pin: the branch moves.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "commit": {
+          "description": "Full commit object ID to build from: 40 lowercase hexadecimal digits for SHA-1, 64 for SHA-256, never abbreviated. Identifies the repository content, not every build input.",
+          "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$",
+          "type": "string"
+        },
+        "tag": {
+          "description": "Tag to build from. A request, not a pin, like a branch: a tag can be moved.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ComponentGitSource": {
+      "$comment": "spec.md §5.1 COMP-SRC-001 and COMP-SRC-006. The build recipe is workload.build, not part of the source (ADR 0040 §1).",
+      "additionalProperties": false,
+      "properties": {
+        "ref": {
+          "description": "Branch, tag or commit to build from. Omitted, the repository default branch.",
+          "$ref": "#/$defs/ComponentGitRef"
+        },
+        "repositoryURL": {
+          "description": "Git repository the platform builds an image from: an absolute https URL without credentials, query or fragment.",
+          "$comment": "spec.md §5.1 COMP-SRC-006. Anchored and lookahead-free, so it compiles under RE2 as well as ECMA-262. The scheme is spelled in character classes because RFC 3986 §3.1 makes it case-insensitive. The host admits no @, so no userinfo, and the path admits no ? or #, so no query or fragment.",
+          "maxLength": 2048,
+          "pattern": "^[Hh][Tt][Tt][Pp][Ss]://(?:[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?|\\[[0-9A-Fa-f:.]+\\])(?::[0-9]{1,5})?(?:/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*)?$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "repositoryURL"
+      ],
+      "type": "object"
+    },
+    "ComponentGrpcProbe": {
+      "description": "A grpc.health.v1 Health/Check call; succeeds when it answers SERVING.",
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": {
+          "description": "Named endpoint whose protocol is GRPC.",
+          "pattern": "^[a-z][a-z0-9]{0,19}$",
+          "type": "string"
+        },
+        "service": {
+          "description": "Service the check asks about. Empty, the whole server.",
+          "default": "",
+          "maxLength": 256,
+          "type": "string"
+        }
+      },
+      "required": [
+        "endpoint"
+      ],
+      "type": "object"
+    },
+    "ComponentHealthProbes": {
+      "description": "Health probes: startup, readiness and liveness.",
+      "additionalProperties": false,
+      "properties": {
+        "liveness": {
+          "description": "Aliveness gate; failure restarts the workload. Optional.",
+          "$ref": "#/$defs/ComponentProbe"
+        },
+        "readiness": {
+          "description": "Traffic gate; failure pulls the replica from routing without a restart. Required when a blueprint exposes one of its URL-addressed endpoints PUBLIC (COMP-EP-003).",
+          "$ref": "#/$defs/ComponentProbe"
+        },
+        "startup": {
+          "description": "Initialization gate; failure means not-yet-started. Optional.",
+          "$ref": "#/$defs/ComponentProbe"
+        }
+      },
+      "type": "object"
+    },
+    "ComponentHttpProbe": {
+      "description": "An HTTP GET the platform sends over the endpoint’s protocol and trust policy; a 200 to 399 status succeeds unless expectedStatuses says otherwise. Redirects are never followed. The request carries no viewer identity, and carries Forwarded and X-Forwarded-For naming the probing host.",
+      "additionalProperties": false,
+      "properties": {
+        "auth": {
+          "description": "Credentials sent on the probe request only, never on forwarded traffic.",
+          "$ref": "#/$defs/ComponentProbeAuth"
+        },
+        "endpoint": {
+          "description": "Named endpoint serving HTTP or HTTPS.",
+          "pattern": "^[a-z][a-z0-9]{0,19}$",
+          "type": "string"
+        },
+        "expectedStatuses": {
+          "description": "HTTP statuses that count as success, replacing the 200 to 399 default for this probe.",
+          "$comment": "spec.md §5.4 COMP-EP-008. A final status is 200 to 599; a 1xx is never the answer to a probe.",
+          "items": {
+            "maximum": 599,
+            "minimum": 200,
+            "type": "integer"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "headers": {
+          "description": "Request headers the probe sends, each a literal or one of the component’s own inputs. Sent on the probe only. A secret should come from a sensitive input, not a literal.",
+          "$comment": "spec.md §5.4 COMP-PROBE-004. Header names compare case-insensitively, so they are written in lower case and a mapping key is unique exactly when the header is. The reserved names are the ones the platform or auth sets, a proxy reads as a credential, or the request framing uses. Viewer identity header names are the platform's choice, so COMP-PROBE-006 refuses those at runtime.",
+          "additionalProperties": {
+            "$ref": "#/$defs/ComponentProbeHeader"
+          },
+          "maxProperties": 16,
+          "propertyNames": {
+            "not": {
+              "enum": [
+                "host",
+                "authorization",
+                "proxy-authorization",
+                "forwarded",
+                "x-forwarded-for",
+                "content-length",
+                "transfer-encoding",
+                "connection",
+                "keep-alive",
+                "te",
+                "trailer",
+                "upgrade",
+                "cookie"
+              ]
+            },
+            "pattern": "^[a-z][a-z0-9-]{0,63}$"
+          },
+          "type": "object",
+          "x-additionalPropertiesName": "headerName"
+        },
+        "path": {
+          "description": "Absolute HTTP path the platform requests.",
+          "pattern": "^/",
+          "type": "string"
+        }
+      },
+      "required": [
+        "endpoint",
+        "path"
+      ],
+      "type": "object"
+    },
+    "ComponentImageReference": {
+      "description": "OCI image reference the workload runs from. A bare name means the tag latest, as in Docker. A tag is a request; only an @sha256 digest identifies content.",
+      "$comment": "Lookahead-free so it compiles under RE2 as well as ECMA-262. The tag colon is the one after the final slash, which is what keeps a registry port (localhost:5000/nginx) from reading as a tag. See spec.md §5.1 COMP-SRC-002.",
+      "maxLength": 512,
+      "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9.-]*(?::[0-9]+)?/)?(?:[a-z0-9][a-z0-9._-]*/)*[a-z0-9][a-z0-9._-]*(?::[A-Za-z0-9_][A-Za-z0-9._-]{0,127})?(?:@sha256:[0-9a-f]{64})?$",
+      "type": "string"
+    },
+    "ComponentInput": {
+      "$comment": "spec.md §6.1 / ADR 0033 §2. The key that is present says what kind of input this is: `schema` for a value input, `connection` for a connection input. Exactly one.",
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "$comment": "spec.md §6.4 COMP-CONNECTION-002. A connection input carries none of the value fields: its protocol fixes its members, and it is always required.",
+          "if": {
+            "required": [
+              "connection"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": false,
+              "presentationHint": false,
+              "required": false,
+              "schema": false,
+              "sensitive": false,
+              "target": false
+            }
+          }
+        },
+        {
+          "$comment": "spec.md §5.3.1 COMP-ENVFROM-002 / ADR 0066 §1. An input whose target is envFrom is sensitive and declares an entry map; every other input declares an ordinary value schema, so an entry map is valid nowhere else.",
+          "else": {
+            "properties": {
+              "schema": {
+                "$ref": "#/$defs/ComponentValueSchema"
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "target": {
+                "properties": {
+                  "envFrom": true
+                },
+                "required": [
+                  "envFrom"
+                ]
+              }
+            },
+            "required": [
+              "target"
+            ]
+          },
+          "then": {
+            "properties": {
+              "schema": {
+                "$ref": "#/$defs/ComponentEntryMapSchema"
+              },
+              "sensitive": {
+                "const": true
+              }
+            },
+            "required": [
+              "sensitive"
+            ]
+          }
+        }
+      ],
+      "oneOf": [
+        {
+          "properties": {
+            "schema": true
+          },
+          "required": [
+            "schema"
+          ]
+        },
+        {
+          "properties": {
+            "connection": true
+          },
+          "required": [
+            "connection"
+          ]
+        }
+      ],
+      "properties": {
+        "description": {
+          "description": "What this input means.",
+          "$comment": "spec.md §6 COMP-DESC-001 and COMP-DESC-004. A published component describes every input (COMP-DESC-004, admission), and the component is its only home: a blueprint parameter carries no description of its own and shows this one. Absent is a draft still being written; present and empty is never valid.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "connection": {
+          "description": "The connection this input stands for. Only an EXTERNAL component declares one.",
+          "$ref": "#/$defs/ComponentConnection"
+        },
+        "default": {
+          "description": "Logical value used when a blueprint binds nothing to the input."
+        },
+        "presentationHint": {
+          "description": "Optional presentation annotation, not a value constraint.",
+          "enum": [
+            "EMAIL",
+            "URI",
+            "ENDPOINT_URL",
+            "CONNECTION_STRING",
+            "HOSTNAME",
+            "TIMEZONE"
+          ],
+          "type": "string"
+        },
+        "required": {
+          "description": "Whether absence is forbidden; defaults to true.",
+          "default": true,
+          "type": "boolean"
+        },
+        "schema": {
+          "description": "Value schema of the input: an entry map when its target is envFrom, otherwise a value schema of §6.3."
+        },
+        "sensitive": {
+          "description": "True when the value is sensitive: never supplied as an authored literal, masked in interfaces, never echoed back.",
+          "default": false,
+          "type": "boolean"
+        },
+        "target": {
+          "description": "Where the value is written: envVar names one environment variable, and envFrom writes each entry of an entry map as a variable of its own. Optional on a workload input, which with no target is never in the environment and must be read by a build secret, probe credential, trust bundle or output; forbidden on an EXTERNAL input.",
+          "$ref": "#/$defs/ComponentInputTarget"
+        }
+      },
+      "type": "object",
+      "x-additionalPropertiesName": "inputName"
+    },
+    "ComponentInputReference": {
+      "$comment": "spec.md §5.1 COMP-BUILD-004, §5.2 COMP-EP-006. A value the workload configuration reads enters through one of the component’s own inputs.",
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "description": "Own input supplying the value.",
+          "maxLength": 64,
+          "pattern": "^[a-z][a-zA-Z0-9]{0,63}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "input"
+      ],
+      "type": "object"
+    },
+    "ComponentInputTarget": {
+      "$comment": "spec.md §5.3 and §5.3.1 COMP-ENVFROM-001 / ADR 0066 §1. Exactly one of envVar and envFrom; envFrom is an object so a later minor can add to it, as Kubernetes adds prefix.",
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "else": {
+            "properties": {
+              "envVar": true
+            },
+            "required": [
+              "envVar"
+            ]
+          },
+          "if": {
+            "properties": {
+              "envFrom": true
+            },
+            "required": [
+              "envFrom"
+            ]
+          },
+          "then": {
+            "properties": {
+              "envVar": false
+            }
+          }
+        }
+      ],
+      "properties": {
+        "envFrom": {
+          "description": "Write each entry of the input's entry map as an environment variable of its own, named by the entry's name and holding its value, as Kubernetes envFrom does. The input is sensitive.",
+          "additionalProperties": false,
+          "type": "object"
+        },
+        "envVar": {
+          "description": "Environment variable the resolved value is written to (for example ADMIN_EMAIL). Letters, digits and underscores, never starting with a digit; case-sensitive. It replaces an image variable of the same name.",
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ComponentMetadata": {
+      "description": "Identity and description of a component document. The name is the file stem.",
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "description": "What this component is, in one or two plain-text sentences. Required to publish.",
+          "$comment": "spec.md §4 COMP-DESC-002. Plain text, never rendered as Markdown, and bounded like a listing summary. Structurally optional so a component can be stored while it is being written; COMP-DESC-003 requires it of a published one.",
+          "maxLength": 280,
+          "minLength": 1,
+          "type": "string"
+        },
+        "revision": {
+          "description": "Position of this document in the component’s lineage. Required and never defaulted; each publication carries a greater one.",
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "revision"
+      ],
+      "type": "object"
+    },
+    "ComponentOutput": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "description": "What this output means.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "from": {
+          "$ref": "#/$defs/ComponentOutputFrom"
+        },
+        "presentationHint": {
+          "description": "Optional presentation annotation.",
+          "enum": [
+            "EMAIL",
+            "URI",
+            "ENDPOINT_URL",
+            "CONNECTION_STRING",
+            "HOSTNAME",
+            "TIMEZONE"
+          ],
+          "type": "string"
+        },
+        "schema": {
+          "description": "Value schema of the output.",
+          "$ref": "#/$defs/ComponentValueSchema"
+        },
+        "sensitive": {
+          "description": "True when the value is sensitive. Required of an output forwarding a sensitive connection member.",
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "schema",
+        "from"
+      ],
+      "type": "object",
+      "x-additionalPropertiesName": "outputName"
+    },
+    "ComponentOutputFrom": {
+      "description": "Where the output value comes from.",
+      "$comment": "spec.md §6.2 / ADR 0031 §1 / ADR 0033 §2. The origin is the key that is present: a literal value, one of this component’s own inputs (with the member read, for a connection input), a property of one of its endpoints, or a template over its own endpoints. Exactly one; endpoint and property are one origin and each requires the other, and member requires input. member is the union of every protocol’s members; which ones an input has is semantic (COMP-OUT-004).",
+      "additionalProperties": false,
+      "dependentRequired": {
+        "endpoint": [
+          "property"
+        ],
+        "member": [
+          "input"
+        ],
+        "property": [
+          "endpoint"
+        ]
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "value": true
+          },
+          "required": [
+            "value"
+          ]
+        },
+        {
+          "properties": {
+            "input": true
+          },
+          "required": [
+            "input"
+          ]
+        },
+        {
+          "properties": {
+            "endpoint": true,
+            "property": true
+          },
+          "required": [
+            "endpoint",
+            "property"
+          ]
+        },
+        {
+          "properties": {
+            "template": true
+          },
+          "required": [
+            "template"
+          ]
+        }
+      ],
+      "properties": {
+        "endpoint": {
+          "description": "Own endpoint whose property is read.",
+          "pattern": "^[a-z][a-z0-9]{0,19}$",
+          "type": "string"
+        },
+        "input": {
+          "description": "Own input forwarded as this output, keeping its sensitivity.",
+          "maxLength": 64,
+          "pattern": "^[a-z][a-zA-Z0-9]{0,63}$",
+          "type": "string"
+        },
+        "member": {
+          "description": "Member of a connection input to forward, one its protocol defines and every connection holds. Required when the input is a connection input, and forbidden otherwise.",
+          "enum": [
+            "baseURL",
+            "apiKey",
+            "model",
+            "dimensions",
+            "host",
+            "port",
+            "database",
+            "username",
+            "password",
+            "sslMode",
+            "url",
+            "tls",
+            "endpointURL",
+            "region",
+            "bucket",
+            "accessKeyID",
+            "secretAccessKey",
+            "pathStyle",
+            "botToken",
+            "appToken",
+            "signingSecret",
+            "applicationID",
+            "publicKey"
+          ],
+          "type": "string"
+        },
+        "property": {
+          "description": "Property of the named endpoint: an allocated address, or a viewer identity property of an endpoint whose blueprint exposure selects the mode and claim that property belongs to. oidcClientSecret is sensitive.",
+          "enum": [
+            "publicURL",
+            "publicHostname",
+            "publicAddress",
+            "publicPort",
+            "privateHostname",
+            "privatePort",
+            "privateAddress",
+            "viewerIdentityHeader",
+            "trustedProxyCIDRs",
+            "viewerEmailHeader",
+            "viewerNameHeader",
+            "viewerAssertionHeader",
+            "viewerAssertionIssuer",
+            "viewerAssertionAudience",
+            "viewerAssertionKeysURL",
+            "oidcIssuerURL",
+            "oidcClientID",
+            "oidcClientSecret"
+          ],
+          "type": "string"
+        },
+        "template": {
+          "description": "String with ${{ self.endpoints.<endpoint>.<property> }} placeholders, substituted once.",
+          "maxLength": 65536,
+          "type": "string"
+        },
+        "value": {
+          "description": "Logical literal value; never for a sensitive output."
+        }
+      },
+      "type": "object"
+    },
+    "ComponentProbe": {
+      "$comment": "spec.md §5.4 COMP-EP-002. The mechanism is the key that is present, as in a Kubernetes probe: exactly one of http, tcp, grpc and exec.",
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "http": true
+          },
+          "required": [
+            "http"
+          ]
+        },
+        {
+          "properties": {
+            "tcp": true
+          },
+          "required": [
+            "tcp"
+          ]
+        },
+        {
+          "properties": {
+            "grpc": true
+          },
+          "required": [
+            "grpc"
+          ]
+        },
+        {
+          "properties": {
+            "exec": true
+          },
+          "required": [
+            "exec"
+          ]
+        }
+      ],
+      "properties": {
+        "exec": {
+          "$ref": "#/$defs/ComponentExecProbe"
+        },
+        "failureThreshold": {
+          "description": "Consecutive failures required to consider the probe failing.",
+          "default": 3,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "grpc": {
+          "$ref": "#/$defs/ComponentGrpcProbe"
+        },
+        "http": {
+          "$ref": "#/$defs/ComponentHttpProbe"
+        },
+        "initialDelaySeconds": {
+          "description": "Seconds to wait after start before the first probe.",
+          "default": 10,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "periodSeconds": {
+          "description": "Seconds between consecutive probe attempts.",
+          "default": 10,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "successThreshold": {
+          "description": "Consecutive successes required to consider the probe passing.",
+          "default": 1,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "tcp": {
+          "$ref": "#/$defs/ComponentTcpProbe"
+        },
+        "timeoutSeconds": {
+          "description": "Seconds to wait for a probe response.",
+          "default": 5,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "ComponentProbeAuth": {
+      "description": "Credentials the probe request carries.",
+      "$comment": "spec.md §5.4 COMP-EP-009 / ADR 0031 §1. The mechanism is the key that is present. Exactly one.",
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "basic": true
+          },
+          "required": [
+            "basic"
+          ]
+        },
+        {
+          "properties": {
+            "bearer": true
+          },
+          "required": [
+            "bearer"
+          ]
+        }
+      ],
+      "properties": {
+        "basic": {
+          "description": "HTTP Basic credentials.",
+          "$ref": "#/$defs/ComponentBasicAuth"
+        },
+        "bearer": {
+          "description": "Bearer token credentials.",
+          "$ref": "#/$defs/ComponentBearerAuth"
+        }
+      },
+      "type": "object"
+    },
+    "ComponentProbeCredential": {
+      "description": "Where one credential comes from.",
+      "$comment": "spec.md §5.4 COMP-EP-010 / ADR 0031 §1. Where the credential comes from is the key that is present, as in an output's `from`. A password or token is a sensitive destination, so a `value` there is ERR_SENSITIVE_LITERAL, semantic.",
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "value": true
+          },
+          "required": [
+            "value"
+          ]
+        },
+        {
+          "properties": {
+            "input": true
+          },
+          "required": [
+            "input"
+          ]
+        }
+      ],
+      "properties": {
+        "input": {
+          "description": "Own input supplying the credential.",
+          "maxLength": 64,
+          "pattern": "^[a-z][a-zA-Z0-9]{0,63}$",
+          "type": "string"
+        },
+        "value": {
+          "description": "Literal non-secret value.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ComponentProbeHeader": {
+      "description": "Where one probe header's value comes from.",
+      "$comment": "spec.md §5.4 COMP-PROBE-004, COMP-PROBE-005 / ADR 0031 §1. Where the value comes from is the key that is present, as in a probe credential. A sensitive input makes the header sensitive.",
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "value": true
+          },
+          "required": [
+            "value"
+          ]
+        },
+        {
+          "properties": {
+            "input": true
+          },
+          "required": [
+            "input"
+          ]
+        }
+      ],
+      "properties": {
+        "input": {
+          "description": "Own string input supplying the value; may be sensitive.",
+          "maxLength": 64,
+          "pattern": "^[a-z][a-zA-Z0-9]{0,63}$",
+          "type": "string"
+        },
+        "value": {
+          "description": "Literal value: visible ASCII, spaces and tabs.",
+          "maxLength": 1024,
+          "minLength": 1,
+          "pattern": "^[\t -~]+$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ComponentProvidedConnection": {
+      "description": "A connection the workload serves: a protocol, and the output each of its members is read from.",
+      "$comment": "spec.md §6.5 COMP-CONNECTION-004 / COMP-CONNECTION-005 / ADR 0059 §2. connection is the object a connection input carries; members maps each member the workload supplies to one of the component's own outputs. members is keyed by the union of every protocol's members; which ones a protocol has, and that every required one is mapped, is semantic.",
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "description": "What the provided connection reaches.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "connection": {
+          "description": "The protocol the workload speaks, and the capabilities it offers on a protocol that takes them.",
+          "$ref": "#/$defs/ComponentConnection"
+        },
+        "members": {
+          "description": "The output each member is read from, keyed by member. Every required member is mapped, and no derived one.",
+          "additionalProperties": {
+            "maxLength": 64,
+            "pattern": "^[a-z][a-zA-Z0-9]{0,63}$",
+            "type": "string"
+          },
+          "minProperties": 1,
+          "propertyNames": {
+            "enum": [
+              "baseURL",
+              "apiKey",
+              "model",
+              "dimensions",
+              "host",
+              "port",
+              "database",
+              "username",
+              "password",
+              "sslMode",
+              "url",
+              "tls",
+              "endpointURL",
+              "region",
+              "bucket",
+              "accessKeyID",
+              "secretAccessKey",
+              "pathStyle",
+              "botToken",
+              "appToken",
+              "signingSecret",
+              "applicationID",
+              "publicKey"
+            ]
+          },
+          "type": "object",
+          "x-additionalPropertiesName": "memberName"
+        }
+      },
+      "required": [
+        "connection",
+        "members"
+      ],
+      "type": "object",
+      "x-additionalPropertiesName": "connectionName"
+    },
+    "ComponentSchedule": {
+      "additionalProperties": false,
+      "properties": {
+        "cron": {
+          "description": "Five-field cron expression, evaluated in UTC, on which the JOB recurs.",
+          "$comment": "spec.md §5.7. Five fields (minute, hour, day of month, month, day of week) separated by one or more spaces or tabs, evaluated in UTC. The field count is structural so a seconds field or an @-macro is rejected rather than read two ways. The grammar and range of each field are a semantic rule of spec.md §5.7 (ERR_INVALID_SCHEDULE).",
+          "maxLength": 128,
+          "pattern": "^[^ \\t]+(?:[ \\t]+[^ \\t]+){4}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cron"
+      ],
+      "type": "object"
+    },
+    "ComponentSecurity": {
+      "description": "Container settings, within this specification's allowlists.",
+      "$comment": "spec.md §5.10. Each setting is valid as written and may be refused at admission by a platform whose runtime cannot grant it (COMP-SECURITY-002 to COMP-SECURITY-004), as COMP-EP-019 refuses a privileged port.",
+      "additionalProperties": false,
+      "properties": {
+        "capabilities": {
+          "$ref": "#/$defs/ComponentCapabilities"
+        },
+        "readOnlyRootFilesystem": {
+          "description": "True when the root filesystem is read-only. Volumes, files and /dev/shm are as declared.",
+          "default": false,
+          "type": "boolean"
+        },
+        "seccompProfile": {
+          "description": "RUNTIME_DEFAULT, the runtime's default filter, or UNCONFINED, no filter, which the platform may refuse.",
+          "default": "RUNTIME_DEFAULT",
+          "enum": [
+            "RUNTIME_DEFAULT",
+            "UNCONFINED"
+          ],
+          "type": "string"
+        },
+        "shmSizeMiB": {
+          "description": "Size of /dev/shm, in MiB. Counts against the workload's memory. Absent, at least 64.",
+          "maximum": 65536,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "sysctls": {
+          "description": "Namespaced sysctls, from the allowlist. The platform may refuse one at admission.",
+          "additionalProperties": {
+            "description": "Decimal integers separated by single spaces.",
+            "maxLength": 64,
+            "pattern": "^[0-9]+(?: [0-9]+)*$",
+            "type": "string"
+          },
+          "propertyNames": {
+            "enum": [
+              "kernel.shm_rmid_forced",
+              "net.core.somaxconn",
+              "net.ipv4.ip_local_port_range",
+              "net.ipv4.ip_unprivileged_port_start",
+              "net.ipv4.ping_group_range",
+              "net.ipv4.tcp_fin_timeout",
+              "net.ipv4.tcp_keepalive_intvl",
+              "net.ipv4.tcp_keepalive_probes",
+              "net.ipv4.tcp_keepalive_time",
+              "net.ipv4.tcp_syncookies"
+            ]
+          },
+          "type": "object",
+          "x-additionalPropertiesName": "sysctlName"
+        }
+      },
+      "type": "object"
+    },
+    "ComponentSource": {
+      "$comment": "spec.md §5.1 COMP-SRC-001 / ADR 0031 §1. The key that is present says where the content comes from. Exactly one: naming none is a missing field and naming two an invalid value.",
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "image": true
+          },
+          "required": [
+            "image"
+          ]
+        },
+        {
+          "properties": {
+            "git": true
+          },
+          "required": [
+            "git"
+          ]
+        },
+        {
+          "properties": {
+            "upload": true
+          },
+          "required": [
+            "upload"
+          ]
+        }
+      ],
+      "properties": {
+        "git": {
+          "description": "A commit of a Git repository, built with workload.build.",
+          "$ref": "#/$defs/ComponentGitSource"
+        },
+        "image": {
+          "$ref": "#/$defs/ComponentImageReference"
+        },
+        "upload": {
+          "description": "An uploaded archive named by its digest, built with workload.build.",
+          "$ref": "#/$defs/ComponentUploadSource"
+        }
+      },
+      "type": "object"
+    },
+    "ComponentSpec": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "$comment": "spec.md §5. type says what the platform runs and selects which fields apply. EXTERNAL runs nothing: it has no workload, its inputs have no environment target, and it is the only kind of component that declares a connection input. What a component needs before it can be published (a workload, a source, an endpoint, a command, an output) is an admission-phase obligation (spec.md §5), not a structural rule, so an unfinished component still validates. Written as if/then over properties declared once, so every default beneath stays within the effective-value resolution ADR 0008 requires.",
+          "else": {
+            "properties": {
+              "contract": {
+                "properties": {
+                  "inputs": {
+                    "additionalProperties": {
+                      "properties": {
+                        "connection": false,
+                        "target": {
+                          "$ref": "#/$defs/ComponentInputTarget"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "type": {
+                "const": "EXTERNAL"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "contract": {
+                "properties": {
+                  "inputs": {
+                    "additionalProperties": {
+                      "properties": {
+                        "target": false
+                      }
+                    }
+                  },
+                  "providedConnections": false
+                }
+              },
+              "workload": false
+            }
+          }
+        },
+        {
+          "$comment": "spec.md §5. A JOB runs to completion and serves nothing, so it declares no endpoint and no probe. Only a JOB may carry a schedule or a time limit (COMP-TYPE-005, COMP-TYPE-008). That it carries a command or an entrypoint is a publication obligation (COMP-TYPE-007).",
+          "else": {
+            "properties": {
+              "workload": {
+                "properties": {
+                  "schedule": false,
+                  "timeLimitSeconds": false
+                }
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "type": {
+                "const": "JOB"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "contract": {
+                "properties": {
+                  "providedConnections": false
+                }
+              },
+              "workload": {
+                "properties": {
+                  "endpoints": false,
+                  "health": false
+                }
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "contract": {
+          "description": "The component contract: the inputs the component consumes and the outputs it produces.",
+          "$ref": "#/$defs/ComponentContract"
+        },
+        "type": {
+          "description": "What the platform runs: SERVICE (a long-running, request-driven workload with at least one endpoint), WORKER (a long-running workload that is not request-driven; endpoints optional and never PUBLIC), JOB (a workload that runs to completion, once per rollout or on a schedule), or EXTERNAL (nothing: the node stands in the graph for a connection or an outside service).",
+          "enum": [
+            "SERVICE",
+            "WORKER",
+            "JOB",
+            "EXTERNAL"
+          ],
+          "type": "string"
+        },
+        "workload": {
+          "description": "How the platform runs the component: source, build recipe, command, endpoints, storage and probes. A published SERVICE, WORKER or JOB carries one; forbidden when type is EXTERNAL.",
+          "$ref": "#/$defs/ComponentWorkload"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "ComponentTcpProbe": {
+      "description": "A TCP connection to the endpoint’s targetPort; succeeds when it is established. Nothing is sent. The endpoint is TCP, HTTP, WS or GRPC.",
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": {
+          "description": "Named endpoint whose protocol is TCP, HTTP, WS or GRPC.",
+          "pattern": "^[a-z][a-z0-9]{0,19}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "endpoint"
+      ],
+      "type": "object"
+    },
+    "ComponentUploadSource": {
+      "$comment": "spec.md §5.1 COMP-SRC-005 and COMP-SRC-007 / ADR 0040 §2. The archive is a POSIX tar, optionally gzip-compressed; its size limit and the upload API belong to the platform.",
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "description": "SHA-256 digest of the uploaded archive’s bytes, exactly as uploaded.",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "digest"
+      ],
+      "type": "object"
+    },
+    "ComponentValueSchema": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "$comment": "The selected branch requires its applicable fields and forbids fields that have no meaning for that branch.",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "array"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "items": true
+            },
+            "required": [
+              "items"
+            ]
+          }
+        },
+        {
+          "$comment": "The selected branch requires its applicable fields and forbids fields that have no meaning for that branch.",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "object"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "additionalProperties": true,
+              "properties": true
+            },
+            "required": [
+              "properties",
+              "additionalProperties"
+            ]
+          }
+        },
+        {
+          "$comment": "The selected branch requires its applicable fields and forbids fields that have no meaning for that branch.",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "string"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "additionalProperties": false,
+              "exclusiveMaximum": false,
+              "exclusiveMinimum": false,
+              "items": false,
+              "maxItems": false,
+              "maximum": false,
+              "minItems": false,
+              "minimum": false,
+              "properties": false,
+              "required": false,
+              "uniqueItems": false
+            }
+          }
+        },
+        {
+          "$comment": "The selected branch requires its applicable fields and forbids fields that have no meaning for that branch.",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "number"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "additionalProperties": false,
+              "items": false,
+              "maxItems": false,
+              "maxLength": false,
+              "minItems": false,
+              "minLength": false,
+              "pattern": false,
+              "properties": false,
+              "required": false,
+              "uniqueItems": false
+            }
+          }
+        },
+        {
+          "$comment": "The selected branch requires its applicable fields and forbids fields that have no meaning for that branch.",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "integer"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "additionalProperties": false,
+              "items": false,
+              "maxItems": false,
+              "maxLength": false,
+              "minItems": false,
+              "minLength": false,
+              "pattern": false,
+              "properties": false,
+              "required": false,
+              "uniqueItems": false
+            }
+          }
+        },
+        {
+          "$comment": "The selected branch requires its applicable fields and forbids fields that have no meaning for that branch.",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "boolean"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "additionalProperties": false,
+              "exclusiveMaximum": false,
+              "exclusiveMinimum": false,
+              "items": false,
+              "maxItems": false,
+              "maxLength": false,
+              "maximum": false,
+              "minItems": false,
+              "minLength": false,
+              "minimum": false,
+              "pattern": false,
+              "properties": false,
+              "required": false,
+              "uniqueItems": false
+            }
+          }
+        },
+        {
+          "$comment": "The selected branch requires its applicable fields and forbids fields that have no meaning for that branch.",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "null"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "additionalProperties": false,
+              "exclusiveMaximum": false,
+              "exclusiveMinimum": false,
+              "items": false,
+              "maxItems": false,
+              "maxLength": false,
+              "maximum": false,
+              "minItems": false,
+              "minLength": false,
+              "minimum": false,
+              "pattern": false,
+              "properties": false,
+              "required": false,
+              "uniqueItems": false
+            }
+          }
+        },
+        {
+          "$comment": "The selected branch requires its applicable fields and forbids fields that have no meaning for that branch.",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "array"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "additionalProperties": false,
+              "exclusiveMaximum": false,
+              "exclusiveMinimum": false,
+              "maxLength": false,
+              "maximum": false,
+              "minLength": false,
+              "minimum": false,
+              "pattern": false,
+              "properties": false,
+              "required": false
+            }
+          }
+        },
+        {
+          "$comment": "The selected branch requires its applicable fields and forbids fields that have no meaning for that branch.",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "object"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "exclusiveMaximum": false,
+              "exclusiveMinimum": false,
+              "items": false,
+              "maxItems": false,
+              "maxLength": false,
+              "maximum": false,
+              "minItems": false,
+              "minLength": false,
+              "minimum": false,
+              "pattern": false,
+              "uniqueItems": false
+            }
+          }
+        }
+      ],
+      "properties": {
+        "additionalProperties": {
+          "const": false,
+          "type": "boolean"
+        },
+        "enum": {
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "exclusiveMaximum": {
+          "type": "number"
+        },
+        "exclusiveMinimum": {
+          "type": "number"
+        },
+        "items": {
+          "$ref": "#/$defs/ComponentValueSchema"
+        },
+        "maxItems": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maxLength": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maximum": {
+          "type": "number"
+        },
+        "minItems": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "minLength": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "minimum": {
+          "type": "number"
+        },
+        "pattern": {
+          "maxLength": 256,
+          "type": "string"
+        },
+        "properties": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ComponentValueSchema"
+          },
+          "type": "object",
+          "x-additionalPropertiesName": "propertyName"
+        },
+        "required": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "type": {
+          "enum": [
+            "string",
+            "integer",
+            "number",
+            "boolean",
+            "null",
+            "array",
+            "object"
+          ],
+          "type": "string"
+        },
+        "uniqueItems": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "ComponentVolume": {
+      "additionalProperties": false,
+      "properties": {
+        "minSizeGiB": {
+          "description": "Smallest allocation the component can run with. The blueprint allocates at least this.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "mountPath": {
+          "description": "Absolute path where the volume is mounted in the workload.",
+          "maxLength": 512,
+          "pattern": "^/",
+          "type": "string"
+        },
+        "readOnly": {
+          "description": "True when the volume is mounted read-only.",
+          "default": false,
+          "type": "boolean"
+        },
+        "shared": {
+          "description": "True when every replica mounts the same volume at once. False, the volume is mounted into one replica at a time.",
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "mountPath",
+        "minSizeGiB"
+      ],
+      "type": "object",
+      "x-additionalPropertiesName": "volumeName"
+    },
+    "ComponentWorkload": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "$comment": "spec.md §5.1 COMP-BUILD-001. An image is already built, so a recipe beside it is an invalid value; a git or upload source has no image until one is built, so it requires a recipe. A workload with no source yet may carry a build.",
+          "if": {
+            "properties": {
+              "source": {
+                "properties": {
+                  "image": true
+                },
+                "required": [
+                  "image"
+                ]
+              }
+            },
+            "required": [
+              "source"
+            ]
+          },
+          "then": {
+            "properties": {
+              "build": false
+            }
+          }
+        },
+        {
+          "$comment": "spec.md §5.1 COMP-BUILD-001. A source holding git or upload has no image until one is built, so the workload requires a build recipe beside it.",
+          "if": {
+            "properties": {
+              "source": {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "git": true
+                    },
+                    "required": [
+                      "git"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "upload": true
+                    },
+                    "required": [
+                      "upload"
+                    ]
+                  }
+                ]
+              }
+            },
+            "required": [
+              "source"
+            ]
+          },
+          "then": {
+            "properties": {
+              "build": true
+            },
+            "required": [
+              "build"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "build": {
+          "description": "The build recipe for a git or upload source. Required beside one, forbidden beside an image.",
+          "$ref": "#/$defs/ComponentBuild"
+        },
+        "command": {
+          "description": "Arguments the workload runs, as a list, with no shell. Replaces the image CMD, and keeps its ENTRYPOINT unless `entrypoint` is present. A published JOB carries this or `entrypoint`.",
+          "$comment": "spec.md §5. Exec form: each item is one argument and no shell parses them. It replaces the image CMD and keeps its ENTRYPOINT unless `entrypoint` is present (COMP-CMD-002), which is what `command` means in Docker and Compose.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "compute": {
+          "description": "The compute the workload needs: a minimum and a recommendation, in vCPUs and memory.",
+          "$ref": "#/$defs/ComponentCompute"
+        },
+        "directories": {
+          "description": "Trees of files the platform mounts read-only into the container before the workload starts, each from an archive pinned by digest, keyed by a name in the DNS-label grammar.",
+          "additionalProperties": {
+            "$ref": "#/$defs/ComponentDirectory"
+          },
+          "maxProperties": 8,
+          "propertyNames": {
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9-]{0,61}[a-z0-9]$"
+          },
+          "type": "object"
+        },
+        "endpoints": {
+          "description": "Named ports the workload listens on. A published SERVICE declares at least one; optional on a WORKER (never exposed PUBLIC), forbidden on a JOB.",
+          "additionalProperties": {
+            "$ref": "#/$defs/ComponentEndpoint"
+          },
+          "propertyNames": {
+            "$comment": "spec.md §5.2. An endpoint name is named by probes, outputs and blueprint exposure, and is composed into a DNS label beside other slugs rather than being one. Alphanumeric keeps any hyphen separator unambiguous; 20 characters leave room in the 63-character label for what it composes with.",
+            "pattern": "^[a-z][a-z0-9]{0,19}$"
+          },
+          "type": "object"
+        },
+        "entrypoint": {
+          "description": "Program the workload runs, as a list, with no shell. Replaces the image ENTRYPOINT; the image CMD is then not used, and `command` supplies the arguments.",
+          "$comment": "spec.md §5 COMP-CMD-002. Exec form, as `command`. It replaces the image ENTRYPOINT, and the image CMD is then not used: `command` supplies the arguments. What `entrypoint` means in Docker and Compose.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "files": {
+          "description": "Files the platform places into the container before the workload starts, keyed by a name in the DNS-label grammar.",
+          "additionalProperties": {
+            "$ref": "#/$defs/ComponentFile"
+          },
+          "maxProperties": 32,
+          "propertyNames": {
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9-]{0,61}[a-z0-9]$"
+          },
+          "type": "object"
+        },
+        "health": {
+          "description": "Health probes (startup, readiness, liveness). Forbidden on a JOB.",
+          "$ref": "#/$defs/ComponentHealthProbes"
+        },
+        "schedule": {
+          "description": "Makes a JOB recur. Omitted, the job runs once per rollout. Forbidden on every other type.",
+          "$ref": "#/$defs/ComponentSchedule"
+        },
+        "security": {
+          "description": "Container settings within this specification's allowlists: /dev/shm size, a read-only root, capabilities, seccomp profile and sysctls.",
+          "$ref": "#/$defs/ComponentSecurity"
+        },
+        "source": {
+          "description": "Where the workload’s content comes from: an image, a Git commit or an uploaded archive. A published workload carries one.",
+          "$ref": "#/$defs/ComponentSource"
+        },
+        "timeLimitSeconds": {
+          "description": "Longest a run of the JOB executes, in seconds, before the platform stops it and records it as failed. A scheduled JOB's is shorter than its schedule's period, the shortest interval between two times it falls due. Omitted, 900 (15 minutes), or one second less than the period when that is shorter. Forbidden on every other type.",
+          "$comment": "spec.md §5.7 COMP-JOB-005 / COMP-TYPE-008. No default keyword: an omitted limit is the platform's default for the run (COMP-JOB-007), 900 seconds or one second less than the schedule's period, and a schema default could not depend on the schedule. That a scheduled JOB's limit is shorter than its schedule's period is a semantic rule (COMP-JOB-006, ERR_TIME_LIMIT_NOT_UNDER_SCHEDULE).",
+          "maximum": 604800,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "volumes": {
+          "description": "Persistent storage the workload mounts, with the minimum size each needs. Names use the DNS-label grammar.",
+          "additionalProperties": {
+            "$ref": "#/$defs/ComponentVolume"
+          },
+          "propertyNames": {
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9-]{0,61}[a-z0-9]$"
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    }
+  }
+}

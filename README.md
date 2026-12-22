@@ -124,7 +124,7 @@ The Musher platform moved from a bundle registry to a deployment product. This
 CLI is being rebuilt to match. The bundle and hub commands have been removed:
 their backend endpoints were deleted (platform ADR 0062) and returned `404`.
 
-The CLI covers building (`init`, `build`), deploying (`deploy`, `list`,
+The CLI covers building (`init`, `validate`, `build`), deploying (`deploy`, `list`,
 `status`, `logs`), authentication, configuration, and diagnostics.
 
 ## Core Concepts
@@ -145,6 +145,7 @@ The CLI covers building (`init`, `build`), deploying (`deploy`, `list`,
 | Command | Description |
 |---------|-------------|
 | `musher init [dir]` | Detect the project and write `musher.yaml` with an explicit build recipe |
+| `musher validate [path...]` | Check a project's `.musher/` documents without a network ([reference](docs/validate.md)) |
 | `musher build [dir]` | Build and push the image; stdout is the pushed `repo:tag@sha256:…` |
 
 ### Deploy

@@ -1,0 +1,800 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://specifications.musher.dev/agent/v2.1.3/agent.schema.json",
+  "title": "Musher Agent Document",
+  "description": "An agent document: who an agent is, what it is responsible for, where it is reached, what it should be given and what it runs on. Authored and portable; what the platform provisions, grants or observes is not here.",
+  "$comment": "Structural validation only. Names that refer to other keys of the document, the charter's Markdown and the avatar on disk are later validation phases. See spec.md §11.",
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "description": "Document kind discriminator. Must be AGENT.",
+      "const": "AGENT",
+      "type": "string"
+    },
+    "metadata": {
+      "$ref": "#/$defs/AgentMetadata"
+    },
+    "spec": {
+      "$ref": "#/$defs/AgentSpec"
+    },
+    "specVersion": {
+      "description": "Major version of the Musher document format.",
+      "enum": [
+        "v2"
+      ],
+      "type": "string"
+    }
+  },
+  "required": [
+    "specVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "type": "object",
+  "$defs": {
+    "AgentAccess": {
+      "description": "One grant of the agent's requested access: what the agent asks to be able to do on one resource of one system, in the shape of an RFC 9396 authorization detail. A request only; what is granted and what is enforced are platform state (spec.md §6).",
+      "additionalProperties": false,
+      "properties": {
+        "actions": {
+          "description": "What the agent asks to do on the resource, in the system's own words, such as contents:write or select. One to 32, unique.",
+          "items": {
+            "$ref": "#/$defs/AgentPermission"
+          },
+          "maxItems": 32,
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "approval": {
+          "description": "Whether the agent may use the grant on its own: STANDING, it acts within the grant without asking; ASK_FIRST, it asks a person who may instruct it before each use.",
+          "enum": [
+            "STANDING",
+            "ASK_FIRST"
+          ],
+          "type": "string"
+        },
+        "enforcedBy": {
+          "description": "Who enforces the grant: ISSUER, the system that issues the credential, by the credential's own scope; WRAPPER, a tool between the agent and that system, which refuses what the grant does not allow.",
+          "enum": [
+            "ISSUER",
+            "WRAPPER"
+          ],
+          "type": "string"
+        },
+        "privileges": {
+          "description": "Roles or privilege levels the agent asks for on the resource, in the system's own words, such as viewer. At most 32, unique. Omitted when the actions say everything.",
+          "items": {
+            "$ref": "#/$defs/AgentPermission"
+          },
+          "maxItems": 32,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "resource": {
+          "description": "The resource the grant is on, in the system's own words: a repository such as musher-dev/specifications, a pattern such as musher-dev/*, an environment such as staging. At most 256 characters.",
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^[^\\s](?:[^\\r\\n]*[^\\s])?$",
+          "type": "string"
+        },
+        "system": {
+          "$ref": "#/$defs/AgentSystem"
+        },
+        "via": {
+          "description": "The credential slot the grant is exercised through, by its name. Omitted where no slot of the agent carries it.",
+          "$comment": "spec.md §6 AGENT-ACCESS-001: a key of spec.credentials. A semantic rule, because it compares two parts of the document.",
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "system",
+        "resource",
+        "actions",
+        "enforcedBy",
+        "approval"
+      ],
+      "type": "object"
+    },
+    "AgentAccount": {
+      "description": "One identity the agent should have on another system, named by system and handle. Whether it exists and is verified is platform state (spec.md §5).",
+      "additionalProperties": false,
+      "properties": {
+        "handle": {
+          "description": "The account's own login or handle on the system, such as musher-agent-dagger. Never a person's. At most 256 characters, no whitespace.",
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^[^\\s]+$",
+          "type": "string"
+        },
+        "system": {
+          "$ref": "#/$defs/AgentSystem"
+        },
+        "type": {
+          "description": "What sort of account it is: USER, an account of the kind a person has, such as a GitHub user or a Slack member; BOT, a bot user an app provides; APP, an installed application identity, such as a GitHub App; SERVICE, a machine account of a cloud or service.",
+          "enum": [
+            "USER",
+            "BOT",
+            "APP",
+            "SERVICE"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "system",
+        "type",
+        "handle"
+      ],
+      "type": "object"
+    },
+    "AgentAllowances": {
+      "description": "The deployments the agent asks to be allowed: a ceiling and the catalog listings it asks to deploy. A request, as a grant is; publishing the document allows nothing, and what the organization allows is platform state (spec.md §9.1).",
+      "additionalProperties": false,
+      "properties": {
+        "blueprintRefs": {
+          "description": "Deprecated: use listingRefs. Catalog references to the blueprints the agent asks to deploy, each a blueprint's UUID in lowercase hexadecimal. At most 256, unique. Omitted, it asks to deploy none of them. Beside listingRefs, the agent asks for both.",
+          "items": {
+            "$ref": "#/$defs/AgentCatalogReference"
+          },
+          "maxItems": 256,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "deploymentLimit": {
+          "description": "The most deployments the agent asks to have at once, 0 to 1000.",
+          "maximum": 1000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "listingRefs": {
+          "description": "Slugs of the catalog listings whose items the agent asks to deploy, in the DNS-label grammar. At most 256, unique. Omitted, it asks to deploy none by listing.",
+          "$comment": "spec.md §9.1 AGENT-ALLOW-001. Each entry has the shape of listing spec.md §4.4's listingRef: a listing slug in the DNS-label grammar.",
+          "items": {
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9-]{0,61}[a-z0-9]$",
+            "type": "string"
+          },
+          "maxItems": 256,
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "type": "object"
+    },
+    "AgentCatalogReference": {
+      "description": "A catalog reference: the UUID of a published component or blueprint, in lowercase hexadecimal.",
+      "$comment": "Blueprint spec.md §4.1's catalog reference grammar. Lookahead-free, so it compiles under RE2 as well as ECMA-262.",
+      "maxLength": 36,
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "type": "string"
+    },
+    "AgentChannel": {
+      "description": "One place the agent is reached on or posts to (spec.md §7).",
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "$comment": "spec.md §7 AGENT-CHAN-001. A channel the agent is reached on says how it engages and who may instruct it; one it only posts to says neither.",
+          "else": {
+            "properties": {
+              "admits": true,
+              "mode": true
+            },
+            "required": [
+              "mode",
+              "admits"
+            ]
+          },
+          "if": {
+            "properties": {
+              "direction": {
+                "const": "OUTBOUND"
+              }
+            },
+            "required": [
+              "direction"
+            ]
+          },
+          "then": {
+            "properties": {
+              "admits": false,
+              "mode": false
+            }
+          }
+        }
+      ],
+      "properties": {
+        "account": {
+          "description": "The account the agent uses on this channel, by its name in accounts. Omitted where the channel needs none of the agent's own.",
+          "$comment": "spec.md §5 AGENT-ACCOUNT-001: a key of spec.accounts.",
+          "maxLength": 63,
+          "pattern": "^[a-z][a-z0-9-]{0,61}[a-z0-9]$",
+          "type": "string"
+        },
+        "address": {
+          "description": "Where the channel is, as the service addresses it: a Slack channel such as #engineering, an email address, a repository such as musher-dev/platform, an MCP or A2A endpoint URL. At most 512 characters.",
+          "maxLength": 512,
+          "minLength": 1,
+          "pattern": "^[^\\s](?:[^\\r\\n]*[^\\s])?$",
+          "type": "string"
+        },
+        "admits": {
+          "description": "Who may instruct the agent on this channel. One to 16. Required on an INBOUND or BOTH channel and forbidden on an OUTBOUND one.",
+          "items": {
+            "$ref": "#/$defs/AgentPrincipal"
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "direction": {
+          "description": "Which way work flows: INBOUND, the agent is reached here; OUTBOUND, it only posts here and never reads; BOTH.",
+          "enum": [
+            "INBOUND",
+            "OUTBOUND",
+            "BOTH"
+          ],
+          "type": "string"
+        },
+        "mode": {
+          "description": "How the agent engages with what arrives: MENTION, it acts when it is addressed; LISTEN, it reads everything and acts when it is relevant; QUEUE, each new item from an admitted sender is work handed to it. Required on an INBOUND or BOTH channel and forbidden on an OUTBOUND one.",
+          "enum": [
+            "MENTION",
+            "LISTEN",
+            "QUEUE"
+          ],
+          "type": "string"
+        },
+        "type": {
+          "description": "The service the channel is on: SLACK, EMAIL, GITHUB, TELEGRAM, DISCORD, MCP (a Model Context Protocol server the agent exposes), A2A (an Agent2Agent endpoint) or CONSOLE (the platform's own console).",
+          "enum": [
+            "SLACK",
+            "EMAIL",
+            "GITHUB",
+            "TELEGRAM",
+            "DISCORD",
+            "MCP",
+            "A2A",
+            "CONSOLE"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "address",
+        "direction"
+      ],
+      "type": "object"
+    },
+    "AgentCredential": {
+      "description": "One credential slot: a credential the agent needs, by name and purpose. Never its value, which the platform seals or a vault holds (spec.md §6.1).",
+      "$comment": "spec.md §6.1 AGENT-CRED-002: a slot names a credential and never holds one. No member here can carry a value, so a `value`, a `secret` or any other undefined member is ERR_UNKNOWN_FIELD.",
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "description": "The account the credential acts as, by its name in accounts. Omitted where it acts as no account of the agent's, such as an organization key.",
+          "$comment": "spec.md §5 AGENT-ACCOUNT-001: a key of spec.accounts.",
+          "maxLength": 63,
+          "pattern": "^[a-z][a-z0-9-]{0,61}[a-z0-9]$",
+          "type": "string"
+        },
+        "purpose": {
+          "description": "What the credential lets the agent do, in plain text of at most 500 characters. Never the value, nor a hint of it.",
+          "maxLength": 500,
+          "minLength": 1,
+          "type": "string"
+        },
+        "required": {
+          "description": "Whether the agent cannot work without the credential; defaults to true. An optional slot is a capability the agent has only when it is filled.",
+          "default": true,
+          "type": "boolean"
+        },
+        "system": {
+          "$ref": "#/$defs/AgentSystem"
+        },
+        "type": {
+          "description": "What sort of credential it is: API_KEY, a key a service issues for its API; TOKEN, an access token such as a personal access token or an OAuth token; SERVICE_TOKEN, a token a service issues to the agent for machine access, such as an access-proxy service token; PASSWORD; PRIVATE_KEY; CLIENT_SECRET, the secret of an OAuth client; CONNECTION_URL, a URL whose user information carries the credential.",
+          "enum": [
+            "API_KEY",
+            "TOKEN",
+            "SERVICE_TOKEN",
+            "PASSWORD",
+            "PRIVATE_KEY",
+            "CLIENT_SECRET",
+            "CONNECTION_URL"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "system",
+        "type",
+        "purpose"
+      ],
+      "type": "object"
+    },
+    "AgentMetadata": {
+      "description": "Identity block of an agent document. See spec.md §3.",
+      "additionalProperties": false,
+      "properties": {
+        "slug": {
+          "description": "Agent slug, in the DNS-label grammar. Must equal the item name: the item directory's name, or in .musher/ the slug its config.yaml states.",
+          "maxLength": 63,
+          "pattern": "^[a-z][a-z0-9-]{0,61}[a-z0-9]$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "slug"
+      ],
+      "type": "object"
+    },
+    "AgentModel": {
+      "description": "The model the agent needs, as a connection requirement by protocol: the `connection` shape a component's connection input carries (component spec.md §6.4). A model is reached, not deployed, so it is never a catalog reference.",
+      "$comment": "spec.md §8 AGENT-PART-002. The protocol and capability enums are generated by `task docs` from component's connection protocol registry (tools/src/render/protocols.ts): the protocols whose record lists capabilities, and those capabilities.",
+      "additionalProperties": false,
+      "properties": {
+        "capabilities": {
+          "description": "What the agent needs of the model beyond ordinary non-streaming text conversation, each a capability the protocol's record lists: STREAMING, TOOL_CALLS or STRUCTURED_OUTPUT (spec.md §8). Unique.",
+          "items": {
+            "enum": [
+              "STREAMING",
+              "TOOL_CALLS",
+              "STRUCTURED_OUTPUT"
+            ],
+            "type": "string"
+          },
+          "maxItems": 8,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "protocol": {
+          "description": "The conversational language-model protocol the agent speaks, from component's connection protocol registry.",
+          "enum": [
+            "OPENAI_CHAT_COMPLETIONS",
+            "ANTHROPIC_MESSAGES"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "protocol"
+      ],
+      "type": "object"
+    },
+    "AgentPart": {
+      "description": "One part the agent is built from: a catalog component by componentRef, or a product the catalog does not hold by name.",
+      "$comment": "spec.md §8 AGENT-PART-001. Exactly one of componentRef and name; revision only beside componentRef.",
+      "additionalProperties": false,
+      "dependentRequired": {
+        "revision": [
+          "componentRef"
+        ]
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "componentRef": true
+          },
+          "required": [
+            "componentRef"
+          ]
+        },
+        {
+          "properties": {
+            "name": true
+          },
+          "required": [
+            "name"
+          ]
+        }
+      ],
+      "properties": {
+        "componentRef": {
+          "description": "Catalog reference to the component the part is: its UUID, in lowercase hexadecimal.",
+          "$ref": "#/$defs/AgentCatalogReference"
+        },
+        "name": {
+          "description": "The product's name, in plain text of at most 100 characters, for a part the catalog does not hold, such as Claude Code.",
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        },
+        "revision": {
+          "description": "The component revision the part pins. Omitted, the part names the component across its revisions.",
+          "maximum": 2147483647,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "AgentParts": {
+      "description": "What the agent is built from that can be swapped: its harness, its model, its memory, its tools and its computer (spec.md §8). Memory or tools built into the harness need not be listed. Describes; the blueprint a hosted agent runs on is what deploys.",
+      "additionalProperties": false,
+      "properties": {
+        "computer": {
+          "description": "The sandboxed machine the agent works in.",
+          "$ref": "#/$defs/AgentPart"
+        },
+        "harness": {
+          "description": "The agent software that drives the model: reads the agent context, holds the conversation and calls the tools.",
+          "$ref": "#/$defs/AgentPart"
+        },
+        "memory": {
+          "description": "Stores the agent keeps what it learns in. At most 16.",
+          "items": {
+            "$ref": "#/$defs/AgentPart"
+          },
+          "maxItems": 16,
+          "type": "array"
+        },
+        "model": {
+          "$ref": "#/$defs/AgentModel"
+        },
+        "tools": {
+          "description": "Tool servers the agent calls. At most 64.",
+          "items": {
+            "$ref": "#/$defs/AgentPart"
+          },
+          "maxItems": 64,
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "AgentPermission": {
+      "description": "An action or privilege in the issuing system's own words: letters, digits and . _ : / * -, beginning with a letter, digit or *, at most 128 characters.",
+      "$comment": "Lookahead-free, so it compiles under RE2 as well as ECMA-262. Open: each system's own action and role names.",
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9*][A-Za-z0-9._:/*-]*$",
+      "type": "string"
+    },
+    "AgentPlacement": {
+      "description": "Where the agent sits in the organization: the grounding a harness reads to know who the agent is and where it stands (spec.md §4.2). Never behaviour, and never a person.",
+      "additionalProperties": false,
+      "properties": {
+        "frontDoor": {
+          "description": "The channel people reach the agent on first, by its name in channels.",
+          "$comment": "spec.md §4.2 AGENT-PLACE-001 and AGENT-PLACE-002: a key of spec.channels, whose direction is INBOUND or BOTH.",
+          "maxLength": 63,
+          "pattern": "^[a-z][a-z0-9-]{0,61}[a-z0-9]$",
+          "type": "string"
+        },
+        "function": {
+          "description": "The organizational function the agent works in, such as Product engineering, in plain text of at most 200 characters.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "home": {
+          "description": "The channel the agent's work is visible in, by its name in channels.",
+          "$comment": "spec.md §4.2 AGENT-PLACE-001: a key of spec.channels.",
+          "maxLength": 63,
+          "pattern": "^[a-z][a-z0-9-]{0,61}[a-z0-9]$",
+          "type": "string"
+        },
+        "reportsTo": {
+          "description": "The role the agent answers to, such as Head of engineering, in plain text of at most 200 characters. A role, never a person.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "AgentPrincipal": {
+      "description": "Who, by standing rather than by identity: never a person's identifier (spec.md §7).",
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "$comment": "A group is named; every other principal is not.",
+          "else": {
+            "properties": {
+              "group": false
+            }
+          },
+          "if": {
+            "properties": {
+              "type": {
+                "const": "GROUP"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "group": true
+            },
+            "required": [
+              "group"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "group": {
+          "description": "The name of the organization's group, such as engineering, at most 100 characters. Required for GROUP and forbidden otherwise.",
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[^\\s](?:[^\\r\\n]*[^\\s])?$",
+          "type": "string"
+        },
+        "type": {
+          "description": "SPONSOR, the person accountable for the agent; MEMBERS, every member of the organization; GROUP, the members of one group of it; AGENTS, the organization's other agents; ANYONE, whoever can reach the address.",
+          "enum": [
+            "SPONSOR",
+            "MEMBERS",
+            "GROUP",
+            "AGENTS",
+            "ANYONE"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "AgentProfile": {
+      "description": "Who the agent is, in the names SCIM gives a directory entry (spec.md §4).",
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "description": "The agent's role in one line, such as Product engineer, at most 200 characters. Omitted for an agent with no job title, such as one that works for one person.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "description": {
+          "description": "Who the agent is in a sentence, plain text of at most 280 characters, never rendered as Markdown.",
+          "maxLength": 280,
+          "minLength": 1,
+          "type": "string"
+        },
+        "avatar": {
+          "description": "Media path of the agent's profile image (e.g. media/avatar.png), relative to the item root and at most 512 characters. Square, at least 256 pixels per side, and at most 1 MiB, as a listing icon is. Omitted for none.",
+          "$comment": "Listing spec.md §5's media path grammar, held to its icon rules. Lookahead-free; the extension alternation is spelled in character classes because a JSON Schema pattern carries no case-insensitive flag.",
+          "maxLength": 512,
+          "pattern": "^media/(?:[A-Za-z0-9][A-Za-z0-9._-]*/)*[A-Za-z0-9][A-Za-z0-9._-]*\\.(?:[Pp][Nn][Gg]|[Jj][Pp][Gg]|[Jj][Pp][Ee][Gg]|[Ww][Ee][Bb][Pp])$",
+          "type": "string"
+        },
+        "displayName": {
+          "description": "The agent's name, as people address it, at most 200 characters.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "locale": {
+          "description": "The language and region the agent works in, as a BCP 47 language tag such as en-US, at most 35 characters.",
+          "$comment": "spec.md §4 AGENT-PROFILE-001. The shape of a BCP 47 language tag, not its registry membership. Lookahead-free.",
+          "maxLength": 35,
+          "pattern": "^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$",
+          "type": "string"
+        },
+        "timezone": {
+          "description": "The time zone the agent keeps, as an IANA time zone name such as America/New_York or UTC, at most 64 characters.",
+          "$comment": "spec.md §4 AGENT-PROFILE-001. The shape of an IANA time zone database name, not its membership. Lookahead-free.",
+          "maxLength": 64,
+          "pattern": "^[A-Za-z][A-Za-z0-9_+-]*(?:/[A-Za-z0-9_+-]+)*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "displayName"
+      ],
+      "type": "object"
+    },
+    "AgentRunsOn": {
+      "description": "What the agent asks to run on (spec.md §9): HOSTED, a deployment of a blueprint the platform runs; ELSEWHERE, a host the platform does not run, such as a workspace or a machine of the organization's own. A request: what it actually runs on, and which revision, is platform state.",
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "$comment": "spec.md §9 AGENT-RUN-001. A hosted agent names the blueprint it asks to run on, and may name a revision; an agent that runs elsewhere names neither. Release 2.0.0 also required revision for HOSTED.",
+          "else": {
+            "properties": {
+              "blueprintRef": false,
+              "revision": false
+            }
+          },
+          "if": {
+            "properties": {
+              "type": {
+                "const": "HOSTED"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "blueprintRef": true,
+              "revision": true
+            },
+            "required": [
+              "blueprintRef"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "description": {
+          "description": "Where the agent runs, in plain text of at most 280 characters. Never an internal host name or address.",
+          "maxLength": 280,
+          "minLength": 1,
+          "type": "string"
+        },
+        "blueprintRef": {
+          "description": "Catalog reference to the blueprint a hosted agent is deployed from: its UUID, in lowercase hexadecimal. Required for HOSTED and forbidden for ELSEWHERE.",
+          "$ref": "#/$defs/AgentCatalogReference"
+        },
+        "revision": {
+          "description": "The blueprint revision a hosted agent asks to be deployed from. The platform may run a later one, and the revision actually running is platform state. Omitted, the agent asks for the blueprint's current published revision. Optional for HOSTED and forbidden for ELSEWHERE.",
+          "maximum": 2147483647,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "type": {
+          "description": "HOSTED or ELSEWHERE.",
+          "enum": [
+            "HOSTED",
+            "ELSEWHERE"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "AgentSpec": {
+      "description": "The `spec` block of an agent document. Only `profile` is required, so a document that says who an agent is and nothing more is valid.",
+      "additionalProperties": false,
+      "properties": {
+        "access": {
+          "description": "The access the agent requests, one grant per resource, in the order an author reads them. At most 128. A request: publishing the document grants nothing.",
+          "items": {
+            "$ref": "#/$defs/AgentAccess"
+          },
+          "maxItems": 128,
+          "type": "array"
+        },
+        "accounts": {
+          "description": "The agent's identities on other systems, keyed by a name in the DNS-label grammar that channels and credential slots refer to. At most 32.",
+          "additionalProperties": {
+            "$ref": "#/$defs/AgentAccount"
+          },
+          "maxProperties": 32,
+          "propertyNames": {
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9-]{0,61}[a-z0-9]$"
+          },
+          "type": "object",
+          "x-additionalPropertiesName": "accountName"
+        },
+        "allowances": {
+          "$ref": "#/$defs/AgentAllowances"
+        },
+        "channels": {
+          "description": "Where the agent is reached and posts, keyed by a name in the DNS-label grammar. At most 32.",
+          "additionalProperties": {
+            "$ref": "#/$defs/AgentChannel"
+          },
+          "maxProperties": 32,
+          "propertyNames": {
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9-]{0,61}[a-z0-9]$"
+          },
+          "type": "object",
+          "x-additionalPropertiesName": "channelName"
+        },
+        "charter": {
+          "description": "What the agent is responsible for and its hard lines, as Markdown of at most 20000 characters in listing's overview Markdown profile: CommonMark 0.31.2 with no raw HTML, links on https, http or mailto, and images that are media paths.",
+          "$comment": "spec.md §4.1. Listing's overview Markdown profile (listing spec.md §4.1), its link and image rules and the media bounds are semantic rules, so the schema bounds only the length.",
+          "maxLength": 20000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "credentials": {
+          "description": "The credential slots the agent needs, keyed by name in the environment-variable grammar, such as GH_TOKEN. Names only; never a value. At most 64.",
+          "$comment": "spec.md §6.1 AGENT-CRED-001: a slot's name is component spec.md §5.3's environment-variable grammar (COMP-ENVVAR-004).",
+          "additionalProperties": {
+            "$ref": "#/$defs/AgentCredential"
+          },
+          "maxProperties": 64,
+          "propertyNames": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "type": "object",
+          "x-additionalPropertiesName": "slotName"
+        },
+        "parts": {
+          "$ref": "#/$defs/AgentParts"
+        },
+        "placement": {
+          "$ref": "#/$defs/AgentPlacement"
+        },
+        "profile": {
+          "$ref": "#/$defs/AgentProfile"
+        },
+        "runsOn": {
+          "$ref": "#/$defs/AgentRunsOn"
+        },
+        "surfaces": {
+          "description": "What the agent is given to work on that people can see, keyed by a name in the DNS-label grammar. At most 8.",
+          "additionalProperties": {
+            "$ref": "#/$defs/AgentSurface"
+          },
+          "maxProperties": 8,
+          "propertyNames": {
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9-]{0,61}[a-z0-9]$"
+          },
+          "type": "object",
+          "x-additionalPropertiesName": "surfaceName"
+        }
+      },
+      "required": [
+        "profile"
+      ],
+      "type": "object"
+    },
+    "AgentSurface": {
+      "description": "One surface the agent works on, and who may watch it or take control (spec.md §7.1).",
+      "additionalProperties": false,
+      "properties": {
+        "control": {
+          "description": "Who may take control of the surface from the agent. At most 16, unique. Omitted, no one.",
+          "items": {
+            "$ref": "#/$defs/AgentPrincipal"
+          },
+          "maxItems": 16,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "type": {
+          "description": "COMPUTER, a machine it operates; BROWSER, a web browser it drives; CANVAS, a shared document or board it draws on.",
+          "enum": [
+            "COMPUTER",
+            "BROWSER",
+            "CANVAS"
+          ],
+          "type": "string"
+        },
+        "watch": {
+          "description": "Who may watch the agent work on the surface. At most 16, unique. Omitted, no one.",
+          "items": {
+            "$ref": "#/$defs/AgentPrincipal"
+          },
+          "maxItems": 16,
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "AgentSystem": {
+      "description": "The outside system, in lowercase kebab-case of 2 to 40 characters, such as github, slack or aws.",
+      "$comment": "Lowercase kebab, the tag grammar of listing spec.md §4, so two spellings of one system are impossible rather than merely discouraged. An open vocabulary.",
+      "maxLength": 40,
+      "pattern": "^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$",
+      "type": "string"
+    }
+  }
+}

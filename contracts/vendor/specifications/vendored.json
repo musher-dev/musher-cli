@@ -1,0 +1,91 @@
+{
+  "description": "The musher-dev/specifications releases this repository builds against. Each archive here is the release's own asset, byte for byte, with the digest its SHA256SUMS states: it holds the family's schema, registries and conformance corpus, which internal/document's tests read straight from it. Each schema is the same release's asset, kept in internal/document/schemas because Go leaves a path under vendor/ out of the module `go install` downloads, so the binary could not embed it from here. internal/document/vendored_test.go holds both to this record. To move a family: download its assets with `gh release download <family>/v<version> -R musher-dev/specifications`, check them against SHA256SUMS, replace the archive and the schema, and update its entry here and its version in .repo/dependencies.toml. The families are built on one another, so they move together.",
+  "repository": "specifications",
+  "releases": [
+    {
+      "output": "core-release",
+      "version": "2.10.0",
+      "tag": "core/v2.10.0",
+      "commit": "1651819c87703f3cffb4649e15640c592e5e1adb",
+      "archive": {
+        "path": "core-v2.10.0.tar.gz",
+        "sha256": "9a58be315384f0ee4ed7494f20a94b8b34cf7534209c2f1fa5aceca78fcfa9f6"
+      }
+    },
+    {
+      "output": "component-release",
+      "version": "2.7.2",
+      "tag": "component/v2.7.2",
+      "commit": "493325a976b7bfd561e9d117ebac1634f9c854ec",
+      "archive": {
+        "path": "component-v2.7.2.tar.gz",
+        "sha256": "4b69bc31487f2d713492cc2a3f58743a2ba4e9550115705daaa2abe2be5358c8"
+      },
+      "schema": {
+        "path": "internal/document/schemas/component.schema.json",
+        "source": "component.schema.json",
+        "sha256": "9b8c16c2a0c07c1024f5345a1caab4302b548d06eecffc6994cc83fd58c76512"
+      }
+    },
+    {
+      "output": "blueprint-release",
+      "version": "2.8.0",
+      "tag": "blueprint/v2.8.0",
+      "commit": "1bd90ddb526c9708a8f4dc14f280311bc1d77c03",
+      "archive": {
+        "path": "blueprint-v2.8.0.tar.gz",
+        "sha256": "6d56b1a1b66e46eef93fbf23c1a0d0806153374f5085d8dc7c1e7e926f9ff2f9"
+      },
+      "schema": {
+        "path": "internal/document/schemas/blueprint.schema.json",
+        "source": "blueprint.schema.json",
+        "sha256": "662d546e05a6d2ef0f3b32a83c59516e392c49ecd5dfb1e5af5549553377e93b"
+      }
+    },
+    {
+      "output": "listing-release",
+      "version": "2.3.0",
+      "tag": "listing/v2.3.0",
+      "commit": "91d233ce1f73e8848f2ac304fff519dc2ca537fd",
+      "archive": {
+        "path": "listing-v2.3.0.tar.gz",
+        "sha256": "5ca2a8017055f6b7900f3dfca31c7469be2bd08e5c03a9651f7b75aec817ea09"
+      },
+      "schema": {
+        "path": "internal/document/schemas/listing.schema.json",
+        "source": "listing.schema.json",
+        "sha256": "323abd26d4f6c0285ad5cadd09c2163bf5f507a2334274649f1a32609aafab29"
+      }
+    },
+    {
+      "output": "agent-release",
+      "version": "2.1.3",
+      "tag": "agent/v2.1.3",
+      "commit": "765e296476cfdb325865d481a76e96b12a0a2ae3",
+      "archive": {
+        "path": "agent-v2.1.3.tar.gz",
+        "sha256": "e5c647458414fd556abfd259e01e5f5efaccef735023621db30733ca0400dd08"
+      },
+      "schema": {
+        "path": "internal/document/schemas/agent.schema.json",
+        "source": "agent.schema.json",
+        "sha256": "3d39a674c6edcb660ab00c0c052f06e9b3ed0d7e4039650fa1cb9f40835deea1"
+      }
+    },
+    {
+      "output": "project-release",
+      "version": "2.0.0",
+      "tag": "project/v2.0.0",
+      "commit": "860a836bb174f69c76facceb0f1f70672f81a552",
+      "archive": {
+        "path": "project-v2.0.0.tar.gz",
+        "sha256": "dd443c3a703fac9a3bc2f311fff89c7d3620e64ec2c643d36c3a3632ddb40637"
+      },
+      "schema": {
+        "path": "internal/document/schemas/project.schema.json",
+        "source": "project.schema.json",
+        "sha256": "72b0efd58ffbca3adcdbe5b8febd1ef3d6a1bfa179dc65a62b608341edcc8421"
+      }
+    }
+  ]
+}

@@ -1,0 +1,328 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://specifications.musher.dev/listing/v2.3.0/listing.schema.json",
+  "title": "Musher Listing Document",
+  "description": "A listing document: how one catalog item is presented, categorised and found in the storefront.",
+  "$comment": "Structural validation only. Item-root agreement, Markdown, media on disk and the admission rules (media dimensions, SPDX membership, catalog alternatives) are later validation phases. See spec.md §6.",
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "description": "Document kind discriminator. Must be LISTING.",
+      "const": "LISTING",
+      "type": "string"
+    },
+    "metadata": {
+      "$ref": "#/$defs/ListingMetadata"
+    },
+    "spec": {
+      "$ref": "#/$defs/ListingSpec"
+    },
+    "specVersion": {
+      "description": "Major version of the Musher document format.",
+      "enum": [
+        "v2"
+      ],
+      "type": "string"
+    }
+  },
+  "required": [
+    "specVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "type": "object",
+  "$defs": {
+    "ListingAlternative": {
+      "description": "One piece of software a person compares the item with: another listing in the catalog, by slug, or a project the catalog does not hold, by name and URL.",
+      "$comment": "spec.md §4.4 (LIST-ALT-001, LIST-ALT-002). Exactly one of the two kinds: listingRef alone, or name and url together. The key present names the kind (ADR 0031 §1), so there is no tag. Whether listingRef names a listing in the catalog is the admission rule LIST-ALT-002, because it depends on what the catalog holds.",
+      "additionalProperties": false,
+      "dependentRequired": {
+        "name": [
+          "url"
+        ],
+        "url": [
+          "name"
+        ]
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "listingRef": true
+          },
+          "required": [
+            "listingRef"
+          ]
+        },
+        {
+          "properties": {
+            "name": true
+          },
+          "required": [
+            "name"
+          ]
+        }
+      ],
+      "properties": {
+        "listingRef": {
+          "description": "Slug of another listing in the catalog, in the DNS-label grammar of 2 to 63 characters. The storefront links it to that listing (spec.md §4.4).",
+          "maxLength": 63,
+          "pattern": "^[a-z][a-z0-9-]{0,61}[a-z0-9]$",
+          "type": "string"
+        },
+        "name": {
+          "description": "Name of a project the catalog does not hold, plain text of at most 100 characters.",
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        },
+        "url": {
+          "description": "URL of the project's page, at most 2048 characters. Must use the https or http scheme, in any case.",
+          "$comment": "The characters and length of LIST-URL-001, on the https and http schemes only: a project is a page to visit, not an address to write to.",
+          "maxLength": 2048,
+          "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[!-~]+$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ListingFAQ": {
+      "description": "One question a person asks about the item, with its answer (spec.md §4.4).",
+      "additionalProperties": false,
+      "properties": {
+        "answer": {
+          "description": "The answer, as Markdown of at most 1000 characters in the overview Markdown profile (spec.md §4.1).",
+          "$comment": "spec.md §4.1 and §4.4. The overview Markdown profile, its link and image rules and the media bounds are semantic rules, so the schema bounds only the length.",
+          "maxLength": 1000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "question": {
+          "description": "The question, plain text of at most 200 characters, never rendered as Markdown.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "question",
+        "answer"
+      ],
+      "type": "object"
+    },
+    "ListingMetadata": {
+      "description": "Identity block of a listing document. A listing names the catalog item it presents and carries no revision of its own. See spec.md §3.",
+      "additionalProperties": false,
+      "properties": {
+        "slug": {
+          "description": "Item slug, in the DNS-label grammar. Must equal the item name: the item directory's name, or in .musher/ the slug its config.yaml states.",
+          "maxLength": 63,
+          "pattern": "^[a-z][a-z0-9-]{0,61}[a-z0-9]$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "slug"
+      ],
+      "type": "object"
+    },
+    "ListingScreenshot": {
+      "description": "One screenshot in the storefront gallery, declared as a media path.",
+      "additionalProperties": false,
+      "properties": {
+        "caption": {
+          "description": "Accessible caption shown beneath the screenshot, plain text of at most 280 characters (spec.md §5). Omitted when none.",
+          "maxLength": 280,
+          "type": "string"
+        },
+        "file": {
+          "description": "Media path of the screenshot, relative to the item root and below media/: a .png, .jpg, .jpeg or .webp file. The path is at most 512 characters; the file at most 5 MiB, and at most 4096 pixels per side (spec.md §5).",
+          "$comment": "Lookahead-free so it compiles under RE2 as well as ECMA-262. A segment must begin with a letter or digit, which is how `.` and `..` are excluded without a negative lookahead; the extension alternation is spelled in character classes because a JSON Schema pattern carries no case-insensitive flag. See spec.md §5.",
+          "maxLength": 512,
+          "minLength": 1,
+          "pattern": "^media/(?:[A-Za-z0-9][A-Za-z0-9._-]*/)*[A-Za-z0-9][A-Za-z0-9._-]*\\.(?:[Pp][Nn][Gg]|[Jj][Pp][Gg]|[Jj][Pp][Ee][Gg]|[Ww][Ee][Bb][Pp])$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file"
+      ],
+      "type": "object"
+    },
+    "ListingSpec": {
+      "description": "The `spec` block of a listing document: how the catalog item is presented,\ncategorised, and found in the storefront.\n\nIdentity lives in `metadata`, not here. `icon`, `ogImage`, `screenshots[].file`\nand every image in `overview`, `gettingStarted` and a FAQ answer are media\npaths, resolved inside the item root and required to begin with `media/`.",
+      "additionalProperties": false,
+      "properties": {
+        "agentParts": {
+          "description": "Parts of an agent the item can be chosen as, one to four, none repeated (spec.md §4.3). HARNESS: the process that runs an agent's loop. COMPUTER: a machine or sandbox an agent acts on. MEMORY: a store an agent writes to and recalls from across runs. TOOLS: capabilities an agent calls, such as an MCP server. Omitted when the item is not a part of an agent.",
+          "$comment": "spec.md §4.3 (LIST-AGENT-001) and ADR 0067. The values are the agent family's part names less the model, which a connection supplies. A new value needs an accepted ADR (docs/governance.md). No rule ties a part to category.",
+          "items": {
+            "description": "One part of an agent: HARNESS, COMPUTER, MEMORY or TOOLS.",
+            "enum": [
+              "HARNESS",
+              "COMPUTER",
+              "MEMORY",
+              "TOOLS"
+            ],
+            "type": "string"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "alternatives": {
+          "description": "Software a person compares the item with, in display order (spec.md §4.4). At most six, none repeated. Omitted when none.",
+          "items": {
+            "$ref": "#/$defs/ListingAlternative"
+          },
+          "maxItems": 6,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "category": {
+          "description": "Storefront category the listing is browsed under. AGENTS: agents, agent gateways and orchestrators, and builders that assemble agents. AUTOMATION: workflow engines, schedulers and integration tools. COMMUNICATION: messaging, chat and email between people. DATABASES: relational, key-value, document, vector and search stores, and caches. DEVELOPER_TOOLS: editors, workspaces, source hosting, CI and other tools for writing software. INFRASTRUCTURE: building blocks no other category holds, such as message brokers, registries and runners. MEDIA: media servers, streaming, publishing and entertainment, games included. MODELS: reaching, serving and improving models, such as model gateways, inference servers, chat frontends over models, model registries, experiment tracking and training-data tools. NETWORKING: proxies, tunnels, VPNs and DNS. OBSERVABILITY: metrics, logs and traces, including the tracing and evaluation of model and agent calls. PRODUCTIVITY: documents, wikis, notes and project management. SECURITY: identity, single sign-on, secret stores and scanners. STORAGE: object storage, file storage and backups.",
+          "$comment": "spec.md §4.2 and docs/governance.md, Changing a controlled vocabulary. Adding a value is a minor release and removing one is a new major. spec.md §1.2 maps the v1 values v2 dropped (AI_ML, GAMING).",
+          "enum": [
+            "AGENTS",
+            "AUTOMATION",
+            "COMMUNICATION",
+            "DATABASES",
+            "DEVELOPER_TOOLS",
+            "INFRASTRUCTURE",
+            "MEDIA",
+            "MODELS",
+            "NETWORKING",
+            "OBSERVABILITY",
+            "PRODUCTIVITY",
+            "SECURITY",
+            "STORAGE"
+          ],
+          "type": "string"
+        },
+        "displayName": {
+          "description": "Title of the catalog item in the storefront, at most 200 characters (spec.md §4).",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "faqs": {
+          "description": "Questions a person asks about the item, with their answers, in display order (spec.md §4.4). At most eight. Omitted when none.",
+          "items": {
+            "$ref": "#/$defs/ListingFAQ"
+          },
+          "maxItems": 8,
+          "type": "array"
+        },
+        "gettingStarted": {
+          "description": "What a person does right after a deployment of the item is running, as Markdown of at most 5000 characters in the overview Markdown profile (spec.md §4.1). May name a parameter by its ui.label; should never hold a parameter value or a credential. Omitted when none.",
+          "$comment": "spec.md §4 and §4.1. The overview Markdown profile, its link and image rules and the media bounds are semantic rules, so the schema bounds only the length.",
+          "maxLength": 5000,
+          "type": "string"
+        },
+        "homepageURL": {
+          "description": "Project homepage URL, at most 2048 characters (spec.md §4). Omitted when none. Must use the https, http, or mailto scheme, in any case.",
+          "$comment": "Anchored and lookahead-free, so it compiles under RE2 as well as ECMA-262 and cannot be driven to backtrack. The scheme set is spec.md §4.1's (LIST-URL-001), applied to a field that carries a URL directly rather than inside Markdown. The scheme alternation is spelled in character classes because a JSON Schema pattern carries no case-insensitive flag, and RFC 3986 §3.1 makes the scheme case-insensitive, the same reason the media path alternation is spelled that way. Without it this pattern would reject an upper-case scheme the overview half of the same rule accepts.",
+          "maxLength": 2048,
+          "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]?://|[Mm][Aa][Ii][Ll][Tt][Oo]:)[!-~]+$",
+          "type": "string"
+        },
+        "icon": {
+          "description": "Media path of the listing's icon (e.g. media/icon.png), relative to the item root and at most 512 characters. Square, at least 256 pixels per side, and at most 1 MiB (spec.md §5). Omitted for no icon.",
+          "$comment": "The same grammar ListingScreenshot.file carries; see the note there.",
+          "maxLength": 512,
+          "pattern": "^media/(?:[A-Za-z0-9][A-Za-z0-9._-]*/)*[A-Za-z0-9][A-Za-z0-9._-]*\\.(?:[Pp][Nn][Gg]|[Jj][Pp][Gg]|[Jj][Pp][Ee][Gg]|[Ww][Ee][Bb][Pp])$",
+          "type": "string"
+        },
+        "itemType": {
+          "description": "Type of catalog item this listing presents: BLUEPRINT (a blueprint item: a blueprint and the components it deploys) or COMPONENT (a component item: one component published on its own).",
+          "$comment": "spec.md §3. BLUEPRINT if and only if the item root holds blueprint.yaml (LIST-ITEM-001), and a COMPONENT item holds exactly one component document (LIST-ITEM-002). Both are semantic rules, because they read the item root rather than the document.",
+          "enum": [
+            "BLUEPRINT",
+            "COMPONENT"
+          ],
+          "type": "string"
+        },
+        "license": {
+          "description": "SPDX licence expression for the listed software, such as MIT, Apache-2.0 WITH LLVM-exception, or (MIT OR Apache-2.0) AND Unicode-3.0, at most 256 characters (spec.md §4). Omitted when unspecified.",
+          "$comment": "spec.md §4 (LIST-LICENSE-001) and ADR 0003 §2. The shape is this specification's and the membership is SPDX's, published at https://spdx.org/licenses/ and deliberately not restated; membership is the admission rule LIST-LICENSE-002. A group of parentheses does not nest, which spec.md §9 records. Anchored and lookahead-free, so it compiles under RE2 as well as ECMA-262.",
+          "maxLength": 256,
+          "pattern": "^(?:[A-Za-z0-9.+-]{1,64}|\\([A-Za-z0-9.+-]{1,64}(?: (?:WITH|AND|OR) [A-Za-z0-9.+-]{1,64}){1,8}\\))(?: (?:WITH|AND|OR) (?:[A-Za-z0-9.+-]{1,64}|\\([A-Za-z0-9.+-]{1,64}(?: (?:WITH|AND|OR) [A-Za-z0-9.+-]{1,64}){1,8}\\))){0,8}$",
+          "type": "string"
+        },
+        "lifecycleStage": {
+          "description": "Maturity stage shown in the storefront: EXPERIMENTAL, BETA and STABLE in increasing order, or SUNSET for an item that is going away.",
+          "enum": [
+            "STABLE",
+            "BETA",
+            "EXPERIMENTAL",
+            "SUNSET"
+          ],
+          "type": "string"
+        },
+        "ogImage": {
+          "description": "Media path of the social preview image a shared link to the item shows (e.g. media/og.png), relative to the item root and at most 512 characters. Exactly 1200 by 630 pixels and at most 300 KiB (spec.md §5). Omitted when none.",
+          "$comment": "The same grammar ListingScreenshot.file carries; see the note there. The size is LIST-MEDIA-004 (semantic) and the dimensions LIST-MEDIA-005 (admission), because neither is a property of the string.",
+          "maxLength": 512,
+          "pattern": "^media/(?:[A-Za-z0-9][A-Za-z0-9._-]*/)*[A-Za-z0-9][A-Za-z0-9._-]*\\.(?:[Pp][Nn][Gg]|[Jj][Pp][Gg]|[Jj][Pp][Ee][Gg]|[Ww][Ee][Bb][Pp])$",
+          "type": "string"
+        },
+        "overview": {
+          "description": "What the item is and when to choose it, as Markdown of at most 20000 characters in the overview Markdown profile (spec.md §4.1): CommonMark 0.31.2 with no raw HTML, links on https, http or mailto, and images that are media paths. Omitted when none.",
+          "$comment": "spec.md §4 and §4.1. The overview Markdown profile, its link and image rules and the media bounds are semantic rules, so the schema bounds only the length.",
+          "maxLength": 20000,
+          "type": "string"
+        },
+        "screenshots": {
+          "description": "Storefront gallery, in display order, declared as media paths. At most twelve.",
+          "items": {
+            "$ref": "#/$defs/ListingScreenshot"
+          },
+          "maxItems": 12,
+          "type": "array"
+        },
+        "sourceRepositoryURL": {
+          "description": "URL of the source repository, at most 2048 characters (spec.md §4). Omitted when none. Must use the https, http, or mailto scheme, in any case.",
+          "$comment": "The same grammar homepageURL carries; see the note there.",
+          "maxLength": 2048,
+          "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]?://|[Mm][Aa][Ii][Ll][Tt][Oo]:)[!-~]+$",
+          "type": "string"
+        },
+        "summary": {
+          "description": "One-line plain-text tagline of at most 280 characters, never rendered as Markdown (spec.md §4).",
+          "maxLength": 280,
+          "minLength": 1,
+          "type": "string"
+        },
+        "supportURL": {
+          "description": "Support or documentation URL, at most 2048 characters (spec.md §4). Omitted when none. Must use the https, http, or mailto scheme, in any case.",
+          "$comment": "The same grammar homepageURL carries; see the note there. mailto: is in the set for this field in particular: a support address is a plausible value.",
+          "maxLength": 2048,
+          "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]?://|[Mm][Aa][Ii][Ll][Tt][Oo]:)[!-~]+$",
+          "type": "string"
+        },
+        "tags": {
+          "description": "Discovery tags the storefront groups listings by, each in lowercase kebab-case of 2 to 40 characters (spec.md §4). At most sixteen, and a tag may not repeat.",
+          "items": {
+            "description": "One tag: 2 to 40 lowercase letters, digits and hyphens, starting and ending with a letter or digit.",
+            "$comment": "spec.md §4 (LIST-TAG-001) and ADR 0007 §4. A tag is lowercase kebab, so the grammar is what makes two spellings of one tag impossible rather than merely discouraged.",
+            "maxLength": 40,
+            "pattern": "^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$",
+            "type": "string"
+          },
+          "maxItems": 16,
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "itemType",
+        "displayName",
+        "summary",
+        "category",
+        "lifecycleStage"
+      ],
+      "type": "object"
+    }
+  }
+}

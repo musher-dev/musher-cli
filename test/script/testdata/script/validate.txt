@@ -1,0 +1,83 @@
+# in a project, from any directory inside it
+cd shop/src
+exec $MUSHER_BIN --no-color validate
+! stdout .
+stderr 'Found nothing wrong in 3 documents'
+stderr 'web.yaml has a build and no image yet.*BP-REF-003'
+stderr 'The platform checks more on publishing'
+
+# --json answers with one object and says what was decided
+exec $MUSHER_BIN --json validate
+stdout '^{"status":"INCOMPLETE","validationScope":"structural","rules":\["BP-ID-003",'
+stdout '"file":"../.musher/config.yaml","kind":"PROJECT","status":"VALID"'
+! stderr .
+
+# a problem is one line on stdout, at its place, and exits 11
+cd $WORK
+! exec $MUSHER_BIN --no-color validate broken
+stdout '^broken/blueprint.yaml:4:3: error: must be the name of the item''s directory, "broken" \[ERR_SLUG_MISMATCH /metadata/slug\]$'
+stdout '^broken/bad.yaml:1: error: .*\[ERR_INVALID_YAML\]$'
+! stdout 'does not parse'
+stderr '2 of 2 documents are invalid'
+
+# one document is checked against the files around it, which are not themselves checked
+! exec $MUSHER_BIN --no-color validate broken/blueprint.yaml
+stdout 'a file of the item does not parse: bad.yaml'
+stderr '1 of 1 document is invalid'
+
+# a directory that is not finished
+! exec $MUSHER_BIN --no-color validate unfinished
+! stdout .
+stderr 'The project is incomplete: unfinished/.musher has no config.yaml'
+
+# paths that name nothing to check
+! exec $MUSHER_BIN --no-color validate missing
+stderr 'missing does not exist'
+! exec $MUSHER_BIN --no-color validate shop/compose.yaml
+stderr 'is not a document that can be checked'
+cd home
+! exec $MUSHER_BIN --no-color validate
+stderr 'There is no Musher project here'
+
+-- home/.git/HEAD --
+-- shop/.git/HEAD --
+-- shop/src/main.go --
+-- shop/compose.yaml --
+services: {}
+-- shop/.musher/config.yaml --
+specVersion: v2
+kind: PROJECT
+metadata: {slug: shop}
+spec: {}
+-- shop/.musher/blueprint.yaml --
+specVersion: v2
+kind: BLUEPRINT
+metadata: {slug: shop, revision: 1, description: A shop.}
+spec:
+  nodes:
+    web: {componentRef: ./components/web.yaml, compute: {profile: general.standard.small}}
+-- shop/.musher/components/web.yaml --
+specVersion: v2
+kind: COMPONENT
+metadata: {revision: 1, description: Serves the shop.}
+spec:
+  type: SERVICE
+  workload:
+    build: {dockerfile: Dockerfile}
+    endpoints: {http: {protocol: HTTP, targetPort: 8080}}
+-- broken/blueprint.yaml --
+specVersion: v2
+kind: BLUEPRINT
+metadata:
+  slug: shop
+  revision: 1
+  description: A shop.
+spec:
+  nodes:
+    web:
+      componentRef: 018f6b3a-4c21-7b8e-9d5f-2a1c6e0b4d73
+      revision: 3
+      compute: {profile: general.standard.small}
+-- broken/bad.yaml --
+a: [
+-- unfinished/.musher/blueprint.yaml --

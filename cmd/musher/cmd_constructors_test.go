@@ -21,6 +21,7 @@ func TestCommandPaths(t *testing.T) {
 		{"config", "set"},
 		{"config", "profile"},
 		{"doctor"},
+		{"validate"},
 		{"update"},
 		{"version"},
 		{"completion"},
