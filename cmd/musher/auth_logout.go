@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"log/slog"
 
 	"github.com/spf13/cobra"
 
@@ -66,7 +67,7 @@ func runLogout(ctx context.Context, out *output.Writer, cfg *config.Config) erro
 // and an unreachable API must not block that.
 func revokeSession(ctx context.Context, cfg *config.Config) {
 	stored, ok := auth.GetSession(cfg.APIURL(), cfg.ActiveProfileName())
-	if !ok || stored.AccessToken == "" {
+	if !ok {
 		return
 	}
 
@@ -75,7 +76,14 @@ func revokeSession(ctx context.Context, cfg *config.Config) {
 		return
 	}
 
-	api := client.NewWithHTTPClient(cfg.APIURL(), stored.AccessToken, httpClient)
+	switch {
+	case stored.Server != nil:
+		err = stored.Server.Revoke(ctx, httpClient, stored.RefreshToken)
+	case stored.SessionID != "":
+		err = client.NewWithHTTPClient(cfg.APIURL(), stored.AccessToken, httpClient).RevokeSession(ctx, stored.SessionID)
+	}
 
-	_ = api.RevokeSession(ctx) //nolint:errcheck // the local credential is removed regardless
+	if err != nil {
+		slog.Debug("could not end the session on the server", "component", "auth", "error", err.Error())
+	}
 }

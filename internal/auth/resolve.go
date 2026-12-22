@@ -54,6 +54,6 @@ func Resolve(apiURL, profile, flagKey string) (Credential, bool) {
 }
 
 // SessionCredential wraps a stored session as the credential to send.
-func SessionCredential(session StoredSession) Credential {
+func SessionCredential(session *StoredSession) Credential {
 	return Credential{Source: SourceSession, Bearer: session.AccessToken, IsSession: true}
 }

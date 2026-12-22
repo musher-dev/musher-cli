@@ -9,7 +9,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/musher-dev/musher-cli/internal/auth"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
@@ -17,13 +16,9 @@ import (
 	"github.com/musher-dev/musher-cli/internal/prompt"
 )
 
-// runWebLogin signs in with an email and password and stores the resulting
-// session.
-//
-// A session is a JWT, and a JWT is the only credential the platform's
-// deployment routes accept — a mush_* API key reaches just the identity
-// endpoint. The session is stored beside any API key rather than replacing it.
-func runWebLogin(cmd *cobra.Command, out *output.Writer) error {
+// runPasswordLogin signs in with an email and password and stores the resulting
+// session, beside any API key rather than in its place.
+func runPasswordLogin(cmd *cobra.Command, out *output.Writer) error {
 	email, password, err := promptSessionCredentials(out)
 	if err != nil {
 		return err
@@ -42,14 +37,8 @@ func runWebLogin(cmd *cobra.Command, out *output.Writer) error {
 	}
 
 	stored := storedSessionFrom(session, time.Now())
-	if storeErr := auth.StoreSession(cfg.APIURL(), cfg.ActiveProfileName(), stored); storeErr != nil {
-		return clierrors.Wrap(clierrors.ExitGeneral, "Could not store the session", storeErr).
-			WithHint("Set MUSHER_API_KEY instead, or check the permissions on your credentials directory")
-	}
-
-	// The previous identity's organization must not survive a new sign-in.
-	if clearErr := config.ClearCachedContext(cfg.APIURL(), cfg.ActiveProfileName()); clearErr != nil {
-		out.Debug("could not clear the cached deployment context: %v", clearErr)
+	if storeErr := storeSignIn(out, cfg, stored); storeErr != nil {
+		return storeErr
 	}
 
 	if !stored.Renewable() {
@@ -159,7 +148,7 @@ func promptSessionCredentials(out *output.Writer) (email, password string, err e
 	if password == "" {
 		return "", "", &clierrors.CLIError{
 			Message:   "Password cannot be empty",
-			Hint:      "Run 'musher auth login --web' again and enter your password",
+			Hint:      "Run 'musher auth login --password' again and enter your password",
 			Code:      clierrors.ExitAuth,
 			ErrorCode: "ERR-AUTH-004",
 		}

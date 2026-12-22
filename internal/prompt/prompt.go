@@ -4,10 +4,14 @@ package prompt
 import (
 	"bufio"
 	"errors"
+	"io"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 
+	"github.com/muesli/cancelreader"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"golang.org/x/term"
@@ -72,6 +76,74 @@ func (p *Prompter) Input(message, defaultValue string) (string, error) {
 	}
 
 	return input, nil
+}
+
+// Line reads one line without asking for it, for a value that is piped in.
+func (p *Prompter) Line() (string, error) {
+	line, err := p.reader.ReadString('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		return "", repoerrors.Errorf("failed to read input: %w", err)
+	}
+
+	return strings.TrimSpace(line), nil
+}
+
+// stoppable is standard input as the canceler should see it. On Windows it
+// would take the console out of line mode, with no echo and no Ctrl+C, so there
+// it gets a reader it cannot stop: the next line typed may be lost.
+func stoppable(system string) io.Reader {
+	if system == "windows" {
+		return struct{ io.Reader }{os.Stdin}
+	}
+
+	return os.Stdin
+}
+
+// Lines delivers each line typed from now on, and closes when there are no
+// more. Call stop when done: until then, whatever reads the terminal next would
+// lose what is typed to this.
+func (p *Prompter) Lines() (lines <-chan string, stop func()) {
+	typed := make(chan string)
+	stopped := make(chan struct{})
+
+	source, err := cancelreader.NewReader(stoppable(runtime.GOOS))
+	if err != nil {
+		close(typed)
+
+		return typed, func() {}
+	}
+
+	go func() {
+		defer close(typed)
+
+		reader := bufio.NewReader(source)
+
+		for {
+			line, readErr := reader.ReadString('\n')
+			if line = strings.TrimSpace(line); line != "" {
+				select {
+				case typed <- line:
+				case <-stopped:
+					return
+				}
+			}
+
+			if readErr != nil {
+				return
+			}
+		}
+	}()
+
+	return typed, sync.OnceFunc(func() {
+		close(stopped)
+
+		if source.Cancel() {
+			for range typed { //nolint:revive // wait until nothing reads the terminal
+			}
+		}
+
+		_ = source.Close() // the canceler, not the terminal
+	})
 }
 
 // Password prompts for a password, showing * for each character typed.

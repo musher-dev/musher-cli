@@ -10,8 +10,8 @@ import (
 	"time"
 )
 
-func testSession() StoredSession {
-	return StoredSession{
+func testSession() *StoredSession {
+	return &StoredSession{
 		AccessToken:  "access-token-value",
 		RefreshToken: "refresh-token-value",
 		ExpiresAt:    time.Now().Add(time.Hour),
@@ -48,11 +48,11 @@ func TestStoredSessionExpired(t *testing.T) {
 }
 
 func TestStoredSessionRenewable(t *testing.T) {
-	if (StoredSession{}).Renewable() {
+	if (&StoredSession{}).Renewable() {
 		t.Error("a session with no refresh token reported itself renewable")
 	}
 
-	if !(StoredSession{RefreshToken: "r"}).Renewable() {
+	if !(&StoredSession{RefreshToken: "r"}).Renewable() {
 		t.Error("a session with a refresh token reported itself non-renewable")
 	}
 }
@@ -109,8 +109,8 @@ func TestSessionProfileScoping(t *testing.T) {
 	defaultSession := StoredSession{AccessToken: "default-token", ExpiresAt: time.Now().Add(time.Hour)}
 	namedSession := StoredSession{AccessToken: "staging-token", ExpiresAt: time.Now().Add(time.Hour)}
 
-	writeSessionForTest(t, apiURL, DefaultProfile, defaultSession)
-	writeSessionForTest(t, apiURL, testProfile, namedSession)
+	writeSessionForTest(t, apiURL, DefaultProfile, &defaultSession)
+	writeSessionForTest(t, apiURL, testProfile, &namedSession)
 
 	got, ok := readSessionFile(apiURL, testProfile)
 	if !ok || got.AccessToken != namedSession.AccessToken {
@@ -267,7 +267,7 @@ func TestSessionUserFor(t *testing.T) {
 
 // writeSessionForTest persists a session through the file store, bypassing the
 // keyring so the assertion holds on every host.
-func writeSessionForTest(t *testing.T, apiURL, profile string, session StoredSession) {
+func writeSessionForTest(t *testing.T, apiURL, profile string, session *StoredSession) {
 	t.Helper()
 
 	encoded, err := json.Marshal(session)

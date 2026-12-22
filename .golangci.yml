@@ -136,6 +136,8 @@ linters:
             - "**/internal/client/**/*.go"
             - "**/internal/auth/*.go"
             - "**/internal/auth/**/*.go"
+            - "**/internal/oauth/*.go"
+            - "**/internal/oauth/**/*.go"
             - "**/internal/config/*.go"
             - "**/internal/config/**/*.go"
             - "**/internal/update/*.go"

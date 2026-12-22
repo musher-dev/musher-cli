@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -8,7 +9,10 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/gofrs/flock"
+
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/oauth"
 	"github.com/musher-dev/musher-cli/internal/paths"
 	"github.com/musher-dev/musher-cli/internal/safeio"
 	"github.com/zalando/go-keyring"
@@ -26,6 +30,13 @@ const (
 	// expirySkew treats a session as expired slightly early so a token cannot
 	// lapse between the check and the request it was checked for.
 	expirySkew = 30 * time.Second
+
+	// sessionLockName is the file a renewal locks, beside the session file.
+	sessionLockName = "session.lock"
+	// lockPatience bounds how long another command's renewal is waited for.
+	lockPatience = 30 * time.Second
+	// lockInterval is how often a taken lock is tried again.
+	lockInterval = 50 * time.Millisecond
 )
 
 // StoredSession is a session persisted on this machine.
@@ -34,13 +45,17 @@ type StoredSession struct {
 	RefreshToken string    `json:"refreshToken"`
 	ExpiresAt    time.Time `json:"expiresAt"`
 	SessionID    string    `json:"sessionId"`
+
+	// Server is where a session that began in the browser is renewed and ended.
+	// Nil is a session of the API itself, from an email and password.
+	Server *oauth.Server `json:"server,omitempty"`
 }
 
 // Expired reports whether the access token is unusable at now.
 //
 // A session with no recorded expiry is reported as expired: an unknown expiry
 // costs one refresh round trip, while assuming validity costs a failed command.
-func (s StoredSession) Expired(now time.Time) bool {
+func (s *StoredSession) Expired(now time.Time) bool {
 	if s.ExpiresAt.IsZero() {
 		return true
 	}
@@ -49,12 +64,12 @@ func (s StoredSession) Expired(now time.Time) bool {
 }
 
 // Renewable reports whether the session carries a refresh token.
-func (s StoredSession) Renewable() bool {
+func (s *StoredSession) Renewable() bool {
 	return s.RefreshToken != ""
 }
 
 // StoreSession persists a session in the OS keyring, falling back to a file.
-func StoreSession(apiURL, profile string, session StoredSession) error {
+func StoreSession(apiURL, profile string, session *StoredSession) error {
 	//nolint:gosec // G117: persisting the session is the point; it lands in the keyring, or a 0600 file.
 	encoded, err := json.Marshal(session)
 	if err != nil {
@@ -96,6 +111,39 @@ func GetSession(apiURL, profile string) (StoredSession, bool) {
 	}
 
 	return readSessionFile(apiURL, profile)
+}
+
+// LockSession keeps other commands from renewing the session until unlock is
+// called. A refresh token is good once: two commands that present the same one
+// look like a theft to the server, which then ends the sign-in.
+//
+// Where the lock cannot be had, as on a read-only disk, the caller goes on
+// without it: most commands run alone.
+func LockSession(ctx context.Context, apiURL, profile string) (unlock func()) {
+	unlock = func() {}
+
+	path := sessionFilePath(apiURL, profile)
+	if path == "" {
+		return unlock
+	}
+
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		slog.Debug("cannot lock the session", "error", err)
+
+		return unlock
+	}
+
+	waiting, cancel := context.WithTimeout(ctx, lockPatience)
+	defer cancel()
+
+	lock := flock.New(filepath.Join(filepath.Dir(path), sessionLockName))
+	if _, err := lock.TryLockContext(waiting, lockInterval); err != nil {
+		slog.Debug("cannot lock the session", "error", err)
+
+		return unlock
+	}
+
+	return func() { _ = lock.Unlock() } //nolint:errcheck // the lock ends with the process
 }
 
 // DeleteSession removes the stored session from both keyring and file.

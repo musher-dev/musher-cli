@@ -91,7 +91,7 @@ func TestResolvePrecedence(t *testing.T) {
 			}
 
 			if tt.session != nil {
-				writeSessionForTest(t, apiURL, DefaultProfile, *tt.session)
+				writeSessionForTest(t, apiURL, DefaultProfile, tt.session)
 			}
 
 			if tt.storedKey != "" {
@@ -129,7 +129,7 @@ func TestResolveIsProfileScoped(t *testing.T) {
 	apiURL := uniqueAPIURL(t)
 	session := StoredSession{AccessToken: "default-token", ExpiresAt: time.Now().Add(time.Hour)}
 
-	writeSessionForTest(t, apiURL, DefaultProfile, session)
+	writeSessionForTest(t, apiURL, DefaultProfile, &session)
 
 	if cred, ok := Resolve(apiURL, testProfile, ""); ok {
 		t.Errorf("Resolve(%q) = %+v, want no credential", testProfile, cred)
@@ -142,7 +142,7 @@ func TestResolveIsProfileScoped(t *testing.T) {
 }
 
 func TestSessionCredential(t *testing.T) {
-	cred := SessionCredential(StoredSession{AccessToken: "token"})
+	cred := SessionCredential(&StoredSession{AccessToken: "token"})
 
 	if cred.Source != SourceSession || cred.Bearer != "token" || !cred.IsSession {
 		t.Errorf("SessionCredential = %+v, want a session credential carrying %q", cred, "token")

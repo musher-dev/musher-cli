@@ -282,12 +282,12 @@ func TestRevokeSession(t *testing.T) {
 	}))
 	defer server.Close()
 
-	if err := noRetryClient(server.URL, "jwt-access").RevokeSession(t.Context()); err != nil {
+	if err := noRetryClient(server.URL, "jwt-access").RevokeSession(t.Context(), "sess_1"); err != nil {
 		t.Fatalf("RevokeSession: %v", err)
 	}
 
-	if gotMethod != http.MethodDelete || gotPath != "/v1/sessions/current" {
-		t.Errorf("request = %s %s, want DELETE /v1/sessions/current", gotMethod, gotPath)
+	if gotMethod != http.MethodDelete || gotPath != "/v1/users/me/sessions/sess_1" {
+		t.Errorf("request = %s %s, want DELETE /v1/users/me/sessions/sess_1", gotMethod, gotPath)
 	}
 
 	if gotAuth != "Bearer jwt-access" {
@@ -303,7 +303,7 @@ func TestRevokeSessionReportsFailure(t *testing.T) {
 	}))
 	defer server.Close()
 
-	if err := noRetryClient(server.URL, "jwt-access").RevokeSession(t.Context()); err == nil {
+	if err := noRetryClient(server.URL, "jwt-access").RevokeSession(t.Context(), "sess_1"); err == nil {
 		t.Fatal("RevokeSession against a failing server = nil error")
 	}
 }

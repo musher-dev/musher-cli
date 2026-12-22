@@ -14,7 +14,7 @@ import (
 const (
 	sessionsRoute       = "/v1/sessions"
 	sessionRefreshRoute = "/v1/sessions/current:refresh"
-	sessionCurrentRoute = "/v1/sessions/current"
+	userSessionRoute    = "/v1/users/me/sessions/{id}"
 )
 
 // refreshCookieMarker identifies the refresh-token cookie. The platform names
@@ -93,12 +93,15 @@ func (c *Client) RefreshSession(ctx context.Context, refreshToken string) (*Sess
 	return session, nil
 }
 
-// RevokeSession revokes the session backing the client's current credential.
-func (c *Client) RevokeSession(ctx context.Context) error {
+// RevokeSession ends one of the person's own sessions.
+//
+// Not DELETE /v1/sessions/current: that ends the session its refresh cookie
+// names, and answers success to a client that keeps no cookies.
+func (c *Client) RevokeSession(ctx context.Context, sessionID string) error {
 	_, err := doNoContent(ctx, c, request{
 		method: http.MethodDelete,
-		path:   []string{"v1", "sessions", "current"},
-		op:     sessionCurrentRoute,
+		path:   []string{"v1", "users", "me", "sessions", sessionID},
+		op:     userSessionRoute,
 	})
 
 	return err

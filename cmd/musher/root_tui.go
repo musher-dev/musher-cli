@@ -67,7 +67,7 @@ func runRootTUI(cmd *cobra.Command, out *output.Writer) error {
 	return runHomeLoop(
 		cmd.Context(),
 		tui.RunHome,
-		func() error { return runWebLogin(cmd, out) },
+		func() error { return runBrowserLogin(cmd, out, true) },
 	)
 }
 

@@ -65,6 +65,18 @@ type ticketResponse struct {
 	ExpiresInSec int    `json:"expiresInSec"`
 }
 
+// Bearer gives a request its credential, as "Authorization: Bearer <token>".
+type Bearer func(ctx context.Context) (token string, err error)
+
+// StaticBearer is a credential that never changes, or nil for none.
+func StaticBearer(token string) Bearer {
+	if token == "" {
+		return nil
+	}
+
+	return func(context.Context) (string, error) { return token, nil }
+}
+
 // route implements Minter and Opener for one pair of ticket/stream endpoints.
 //
 // The two routes are deliberately asymmetric, matching the platform contract:
@@ -74,7 +86,7 @@ type ticketResponse struct {
 // single-use ticket in the query string.
 type route struct {
 	httpClient *http.Client
-	bearer     string
+	bearer     Bearer
 	ticketURL  string
 	streamURL  string
 }
@@ -85,7 +97,7 @@ type route struct {
 // httpClient MUST have Timeout: 0. The shared 60s API client would sever every
 // stream at exactly one minute, which reads as a mysterious reconnect loop.
 // Pass nil to get a correctly configured streaming client.
-func NewDeploymentEvents(baseURL, bearer string, httpClient *http.Client, deploymentID string) (Minter, Opener) {
+func NewDeploymentEvents(baseURL string, bearer Bearer, httpClient *http.Client, deploymentID string) (Minter, Opener) {
 	shared := newRoute(baseURL, bearer, httpClient, deploymentID, "events-ticket", "events")
 
 	return shared, shared
@@ -96,7 +108,7 @@ func NewDeploymentEvents(baseURL, bearer string, httpClient *http.Client, deploy
 // url.Values{"stream": {"RUNTIME"}}.
 //
 // httpClient MUST have Timeout: 0; see NewDeploymentEvents.
-func NewDeploymentLogs(baseURL, bearer string, httpClient *http.Client, deploymentID string) (Minter, Opener) {
+func NewDeploymentLogs(baseURL string, bearer Bearer, httpClient *http.Client, deploymentID string) (Minter, Opener) {
 	// The tail path contains a literal colon that the server matches verbatim,
 	// so it must not be percent-encoded.
 	shared := newRoute(baseURL, bearer, httpClient, deploymentID, "log-entries-ticket", "log-entries:tail")
@@ -104,7 +116,7 @@ func NewDeploymentLogs(baseURL, bearer string, httpClient *http.Client, deployme
 	return shared, shared
 }
 
-func newRoute(baseURL, bearer string, httpClient *http.Client, deploymentID, ticketPath, streamPath string) *route {
+func newRoute(baseURL string, bearer Bearer, httpClient *http.Client, deploymentID, ticketPath, streamPath string) *route {
 	if httpClient == nil {
 		httpClient = NewStreamingHTTPClient()
 	}
@@ -137,8 +149,13 @@ func (r *route) MintTicket(ctx context.Context) (string, time.Duration, error) {
 
 	req.Header.Set("Accept", "application/json")
 
-	if r.bearer != "" {
-		req.Header.Set("Authorization", "Bearer "+r.bearer)
+	if r.bearer != nil {
+		token, bearerErr := r.bearer(ctx)
+		if bearerErr != nil {
+			return "", 0, bearerErr
+		}
+
+		req.Header.Set("Authorization", "Bearer "+token)
 	}
 
 	resp, err := r.httpClient.Do(req)

@@ -34,6 +34,7 @@ var (
 		moduleRoot + "/internal/project":       true,
 		moduleRoot + "/internal/env":           true,
 		moduleRoot + "/internal/errors":        true,
+		moduleRoot + "/internal/oauth":         true,
 		moduleRoot + "/internal/observability": true,
 		moduleRoot + "/internal/paths":         true,
 		moduleRoot + "/internal/runner":        true,

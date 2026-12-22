@@ -667,13 +667,13 @@ func (c *Client) ListLogEntries(
 // DeploymentEvents returns the ticket minter and stream opener for a
 // deployment's server-sent event stream.
 func (c *Client) DeploymentEvents(deploymentID string) (stream.Minter, stream.Opener) {
-	return stream.NewDeploymentEvents(c.baseURL, c.apiKey, c.streamingHTTPClient(), deploymentID)
+	return stream.NewDeploymentEvents(c.baseURL, c.bearer, c.streamingHTTPClient(), deploymentID)
 }
 
 // DeploymentLogs returns the ticket minter and stream opener for a
 // deployment's log tail.
 func (c *Client) DeploymentLogs(deploymentID string) (stream.Minter, stream.Opener) {
-	return stream.NewDeploymentLogs(c.baseURL, c.apiKey, c.streamingHTTPClient(), deploymentID)
+	return stream.NewDeploymentLogs(c.baseURL, c.bearer, c.streamingHTTPClient(), deploymentID)
 }
 
 // streamingHTTPClient derives an SSE-safe client from the configured one.
