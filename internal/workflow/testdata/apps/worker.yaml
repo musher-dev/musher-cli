@@ -1,0 +1,11 @@
+apiVersion: musher.dev/v1
+kind: App
+metadata:
+  name: queue
+spec:
+  workload:
+    kind: WORKER
+    image: nginx:1.27
+    endpoints:
+      metrics:
+        targetPort: 9090

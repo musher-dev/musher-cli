@@ -1,0 +1,9 @@
+apiVersion: musher.dev/v1
+kind: App
+metadata:
+  name: web
+spec:
+  workload:
+    build:
+      repository: ghcr.io/acme/web
+      dockerfile: Dockerfile

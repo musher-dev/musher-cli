@@ -1,0 +1,20 @@
+apiVersion: musher.dev/v1
+kind: App
+metadata:
+  name: from-file
+spec:
+  replicas: 3
+  size: general.standard.small
+  environment: staging
+  workload:
+    kind: SERVICE
+    image: ghcr.io/acme/api:v1.0.0
+    endpoints:
+      http:
+        containerPort: 9000
+    env:
+      FROM_FILE: "yes"
+      PORT: "9000"
+      EMPTY: ""
+      RATIO: "1e3"
+      GREETING: "hello: \"world\" # not a comment\nsecond line"
