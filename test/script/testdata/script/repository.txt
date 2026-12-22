@@ -1,0 +1,51 @@
+# on a terminal, build asks where to push, and says what to add to the config
+[!linux] skip 'pseudo-terminals'
+cp app/.musher/config.yaml before.yaml
+ttyin -stdin answer.txt
+! exec $MUSHER_BIN --no-color build app
+! stdout .
+stderr 'Image repository to push app to'
+stderr 'Invalid image repository'
+cmp app/.musher/config.yaml before.yaml
+
+# deploy asks too, before it asks to go on
+cd app
+ttyin -stdin ../good.txt
+exec $MUSHER_BIN --no-color deploy
+stderr 'To push there every time, add to spec.images in .musher/config.yaml: app: ghcr.io/acme/app$'
+stderr 'built and pushed to ghcr.io/acme/app'
+stderr 'Deploy canceled'
+cmp .musher/config.yaml ../before.yaml
+cd ..
+
+# without one, the error says what is missing
+! exec $MUSHER_BIN --no-color --no-input build app
+stderr 'no image repository to push app to; set spec.images.app'
+
+-- answer.txt --
+ghcr.io/acme/app:v1
+-- good.txt --
+ghcr.io/acme/app
+n
+-- app/.musher/config.yaml --
+specVersion: v2
+kind: PROJECT
+metadata: {slug: app}
+spec: {}
+-- app/.musher/blueprint.yaml --
+specVersion: v2
+kind: BLUEPRINT
+metadata: {slug: app, revision: 1, description: An app.}
+spec:
+  nodes:
+    app: {componentRef: ./components/app.yaml}
+-- app/.musher/components/app.yaml --
+specVersion: v2
+kind: COMPONENT
+metadata: {revision: 1, description: Serves the app.}
+spec:
+  type: WORKER
+  workload:
+    build: {dockerfile: Dockerfile}
+-- app/Dockerfile --
+FROM scratch

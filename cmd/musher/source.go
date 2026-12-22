@@ -5,11 +5,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/musher-dev/musher-cli/internal/deployspec"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/project"
+	"github.com/musher-dev/musher-cli/internal/workflow"
 )
 
 // deploySource is what a directory says to build and deploy. At most one of
@@ -144,6 +146,55 @@ func openProject(out *output.Writer, directory string) (*project.Project, error)
 		Hint:    "Fix the problems listed above, and check the project again with 'musher validate'",
 		Code:    clierrors.ExitInvalidSpec,
 	}
+}
+
+// askRepositories asks where to push each image that the project builds and
+// nothing says where to. The answers are for this run: the config is a shared
+// file, so its owner is told what to add. Without a prompter the project stays
+// as it is, and ProjectBuilds then says what is missing.
+func askRepositories(out *output.Writer, prompter initPrompter, source *project.Project, fallback string) error {
+	if prompter == nil {
+		return nil
+	}
+
+	// An error here is about where images go, which is what is asked.
+	builds, _ := workflow.ProjectBuilds(source, "", fallback, nil) //nolint:errcheck // see above
+
+	var answers []string
+
+	for i := range builds {
+		if builds[i].Recipe.Repository != "" {
+			continue
+		}
+
+		answer, err := prompter.Input("Image repository to push "+builds[i].Name+" to (e.g. ghcr.io/acme/"+builds[i].Name+")", "")
+		if err != nil {
+			return clierrors.Wrap(clierrors.ExitGeneral, "Could not read the image repository", err)
+		}
+
+		if answer = strings.TrimSpace(answer); answer == "" {
+			return nil
+		}
+
+		if err := deployspec.ValidateRepository(answer); err != nil {
+			return clierrors.Wrap(clierrors.ExitUsage, "Invalid image repository", err).
+				WithHint("Give a repository without a tag, like ghcr.io/acme/" + builds[i].Name)
+		}
+
+		if source.Images == nil {
+			source.Images = map[string]string{}
+		}
+
+		source.Images[builds[i].Name] = answer
+		answers = append(answers, builds[i].Name+": "+answer)
+	}
+
+	if len(answers) > 0 {
+		out.Info("To push there every time, add to spec.images in %s: %s",
+			shown(filepath.Join(source.Directory, project.ConfigFile)), strings.Join(answers, ", "))
+	}
+
+	return nil
 }
 
 // deploymentNameHere is the name of what the working directory deploys: its

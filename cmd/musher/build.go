@@ -61,7 +61,7 @@ writes one.
 
 An image goes to --repository, else to spec.images of the project's
 config.yaml or build.repository in musher.yaml, else to the build.repository
-setting. A project's build secret is read from the environment variable named
+setting. On a terminal, a project that names none is asked for it. A project's build secret is read from the environment variable named
 as its ID, unless --secret says otherwise.
 
 stdout carries only each pushed reference (repository:tag@sha256:...) on its
@@ -328,6 +328,12 @@ func resolveProjectBuilds(
 	source, err := openProject(out, directory)
 	if err != nil {
 		return nil, err
+	}
+
+	if strings.TrimSpace(flags.repository) == "" {
+		if askErr := askRepositories(out, newInitPrompter(out), source, cfg.BuildRepository()); askErr != nil {
+			return nil, askErr
+		}
 	}
 
 	found, err := workflow.ProjectBuilds(source, flags.repository, cfg.BuildRepository(),

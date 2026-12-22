@@ -415,6 +415,12 @@ func resolveProjectInput(
 		return nil, err
 	}
 
+	if !flags.noBuild && input.Project.Repository == "" {
+		if err := askRepositories(out, newInitPrompter(out), source, input.Project.DefaultRepository); err != nil {
+			return nil, err
+		}
+	}
+
 	return input, nil
 }
 

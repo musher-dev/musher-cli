@@ -580,6 +580,65 @@ func TestBuildProjectWithSeveralImages(t *testing.T) {
 	}
 }
 
+func TestAskRepositories(t *testing.T) {
+	unnamed := strings.Replace(twoImagesConfig, "shop: ghcr.io/acme/shop", "", 1)
+	if unnamed == twoImagesConfig {
+		t.Fatal("the config still names every repository")
+	}
+
+	root := inProject(t, map[string]string{
+		".musher/config.yaml": strings.Replace(unnamed, "{, ", "{", 1), ".musher/components/worker.yaml": projectWorkerFile,
+		".musher/blueprint.yaml": twoNodesBlueprint,
+	})
+
+	before := tree(t, root)
+	ask := func(prompter initPrompter, fallback string) (map[string]string, string, error) {
+		source, err := loadProject(".musher")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		out, stdout, stderr := testWriter(false, false)
+		err = askRepositories(out, prompter, source, fallback)
+
+		if stdout.String() != "" {
+			t.Errorf("stdout = %q", stdout)
+		}
+
+		return source.Images, stderr.String(), err
+	}
+
+	prompter := &fakePrompter{inputs: []string{" ghcr.io/acme/asked "}}
+
+	images, stderr, err := ask(prompter, "")
+	if err != nil || images["shop"] != "ghcr.io/acme/asked" || images["worker"] != "ghcr.io/acme/worker" || len(prompter.asked) != 1 {
+		t.Errorf("images = %v, %v, asked %v", images, err, prompter.asked)
+	}
+
+	contains(t, stderr, "add to spec.images in .musher/config.yaml: shop: ghcr.io/acme/asked")
+
+	// The setting answers it, and so nobody is asked.
+	prompter = &fakePrompter{}
+	if _, _, err = ask(prompter, "ghcr.io/acme/setting"); err != nil || len(prompter.asked) != 0 {
+		t.Errorf("asked %v, %v", prompter.asked, err)
+	}
+
+	_, _, err = ask(&fakePrompter{inputs: []string{"ghcr.io/acme/web:v1"}}, "")
+	wantCLIError(t, err, clierrors.ExitUsage, "Invalid image repository")
+
+	// Nobody can answer: build and deploy say what is missing.
+	if images, _, err = ask(nil, ""); err != nil || images["shop"] != "" {
+		t.Errorf("images = %v, %v", images, err)
+	}
+
+	_, err = resolveBuilds(discardWriter(), nil, &buildFlags{}, config.Load())
+	wantCLIError(t, err, clierrors.ExitUsage, "no image repository to push shop to", "--repository")
+
+	if !maps.Equal(tree(t, root), before) {
+		t.Error("an answer was written to the project")
+	}
+}
+
 func TestBuildProjectWithNothingToBuild(t *testing.T) {
 	inProject(t, map[string]string{
 		".musher/components/shop.yaml": strings.Replace(projectComponentFile,
