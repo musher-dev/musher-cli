@@ -80,6 +80,9 @@ const (
 	// GenericBuildKitHost is the address of a standalone buildkitd, as read by
 	// buildctl and buildx.
 	GenericBuildKitHost = "BUILDKIT_HOST"
+	// SourceDateEpoch is the reproducible-builds convention for the time a build
+	// gives its output, in seconds since 1970.
+	SourceDateEpoch = "SOURCE_DATE_EPOCH"
 	// DockerHost is the Docker Engine endpoint, as read by the docker CLI.
 	DockerHost = "DOCKER_HOST"
 	// DockerContext selects a docker CLI context by name.

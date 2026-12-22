@@ -209,12 +209,12 @@ func TestWatchStatusStopsWhenTheCallerLeaves(t *testing.T) {
 func TestResolveDeploymentName(t *testing.T) {
 	t.Parallel()
 
-	name, err := resolveDeploymentName([]string{"  api  "})
+	name, err := resolveDeploymentName(discardWriter(), []string{"  api  "})
 	if err != nil || name != "api" {
 		t.Fatalf("resolveDeploymentName() = %q, %v", name, err)
 	}
 
-	if _, err := resolveDeploymentName(nil); err == nil {
+	if _, err := resolveDeploymentName(discardWriter(), nil); err == nil {
 		t.Fatal("expected a usage error with no name and no file")
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/docker/cli/cli/config/types"
 	"github.com/moby/buildkit/client"
 	"github.com/moby/buildkit/client/llb"
+	"github.com/moby/buildkit/exporter/containerimage/exptypes"
 	"github.com/moby/buildkit/session"
 	"github.com/moby/buildkit/session/auth/authprovider"
 	"github.com/moby/buildkit/session/secrets/secretsprovider"
@@ -147,6 +149,13 @@ func (d *Driver) Build(ctx context.Context, req core.Request, events chan<- core
 	defer conn.release()
 
 	resp, err := d.solve(ctx, conn.solver, &solveOpt, events)
+	if rewriteRefused(err) {
+		// The steps are in the engine's cache by now, so this only exports.
+		delete(solveOpt.Exports[0].Attrs, string(exptypes.OptKeyRewriteTimestamp))
+
+		resp, err = d.solve(ctx, conn.solver, &solveOpt, events)
+	}
+
 	if err != nil {
 		return core.Result{}, staged(classifySolveError(ctx, err), clierrors.Errorf("build failed: %w", err))
 	}
@@ -219,11 +228,8 @@ func (d *Driver) solveOpt(req *core.Request) (client.SolveOpt, error) {
 			"dockerfile": dockerfileFS,
 		},
 		Exports: []client.ExportEntry{{
-			Type: client.ExporterImage,
-			Attrs: map[string]string{
-				"name": req.Ref(),
-				"push": "true",
-			},
+			Type:  client.ExporterImage,
+			Attrs: exportAttrs(req),
 		}},
 		Session: []session.Attachable{
 			d.authAttachable(),
@@ -297,11 +303,39 @@ func classifySolveError(ctx context.Context, err error) core.Stage {
 	return core.StageBuild
 }
 
+// exportAttrs pushes the image. With a source date, the files of its layers get
+// no later time than that: the build argument alone sets only the image's own.
+func exportAttrs(req *core.Request) map[string]string {
+	attrs := map[string]string{
+		string(exptypes.OptKeyName): req.Ref(),
+		string(exptypes.OptKeyPush): strconv.FormatBool(true),
+	}
+
+	if !req.SourceDate.IsZero() {
+		attrs[string(exptypes.OptKeyRewriteTimestamp)] = strconv.FormatBool(true)
+	}
+
+	return attrs
+}
+
+// rewriteRefused reports whether an engine could not both rewrite the times in
+// the layers and unpack the image. A Docker Engine always unpacks, and the
+// BuildKit in older ones refuses the two together.
+func rewriteRefused(err error) bool {
+	return err != nil && strings.Contains(err.Error(), `"rewrite-timestamp" conflicts with "unpack"`)
+}
+
 func frontendAttrs(req *core.Request, filename string) map[string]string {
 	attrs := map[string]string{"filename": filename}
 
 	if req.Platform != "" {
 		attrs["platform"] = req.Platform
+	}
+
+	// The frontend and the exporter both read this argument, and a recipe that
+	// sets it itself keeps its own.
+	if !req.SourceDate.IsZero() {
+		attrs["build-arg:"+env.SourceDateEpoch] = strconv.FormatInt(req.SourceDate.Unix(), 10)
 	}
 
 	for key, value := range req.Recipe.Arguments {

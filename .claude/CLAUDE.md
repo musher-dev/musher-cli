@@ -42,6 +42,14 @@ Key API facts that constrain the design:
   before any write, then converges by natural key: slug for the component and
   blueprint (`/versions/{rev}:publish`), deployment name for
   `:deployBlueprint` / `:update`. An unchanged file writes nothing.
+- **A `.musher/` project deploys the documents as written.**
+  `internal/workflow/project.go` works on raw documents, never on the client's
+  structs, which would drop a field they do not know. It wins over a musher.yaml
+  beside it, and not over one in a directory below it: the nearest wins.
+  The component file named after the project keeps the project's slug, so that an
+  app deployed from musher.yaml is updated and not duplicated.
+  `workflow.ConvertApp` writes the project a musher.yaml stands for, and
+  `convert_test.go` holds the two to the same documents.
 - **SSE is a two-step ticket flow**: mint (authenticated), then stream with
   `?ticket=` and **no** Authorization header. Tickets are single-use with a
   10-second TTL, so every reconnect must re-mint. Heartbeats are bare `: ping`
@@ -60,8 +68,9 @@ at admission (`GIT_SOURCE_UNSUPPORTED` / `UPLOAD_SOURCE_UNSUPPORTED`), and there
 is no upload API, build worker, or Musher registry (Pelorus `SourceBuild` /
 `ImageBuild` / `ImageRegistry` are `TO_BE`). So the CLI builds **locally**:
 
-- The recipe lives in `musher.yaml` `spec.workload.build` and mirrors the
-  component v2 `build` grammar plus the CLI-only `repository`. It is consumed
+- The recipe lives in a project's component documents, or in `musher.yaml`
+  `spec.workload.build`, which mirrors the component v2 `build` grammar plus the
+  CLI-only `repository`. It is consumed
   locally and **never sent**: the server gets `source.image: repo:tag@sha256:…`
   with no `build` (v2 forbids `build` beside `image`).
 - A recipe is **never inferred at build time** (COMP-BUILD-007). `musher init`
@@ -72,6 +81,9 @@ is no upload API, build worker, or Musher registry (Pelorus `SourceBuild` /
   server-side driver (upload → ImageBuild) can replace them without UX changes.
 - Default platform `linux/amd64`: compute hosts are x86_64.
 - The digest deployed is the pushed **manifest** digest, never an image ID.
+- From a clean checkout, an image's times are the commit's (`Request.SourceDate`,
+  `SOURCE_DATE_EPOCH` first), so that a rebuild keeps its digest and a second
+  deploy writes nothing. Put nothing in an image that varies between two builds.
 - Pelorus exclusion **X-19** (no deploy client for a team's own code until the
   CLI's deploy/build-runner/preview roles are designed together) and bet B-08
   (Musher-side builds in Firecracker guests) are in tension with local builds.
@@ -143,7 +155,7 @@ from help). docs/runner-mode.md is the reference: its environment, exit codes
 - `runner/` — Runner mode (inside an isolation guest): fetch-source, build,
   self-test; `runner/api` is generated from the vendored runner.json
 - `workflow/` — Transport-agnostic use cases: `Deploy` (compile → validate →
-  converge → watch), `Build`, scaffolding for `init`
+  converge → watch), `Build`, scaffolding for `init`, a project's documents
 
 #### Presentation
 

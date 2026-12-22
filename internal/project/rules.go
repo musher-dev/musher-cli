@@ -186,7 +186,7 @@ func (c *check) references() {
 		pointer := document.Pointer("spec", "nodes", name, "componentRef")
 		reference, _ := lookup(nodes[name], "componentRef").(string) //nolint:errcheck // the schema requires a string
 
-		if !strings.HasPrefix(reference, "./") && !strings.HasPrefix(reference, "../") {
+		if !isLocal(reference) {
 			c.lack(rulePinnedContract, pointer,
 				fmt.Sprintf("contract:%s@%v", reference, lookup(nodes[name], "revision")))
 
@@ -214,6 +214,12 @@ func (c *check) references() {
 				"no node uses the component document "+component.path, Location{Artifact: component.path})
 		}
 	}
+}
+
+// isLocal says whether a componentRef names a file of the item (blueprint v2
+// §4.1), and not a component of a catalog.
+func isLocal(reference string) bool {
+	return strings.HasPrefix(reference, "./") || strings.HasPrefix(reference, "../")
 }
 
 // reference finds the component document a node names in its item, or reports

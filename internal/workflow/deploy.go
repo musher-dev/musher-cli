@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -93,8 +95,14 @@ var (
 // DeployInput is the resolved intent of one deploy.
 type DeployInput struct {
 	// Name is the natural key: the deployment name, and the slug of the
-	// component and blueprint compiled for it.
+	// component and blueprint compiled for it. A project's documents have
+	// slugs of their own.
 	Name string
+	// Project deploys the documents of a .musher/ directory. Kind, Command,
+	// Endpoints, Schedule, Build and BuildRoot are then not used: the documents
+	// say all of that. Image, Size and Env apply to a project with exactly one
+	// component.
+	Project *ProjectInput
 	// Image is the container image to run. Required unless Build is set and
 	// DeployOptions.Build can build it.
 	Image        string
@@ -119,6 +127,50 @@ type DeployInput struct {
 	// BuildRoot is the directory the recipe's context is relative to: the
 	// directory holding musher.yaml. Empty is the working directory.
 	BuildRoot string
+}
+
+// ApplyApp copies a musher.yaml's intent onto the request: every endpoint, the
+// command, the schedule and the build recipe, not just the first port.
+func (i *DeployInput) ApplyApp(app *deployspec.App) {
+	workload := &app.Spec.Workload
+
+	i.Name = app.Metadata.Name
+	i.Image = workload.Image
+	i.Kind = workload.Kind
+	i.Command = slices.Clone(workload.Command)
+	i.Build = workload.Build
+
+	if workload.Schedule != nil {
+		i.Schedule = workload.Schedule.Cron
+	}
+
+	if len(workload.Endpoints) > 0 {
+		i.Endpoints = make(map[string]DeployEndpoint, len(workload.Endpoints))
+
+		for name, endpoint := range workload.Endpoints {
+			i.Endpoints[name] = DeployEndpoint{
+				TargetPort: endpoint.Port(),
+				Protocol:   endpoint.Protocol,
+				Visibility: endpoint.Visibility,
+			}
+		}
+	}
+
+	if app.Spec.Environment != "" {
+		i.Environment = app.Spec.Environment
+	}
+
+	if app.Spec.Size != "" {
+		i.Size = app.Spec.Size
+	}
+
+	if app.Spec.Replicas > 0 {
+		i.Replicas = app.Spec.Replicas
+	}
+
+	if len(workload.Env) > 0 {
+		i.Env = maps.Clone(workload.Env)
+	}
 }
 
 // DeployOptions tunes how the deploy is driven.
@@ -204,13 +256,27 @@ type DeployResult struct {
 	// Unchanged is true when the deployment already ran Revision and nothing
 	// was submitted.
 	Unchanged bool
-	// Built is the image this deploy built and pushed, or nil when it
-	// deployed an existing image.
-	Built    *build.Result
-	Duration time.Duration
-	Detached bool
-	Outcome  Outcome
-	Err      *DeployError
+	// Built is the image this deploy built and pushed, or nil when it built
+	// none or several.
+	Built *build.Result
+	// Components are what a project's deploy published, one for each of its
+	// component documents. A deploy of anything else has none.
+	Components []DeployedComponent
+	Duration   time.Duration
+	Detached   bool
+	Outcome    Outcome
+	Err        *DeployError
+}
+
+// DeployedComponent is one component of a deployed project.
+type DeployedComponent struct {
+	// Name is the component file's name, without its ending.
+	Name string
+	Slug string
+	// Image is what it runs, or "" when the platform builds it or it runs
+	// nothing.
+	Image    string
+	Revision int
 }
 
 // Reporter receives the narrative of a deploy.
@@ -254,29 +320,29 @@ type DeployAPI interface {
 	ValidateComponent(ctx context.Context, orgID string, doc any, scope string) (*client.SpecValidationResult, error)
 	ListComponentsBySlug(ctx context.Context, orgID, slug string) ([]client.Component, error)
 	CreateComponent(
-		ctx context.Context, orgID, slug string, doc *client.ComponentDocument,
+		ctx context.Context, orgID, slug string, doc any,
 	) (*client.ComponentVersion, error)
 	LatestComponentRevision(ctx context.Context, componentID string) (*client.VersionSummary, error)
 	GetComponentVersion(ctx context.Context, componentID string, revision int) (*client.ComponentVersion, error)
 	CreateComponentVersion(
-		ctx context.Context, componentID string, doc *client.ComponentDocument,
+		ctx context.Context, componentID string, doc any,
 	) (*client.ComponentVersion, error)
 	ReplaceComponentVersion(
-		ctx context.Context, componentID string, revision int, doc *client.ComponentDocument, expected *int,
+		ctx context.Context, componentID string, revision int, doc any, expected *int,
 	) (*client.ComponentVersion, error)
 	PublishComponentVersion(ctx context.Context, componentID string, revision int) (*client.ComponentVersion, error)
 
 	ListBlueprintsBySlug(ctx context.Context, orgID, slug string) ([]client.Blueprint, error)
 	CreateBlueprint(
-		ctx context.Context, orgID, slug string, doc *client.BlueprintDocument,
+		ctx context.Context, orgID, slug string, doc any,
 	) (*client.BlueprintVersion, error)
 	LatestBlueprintRevision(ctx context.Context, blueprintID string) (*client.VersionSummary, error)
 	GetBlueprintVersion(ctx context.Context, blueprintID string, revision int) (*client.BlueprintVersion, error)
 	CreateBlueprintVersion(
-		ctx context.Context, blueprintID string, doc *client.BlueprintDocument,
+		ctx context.Context, blueprintID string, doc any,
 	) (*client.BlueprintVersion, error)
 	ReplaceBlueprintVersion(
-		ctx context.Context, blueprintID string, revision int, doc *client.BlueprintDocument, expected *int,
+		ctx context.Context, blueprintID string, revision int, doc any, expected *int,
 	) (*client.BlueprintVersion, error)
 	PublishBlueprintVersion(ctx context.Context, blueprintID string, revision int) (*client.BlueprintVersion, error)
 
@@ -338,8 +404,9 @@ type deployRun struct {
 
 	started       time.Time
 	orgID         string
-	plan          *compiled
+	plan          *deployPlan
 	profile       string
+	published     map[string]*ensured
 	revision      int
 	unchanged     bool
 	watchedID     string
@@ -355,6 +422,10 @@ type deployRun struct {
 
 // execute runs the deploy sequence end to end.
 func (r *deployRun) execute(ctx context.Context, input *DeployInput) (*DeployResult, error) {
+	if input.Project != nil {
+		return r.executeProject(ctx, input)
+	}
+
 	built, err := r.buildImage(ctx, input)
 	if err != nil {
 		return nil, err
@@ -376,20 +447,23 @@ func (r *deployRun) execute(ctx context.Context, input *DeployInput) (*DeployRes
 		return nil, err
 	}
 
-	result := &DeployResult{
-		DeploymentID: deployment.Metadata.ID,
-		Name:         deployment.Metadata.Name,
-		Phase:        deployment.Status.Phase,
-		Health:       deployment.Status.Health,
-		Readiness:    deployment.Status.Readiness,
-		Environment:  environment.Label(),
-		Image:        input.Image,
-		Replicas:     input.Replicas,
-		Revision:     r.revision,
-		Unchanged:    r.unchanged,
-		Built:        built,
-		Outcome:      OutcomePending,
-	}
+	return r.conclude(ctx, &DeployResult{Image: input.Image, Replicas: input.Replicas, Built: built}, deployment, environment)
+}
+
+// conclude completes the result of an accepted deployment, and follows it
+// unless the caller detached.
+func (r *deployRun) conclude(
+	ctx context.Context, result *DeployResult, deployment *client.Deployment, environment *client.Environment,
+) (*DeployResult, error) {
+	result.DeploymentID = deployment.Metadata.ID
+	result.Name = deployment.Metadata.Name
+	result.Phase = deployment.Status.Phase
+	result.Health = deployment.Status.Health
+	result.Readiness = deployment.Status.Readiness
+	result.Environment = environment.Label()
+	result.Revision = r.revision
+	result.Unchanged = r.unchanged
+	result.Outcome = OutcomePending
 
 	if r.opts.Detach || !r.opts.Watch {
 		r.rep.Step(StepWatch, StateSkipped, "detached")
@@ -492,7 +566,7 @@ func (r *deployRun) validate(input *DeployInput) error {
 		return &UsageError{Err: err}
 	}
 
-	r.plan = plan
+	r.plan = plan.plan()
 
 	// The platform accepts every tag, so a floating one is advice, not a
 	// refusal. Digests remain the recommended way to deploy.
@@ -508,6 +582,28 @@ func (r *deployRun) validate(input *DeployInput) error {
 // resolve picks the organization, environment and compute profile this
 // deploy targets.
 func (r *deployRun) resolve(ctx context.Context, input *DeployInput) (*client.Environment, error) {
+	environment, err := r.resolveTarget(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+
+	profile, err := r.resolveProfile(ctx, input.Size)
+	if err != nil {
+		r.rep.Step(StepResolve, StateFailed, err.Error())
+
+		return nil, err
+	}
+
+	r.profile = profile
+
+	r.rep.Step(StepResolve, StateDone, environment.Label()+", "+profile)
+
+	return environment, nil
+}
+
+// resolveTarget picks the organization and the environment. The caller
+// finishes the step.
+func (r *deployRun) resolveTarget(ctx context.Context, input *DeployInput) (*client.Environment, error) {
 	r.rep.Step(StepResolve, StateRunning, "resolving organization and environment")
 
 	orgID, err := r.resolveOrg(ctx, input.Organization)
@@ -525,17 +621,6 @@ func (r *deployRun) resolve(ctx context.Context, input *DeployInput) (*client.En
 
 		return nil, err
 	}
-
-	profile, err := r.resolveProfile(ctx, input.Size)
-	if err != nil {
-		r.rep.Step(StepResolve, StateFailed, err.Error())
-
-		return nil, err
-	}
-
-	r.profile = profile
-
-	r.rep.Step(StepResolve, StateDone, environment.Label()+", "+profile)
 
 	return environment, nil
 }
@@ -639,32 +724,18 @@ func (r *deployRun) submit(
 		return nil, err
 	}
 
-	existing, err := r.lookup(ctx, input.Name)
+	existing, err := r.lookupOwned(ctx, input.Name)
 	if err != nil {
 		return nil, err
 	}
 
-	if existing != nil {
-		// Refuse before writing anything: publishing revisions for a
-		// deployment this command will then decline to touch leaves debris.
-		if ownErr := r.checkOwnership(ctx, existing); ownErr != nil {
-			return nil, ownErr
-		}
+	if publishErr := r.publishComponents(ctx); publishErr != nil {
+		return nil, publishErr
 	}
 
-	r.rep.Step(StepComponent, StateRunning, "publishing the workload definition")
-
-	component, err := r.ensure(ctx, r.componentStore(r.plan))
-	if err != nil {
-		r.rep.Step(StepComponent, StateFailed, "could not publish the component")
-
-		return nil, err
-	}
-
-	r.rep.Step(StepComponent, StateDone, revisionNote(r.plan.slug, component))
 	r.rep.Step(StepBlueprint, StateRunning, "publishing the blueprint")
 
-	blueprint, err := r.ensure(ctx, r.blueprintStore(r.plan, component, r.profile))
+	blueprint, err := r.ensure(ctx, r.blueprintStore(r.published))
 	if err != nil {
 		r.rep.Step(StepBlueprint, StateFailed, "could not publish the blueprint")
 
@@ -681,30 +752,79 @@ func (r *deployRun) submit(
 	return r.create(ctx, input, environment, blueprint)
 }
 
-// validateRemote asks the platform to judge the compiled component before any
-// write, so a bad file never leaves an orphaned draft behind. Only ERROR
-// diagnostics block; warnings are passed on.
+// lookupOwned reads the deployment by name, and refuses one this deploy does
+// not manage. It runs before anything is written: publishing revisions for a
+// deployment this command will then decline to touch leaves debris.
+func (r *deployRun) lookupOwned(ctx context.Context, name string) (*client.Deployment, error) {
+	existing, err := r.lookup(ctx, name)
+	if err != nil || existing == nil {
+		return nil, err
+	}
+
+	if err := r.checkOwnership(ctx, existing); err != nil {
+		return nil, err
+	}
+
+	return existing, nil
+}
+
+// publishComponents converges every component of the plan and records the
+// revisions the blueprint pins.
+func (r *deployRun) publishComponents(ctx context.Context) error {
+	r.rep.Step(StepComponent, StateRunning, "publishing the workload definition")
+
+	r.published = make(map[string]*ensured, len(r.plan.components))
+	notes := make([]string, 0, len(r.plan.components))
+
+	for _, plan := range r.plan.components {
+		component, err := r.ensure(ctx, r.componentStore(plan))
+		if err != nil {
+			r.rep.Step(StepComponent, StateFailed, "could not publish the component")
+
+			return err
+		}
+
+		r.published[plan.slug] = component
+		notes = append(notes, revisionNote(plan.slug, component))
+	}
+
+	r.rep.Step(StepComponent, StateDone, strings.Join(notes, ", "))
+
+	return nil
+}
+
+// validateRemote asks the platform to judge every component before any write,
+// so a bad file never leaves an orphaned draft behind. Only ERROR diagnostics
+// block; warnings are passed on.
 func (r *deployRun) validateRemote(ctx context.Context) error {
 	r.rep.Step(StepVerify, StateRunning, "")
 
-	result, err := r.api.ValidateComponent(ctx, r.orgID, r.plan.component(1), client.ScopePublication)
-	if err != nil {
-		r.rep.Step(StepVerify, StateFailed, "the platform could not validate musher.yaml")
-
-		return repoerrors.Errorf("validate component: %w", err)
+	name := "musher.yaml"
+	if r.plan.project {
+		name = "the project"
 	}
 
-	for _, warning := range mapDiagnostics(r.plan.componentSource, result.Warnings()) {
-		r.rep.Note(NoteWarn, "%s", warning.String())
-	}
+	for _, component := range r.plan.components {
+		result, err := r.api.ValidateComponent(ctx, r.orgID, component.render(1), client.ScopePublication)
+		if err != nil {
+			r.rep.Step(StepVerify, StateFailed, "the platform could not validate "+name)
 
-	if failures := result.Errors(); len(failures) > 0 {
-		r.rep.Step(StepVerify, StateFailed, "musher.yaml is not valid for the platform")
+			return repoerrors.Errorf("validate component: %w", err)
+		}
 
-		return &SpecError{
-			Document:    DocumentComponent,
-			Diagnostics: mapDiagnostics(r.plan.componentSource, failures),
-			Deferred:    mapDeferred(r.plan.componentSource, result.Deferred),
+		for _, warning := range mapDiagnostics(component.source, result.Warnings()) {
+			r.rep.Note(NoteWarn, "%s", warning.String())
+		}
+
+		if failures := result.Errors(); len(failures) > 0 {
+			r.rep.Step(StepVerify, StateFailed, name+" is not valid for the platform")
+
+			return &SpecError{
+				Document:    DocumentComponent,
+				Diagnostics: mapDiagnostics(component.source, failures),
+				Deferred:    mapDeferred(component.source, result.Deferred),
+				Project:     r.plan.project,
+			}
 		}
 	}
 
@@ -766,6 +886,7 @@ func (r *deployRun) create(
 		Name:          input.Name,
 		EnvironmentID: environment.ID,
 		Replicas:      input.Replicas,
+		Parameters:    r.plan.parameters,
 	})
 	if err == nil {
 		r.rep.Step(StepDeploy, StateDone, "accepted at revision "+strconv.Itoa(blueprint.revision))
@@ -813,7 +934,11 @@ func (r *deployRun) update(
 
 	revision := strconv.Itoa(blueprint.revision)
 
-	if existing.Spec.BlueprintVersion == blueprint.revision && !r.opts.Force {
+	// The platform does not say what a parameter's value is, so one that is
+	// given again is submitted again.
+	parameters := r.plan.parameters
+
+	if existing.Spec.BlueprintVersion == blueprint.revision && !r.opts.Force && len(parameters) == 0 {
 		r.unchanged = true
 		r.rep.Step(StepDeploy, StateDone, "already at revision "+revision)
 
@@ -830,8 +955,11 @@ func (r *deployRun) update(
 	switch {
 	case existing.Spec.BlueprintVersion != blueprint.revision:
 		updated, err = r.api.UpdateDeployment(ctx, existing.Metadata.ID,
-			client.DeploymentUpdateInput{Revision: blueprint.revision})
-	case deployspec.IsDigestPinned(input.Image):
+			client.DeploymentUpdateInput{Revision: blueprint.revision, Parameters: parameters})
+	case len(parameters) > 0:
+		updated, err = r.api.UpdateDeployment(ctx, existing.Metadata.ID,
+			client.DeploymentUpdateInput{Parameters: parameters})
+	case r.plan.pinned():
 		// A digest cannot move, so there is nothing to re-resolve: restart
 		// what the deployment already records.
 		updated, err = r.api.DeploymentAction(ctx, existing.Metadata.ID, client.ActionRedeploy, "musher deploy --force")
@@ -856,7 +984,7 @@ func (r *deployRun) update(
 	return updated, nil
 }
 
-// warnReplicas says so when musher.yaml asks for a replica count the existing
+// warnReplicas says so when the request asks for a replica count the existing
 // deployment does not run. The platform has no route that changes it yet, so
 // silently ignoring the field would be a lie.
 func (r *deployRun) warnReplicas(ctx context.Context, existing *client.Deployment, wanted int) {
@@ -885,6 +1013,8 @@ func (r *deployRun) warnReplicas(ctx context.Context, existing *client.Deploymen
 // deployFailure classifies a failed deployment write.
 func (r *deployRun) deployFailure(verb string, err error) error {
 	if specErr := specErrorFrom(err, DocumentDeployment, r.plan.blueprintSource); specErr != nil {
+		specErr.Project = r.plan.project
+
 		return specErr
 	}
 

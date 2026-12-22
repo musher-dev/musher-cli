@@ -1,0 +1,11 @@
+apiVersion: musher.dev/v1
+kind: App
+metadata:
+  name: node
+spec:
+  workload:
+    build:
+      repository: ghcr.io/acme/node
+      buildpacks: {builderImage: "paketobuildpacks/builder-jammy-base:latest"}
+    endpoints:
+      http: {targetPort: 8080}

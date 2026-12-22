@@ -19,12 +19,12 @@ import (
 type recordingAPI struct {
 	*stubAPI
 
-	component   *client.ComponentDocument
+	component   any
 	credentials []client.RegistryCredential
 }
 
 func (r *recordingAPI) CreateComponent(
-	ctx context.Context, orgID, slug string, doc *client.ComponentDocument,
+	ctx context.Context, orgID, slug string, doc any,
 ) (*client.ComponentVersion, error) {
 	r.component = doc
 

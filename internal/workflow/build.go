@@ -120,33 +120,13 @@ func Build(ctx context.Context, input BuildInput, opts BuildOptions) (build.Resu
 	return result, nil
 }
 
-// prepareBuild runs every check that needs no builder.
+// prepareBuild checks the build and constructs its builder.
 func prepareBuild(
 	ctx context.Context, input *BuildInput, opts *BuildOptions,
 ) (req build.Request, builder build.Builder, err error) {
-	if err = input.Recipe.Validate(); err != nil {
-		return build.Request{}, nil, &UsageError{Err: err}
-	}
-
-	root := input.Root
-	if strings.TrimSpace(root) == "" {
-		root = "."
-	}
-
-	req, err = build.NewRequest(ctx, input.Recipe, root, build.RequestOptions{
-		Tag:      input.Tag,
-		Platform: input.Platform,
-		Labels:   maps.Clone(input.Labels),
-		Now:      opts.Now,
-	})
+	req, err = checkBuild(ctx, input, opts)
 	if err != nil {
-		return build.Request{}, nil, &UsageError{Err: err}
-	}
-
-	// A missing secret source fails here, before a daemon is dialed. The
-	// values are discarded: the engine resolves them again for itself.
-	if _, secretErr := build.ResolveSecrets(input.Recipe.Secrets, req.Root, opts.LookupEnv); secretErr != nil {
-		return build.Request{}, nil, &UsageError{Err: secretErr}
+		return build.Request{}, nil, err
 	}
 
 	builder, err = opts.Engine(input.Recipe)
@@ -155,6 +135,46 @@ func prepareBuild(
 	}
 
 	return req, builder, nil
+}
+
+// CheckBuild runs every check of a build that needs no builder, so that a
+// command with several builds can refuse the last before it pushes the first.
+//
+//nolint:gocritic // hugeParam: mirrors Build.
+func CheckBuild(ctx context.Context, input BuildInput, opts BuildOptions) error {
+	_, err := checkBuild(ctx, &input, &opts)
+
+	return err
+}
+
+// checkBuild runs every check that needs no builder.
+func checkBuild(ctx context.Context, input *BuildInput, opts *BuildOptions) (build.Request, error) {
+	if err := input.Recipe.Validate(); err != nil {
+		return build.Request{}, &UsageError{Err: err}
+	}
+
+	root := input.Root
+	if strings.TrimSpace(root) == "" {
+		root = "."
+	}
+
+	req, err := build.NewRequest(ctx, input.Recipe, root, build.RequestOptions{
+		Tag:      input.Tag,
+		Platform: input.Platform,
+		Labels:   maps.Clone(input.Labels),
+		Now:      opts.Now,
+	})
+	if err != nil {
+		return build.Request{}, &UsageError{Err: err}
+	}
+
+	// A missing secret source fails here, before a daemon is dialed. The
+	// values are discarded: the engine resolves them again for itself.
+	if _, secretErr := build.ResolveSecrets(input.Recipe.Secrets, req.Root, opts.LookupEnv); secretErr != nil {
+		return build.Request{}, &UsageError{Err: secretErr}
+	}
+
+	return req, nil
 }
 
 // unreachableMarkers are the error texts of a builder that could not be

@@ -12,10 +12,17 @@ import (
 	"github.com/musher-dev/musher-cli/internal/build/core"
 )
 
-// BuildDefaults prefills the build form from musher.yaml and configuration.
+// BuildDefaults prefills the build form from the project or musher.yaml, and
+// from configuration.
 type BuildDefaults struct {
-	// Path is the musher.yaml the recipe came from; empty when there is none.
+	// Path is the document or the musher.yaml the recipe came from; empty when
+	// there is none.
 	Path string
+	// Warning is a remark about Path to show above the form.
+	Warning string
+	// Notice says why there is nothing this screen can build, when the usual
+	// advice to run Init would be wrong.
+	Notice string
 	// Recipe describes the recipe for humans ("Dockerfile Dockerfile",
 	// "buildpacks paketobuildpacks/…"); empty when there is none.
 	Recipe     string
@@ -400,7 +407,7 @@ func (b *buildScreen) body(rows int) string {
 	case b.service == nil:
 		return sty.errStyle.Render("Building is not available in this session.")
 	case b.defaults == nil:
-		return sty.placeholder.Render("Reading musher.yaml…")
+		return sty.placeholder.Render("Reading the project…")
 	case b.phase == buildPhaseForm:
 		return b.formBody()
 	}
@@ -423,6 +430,8 @@ func (b *buildScreen) formBody() string {
 	switch {
 	case defaults.Err != nil:
 		return renderError(sty, defaults.Err)
+	case defaults.Notice != "":
+		return sty.warning.Render(defaults.Notice)
 	case defaults.Recipe == "":
 		return sty.warning.Render("No build recipe here.") + "\n\n" +
 			"Run Init from the home screen to write musher.yaml with a recipe,\nthen come back to build it."
@@ -431,8 +440,13 @@ func (b *buildScreen) formBody() string {
 	lines := []string{
 		labelValue(sty, "Recipe", defaults.Recipe),
 		labelValue(sty, "File", defaults.Path),
-		b.form.View(b.frame.innerWidth(), 0),
 	}
+
+	if defaults.Warning != "" {
+		lines = append(lines, sty.warning.Render("! "+defaults.Warning))
+	}
+
+	lines = append(lines, b.form.View(b.frame.innerWidth(), 0))
 
 	for _, msg := range b.formErrs {
 		lines = append(lines, sty.errStyle.Render("✗ "+msg))

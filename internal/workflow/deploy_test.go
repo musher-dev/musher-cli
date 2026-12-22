@@ -474,7 +474,7 @@ func (f *fakeAPI) ListComponentsBySlug(_ context.Context, _, slug string) ([]cli
 }
 
 func (f *fakeAPI) CreateComponent(
-	_ context.Context, _, slug string, doc *client.ComponentDocument,
+	_ context.Context, _, slug string, doc any,
 ) (*client.ComponentVersion, error) {
 	f.record("CreateComponent")
 
@@ -504,7 +504,7 @@ func (f *fakeAPI) GetComponentVersion(_ context.Context, id string, revision int
 }
 
 func (f *fakeAPI) CreateComponentVersion(
-	_ context.Context, id string, doc *client.ComponentDocument,
+	_ context.Context, id string, doc any,
 ) (*client.ComponentVersion, error) {
 	f.record("CreateComponentVersion")
 
@@ -517,7 +517,7 @@ func (f *fakeAPI) CreateComponentVersion(
 }
 
 func (f *fakeAPI) ReplaceComponentVersion(
-	_ context.Context, id string, revision int, doc *client.ComponentDocument, expected *int,
+	_ context.Context, id string, revision int, doc any, expected *int,
 ) (*client.ComponentVersion, error) {
 	f.record("ReplaceComponentVersion")
 
@@ -551,7 +551,7 @@ func (f *fakeAPI) ListBlueprintsBySlug(_ context.Context, _, slug string) ([]cli
 }
 
 func (f *fakeAPI) CreateBlueprint(
-	_ context.Context, _, slug string, doc *client.BlueprintDocument,
+	_ context.Context, _, slug string, doc any,
 ) (*client.BlueprintVersion, error) {
 	f.record("CreateBlueprint")
 
@@ -581,7 +581,7 @@ func (f *fakeAPI) GetBlueprintVersion(_ context.Context, id string, revision int
 }
 
 func (f *fakeAPI) CreateBlueprintVersion(
-	_ context.Context, id string, doc *client.BlueprintDocument,
+	_ context.Context, id string, doc any,
 ) (*client.BlueprintVersion, error) {
 	f.record("CreateBlueprintVersion")
 
@@ -594,7 +594,7 @@ func (f *fakeAPI) CreateBlueprintVersion(
 }
 
 func (f *fakeAPI) ReplaceBlueprintVersion(
-	_ context.Context, id string, revision int, doc *client.BlueprintDocument, expected *int,
+	_ context.Context, id string, revision int, doc any, expected *int,
 ) (*client.BlueprintVersion, error) {
 	f.record("ReplaceBlueprintVersion")
 

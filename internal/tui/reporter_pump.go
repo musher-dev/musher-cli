@@ -37,7 +37,7 @@ const (
 
 // deployStepLabels names each workflow step for the checklist.
 var deployStepLabels = map[string]string{
-	"validate":  "Validate musher.yaml",
+	"validate":  "Check the documents",
 	"build":     "Build image",
 	"push":      "Push image",
 	"resolve":   "Resolve environment",

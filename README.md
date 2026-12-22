@@ -115,8 +115,63 @@ spec:
       http: {targetPort: 8080}
 ```
 
+Building a clean git checkout twice on the same machine gives the same digest,
+so a second deploy of an unchanged commit publishes nothing. The image takes the
+time of the commit in place of the current one. `SOURCE_DATE_EPOCH`, when it is
+set, wins over both. The digest still changes:
+
+- with uncommitted changes, or outside git: each build takes the current time;
+- with each commit, because the image is labelled with it;
+- when a base image tag has moved, or a step the machine has not cached has
+  another result, as `apt-get install` can;
+- when `.git` is copied into the image, which `.dockerignore` prevents.
+
 A build never guesses a recipe: `musher init` detects one and writes it down,
 so what you review is what builds.
+
+### A project in `.musher/`
+
+An app can also be a project: the component and blueprint documents that the
+platform stores, kept beside the source. The formats are in the
+[specifications](https://specifications.musher.dev).
+
+```text
+.musher/
+  config.yaml              # the project's name, and where to push each image
+  blueprint.yaml           # what runs, how large, and who can reach it
+  components/web.yaml      # one file for each workload
+```
+
+`musher build`, `musher deploy`, `musher status` and `musher logs` find it as
+`musher validate` does: the nearest `.musher/`, looking no further up than the
+root of the git repository. A `musher.yaml` in the current directory is used
+instead when the project is further up, so an app nested in another's repository
+stays itself. When the two are side by side, the project is used, and
+`--file musher.yaml` uses the other. A warning says which one was passed over.
+
+`musher deploy` checks the documents, and refuses an invalid project with the
+lines `musher validate` prints and exit code 11. Then, for each component with a
+`build` and no `source`, it builds the image from the directory that holds
+`.musher/`, pushes it, and publishes the component with that digest in place of
+the recipe. Last come the blueprint and the deployment.
+
+- **Where an image goes**: `--repository`, else `spec.images` of `config.yaml`,
+  else the `build.repository` setting. `--repository` needs a project that builds
+  one image.
+- **Names**: the component file named after the project is published under the
+  project's name, and any other as `<project>-<file>`. An app first deployed from
+  a `musher.yaml` with the same name is updated in place.
+- **Revisions**: the platform numbers them. Deploying an unchanged image and
+  unchanged documents publishes nothing; an image built again is unchanged only
+  [from the same commit](#building-from-source-code). A `revision` in a file is not used.
+- **Values**: `--env KEY=VALUE` sets the input that feeds a variable. When a
+  blueprint parameter supplies that input, the value goes to the deployment and
+  never into a document. `--env` and `--size` need a project with one component.
+  A required parameter with no value is refused by name before anything is built.
+- **Build secrets**: each is read from the environment variable named as its ID.
+  It is used on this machine and not published.
+- `--replicas` and `--environment` stay flags, because the documents do not hold
+  them. `--port` and `--kind` are refused, because the documents do.
 
 ## Status
 
@@ -146,16 +201,16 @@ The CLI covers building (`init`, `validate`, `build`), deploying (`deploy`, `lis
 |---------|-------------|
 | `musher init [dir]` | Detect the project and write `musher.yaml` with an explicit build recipe |
 | `musher validate [path...]` | Check a project's `.musher/` documents without a network ([reference](docs/validate.md)) |
-| `musher build [dir]` | Build and push the image; stdout is the pushed `repo:tag@sha256:…` |
+| `musher build [dir]` | Build and push the project's images, or the one in `musher.yaml`; stdout is each pushed `repo:tag@sha256:…` |
 
 ### Deploy
 
 | Command | Description |
 |---------|-------------|
-| `musher deploy [name]` | Deploy an image, or build from the recipe first; `--no-build --image …` skips the build |
+| `musher deploy [name]` | Deploy the project or `musher.yaml`, building first when there is a recipe; `--image …` deploys an image that exists |
 | `musher list` | List deployments |
-| `musher status <name>` | Show the state of a deployment |
-| `musher logs <name>` | Read a deployment's logs |
+| `musher status [name]` | Show the state of a deployment |
+| `musher logs [name]` | Read a deployment's logs |
 
 ### Authentication
 

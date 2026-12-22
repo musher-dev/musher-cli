@@ -1,0 +1,14 @@
+apiVersion: musher.dev/v1
+kind: App
+metadata:
+  name: api
+spec:
+  workload:
+    image: ghcr.io/acme/api:v1.0.0
+    command: [serve, --verbose]
+    endpoints:
+      http:
+        containerPort: 8080
+      admin:
+        targetPort: 9090
+        visibility: PRIVATE

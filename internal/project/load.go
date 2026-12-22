@@ -1,0 +1,139 @@
+package project
+
+import (
+	"path/filepath"
+
+	"github.com/musher-dev/musher-cli/internal/document"
+	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+)
+
+// Project is a project's documents as they were written, for a command that
+// builds or deploys them.
+type Project struct {
+	// Slug is the project's name, from its config.
+	Slug string
+	// Directory is the .musher/ directory, named as it was given to [Load].
+	Directory string
+	// Source is the directory that holds it: what a component is built from
+	// (project v2 §5).
+	Source string
+	// Images are the repositories the config names, by component stem.
+	Images     map[string]string
+	Components []*Component
+	// Blueprint is nil when the project has none.
+	Blueprint *document.Document
+
+	item *item
+}
+
+// Component is a component document of a project.
+type Component struct {
+	// Stem is the file's name without its ending: how the config names it.
+	Stem     string
+	Document *document.Document
+
+	resolved string
+}
+
+// Load validates a project and returns its documents, both from one reading of
+// the files. The project is nil when the report is INVALID. The error is an
+// [IncompleteError] when the directory has no config.
+func Load(directory string) (*Project, *Report, error) {
+	if err := requireConfig(directory); err != nil {
+		return nil, nil, err
+	}
+
+	opened, err := openItem(directory)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	report := newReport()
+	if err := report.addItem(opened); err != nil {
+		return nil, nil, err
+	}
+
+	report.conclude()
+
+	if report.Status == StatusInvalid {
+		return nil, report, nil
+	}
+
+	return newProject(opened), report, nil
+}
+
+// Slug reads a project's name, and nothing else of it, so that it works while a
+// document is being edited. It is empty when the config does not give one. The
+// error is an [IncompleteError] when the directory has no config.
+func Slug(directory string) (string, error) {
+	if err := requireConfig(directory); err != nil {
+		return "", err
+	}
+
+	opened, err := newItem(directory)
+	if err != nil {
+		return "", err
+	}
+
+	config := opened.read(ConfigFile).source
+	if config == nil {
+		return "", nil
+	}
+
+	refused, err := config.ValidateStructure(document.Project)
+	if err != nil {
+		return "", clierrors.Errorf("check %s: %w", ConfigFile, err)
+	}
+
+	if len(refused) > 0 {
+		return "", nil
+	}
+
+	slug, _ := lookup(config.Value(), "metadata", "slug").(string) //nolint:errcheck // the schema requires a string
+
+	return slug, nil
+}
+
+func newProject(opened *item) *Project {
+	loaded := &Project{Directory: opened.root, Source: filepath.Dir(opened.root), Images: map[string]string{}, item: opened}
+
+	for _, file := range opened.files {
+		switch file.path {
+		case ConfigFile:
+			loaded.Slug, _ = lookup(file.source.Value(), "metadata", "slug").(string)   //nolint:errcheck // the schema requires a string
+			images, _ := lookup(file.source.Value(), "spec", "images").(map[string]any) //nolint:errcheck // absent when there are none
+
+			for stem, repository := range images {
+				loaded.Images[stem], _ = repository.(string) //nolint:errcheck // the schema requires a string
+			}
+		case itemDocuments[document.Blueprint]:
+			loaded.Blueprint = file.source
+		}
+	}
+
+	for _, file := range opened.components() {
+		loaded.Components = append(loaded.Components, &Component{
+			Stem: file.stem(), Document: file.source, resolved: file.resolved,
+		})
+	}
+
+	return loaded
+}
+
+// Component finds the component document a componentRef of the blueprint names,
+// or nil when the reference is to a catalog, or to a file that is no component.
+func (p *Project) Component(reference string) *Component {
+	if !isLocal(reference) {
+		return nil
+	}
+
+	target := p.item.resolve(reference)
+
+	for _, component := range p.Components {
+		if component.resolved == target {
+			return component
+		}
+	}
+
+	return nil
+}

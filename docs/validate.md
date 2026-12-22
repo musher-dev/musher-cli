@@ -18,7 +18,9 @@ Several paths can be given at once.
 A project is a directory with a `.musher/config.yaml`. The search for one goes up
 from the current directory, stops at the root of the git repository, and never
 uses the home directory. A `.musher/` with no `config.yaml` is an unfinished
-project, and is an error.
+project, and is an error. `musher build`, `musher deploy`, `musher status` and
+`musher logs` look for a project the same way, but use the current directory's
+own `musher.yaml` when the project is further up.
 
 In a directory, every `.yaml` and `.yml` file is read except those under
 `media/`. A file with no `specVersion` that is not a Musher document is listed as

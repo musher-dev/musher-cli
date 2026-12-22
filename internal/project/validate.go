@@ -89,9 +89,7 @@ const unsupportedKind = "DESK"
 // an item for a directory, and one document for a file. The error is a
 // [PathError] or an [IncompleteError] when a path is not usable.
 func Validate(paths ...string) (*Report, error) {
-	report := &Report{
-		Status: StatusValid, Scope: scope, Rules: Rules(), Documents: []Result{}, Skipped: []Skipped{},
-	}
+	report := newReport()
 
 	for _, name := range paths {
 		if err := report.add(name); err != nil {
@@ -99,19 +97,30 @@ func Validate(paths ...string) (*Report, error) {
 		}
 	}
 
-	for i := range report.Documents {
-		switch report.Documents[i].Status {
-		case StatusInvalid:
-			report.Status = StatusInvalid
+	report.conclude()
 
-			return report, nil
+	return report, nil
+}
+
+func newReport() *Report {
+	return &Report{
+		Status: StatusValid, Scope: scope, Rules: Rules(), Documents: []Result{}, Skipped: []Skipped{},
+	}
+}
+
+// conclude settles the report's status from its documents'.
+func (r *Report) conclude() {
+	for i := range r.Documents {
+		switch r.Documents[i].Status {
+		case StatusInvalid:
+			r.Status = StatusInvalid
+
+			return
 		case StatusIncomplete:
-			report.Status = StatusIncomplete
+			r.Status = StatusIncomplete
 		case StatusValid:
 		}
 	}
-
-	return report, nil
 }
 
 func (r *Report) add(name string) error {
@@ -134,6 +143,10 @@ func (r *Report) add(name string) error {
 		return err
 	}
 
+	return r.addItem(opened)
+}
+
+func (r *Report) addItem(opened *item) error {
 	for _, file := range opened.files {
 		if err := r.addDocument(opened, file); err != nil {
 			return err

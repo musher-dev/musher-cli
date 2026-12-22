@@ -208,7 +208,7 @@ func TestExecuteBuildStdoutIsTheRef(t *testing.T) {
 	out, stdout, stderr := testWriter(false, false)
 	builder := &stubBuilder{}
 
-	if err := executeBuild(t.Context(), out, testBuildInput(t), builder.engine()); err != nil {
+	if err := executeBuild(t.Context(), out, &namedBuild{input: testBuildInput(t)}, builder.engine()); err != nil {
 		t.Fatalf("executeBuild() error = %v", err)
 	}
 
@@ -227,7 +227,7 @@ func TestExecuteBuildQuietStillAnswers(t *testing.T) {
 	out, stdout, stderr := testWriter(false, false)
 	out.Quiet = true
 
-	if err := executeBuild(t.Context(), out, testBuildInput(t), (&stubBuilder{}).engine()); err != nil {
+	if err := executeBuild(t.Context(), out, &namedBuild{input: testBuildInput(t)}, (&stubBuilder{}).engine()); err != nil {
 		t.Fatalf("executeBuild() error = %v", err)
 	}
 
@@ -245,7 +245,7 @@ func TestExecuteBuildJSON(t *testing.T) {
 
 	out, stdout, stderr := testWriter(false, true)
 
-	if err := executeBuild(t.Context(), out, testBuildInput(t), (&stubBuilder{}).engine()); err != nil {
+	if err := executeBuild(t.Context(), out, &namedBuild{input: testBuildInput(t)}, (&stubBuilder{}).engine()); err != nil {
 		t.Fatalf("executeBuild() error = %v", err)
 	}
 
@@ -325,7 +325,7 @@ func TestBuildFailureExitCodes(t *testing.T) {
 
 			out, stdout, _ := testWriter(false, false)
 
-			err := executeBuild(t.Context(), out, testBuildInput(t), (&stubBuilder{err: tt.err}).engine())
+			err := executeBuild(t.Context(), out, &namedBuild{input: testBuildInput(t)}, (&stubBuilder{err: tt.err}).engine())
 
 			var cliErr *clierrors.CLIError
 			if !clierrors.As(err, &cliErr) || cliErr.Code != tt.wantCode || !strings.Contains(cliErr.Hint, tt.wantHint) {
@@ -347,7 +347,7 @@ func TestBuildFailureMapsCancelAndUsage(t *testing.T) {
 
 	out, _, _ := testWriter(false, false)
 
-	err := executeBuild(ctx, out, testBuildInput(t), (&stubBuilder{err: context.Canceled}).engine())
+	err := executeBuild(ctx, out, &namedBuild{input: testBuildInput(t)}, (&stubBuilder{err: context.Canceled}).engine())
 
 	var cliErr *clierrors.CLIError
 	if !clierrors.As(err, &cliErr) || cliErr.Code != exitInterrupted {
@@ -357,7 +357,7 @@ func TestBuildFailureMapsCancelAndUsage(t *testing.T) {
 	input := testBuildInput(t)
 	input.Tag = "-bad"
 
-	err = executeBuild(t.Context(), out, input, (&stubBuilder{}).engine())
+	err = executeBuild(t.Context(), out, &namedBuild{input: input}, (&stubBuilder{}).engine())
 	if !clierrors.As(err, &cliErr) || cliErr.Code != clierrors.ExitUsage {
 		t.Fatalf("error = %v, want a usage error", err)
 	}

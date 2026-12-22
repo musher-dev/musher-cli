@@ -182,7 +182,7 @@
     },
     {
       "path": "musher build",
-      "short": "Build and push an image from musher.yaml",
+      "short": "Build and push a project's images",
       "usage": "musher build [dir] [flags]",
       "aliases": [],
       "group": "Build",
@@ -225,7 +225,7 @@
           "shorthand": "f",
           "type": "string",
           "default": "",
-          "usage": "Deployment file to read the recipe from (default: musher.yaml in dir)",
+          "usage": "A musher.yaml to read the recipe from (default: the project, or musher.yaml in dir)",
           "persistent": false
         },
         {
@@ -257,7 +257,7 @@
           "shorthand": "",
           "type": "string",
           "default": "",
-          "usage": "Image repository to push to (overrides build.repository)",
+          "usage": "Image repository to push to (overrides the project and build.repository)",
           "persistent": false
         },
         {
@@ -460,7 +460,7 @@
     },
     {
       "path": "musher deploy",
-      "short": "Deploy a container image",
+      "short": "Deploy a project or a container image",
       "usage": "musher deploy [name] [flags]",
       "aliases": [],
       "group": "Deploy",
@@ -511,7 +511,7 @@
           "shorthand": "f",
           "type": "string",
           "default": "",
-          "usage": "Deployment file to read (default: ./musher.yaml)",
+          "usage": "A musher.yaml to read (default: the project, or ./musher.yaml)",
           "persistent": false
         },
         {
@@ -551,7 +551,7 @@
           "shorthand": "",
           "type": "string",
           "default": "",
-          "usage": "Deployment name (defaults to the positional argument or the file)",
+          "usage": "Deployment name (defaults to the positional argument, the project or the file)",
           "persistent": false
         },
         {
@@ -559,7 +559,7 @@
           "shorthand": "",
           "type": "bool",
           "default": "false",
-          "usage": "Do not build from the recipe; deploy --image instead",
+          "usage": "Do not build from a recipe",
           "persistent": false
         },
         {
@@ -584,6 +584,14 @@
           "type": "int",
           "default": "0",
           "usage": "Number of replicas to run",
+          "persistent": false
+        },
+        {
+          "name": "repository",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Image repository to push the built image to (overrides the project and the file)",
           "persistent": false
         },
         {

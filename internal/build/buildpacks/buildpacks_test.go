@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	pack "github.com/buildpacks/pack/pkg/client"
 	"github.com/buildpacks/pack/pkg/logging"
@@ -77,6 +78,8 @@ func testRequest(t *testing.T) core.Request {
 		Tag:      "abc123",
 		Platform: "linux/amd64",
 		Labels:   map[string]string{"org.opencontainers.image.revision": "abc", "x": `q"b\`},
+
+		SourceDate: time.Unix(1700000000, 0),
 	}
 }
 
@@ -114,6 +117,10 @@ func TestBuild(t *testing.T) {
 
 	if got.Env[imageLabelsEnv] != `org.opencontainers.image.revision="abc" x="q\"b\\"` {
 		t.Errorf("labels env = %q", got.Env[imageLabelsEnv])
+	}
+
+	if got.CreationTime == nil || !got.CreationTime.Equal(req.SourceDate) {
+		t.Errorf("creation time = %v, want %v", got.CreationTime, req.SourceDate)
 	}
 
 	if got.ContainerConfig.Network != "host" || len(got.InsecureRegistries) != 1 {

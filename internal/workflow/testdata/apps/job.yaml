@@ -1,0 +1,11 @@
+apiVersion: musher.dev/v1
+kind: App
+metadata:
+  name: report
+spec:
+  workload:
+    kind: JOB
+    image: ghcr.io/acme/report:v3
+    command: [report]
+    schedule:
+      cron: "0 6 * * *"

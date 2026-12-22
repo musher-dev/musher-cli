@@ -79,7 +79,7 @@ func (s *stubAPI) ListComponentsBySlug(context.Context, string, string) ([]clien
 }
 
 func (s *stubAPI) CreateComponent(
-	context.Context, string, string, *client.ComponentDocument,
+	context.Context, string, string, any,
 ) (*client.ComponentVersion, error) {
 	if s.componentErr != nil {
 		return nil, s.componentErr
@@ -97,13 +97,13 @@ func (s *stubAPI) GetComponentVersion(context.Context, string, int) (*client.Com
 }
 
 func (s *stubAPI) CreateComponentVersion(
-	context.Context, string, *client.ComponentDocument,
+	context.Context, string, any,
 ) (*client.ComponentVersion, error) {
 	return stubComponentVersion(client.VersionStatusDraft), nil
 }
 
 func (s *stubAPI) ReplaceComponentVersion(
-	context.Context, string, int, *client.ComponentDocument, *int,
+	context.Context, string, int, any, *int,
 ) (*client.ComponentVersion, error) {
 	return stubComponentVersion(client.VersionStatusDraft), nil
 }
@@ -117,7 +117,7 @@ func (s *stubAPI) ListBlueprintsBySlug(context.Context, string, string) ([]clien
 }
 
 func (s *stubAPI) CreateBlueprint(
-	context.Context, string, string, *client.BlueprintDocument,
+	context.Context, string, string, any,
 ) (*client.BlueprintVersion, error) {
 	return stubBlueprintVersion(client.VersionStatusDraft), nil
 }
@@ -131,13 +131,13 @@ func (s *stubAPI) GetBlueprintVersion(context.Context, string, int) (*client.Blu
 }
 
 func (s *stubAPI) CreateBlueprintVersion(
-	context.Context, string, *client.BlueprintDocument,
+	context.Context, string, any,
 ) (*client.BlueprintVersion, error) {
 	return stubBlueprintVersion(client.VersionStatusDraft), nil
 }
 
 func (s *stubAPI) ReplaceBlueprintVersion(
-	context.Context, string, int, *client.BlueprintDocument, *int,
+	context.Context, string, int, any, *int,
 ) (*client.BlueprintVersion, error) {
 	return stubBlueprintVersion(client.VersionStatusDraft), nil
 }

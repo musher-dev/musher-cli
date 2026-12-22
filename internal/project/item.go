@@ -41,7 +41,7 @@ type itemFile struct {
 	refused []document.Diagnostic
 }
 
-func openItem(root string) (*item, error) {
+func newItem(root string) (*item, error) {
 	absolute, err := filepath.Abs(root)
 	if err != nil {
 		return nil, clierrors.Errorf("find the absolute path of %s: %w", root, err)
@@ -52,7 +52,16 @@ func openItem(root string) (*item, error) {
 		return nil, clierrors.Errorf("open %s: %w", root, err)
 	}
 
-	opened := &item{root: root, resolved: resolved, directory: filepath.Base(absolute)}
+	return &item{root: root, resolved: resolved, directory: filepath.Base(absolute)}, nil
+}
+
+func openItem(root string) (*item, error) {
+	opened, err := newItem(root)
+	if err != nil {
+		return nil, err
+	}
+
+	resolved := opened.resolved
 
 	err = filepath.WalkDir(resolved, func(location string, entry fs.DirEntry, err error) error {
 		if err != nil {

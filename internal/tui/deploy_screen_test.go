@@ -88,6 +88,38 @@ func TestDeployFormPrefill(t *testing.T) {
 	}
 }
 
+func TestDeployFormForAProject(t *testing.T) {
+	t.Parallel()
+
+	svc := readyDeploy()
+	svc.defaults = DeployDefaults{Path: ".musher", Project: true, Name: "web", Warning: "Using the project in .musher"}
+	scr := newTestDeploy(t, svc, "")
+
+	assertAllWidths(t, scr, ".musher")
+
+	out := view(scr, 120)
+	for _, want := range []string{"Project", ".musher", "Using the project in .musher"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("form missing %q:\n%s", want, out)
+		}
+	}
+
+	if strings.Contains(out, "Port") {
+		t.Errorf("the form asks for a port, which the documents have:\n%s", out)
+	}
+
+	if plan := scr.plan(&DeployRequest{Name: "web"}); !strings.Contains(plan, "(from the project)") || !strings.Contains(plan, "(unchanged)") {
+		t.Errorf("plan = %s", plan)
+	}
+
+	// Neither an image nor a replica count is needed.
+	pump(t, scr, confirmAndStart(t, scr), itemCount(svc)+1)
+
+	if len(svc.reqs) != 1 || svc.reqs[0].Name != "web" || svc.reqs[0].Replicas != 0 || svc.reqs[0].Port != 0 {
+		t.Errorf("requests = %+v", svc.reqs)
+	}
+}
+
 func TestDeployRunsAndShowsURL(t *testing.T) {
 	t.Parallel()
 
@@ -109,7 +141,7 @@ func TestDeployRunsAndShowsURL(t *testing.T) {
 
 	out := view(scr, 120)
 	for _, want := range []string{
-		"✓ Validate musher.yaml", "accepted at revision 4", "Roll out", "mystery",
+		"✓ Check the documents", "accepted at revision 4", "Roll out", "mystery",
 		"https://web.example.dev", "replica started", "replicas 3 ignored", "revision 4",
 	} {
 		if !strings.Contains(out, want) {
