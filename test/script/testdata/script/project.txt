@@ -15,7 +15,14 @@ cd $WORK/shop
 stderr 'Using the project in .musher, and not musher.yaml; pass --file musher.yaml'
 stderr 'the image repository of shop'
 
+# an app with its own musher.yaml, nested below that project, stays itself
+cd $WORK/shop/services/api
+! exec $MUSHER_BIN --no-color --no-input build --repository 'not a repository'
+stderr 'Using musher.yaml, and not the project in ../../.musher; run this in ../.. to use that'
+! stderr 'the image repository of shop'
+
 # what the documents say is not said again by a flag
+cd $WORK/shop
 ! exec $MUSHER_BIN --no-color --no-input deploy --port 80
 stderr '--port does not apply to a project'
 
@@ -52,6 +59,11 @@ apiVersion: musher.dev/v1
 kind: App
 metadata: {name: web}
 spec: {workload: {image: "ghcr.io/acme/web:v1"}}
+-- shop/services/api/musher.yaml --
+apiVersion: musher.dev/v1
+kind: App
+metadata: {name: api}
+spec: {workload: {build: {dockerfile: Dockerfile}}}
 -- shop/.musher/config.yaml --
 specVersion: v2
 kind: PROJECT

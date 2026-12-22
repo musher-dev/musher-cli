@@ -43,7 +43,7 @@ func newStatusCmd() *cobra.Command {
 		Long: `Show the phase, health, readiness and URL of a deployment.
 
 With no name, the deployment of the project around the current directory is
-used, or the one named in ./musher.yaml.`,
+used, or the one named in ./musher.yaml, whichever is nearer.`,
 		Example: `  musher status api
   musher status api --watch
   musher status api --replicas --conditions

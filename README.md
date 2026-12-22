@@ -133,8 +133,10 @@ platform stores, kept beside the source. The formats are in the
 
 `musher build`, `musher deploy`, `musher status` and `musher logs` find it as
 `musher validate` does: the nearest `.musher/`, looking no further up than the
-root of the git repository. When there is also a `musher.yaml`, the project is
-used and a warning says so; `--file musher.yaml` uses the other.
+root of the git repository. A `musher.yaml` in the current directory is used
+instead when the project is further up, so an app nested in another's repository
+stays itself. When the two are side by side, the project is used, and
+`--file musher.yaml` uses the other. A warning says which one was passed over.
 
 `musher deploy` checks the documents, and refuses an invalid project with the
 lines `musher validate` prints and exit code 11. Then, for each component with a

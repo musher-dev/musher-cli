@@ -80,8 +80,9 @@ component with a build and no source is built and pushed, and then the
 components, the blueprint and the deployment are published. They take their
 names from the project's, so deploying again updates the same app.
 
-Without a project, the deployment is read from ./musher.yaml. When there are
-both, the project is used; --file reads a musher.yaml instead. Flags always
+Without a project, the deployment is read from ./musher.yaml. The nearest of
+the two is used: a ./musher.yaml rather than a project further up, and a
+project rather than a musher.yaml beside it, which --file reads. Flags always
 win over the file, so a pinned image can be overridden for one run without
 editing anything. With --image and no --file, neither is read.
 

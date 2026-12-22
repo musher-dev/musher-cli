@@ -33,8 +33,9 @@ func (s *deploySource) warn(out *output.Writer) {
 	}
 }
 
-// findSource looks for a project as validate does, then for a musher.yaml in
-// the directory itself. The project wins.
+// findSource looks for a project as validate does, and for a musher.yaml in
+// the directory itself. The nearest one wins: a project further up does not
+// replace the directory's own musher.yaml, and a project beside it does.
 func findSource(directory string) (deploySource, error) {
 	file := deployspec.Discover(directory)
 
@@ -55,12 +56,33 @@ func findSource(directory string) (deploySource, error) {
 	}
 
 	found := deploySource{project: fromWorkingDirectory(root)}
+	if file != "" && !sameDirectory(filepath.Dir(root), directory) {
+		return deploySource{
+			file:    file,
+			warning: fmt.Sprintf("Using %s, and not the project in %s", shown(file), shown(found.project)),
+			instead: "; run this in " + shown(filepath.Dir(found.project)) + " to use that",
+		}, nil
+	}
+
 	if file != "" {
 		found.warning = fmt.Sprintf("Using the project in %s, and not %s", shown(found.project), shown(file))
 		found.instead = "; pass --file " + shown(file) + " to use that"
 	}
 
 	return found, nil
+}
+
+// sameDirectory reports whether two paths name one directory. They are
+// compared as files, because either can go through a symbolic link.
+func sameDirectory(one, other string) bool {
+	first, err := os.Stat(one)
+	if err != nil {
+		return false
+	}
+
+	second, err := os.Stat(other)
+
+	return err == nil && os.SameFile(first, second)
 }
 
 // shown is a path as this command writes one, on every system.
@@ -142,6 +164,8 @@ func deploymentNameHere(out *output.Writer) (string, error) {
 		if loadErr != nil {
 			return "", nil //nolint:nilerr // the caller asks for a name instead
 		}
+
+		found.warn(out)
 
 		return app.Metadata.Name, nil
 	}

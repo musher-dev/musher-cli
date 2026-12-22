@@ -44,7 +44,8 @@ Key API facts that constrain the design:
   `:deployBlueprint` / `:update`. An unchanged file writes nothing.
 - **A `.musher/` project deploys the documents as written.**
   `internal/workflow/project.go` works on raw documents, never on the client's
-  structs, which would drop a field they do not know. It wins over musher.yaml.
+  structs, which would drop a field they do not know. It wins over a musher.yaml
+  beside it, and not over one in a directory below it: the nearest wins.
   The component file named after the project keeps the project's slug, so that an
   app deployed from musher.yaml is updated and not duplicated.
   `workflow.ConvertApp` writes the project a musher.yaml stands for, and

@@ -415,6 +415,82 @@ func TestSourcePrecedence(t *testing.T) {
 	})
 }
 
+// TestNearestSourceWins is an app with a musher.yaml, nested in the directory
+// of another app's project: every command works on the nested one.
+func TestNearestSourceWins(t *testing.T) {
+	tests := map[string]struct {
+		changes map[string]string
+		warning string
+	}{
+		"a project further up": {
+			warning: "Using musher.yaml, and not the project in ../../.musher; run this in ../.. to use that",
+		},
+		"a project further up that is not valid": {
+			changes: map[string]string{".musher/config.yaml": "a: ["},
+			warning: "Using musher.yaml, and not the project in ../../.musher",
+		},
+		"an unfinished project further up": {
+			changes: map[string]string{".musher/config.yaml": ""},
+			warning: "has no config.yaml, so it is not a project yet; using musher.yaml",
+		},
+	}
+
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			files := map[string]string{"services/web/musher.yaml": buildSpecFile, "services/web/Dockerfile": "FROM scratch\n"}
+			maps.Copy(files, test.changes)
+
+			nested := filepath.Join(inProject(t, files), "services", "web")
+			t.Chdir(nested)
+
+			out, _, deployed := testWriter(false, false)
+
+			input, err := resolveDeployInput(out, nil, &deployFlags{}, config.Load())
+			if err != nil || input.Project != nil || input.Name != "web" {
+				t.Errorf("deploy: input = %+v, %v", input, err)
+			}
+
+			out, _, built := testWriter(false, false)
+
+			builds, err := resolveBuilds(out, nil, &buildFlags{}, config.Load())
+			if err != nil || len(builds) != 1 || builds[0].component != "" || builds[0].input.Recipe.Repository != "ghcr.io/acme/web" {
+				t.Errorf("build: builds = %+v, %v", builds, err)
+			}
+
+			// status and logs take their name from the same place.
+			out, _, named := testWriter(false, false)
+
+			app, err := resolveDeploymentName(out, nil)
+			if err != nil || app != "web" {
+				t.Errorf("status names %q, %v", app, err)
+			}
+
+			for command, stderr := range map[string]string{"deploy": deployed.String(), "build": built.String(), "status": named.String()} {
+				if !strings.Contains(stderr, test.warning) {
+					t.Errorf("%s: stderr = %q, want %q", command, stderr, test.warning)
+				}
+			}
+
+			builder := &stubBuilder{}
+			tuiBuilds := &tuiBuild{dir: nested, cfg: config.Load(), engine: builder.engine()}
+
+			defaults := tuiBuilds.BuildDefaults(t.Context())
+			if defaults.Repository != "ghcr.io/acme/web" || defaults.Warning == "" || defaults.Err != nil {
+				t.Errorf("TUI build defaults = %+v", defaults)
+			}
+
+			if _, err = tuiBuilds.Build(t.Context(), tui.BuildRequest{Repository: "ghcr.io/acme/web"}, nil); err != nil || builder.req.Root != nested {
+				t.Errorf("TUI build from %q, %v", builder.req.Root, err)
+			}
+
+			form := newTestTUIDeploy(t, nested, &keepingAPI{stubAPI: settledAPI()}, builder.engine()).DeployDefaults(t.Context())
+			if form.Project || form.Name != "web" || form.Warning == "" || form.Err != nil {
+				t.Errorf("TUI deploy defaults = %+v", form)
+			}
+		})
+	}
+}
+
 func TestStatusNameFromAProjectBeingEdited(t *testing.T) {
 	inProject(t, map[string]string{".musher/blueprint.yaml": "a: ["})
 

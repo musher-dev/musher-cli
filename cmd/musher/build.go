@@ -50,7 +50,8 @@ func newBuildCmd() *cobra.Command {
 A project is a .musher/ directory, found from the current directory up to the
 root of the git repository. Every component there with a build and no source is
 built, from the directory that holds .musher/. Without a project, the recipe in
-./musher.yaml is built. When there are both, the project is used.
+./musher.yaml is built. It is also built when the project is further up, and
+not when .musher/ is beside it.
 
 A recipe is the build of a workload: a Dockerfile (built with BuildKit) or a
 Cloud Native Buildpacks builder. Flags override the recipe's fields for one
