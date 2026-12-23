@@ -608,9 +608,7 @@ func (r *deployRun) resolveOrg(ctx context.Context, wanted string) (string, erro
 
 // resolveEnvironment selects the environment to deploy into.
 //
-// With no explicit name the default STANDARD environment wins. PREVIEW
-// environments are never chosen implicitly: they are created per branch and
-// deploying to whichever one happened to be marked default would be a surprise.
+// With no explicit name the organization's default environment wins.
 func (r *deployRun) resolveEnvironment(ctx context.Context, wanted string) (*client.Environment, error) {
 	environments, err := r.api.ListEnvironments(ctx, r.orgID, client.EnvironmentStatusActive)
 	if err != nil {
@@ -622,7 +620,7 @@ func (r *deployRun) resolveEnvironment(ctx context.Context, wanted string) (*cli
 		for index := range environments {
 			env := &environments[index]
 			if strings.EqualFold(env.Name, wanted) ||
-				strings.EqualFold(env.DisplayName, wanted) ||
+				strings.EqualFold(env.Slug, wanted) ||
 				strings.EqualFold(env.ID, wanted) {
 				return env, nil
 			}
@@ -633,13 +631,13 @@ func (r *deployRun) resolveEnvironment(ctx context.Context, wanted string) (*cli
 
 	for index := range environments {
 		env := &environments[index]
-		if env.IsDefaultForKind && env.Kind == client.EnvironmentKindStandard {
+		if env.IsDefault {
 			return env, nil
 		}
 	}
 
 	return nil, repoerrors.Errorf(
-		"no default STANDARD environment is available; pass --environment to choose one")
+		"the organization has no default environment; pass --environment to choose one")
 }
 
 // submit converges the platform onto the compiled intent:

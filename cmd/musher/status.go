@@ -64,20 +64,19 @@ used.`,
 
 // statusPayload is the machine-readable answer of `musher status`.
 type statusPayload struct {
-	ID          string              `json:"id"`
-	Name        string              `json:"name"`
-	URL         *string             `json:"url"`
-	Phase       string              `json:"phase"`
-	Health      string              `json:"health"`
-	Readiness   string              `json:"readiness"`
-	Reason      string              `json:"reason"`
-	ConfigStale bool                `json:"isConfigStale"`
-	CreatedAt   string              `json:"createdAt"`
-	UpdatedAt   string              `json:"updatedAt"`
-	Conditions  []conditionPayload  `json:"conditions"`
-	Replicas    []replicaPayload    `json:"replicas"`
-	Endpoints   []endpointPayload   `json:"endpoints"`
-	Error       *deployErrorPayload `json:"error"`
+	ID         string              `json:"id"`
+	Name       string              `json:"name"`
+	URL        *string             `json:"url"`
+	Phase      string              `json:"phase"`
+	Health     string              `json:"health"`
+	Readiness  string              `json:"readiness"`
+	Reason     string              `json:"reason"`
+	CreatedAt  string              `json:"createdAt"`
+	UpdatedAt  string              `json:"updatedAt"`
+	Conditions []conditionPayload  `json:"conditions"`
+	Replicas   []replicaPayload    `json:"replicas"`
+	Endpoints  []endpointPayload   `json:"endpoints"`
+	Error      *deployErrorPayload `json:"error"`
 }
 
 type conditionPayload struct {
@@ -93,7 +92,6 @@ type replicaPayload struct {
 	State     string `json:"state"`
 	Health    string `json:"health"`
 	Restarts  int    `json:"restarts"`
-	Age       string `json:"age"`
 }
 
 type endpointPayload struct {
@@ -254,18 +252,17 @@ func renderStatus(
 // newStatusPayload projects a deployment onto the JSON contract.
 func newStatusPayload(deployment *client.Deployment, endpoints []client.Endpoint) statusPayload {
 	payload := statusPayload{
-		ID:          deployment.Metadata.ID,
-		Name:        deployment.Metadata.Name,
-		Phase:       deployment.Status.Phase,
-		Health:      deployment.Status.Health,
-		Readiness:   deployment.Status.Readiness,
-		Reason:      deployment.Status.Reason,
-		ConfigStale: deployment.Status.IsConfigStale,
-		CreatedAt:   formatTimestamp(deployment.Metadata.CreatedAt.Time),
-		UpdatedAt:   formatTimestamp(deployment.Metadata.UpdatedAt.Time),
-		Conditions:  []conditionPayload{},
-		Replicas:    []replicaPayload{},
-		Endpoints:   endpointPayloads(endpoints),
+		ID:         deployment.Metadata.ID,
+		Name:       deployment.Metadata.Name,
+		Phase:      deployment.Status.Phase,
+		Health:     deployment.Status.Health,
+		Readiness:  deployment.Status.Readiness,
+		Reason:     deployment.Status.Reason,
+		CreatedAt:  formatTimestamp(deployment.Metadata.CreatedAt.Time),
+		UpdatedAt:  formatTimestamp(deployment.Metadata.UpdatedAt.Time),
+		Conditions: []conditionPayload{},
+		Replicas:   []replicaPayload{},
+		Endpoints:  endpointPayloads(endpoints),
 	}
 
 	if url := client.PublicURL(endpoints); url != "" {
@@ -325,7 +322,6 @@ func replicaPayloads(ctx context.Context, api deploymentReader, deploymentID str
 		return []replicaPayload{}
 	}
 
-	now := time.Now()
 	rows := []replicaPayload{}
 
 	for groupIndex := range groups {
@@ -333,12 +329,11 @@ func replicaPayloads(ctx context.Context, api deploymentReader, deploymentID str
 		for replicaIndex := range group.Replicas {
 			replica := &group.Replicas[replicaIndex]
 			rows = append(rows, replicaPayload{
-				Component: group.ComponentName,
-				Name:      replica.Name,
-				State:     replica.State,
+				Component: group.Node,
+				Name:      group.ReplicaName(replica),
+				State:     replica.State(),
 				Health:    replica.Health,
 				Restarts:  replica.Restarts,
-				Age:       relativeAge(replica.StartedAt.Time, now),
 			})
 		}
 	}
@@ -353,10 +348,6 @@ func renderStatusHuman(out *output.Writer, payload *statusPayload) {
 	out.Muted("Phase:     %s", orDash(payload.Phase))
 	out.Muted("Health:    %s", orDash(payload.Health))
 	out.Muted("Readiness: %s", orDash(payload.Readiness))
-
-	if payload.ConfigStale {
-		out.Warning("The running configuration is out of date; redeploy to apply it.")
-	}
 
 	if payload.Error != nil {
 		out.Failure("%s", messageOr(payload.Error.Title, "The deployment failed"))
@@ -398,12 +389,12 @@ func renderReplicaTable(out *output.Writer, replicas []replicaPayload) {
 
 	writer := tabwriter.NewWriter(out.Err, 0, 0, 2, ' ', 0)
 
-	fmt.Fprintln(writer, "\nREPLICA\tCOMPONENT\tSTATE\tHEALTH\tRESTARTS\tAGE")
+	fmt.Fprintln(writer, "\nREPLICA\tCOMPONENT\tSTATE\tHEALTH\tRESTARTS")
 
 	for _, replica := range replicas {
-		fmt.Fprintf(writer, "%s\t%s\t%s\t%s\t%d\t%s\n",
+		fmt.Fprintf(writer, "%s\t%s\t%s\t%s\t%d\n",
 			orDash(replica.Name), orDash(replica.Component), orDash(replica.State),
-			orDash(replica.Health), replica.Restarts, replica.Age)
+			orDash(replica.Health), replica.Restarts)
 	}
 
 	_ = writer.Flush() //nolint:errcheck // a failed stderr flush is not actionable

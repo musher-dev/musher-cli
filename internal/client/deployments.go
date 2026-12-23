@@ -56,8 +56,11 @@ var logSeverityRanks = map[string]int{
 	"DEBUG": 1,
 	"INFO":  2,
 	"WARN":  3,
-	"ERROR": 4,
-	"FATAL": 5,
+	// The platform's own words for WARN and FATAL.
+	"WARNING":  3,
+	"ERROR":    4,
+	"FATAL":    5,
+	"CRITICAL": 5,
 }
 
 // LogSeverityRank orders a log severity for minimum-severity filters. Unknown
@@ -147,11 +150,10 @@ type DeploymentSpec struct {
 
 // DeploymentCondition is one entry of status.conditions.
 type DeploymentCondition struct {
-	Type               string  `json:"type"`
-	Status             string  `json:"status"`
-	Reason             string  `json:"reason,omitempty"`
-	Message            string  `json:"message,omitempty"`
-	LastTransitionTime APITime `json:"lastTransitionTime,omitzero"`
+	Type    string `json:"type"`
+	Status  string `json:"status"`
+	Reason  string `json:"reason,omitempty"`
+	Message string `json:"message,omitempty"`
 }
 
 // DeploymentError is the composed error the platform attaches to a failed
@@ -256,7 +258,6 @@ type DeploymentStatus struct {
 	Health         string                `json:"health,omitempty"`
 	Readiness      string                `json:"readiness,omitempty"`
 	Reason         string                `json:"reason,omitempty"`
-	IsConfigStale  bool                  `json:"isConfigStale,omitempty"`
 	Conditions     []DeploymentCondition `json:"conditions,omitempty"`
 	AllowedActions AllowedActions        `json:"allowedActions,omitempty"`
 	Error          *DeploymentError      `json:"error,omitempty"`
@@ -340,22 +341,44 @@ type deploymentRollbackInput struct {
 
 // Replica is one running instance of a component.
 type Replica struct {
-	ID        string  `json:"id,omitempty"`
-	Name      string  `json:"name,omitempty"`
-	State     string  `json:"state,omitempty"`
-	Health    string  `json:"health,omitempty"`
-	Message   string  `json:"message,omitempty"`
-	Restarts  int     `json:"restarts,omitempty"`
-	StartedAt APITime `json:"startedAt,omitzero"`
+	ID    string `json:"replicaId,omitempty"`
+	Index int    `json:"replicaIndex"`
+	// ActualState is what the host reports, such as RUNNING. It is empty until
+	// the replica has a host; Phase then says how far it is.
+	ActualState string `json:"actualState,omitempty"`
+	Phase       string `json:"phase,omitempty"`
+	// Health is the platform's verdict: READY, PROGRESSING, UNREADY or FAILED.
+	Health   string `json:"standing,omitempty"`
+	Message  string `json:"standingMessage,omitempty"`
+	Restarts int    `json:"restartCount,omitempty"`
 }
 
-// ReplicaGroup is the per-component grouping returned by the replicas route.
+// State is what the replica is doing, as closely as the platform knows.
+func (r *Replica) State() string {
+	if r.ActualState != "" {
+		return r.ActualState
+	}
+
+	return r.Phase
+}
+
+// ReplicaGroup is one node of a deployment and its replicas.
 type ReplicaGroup struct {
-	ComponentName string    `json:"componentName,omitempty"`
-	ComponentID   string    `json:"componentId,omitempty"`
-	Desired       int       `json:"desired,omitempty"`
-	Ready         int       `json:"ready,omitempty"`
-	Replicas      []Replica `json:"replicas,omitempty"`
+	Node        string    `json:"node,omitempty"`
+	ComponentID string    `json:"componentId,omitempty"`
+	Desired     int       `json:"desiredReplicas,omitempty"`
+	Ready       int       `json:"readyReplicas,omitempty"`
+	Replicas    []Replica `json:"instances,omitempty"`
+}
+
+// ReplicaName names one of the group's replicas as the timeline does: node#0.
+func (g *ReplicaGroup) ReplicaName(replica *Replica) string {
+	return g.Node + "#" + strconv.Itoa(replica.Index)
+}
+
+// replicaList is the answer of the replicas route.
+type replicaList struct {
+	Components []ReplicaGroup `json:"components"`
 }
 
 // Activity is one entry of a deployment's human-readable timeline.
@@ -456,13 +479,14 @@ func containsAny(text string, parts ...string) bool {
 
 // LogEntry is one line of workload output.
 type LogEntry struct {
-	ID            string  `json:"id,omitempty"`
-	Timestamp     APITime `json:"timestamp,omitzero"`
-	Stream        string  `json:"stream,omitempty"`
-	Severity      string  `json:"severity,omitempty"`
-	Message       string  `json:"message"`
-	ReplicaID     string  `json:"replicaId,omitempty"`
-	ComponentName string  `json:"componentName,omitempty"`
+	ID        string  `json:"id,omitempty"`
+	Timestamp APITime `json:"occurredAt,omitzero"`
+	// Stream is RUNTIME, BUILD or SYSTEM. The platform calls it the line's kind.
+	Stream    string `json:"kind,omitempty"`
+	Severity  string `json:"severity,omitempty"`
+	Message   string `json:"message"`
+	ReplicaID string `json:"replicaId,omitempty"`
+	Node      string `json:"node,omitempty"`
 }
 
 // ListDeployments returns one page of an organization's deployments.
@@ -601,20 +625,9 @@ func (c *Client) deploymentAction(
 	return deployment, err
 }
 
-// DeleteDeployment permanently removes a deployment.
-func (c *Client) DeleteDeployment(ctx context.Context, deploymentID string) error {
-	_, err := doNoContent(ctx, c, request{
-		method: http.MethodDelete,
-		path:   []string{"v1", "deployments", deploymentID},
-		op:     routeDeployment,
-	})
-
-	return err
-}
-
 // ListReplicas returns the per-component replica groups of a deployment.
 func (c *Client) ListReplicas(ctx context.Context, deploymentID string) ([]ReplicaGroup, error) {
-	page, _, err := do[Page[ReplicaGroup]](ctx, c, request{
+	list, _, err := do[replicaList](ctx, c, request{
 		method: http.MethodGet,
 		path:   []string{"v1", "deployments", deploymentID, "replicas"},
 		op:     routeDeploymentRepl,
@@ -623,7 +636,7 @@ func (c *Client) ListReplicas(ctx context.Context, deploymentID string) ([]Repli
 		return nil, err
 	}
 
-	return page.Data, nil
+	return list.Components, nil
 }
 
 // ListActivity returns one page of a deployment's timeline, newest first.

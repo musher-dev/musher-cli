@@ -169,8 +169,8 @@ func sampleDetail() *DeploymentDetail {
 			{Type: "Progressing", Status: "False", Message: "stalled"},
 			{Type: "Unknown", Status: "Unknown"},
 		},
-		Replicas: []client.ReplicaGroup{{ComponentName: "web", Desired: 2, Ready: 1, Replicas: []client.Replica{
-			{Name: "web-0", State: "RUNNING", Health: "HEALTHY", Restarts: 2, StartedAt: client.APITime{Time: time.Now().Add(-3 * time.Minute)}},
+		Replicas: []client.ReplicaGroup{{Node: "web", Desired: 2, Ready: 1, Replicas: []client.Replica{
+			{ActualState: "RUNNING", Health: "READY", Restarts: 2},
 		}}},
 		Endpoints: []client.Endpoint{{PublicURL: "https://web.example.dev", Protocol: "HTTP", ContainerPort: 8080, Visibility: "PUBLIC"}},
 		Activity: []client.Activity{
@@ -209,7 +209,7 @@ func TestDeploymentDetailRenders(t *testing.T) {
 	out := stripView(scr)
 
 	for _, want := range []string{
-		"RUNNING", "CONDITIONS", "Ready", "REPLICAS", "1/2 ready", "web-0", "2 restarts",
+		"RUNNING", "CONDITIONS", "Ready", "REPLICAS", "1/2 ready", "web#0", "2 restarts",
 		"ENDPOINTS", ":8080", "RECENT ACTIVITY", "became active", "Image pull failed", "Check the image", "rolled out",
 	} {
 		if !strings.Contains(out, want) {

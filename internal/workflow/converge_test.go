@@ -681,7 +681,7 @@ func TestConvergeWarnsWhenReplicasCannotChange(t *testing.T) {
 	api := baseAPI()
 	deployOnce(t, api, baseInput(), detached())
 
-	api.replicas = []client.ReplicaGroup{{ComponentName: "api", Desired: 3}}
+	api.replicas = []client.ReplicaGroup{{Node: "api", Desired: 3}}
 	rep := &captureReporter{}
 
 	if _, err := workflow.Deploy(t.Context(), api, rep, baseInput(), detached()); err != nil {

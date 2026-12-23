@@ -9,33 +9,26 @@ import (
 // routeOrgEnvironments is the stable route template for the environment list.
 const routeOrgEnvironments = "/v1/organizations/{org}/environments"
 
-// Environment kinds.
-const (
-	EnvironmentKindStandard = "STANDARD"
-	EnvironmentKindPreview  = "PREVIEW"
-)
-
 // EnvironmentStatusActive is the only status a deploy may target.
 const EnvironmentStatusActive = "ACTIVE"
 
 // Environment is a deployment target within an organization.
 type Environment struct {
-	ID               string `json:"id"`
-	Name             string `json:"name"`
-	DisplayName      string `json:"displayName,omitempty"`
-	Kind             string `json:"kind,omitempty"`
-	IsDefaultForKind bool   `json:"isDefaultForKind,omitempty"`
-	Status           string `json:"status,omitempty"`
-	OrganizationID   string `json:"organizationId,omitempty"`
+	ID             string `json:"id"`
+	Slug           string `json:"slug,omitempty"`
+	Name           string `json:"name"`
+	IsDefault      bool   `json:"isDefault,omitempty"`
+	Status         string `json:"status,omitempty"`
+	OrganizationID string `json:"organizationId,omitempty"`
 }
 
 // Label returns the friendliest name the environment carries.
 func (e *Environment) Label() string {
-	if e.DisplayName != "" {
-		return e.DisplayName
+	if e.Name != "" {
+		return e.Name
 	}
 
-	return e.Name
+	return e.Slug
 }
 
 // ListEnvironments returns the organization's environments filtered by status.

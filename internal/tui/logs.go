@@ -568,7 +568,7 @@ func formatLogLine(sty *styles, entry *client.LogEntry, showTime bool) string {
 		switch {
 		case client.LogSeverityRank(severity) >= client.LogSeverityRank("ERROR"):
 			label = sty.errStyle.Render(label)
-		case severity == "WARN":
+		case client.LogSeverityRank(severity) == client.LogSeverityRank("WARN"):
 			label = sty.warning.Render(label)
 		default:
 			label = sty.muted.Render(label)

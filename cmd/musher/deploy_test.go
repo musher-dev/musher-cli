@@ -46,8 +46,8 @@ func (s *stubAPI) ListOrganizations(context.Context) ([]client.Organization, err
 
 func (s *stubAPI) ListEnvironments(context.Context, string, string) ([]client.Environment, error) {
 	return []client.Environment{{
-		ID: "env-1", Name: "production", DisplayName: "Production",
-		Kind: client.EnvironmentKindStandard, IsDefaultForKind: true,
+		ID: "env-1", Slug: "production", Name: "Production",
+		IsDefault: true,
 	}}, nil
 }
 
