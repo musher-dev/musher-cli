@@ -63,10 +63,9 @@ func TestRenderStatusJSONIsOneObject(t *testing.T) {
 	api := &fakeReader{
 		endpoints: liveEndpoint(),
 		replicas: []client.ReplicaGroup{{
-			ComponentName: "api",
+			Node: "api",
 			Replicas: []client.Replica{{
-				Name: "api-0", State: "RUNNING", Health: "HEALTHY", Restarts: 1,
-				StartedAt: client.APITime{Time: time.Now().Add(-30 * time.Minute)},
+				ActualState: "RUNNING", Health: "READY", Restarts: 1,
 			}},
 		}},
 	}
@@ -107,7 +106,6 @@ func TestRenderStatusHumanPutsOnlyTheURLOnStdout(t *testing.T) {
 	t.Parallel()
 
 	deployment := statusDeployment(workflow.PhaseActive, workflow.ReadinessReady)
-	deployment.Status.IsConfigStale = true
 
 	api := &fakeReader{endpoints: liveEndpoint()}
 
@@ -121,8 +119,8 @@ func TestRenderStatusHumanPutsOnlyTheURLOnStdout(t *testing.T) {
 		t.Errorf("stdout = %q, want just the URL", stdout.String())
 	}
 
-	if !strings.Contains(stderr.String(), "out of date") {
-		t.Errorf("stderr = %q, want the stale-config warning", stderr.String())
+	if !strings.Contains(stderr.String(), "Phase:") {
+		t.Errorf("stderr = %q, want the summary", stderr.String())
 	}
 }
 
@@ -258,9 +256,9 @@ func TestRenderStatusHumanTables(t *testing.T) {
 	}
 
 	api := &fakeReader{replicas: []client.ReplicaGroup{{
-		ComponentName: "api",
+		Node: "api",
 		Replicas: []client.Replica{
-			{Name: "api-0", State: "CRASH_LOOP", Health: "UNHEALTHY", Restarts: 7},
+			{ActualState: "CRASH_LOOP", Health: "UNREADY", Restarts: 7},
 		},
 	}}}
 
@@ -276,7 +274,7 @@ func TestRenderStatusHumanTables(t *testing.T) {
 	}
 
 	story := stderr.String()
-	for _, want := range []string{"CONDITION", "MinimumReplicasUnavailable", "REPLICA", "CRASH_LOOP", "api-0"} {
+	for _, want := range []string{"CONDITION", "MinimumReplicasUnavailable", "REPLICA", "CRASH_LOOP", "api#0"} {
 		if !strings.Contains(story, want) {
 			t.Errorf("stderr %q missing %q", story, want)
 		}

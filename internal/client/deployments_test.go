@@ -211,20 +211,6 @@ func TestRollbackDeploymentSendsRecordID(t *testing.T) {
 	}
 }
 
-func TestDeleteDeployment(t *testing.T) {
-	t.Parallel()
-
-	api, seen := recordingMock(t, http.StatusNoContent, "")
-
-	if err := api.DeleteDeployment(t.Context(), "dep-1"); err != nil {
-		t.Fatalf("DeleteDeployment() error = %v", err)
-	}
-
-	if seen.method != http.MethodDelete || seen.path != "/v1/deployments/dep-1" {
-		t.Errorf("request = %s %s", seen.method, seen.path)
-	}
-}
-
 func TestListReplicasAndActivityAndLogs(t *testing.T) {
 	t.Parallel()
 
@@ -232,8 +218,9 @@ func TestListReplicasAndActivityAndLogs(t *testing.T) {
 		t.Parallel()
 
 		api, seen := recordingMock(t, http.StatusOK,
-			`{"data":[{"componentName":"api","desired":2,"ready":1,
-				"replicas":[{"id":"r1","state":"RUNNING","restarts":2}]}]}`)
+			`{"deploymentId":"dep-1","nodes":[],"components":[{"node":"api","desiredReplicas":2,"readyReplicas":1,
+				"instances":[{"replicaId":"r1","replicaIndex":0,"actualState":"RUNNING","standing":"READY","restartCount":2},
+					{"replicaId":"r2","replicaIndex":1,"phase":"PROVISIONING","actualState":null}]}]}`)
 
 		groups, err := api.ListReplicas(t.Context(), "dep-1")
 		if err != nil {
@@ -244,8 +231,13 @@ func TestListReplicasAndActivityAndLogs(t *testing.T) {
 			t.Errorf("path = %q", seen.path)
 		}
 
-		if len(groups) != 1 || len(groups[0].Replicas) != 1 || groups[0].Replicas[0].Restarts != 2 {
+		if len(groups) != 1 || groups[0].Desired != 2 || len(groups[0].Replicas) != 2 || groups[0].Replicas[0].Restarts != 2 {
 			t.Fatalf("groups = %+v", groups)
+		}
+
+		first, second := &groups[0].Replicas[0], &groups[0].Replicas[1]
+		if first.State() != "RUNNING" || second.State() != "PROVISIONING" || groups[0].ReplicaName(second) != "api#1" {
+			t.Errorf("replicas = %+v", groups[0].Replicas)
 		}
 	})
 
@@ -295,7 +287,7 @@ func TestListReplicasAndActivityAndLogs(t *testing.T) {
 		t.Parallel()
 
 		api, seen := recordingMock(t, http.StatusOK,
-			`{"data":[{"message":"hello","severity":"INFO"}]}`)
+			`{"data":[{"message":"hello","severity":"INFO","kind":"RUNTIME","node":"api","occurredAt":"2026-12-22T10:00:00Z"}]}`)
 
 		page, err := api.ListLogEntries(t.Context(), "dep-1", client.LogStreamRuntime, 5)
 		if err != nil {
@@ -306,7 +298,8 @@ func TestListReplicasAndActivityAndLogs(t *testing.T) {
 			t.Errorf("query = %q", seen.query)
 		}
 
-		if len(page.Data) != 1 || page.Data[0].Message != "hello" {
+		if len(page.Data) != 1 || page.Data[0].Message != "hello" ||
+			page.Data[0].Stream != client.LogStreamRuntime || page.Data[0].Node != "api" || page.Data[0].Timestamp.IsZero() {
 			t.Fatalf("page = %+v", page)
 		}
 	})

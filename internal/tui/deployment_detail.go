@@ -309,18 +309,16 @@ func (d *deploymentDetailScreen) renderReplicas() string {
 		return lines[0] + "\n" + sty.muted.Render("none reported")
 	}
 
-	now := d.now()
-
 	for idx := range d.detail.Replicas {
 		group := &d.detail.Replicas[idx]
-		lines = append(lines, joinNonEmpty(" ", group.ComponentName,
+		lines = append(lines, joinNonEmpty(" ", group.Node,
 			sty.muted.Render(strconv.Itoa(group.Ready)+"/"+strconv.Itoa(group.Desired)+" ready")))
 
 		for rep := range group.Replicas {
 			replica := &group.Replicas[rep]
-			lines = append(lines, "  "+statusBadge(sty, replica.State)+" "+replica.Name+" "+
+			lines = append(lines, "  "+statusBadge(sty, replica.State())+" "+group.ReplicaName(replica)+" "+
 				sty.muted.Render(joinNonEmpty(" · ", replica.Health,
-					restartsLabel(replica.Restarts), relativeTime(replica.StartedAt.Time, now))))
+					restartsLabel(replica.Restarts))))
 		}
 	}
 

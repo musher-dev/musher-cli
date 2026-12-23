@@ -12,9 +12,9 @@ func TestListEnvironments(t *testing.T) {
 	t.Parallel()
 
 	api, seen := recordingMock(t, http.StatusOK, `{"data":[
-		{"id":"env-1","name":"production","displayName":"Production",
-		 "kind":"STANDARD","isDefaultForKind":true,"status":"ACTIVE"},
-		{"id":"env-2","name":"preview","kind":"PREVIEW","status":"ACTIVE"}
+		{"id":"env-1","slug":"production","name":"Production",
+		 "isDefault":true,"status":"ACTIVE"},
+		{"id":"env-2","slug":"preview","name":"Preview","isDefault":false,"status":"ACTIVE"}
 	]}`)
 
 	environments, err := api.ListEnvironments(t.Context(), "org-1", client.EnvironmentStatusActive)
@@ -34,7 +34,7 @@ func TestListEnvironments(t *testing.T) {
 		t.Fatalf("len(environments) = %d, want 2", len(environments))
 	}
 
-	if !environments[0].IsDefaultForKind || environments[0].Kind != client.EnvironmentKindStandard {
+	if !environments[0].IsDefault || environments[1].IsDefault || environments[0].Slug != "production" {
 		t.Errorf("environments[0] = %+v", environments[0])
 	}
 }
@@ -56,12 +56,12 @@ func TestListEnvironmentsOmitsEmptyStatus(t *testing.T) {
 func TestEnvironmentLabel(t *testing.T) {
 	t.Parallel()
 
-	withDisplay := client.Environment{Name: "prod", DisplayName: "Production"}
+	withDisplay := client.Environment{Slug: "prod", Name: "Production"}
 	if withDisplay.Label() != "Production" {
 		t.Errorf("Label() = %q, want Production", withDisplay.Label())
 	}
 
-	bare := client.Environment{Name: "prod"}
+	bare := client.Environment{Slug: "prod"}
 	if bare.Label() != "prod" {
 		t.Errorf("Label() = %q, want prod", bare.Label())
 	}

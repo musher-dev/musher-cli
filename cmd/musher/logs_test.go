@@ -110,6 +110,7 @@ func TestLogFilters(t *testing.T) {
 		{name: "other replica", flags: &logsFlags{replica: "r2"}, entry: logEntry("x", "INFO", "r1"), want: false},
 		{name: "at the severity floor", flags: &logsFlags{severity: "warn"}, entry: logEntry("x", "WARN", ""), want: true},
 		{name: "above the floor", flags: &logsFlags{severity: "warn"}, entry: logEntry("x", "ERROR", ""), want: true},
+		{name: "the platform's word for warn", flags: &logsFlags{severity: "error"}, entry: logEntry("x", "WARNING", ""), want: false},
 		{name: "below the floor", flags: &logsFlags{severity: "warn"}, entry: logEntry("x", "INFO", ""), want: false},
 		{
 			name:  "an unknown severity is never filtered away",

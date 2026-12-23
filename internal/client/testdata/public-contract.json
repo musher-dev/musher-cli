@@ -1,0 +1,3732 @@
+{
+ "operations": {
+  "GET /v1/blueprints/{}/versions": {
+   "request": null,
+   "response": {
+    "data": {
+     "blueprintId": null,
+     "createdAt": null,
+     "deploymentCount": null,
+     "description": null,
+     "documentSha256": null,
+     "draftedBy": null,
+     "listingCount": null,
+     "nodeCount": null,
+     "parameterCount": null,
+     "publishedAt": null,
+     "revision": null,
+     "status": null,
+     "statusReason": null,
+     "updatedAt": null,
+     "validationStatus": null,
+     "withdrawnAt": null
+    },
+    "meta": {
+     "hasMore": null,
+     "nextCursor": null
+    }
+   }
+  },
+  "GET /v1/blueprints/{}/versions/{}": {
+   "request": null,
+   "response": {
+    "blueprintId": null,
+    "createdAt": null,
+    "document": {
+     "kind": null,
+     "metadata": {
+      "description": null,
+      "revision": null,
+      "slug": null
+     },
+     "spec": {
+      "exports": null,
+      "nodes": null,
+      "parameters": null
+     },
+     "specVersion": null
+    },
+    "documentSha256": null,
+    "draftedBy": null,
+    "itemComponentRefs": null,
+    "publishedAt": null,
+    "revision": null,
+    "rowVersion": null,
+    "sourceListingId": null,
+    "status": null,
+    "statusReason": null,
+    "updatedAt": null,
+    "validation": {
+     "deferred": {
+      "missing": null,
+      "pointer": null,
+      "rule": null
+     },
+     "diagnostics": {
+      "code": null,
+      "message": null,
+      "phase": null,
+      "pointer": null,
+      "related": {
+       "artifact": null,
+       "pointer": null
+      },
+      "severity": null,
+      "stage": null
+     },
+     "phase": null,
+     "status": null,
+     "validationScope": null
+    },
+    "withdrawnAt": null
+   }
+  },
+  "GET /v1/components/{}/versions": {
+   "request": null,
+   "response": {
+    "data": {
+     "blueprintCount": null,
+     "componentId": null,
+     "componentType": null,
+     "createdAt": null,
+     "deprecatedAt": null,
+     "description": null,
+     "documentSha256": null,
+     "draftedBy": null,
+     "publicationIssueCount": null,
+     "publishedAt": null,
+     "revision": null,
+     "status": null,
+     "statusReason": null,
+     "supersededByRevision": null,
+     "updatedAt": null,
+     "validationStatus": null,
+     "withdrawnAt": null
+    },
+    "meta": {
+     "hasMore": null,
+     "nextCursor": null
+    }
+   }
+  },
+  "GET /v1/components/{}/versions/{}": {
+   "request": null,
+   "response": {
+    "componentId": null,
+    "createdAt": null,
+    "deprecatedAt": null,
+    "document": {
+     "kind": null,
+     "metadata": {
+      "description": null,
+      "revision": null
+     },
+     "spec": {
+      "contract": {
+       "inputs": null,
+       "outputs": null,
+       "providedConnections": null
+      },
+      "type": null,
+      "workload": {
+       "build": {
+        "arguments": null,
+        "buildpacks": {
+         "builderImage": null
+        },
+        "context": null,
+        "dockerfile": null,
+        "secrets": null
+       },
+       "command": null,
+       "compute": {
+        "minimum": {
+         "memoryMiB": null,
+         "vcpus": null
+        },
+        "recommended": {
+         "memoryMiB": null,
+         "vcpus": null
+        }
+       },
+       "directories": null,
+       "endpoints": null,
+       "entrypoint": null,
+       "files": null,
+       "health": {
+        "liveness": {
+         "exec": {
+          "command": null
+         },
+         "failureThreshold": null,
+         "grpc": {
+          "endpoint": null,
+          "service": null
+         },
+         "http": {
+          "auth": {
+           "basic": {
+            "password": {
+             "input": null,
+             "value": null
+            },
+            "username": {
+             "input": null,
+             "value": null
+            }
+           },
+           "bearer": {
+            "token": {
+             "input": null,
+             "value": null
+            }
+           }
+          },
+          "endpoint": null,
+          "expectedStatuses": null,
+          "headers": null,
+          "path": null
+         },
+         "initialDelaySeconds": null,
+         "periodSeconds": null,
+         "successThreshold": null,
+         "tcp": {
+          "endpoint": null
+         },
+         "timeoutSeconds": null
+        },
+        "readiness": {
+         "exec": {
+          "command": null
+         },
+         "failureThreshold": null,
+         "grpc": {
+          "endpoint": null,
+          "service": null
+         },
+         "http": {
+          "auth": {
+           "basic": {
+            "password": {
+             "input": null,
+             "value": null
+            },
+            "username": {
+             "input": null,
+             "value": null
+            }
+           },
+           "bearer": {
+            "token": {
+             "input": null,
+             "value": null
+            }
+           }
+          },
+          "endpoint": null,
+          "expectedStatuses": null,
+          "headers": null,
+          "path": null
+         },
+         "initialDelaySeconds": null,
+         "periodSeconds": null,
+         "successThreshold": null,
+         "tcp": {
+          "endpoint": null
+         },
+         "timeoutSeconds": null
+        },
+        "startup": {
+         "exec": {
+          "command": null
+         },
+         "failureThreshold": null,
+         "grpc": {
+          "endpoint": null,
+          "service": null
+         },
+         "http": {
+          "auth": {
+           "basic": {
+            "password": {
+             "input": null,
+             "value": null
+            },
+            "username": {
+             "input": null,
+             "value": null
+            }
+           },
+           "bearer": {
+            "token": {
+             "input": null,
+             "value": null
+            }
+           }
+          },
+          "endpoint": null,
+          "expectedStatuses": null,
+          "headers": null,
+          "path": null
+         },
+         "initialDelaySeconds": null,
+         "periodSeconds": null,
+         "successThreshold": null,
+         "tcp": {
+          "endpoint": null
+         },
+         "timeoutSeconds": null
+        }
+       },
+       "schedule": {
+        "cron": null
+       },
+       "security": {
+        "capabilities": {
+         "add": null,
+         "drop": null
+        },
+        "readOnlyRootFilesystem": null,
+        "seccompProfile": null,
+        "shmSizeMiB": null,
+        "sysctls": null
+       },
+       "source": {
+        "git": {
+         "ref": {
+          "branch": null,
+          "commit": null,
+          "tag": null
+         },
+         "repositoryURL": null
+        },
+        "image": null,
+        "upload": {
+         "digest": null
+        }
+       },
+       "timeLimitSeconds": null,
+       "volumes": null
+      }
+     },
+     "specVersion": null
+    },
+    "documentSha256": null,
+    "draftedBy": null,
+    "publicationValidation": {
+     "deferred": {
+      "missing": null,
+      "pointer": null,
+      "rule": null
+     },
+     "diagnostics": {
+      "code": null,
+      "message": null,
+      "phase": null,
+      "pointer": null,
+      "related": {
+       "artifact": null,
+       "pointer": null
+      },
+      "severity": null,
+      "stage": null
+     },
+     "phase": null,
+     "status": null,
+     "validationScope": null
+    },
+    "publishedAt": null,
+    "publishedBy": null,
+    "revision": null,
+    "rowVersion": null,
+    "sourceRepository": {
+     "host": null,
+     "repositoryId": null
+    },
+    "status": null,
+    "statusReason": null,
+    "supersededByRevision": null,
+    "updatedAt": null,
+    "validation": {
+     "deferred": {
+      "missing": null,
+      "pointer": null,
+      "rule": null
+     },
+     "diagnostics": {
+      "code": null,
+      "message": null,
+      "phase": null,
+      "pointer": null,
+      "related": {
+       "artifact": null,
+       "pointer": null
+      },
+      "severity": null,
+      "stage": null
+     },
+     "phase": null,
+     "status": null,
+     "validationScope": null
+    },
+    "withdrawnAt": null
+   }
+  },
+  "GET /v1/deployments/{}": {
+   "request": null,
+   "response": {
+    "metadata": {
+     "createdAt": null,
+     "createdBy": null,
+     "createdByApiKeyId": null,
+     "createdByClientAuthorizationId": null,
+     "createdByHostedAgentId": null,
+     "createdByTeammateId": null,
+     "deployedThroughClientName": null,
+     "id": null,
+     "name": null,
+     "organizationId": null,
+     "rowVersion": null,
+     "sourceListingCategory": null,
+     "sourceListingId": null,
+     "sourceListingName": null,
+     "sourceListingSlug": null,
+     "sourceListingVersion": null,
+     "updatedAt": null
+    },
+    "spec": {
+     "blueprintId": null,
+     "blueprintVersion": null,
+     "environmentId": null,
+     "resolutionId": null
+    },
+    "status": {
+     "allowedActions": {
+      "action": null,
+      "isAllowed": null,
+      "reason": null
+     },
+     "becameActiveAt": null,
+     "conditions": {
+      "lastTransitionAt": null,
+      "message": null,
+      "observedGeneration": null,
+      "reason": null,
+      "source": null,
+      "status": null,
+      "type": null
+     },
+     "deletedAt": null,
+     "desiredPhase": null,
+     "desiredReason": null,
+     "desiredSetAt": null,
+     "draftedAt": null,
+     "endpoints": {
+      "endpointName": null,
+      "id": null,
+      "nodeName": null,
+      "publicHostname": null,
+      "publicScheme": null,
+      "publicUrl": null,
+      "servingStatus": null,
+      "servingStatusMessage": null,
+      "servingStatusReason": null
+     },
+     "error": {
+      "code": null,
+      "detail": null,
+      "isRetryable": null,
+      "occurredAt": null,
+      "origin": null,
+      "remediation": null,
+      "title": null
+     },
+     "failedAt": null,
+     "health": null,
+     "phase": null,
+     "progress": {
+      "blockingNode": null,
+      "changedAt": null,
+      "expectedServingBy": null,
+      "isFailed": null,
+      "isLive": null,
+      "message": null,
+      "readyComponents": null,
+      "reason": null,
+      "stage": null,
+      "startOrder": {
+       "completion": null,
+       "waitingNodes": {
+        "node": null,
+        "state": null,
+        "waitingOn": {
+         "condition": null,
+         "node": null
+        }
+       }
+      },
+      "step": null,
+      "stepCount": null,
+      "totalComponents": null
+     },
+     "provisioningRequestedAt": null,
+     "readiness": null,
+     "reason": null,
+     "sources": {
+      "requestedAt": null,
+      "resolutionId": null,
+      "settledAt": null,
+      "state": null
+     },
+     "standing": {
+      "attention": null,
+      "blockingNode": null,
+      "components": {
+       "desired": null,
+       "failed": null,
+       "node": null,
+       "progressing": null,
+       "ready": null,
+       "unready": null
+      },
+      "isFailed": null,
+      "isLive": null,
+      "needsAttention": null,
+      "observedAt": null,
+      "readyComponents": null,
+      "reason": null,
+      "stage": null,
+      "step": null,
+      "stepCount": null,
+      "totalComponents": null,
+      "unhealthyComponents": null,
+      "unhealthyNodes": null
+     },
+     "suspendedAt": null
+    }
+   }
+  },
+  "GET /v1/deployments/{}/activity": {
+   "request": null,
+   "response": {
+    "data": {
+     "actor": {
+      "kind": null,
+      "label": null
+     },
+     "eventKind": null,
+     "id": null,
+     "ingestedAt": null,
+     "node": null,
+     "occurredAt": null,
+     "payload": null,
+     "replicaIndex": null,
+     "traceId": null
+    },
+    "meta": {
+     "hasMore": null,
+     "nextCursor": null
+    }
+   }
+  },
+  "GET /v1/deployments/{}/log-entries": {
+   "request": null,
+   "response": {
+    "data": {
+     "id": null,
+     "kind": null,
+     "message": null,
+     "node": null,
+     "occurredAt": null,
+     "replicaId": null,
+     "severity": null,
+     "structuredFields": null
+    },
+    "meta": {
+     "hasMore": null,
+     "nextCursor": null
+    }
+   }
+  },
+  "GET /v1/deployments/{}/replicas": {
+   "request": null,
+   "response": {
+    "components": {
+     "componentId": null,
+     "componentRevision": null,
+     "desiredReplicas": null,
+     "instances": {
+      "actualState": null,
+      "isCrashLooping": null,
+      "isReady": null,
+      "lastError": {
+       "code": null,
+       "message": null,
+       "occurredAt": null
+      },
+      "phase": null,
+      "placementReason": null,
+      "placementStatus": null,
+      "privateHostname": null,
+      "privateIpv4": null,
+      "replicaId": null,
+      "replicaIndex": null,
+      "restartCount": null,
+      "standing": null,
+      "standingMessage": null,
+      "standingReason": null
+     },
+     "lastError": {
+      "code": null,
+      "message": null,
+      "occurredAt": null
+     },
+     "node": null,
+     "readyReplicas": null,
+     "rolloutStage": null,
+     "rolloutStageChangedAt": null,
+     "rolloutStageMessage": null,
+     "rolloutStageReason": null
+    },
+    "deploymentId": null,
+    "nodes": {
+     "componentType": null,
+     "kind": null,
+     "node": null
+    },
+    "progress": {
+     "blockingNode": null,
+     "changedAt": null,
+     "expectedServingBy": null,
+     "isFailed": null,
+     "isLive": null,
+     "message": null,
+     "readyComponents": null,
+     "reason": null,
+     "stage": null,
+     "startOrder": {
+      "completion": null,
+      "waitingNodes": {
+       "node": null,
+       "state": null,
+       "waitingOn": {
+        "condition": null,
+        "node": null
+       }
+      }
+     },
+     "step": null,
+     "stepCount": null,
+     "totalComponents": null
+    }
+   }
+  },
+  "GET /v1/organizations": {
+   "request": null,
+   "response": {
+    "data": {
+     "createdAt": null,
+     "handle": null,
+     "id": null,
+     "membership": {
+      "createdAt": null,
+      "organizationId": null,
+      "userId": null
+     },
+     "name": null,
+     "type": null,
+     "updatedAt": null
+    },
+    "meta": {
+     "hasMore": null,
+     "nextCursor": null
+    }
+   }
+  },
+  "GET /v1/organizations/{}/blueprints": {
+   "request": null,
+   "response": {
+    "data": {
+     "createdAt": null,
+     "currentVersion": {
+      "blueprintId": null,
+      "createdAt": null,
+      "description": null,
+      "documentSha256": null,
+      "draftedBy": null,
+      "nodeCount": null,
+      "parameterCount": null,
+      "publishedAt": null,
+      "revision": null,
+      "status": null,
+      "statusReason": null,
+      "updatedAt": null,
+      "validationStatus": null,
+      "withdrawnAt": null
+     },
+     "draftVersion": {
+      "blueprintId": null,
+      "createdAt": null,
+      "description": null,
+      "documentSha256": null,
+      "draftedBy": null,
+      "nodeCount": null,
+      "parameterCount": null,
+      "publishedAt": null,
+      "revision": null,
+      "status": null,
+      "statusReason": null,
+      "updatedAt": null,
+      "validationStatus": null,
+      "withdrawnAt": null
+     },
+     "id": null,
+     "isPlatformCurated": null,
+     "latestPublishedVersion": {
+      "blueprintId": null,
+      "createdAt": null,
+      "description": null,
+      "documentSha256": null,
+      "draftedBy": null,
+      "nodeCount": null,
+      "parameterCount": null,
+      "publishedAt": null,
+      "revision": null,
+      "status": null,
+      "statusReason": null,
+      "updatedAt": null,
+      "validationStatus": null,
+      "withdrawnAt": null
+     },
+     "managedBy": null,
+     "organizationId": null,
+     "rowVersion": null,
+     "slug": null,
+     "sourceListingId": null,
+     "updatedAt": null,
+     "versionCount": null
+    },
+    "meta": {
+     "hasMore": null,
+     "nextCursor": null
+    }
+   }
+  },
+  "GET /v1/organizations/{}/components": {
+   "request": null,
+   "response": {
+    "data": {
+     "createdAt": null,
+     "currentVersion": {
+      "componentId": null,
+      "componentType": null,
+      "createdAt": null,
+      "deprecatedAt": null,
+      "description": null,
+      "documentSha256": null,
+      "draftedBy": null,
+      "publicationIssueCount": null,
+      "publishedAt": null,
+      "revision": null,
+      "status": null,
+      "statusReason": null,
+      "supersededByRevision": null,
+      "updatedAt": null,
+      "validationStatus": null,
+      "withdrawnAt": null
+     },
+     "draftVersion": {
+      "componentId": null,
+      "componentType": null,
+      "createdAt": null,
+      "deprecatedAt": null,
+      "description": null,
+      "documentSha256": null,
+      "draftedBy": null,
+      "publicationIssueCount": null,
+      "publishedAt": null,
+      "revision": null,
+      "status": null,
+      "statusReason": null,
+      "supersededByRevision": null,
+      "updatedAt": null,
+      "validationStatus": null,
+      "withdrawnAt": null
+     },
+     "id": null,
+     "isPlatformCurated": null,
+     "kind": null,
+     "latestPublishedVersion": {
+      "componentId": null,
+      "componentType": null,
+      "createdAt": null,
+      "deprecatedAt": null,
+      "description": null,
+      "documentSha256": null,
+      "draftedBy": null,
+      "publicationIssueCount": null,
+      "publishedAt": null,
+      "revision": null,
+      "status": null,
+      "statusReason": null,
+      "supersededByRevision": null,
+      "updatedAt": null,
+      "validationStatus": null,
+      "withdrawnAt": null
+     },
+     "managedBy": null,
+     "organizationId": null,
+     "rowVersion": null,
+     "slug": null,
+     "sourceListingId": null,
+     "updatedAt": null,
+     "versionCount": null
+    },
+    "meta": {
+     "hasMore": null,
+     "nextCursor": null
+    }
+   }
+  },
+  "GET /v1/organizations/{}/deployments": {
+   "request": null,
+   "response": {
+    "data": {
+     "metadata": {
+      "createdAt": null,
+      "createdBy": null,
+      "createdByApiKeyId": null,
+      "createdByClientAuthorizationId": null,
+      "createdByHostedAgentId": null,
+      "createdByTeammateId": null,
+      "deployedThroughClientName": null,
+      "id": null,
+      "name": null,
+      "organizationId": null,
+      "rowVersion": null,
+      "sourceListingCategory": null,
+      "sourceListingId": null,
+      "sourceListingName": null,
+      "sourceListingSlug": null,
+      "sourceListingVersion": null,
+      "updatedAt": null
+     },
+     "spec": {
+      "blueprintId": null,
+      "blueprintVersion": null,
+      "environmentId": null,
+      "resolutionId": null
+     },
+     "status": {
+      "allowedActions": {
+       "action": null,
+       "isAllowed": null,
+       "reason": null
+      },
+      "becameActiveAt": null,
+      "conditions": {
+       "lastTransitionAt": null,
+       "message": null,
+       "observedGeneration": null,
+       "reason": null,
+       "source": null,
+       "status": null,
+       "type": null
+      },
+      "deletedAt": null,
+      "desiredPhase": null,
+      "desiredReason": null,
+      "desiredSetAt": null,
+      "draftedAt": null,
+      "endpoints": {
+       "endpointName": null,
+       "id": null,
+       "nodeName": null,
+       "publicHostname": null,
+       "publicScheme": null,
+       "publicUrl": null,
+       "servingStatus": null,
+       "servingStatusMessage": null,
+       "servingStatusReason": null
+      },
+      "error": {
+       "code": null,
+       "detail": null,
+       "isRetryable": null,
+       "occurredAt": null,
+       "origin": null,
+       "remediation": null,
+       "title": null
+      },
+      "failedAt": null,
+      "health": null,
+      "phase": null,
+      "progress": {
+       "blockingNode": null,
+       "changedAt": null,
+       "expectedServingBy": null,
+       "isFailed": null,
+       "isLive": null,
+       "message": null,
+       "readyComponents": null,
+       "reason": null,
+       "stage": null,
+       "startOrder": {
+        "completion": null,
+        "waitingNodes": {
+         "node": null,
+         "state": null,
+         "waitingOn": {
+          "condition": null,
+          "node": null
+         }
+        }
+       },
+       "step": null,
+       "stepCount": null,
+       "totalComponents": null
+      },
+      "provisioningRequestedAt": null,
+      "readiness": null,
+      "reason": null,
+      "sources": {
+       "requestedAt": null,
+       "resolutionId": null,
+       "settledAt": null,
+       "state": null
+      },
+      "standing": {
+       "attention": null,
+       "blockingNode": null,
+       "components": {
+        "desired": null,
+        "failed": null,
+        "node": null,
+        "progressing": null,
+        "ready": null,
+        "unready": null
+       },
+       "isFailed": null,
+       "isLive": null,
+       "needsAttention": null,
+       "observedAt": null,
+       "readyComponents": null,
+       "reason": null,
+       "stage": null,
+       "step": null,
+       "stepCount": null,
+       "totalComponents": null,
+       "unhealthyComponents": null,
+       "unhealthyNodes": null
+      },
+      "suspendedAt": null
+     }
+    },
+    "meta": {
+     "hasMore": null,
+     "nextCursor": null
+    }
+   }
+  },
+  "GET /v1/organizations/{}/deployments/{}/endpoints": {
+   "request": null,
+   "response": {
+    "data": {
+     "access": {
+      "accessExemptions": null,
+      "allowedViewers": null,
+      "assertion": {
+       "audience": null,
+       "issuer": null,
+       "keysUrl": null
+      },
+      "exemptPaths": null,
+      "forwardedHeaders": {
+       "assertion": null,
+       "email": null,
+       "identity": null,
+       "name": null
+      },
+      "mode": null,
+      "oidcClient": {
+       "clientId": null,
+       "issuerUrl": null,
+       "redirectUris": null,
+       "secretIssuedAt": null,
+       "secretRotation": null
+      },
+      "protectionStatus": null,
+      "version": null,
+      "viewerClaims": null,
+      "viewerIdentity": null
+     },
+     "activatedAt": null,
+     "allocationVersion": null,
+     "containerPort": null,
+     "createdAt": null,
+     "deploymentId": null,
+     "endpointName": null,
+     "expectedServingBy": null,
+     "id": null,
+     "lastProbeFailureReason": null,
+     "lastProbedAt": null,
+     "nodeName": null,
+     "organizationId": null,
+     "privateAddress": null,
+     "privateHostname": null,
+     "publicHostname": null,
+     "publicPath": null,
+     "publicPort": null,
+     "publicProtocol": null,
+     "publicScheme": null,
+     "publicUrl": null,
+     "reachability": null,
+     "retiredAt": null,
+     "servingSince": null,
+     "servingStatus": null,
+     "servingStatusMessage": null,
+     "servingStatusReason": null,
+     "state": null,
+     "tcpEdgePort": null,
+     "updatedAt": null,
+     "version": null,
+     "visibility": null
+    }
+   }
+  },
+  "GET /v1/organizations/{}/deployments:byName": {
+   "request": null,
+   "response": {
+    "metadata": {
+     "createdAt": null,
+     "createdBy": null,
+     "createdByApiKeyId": null,
+     "createdByClientAuthorizationId": null,
+     "createdByHostedAgentId": null,
+     "createdByTeammateId": null,
+     "deployedThroughClientName": null,
+     "id": null,
+     "name": null,
+     "organizationId": null,
+     "rowVersion": null,
+     "sourceListingCategory": null,
+     "sourceListingId": null,
+     "sourceListingName": null,
+     "sourceListingSlug": null,
+     "sourceListingVersion": null,
+     "updatedAt": null
+    },
+    "spec": {
+     "blueprintId": null,
+     "blueprintVersion": null,
+     "environmentId": null,
+     "resolutionId": null
+    },
+    "status": {
+     "allowedActions": {
+      "action": null,
+      "isAllowed": null,
+      "reason": null
+     },
+     "becameActiveAt": null,
+     "conditions": {
+      "lastTransitionAt": null,
+      "message": null,
+      "observedGeneration": null,
+      "reason": null,
+      "source": null,
+      "status": null,
+      "type": null
+     },
+     "deletedAt": null,
+     "desiredPhase": null,
+     "desiredReason": null,
+     "desiredSetAt": null,
+     "draftedAt": null,
+     "endpoints": {
+      "endpointName": null,
+      "id": null,
+      "nodeName": null,
+      "publicHostname": null,
+      "publicScheme": null,
+      "publicUrl": null,
+      "servingStatus": null,
+      "servingStatusMessage": null,
+      "servingStatusReason": null
+     },
+     "error": {
+      "code": null,
+      "detail": null,
+      "isRetryable": null,
+      "occurredAt": null,
+      "origin": null,
+      "remediation": null,
+      "title": null
+     },
+     "failedAt": null,
+     "health": null,
+     "phase": null,
+     "progress": {
+      "blockingNode": null,
+      "changedAt": null,
+      "expectedServingBy": null,
+      "isFailed": null,
+      "isLive": null,
+      "message": null,
+      "readyComponents": null,
+      "reason": null,
+      "stage": null,
+      "startOrder": {
+       "completion": null,
+       "waitingNodes": {
+        "node": null,
+        "state": null,
+        "waitingOn": {
+         "condition": null,
+         "node": null
+        }
+       }
+      },
+      "step": null,
+      "stepCount": null,
+      "totalComponents": null
+     },
+     "provisioningRequestedAt": null,
+     "readiness": null,
+     "reason": null,
+     "sources": {
+      "requestedAt": null,
+      "resolutionId": null,
+      "settledAt": null,
+      "state": null
+     },
+     "standing": {
+      "attention": null,
+      "blockingNode": null,
+      "components": {
+       "desired": null,
+       "failed": null,
+       "node": null,
+       "progressing": null,
+       "ready": null,
+       "unready": null
+      },
+      "isFailed": null,
+      "isLive": null,
+      "needsAttention": null,
+      "observedAt": null,
+      "readyComponents": null,
+      "reason": null,
+      "stage": null,
+      "step": null,
+      "stepCount": null,
+      "totalComponents": null,
+      "unhealthyComponents": null,
+      "unhealthyNodes": null
+     },
+     "suspendedAt": null
+    }
+   }
+  },
+  "GET /v1/organizations/{}/environments": {
+   "request": null,
+   "response": {
+    "data": {
+     "createdAt": null,
+     "createdBy": null,
+     "deploymentCount": null,
+     "id": null,
+     "isDefault": null,
+     "name": null,
+     "organizationId": null,
+     "rowVersion": null,
+     "slug": null,
+     "status": null,
+     "updatedAt": null
+    },
+    "meta": {
+     "hasMore": null,
+     "nextCursor": null
+    }
+   }
+  },
+  "GET /v1/organizations/{}/registry-credentials": {
+   "request": null,
+   "response": {
+    "data": {
+     "createdAt": null,
+     "displayName": null,
+     "id": null,
+     "lastVerificationErrorCode": null,
+     "lastVerifiedAt": null,
+     "organizationId": null,
+     "registryHost": null,
+     "secretLastFour": null,
+     "updatedAt": null,
+     "username": null,
+     "verificationStatus": null
+    },
+    "meta": {
+     "hasMore": null,
+     "nextCursor": null
+    }
+   }
+  },
+  "GET /v1/reference/compute-profiles": {
+   "request": null,
+   "response": {
+    "computeProfiles": {
+     "acceleratorClassSlug": null,
+     "acceleratorCount": null,
+     "displayName": null,
+     "displayOrder": null,
+     "family": null,
+     "isRecommended": null,
+     "memoryGib": null,
+     "memoryMb": null,
+     "size": null,
+     "slug": null,
+     "status": null,
+     "tier": null,
+     "vcpuCount": null,
+     "version": null
+    }
+   }
+  },
+  "POST /v1/blueprints/{}/versions": {
+   "request": {
+    "document": {
+     "kind": null,
+     "metadata": {
+      "description": null,
+      "revision": null,
+      "slug": null
+     },
+     "spec": {
+      "exports": null,
+      "nodes": null,
+      "parameters": null
+     },
+     "specVersion": null
+    }
+   },
+   "response": {
+    "blueprintId": null,
+    "createdAt": null,
+    "document": {
+     "kind": null,
+     "metadata": {
+      "description": null,
+      "revision": null,
+      "slug": null
+     },
+     "spec": {
+      "exports": null,
+      "nodes": null,
+      "parameters": null
+     },
+     "specVersion": null
+    },
+    "documentSha256": null,
+    "draftedBy": null,
+    "itemComponentRefs": null,
+    "publishedAt": null,
+    "revision": null,
+    "rowVersion": null,
+    "sourceListingId": null,
+    "status": null,
+    "statusReason": null,
+    "updatedAt": null,
+    "validation": {
+     "deferred": {
+      "missing": null,
+      "pointer": null,
+      "rule": null
+     },
+     "diagnostics": {
+      "code": null,
+      "message": null,
+      "phase": null,
+      "pointer": null,
+      "related": {
+       "artifact": null,
+       "pointer": null
+      },
+      "severity": null,
+      "stage": null
+     },
+     "phase": null,
+     "status": null,
+     "validationScope": null
+    },
+    "withdrawnAt": null
+   }
+  },
+  "POST /v1/blueprints/{}/versions/{}:publish": {
+   "request": null,
+   "response": {
+    "blueprintId": null,
+    "createdAt": null,
+    "document": {
+     "kind": null,
+     "metadata": {
+      "description": null,
+      "revision": null,
+      "slug": null
+     },
+     "spec": {
+      "exports": null,
+      "nodes": null,
+      "parameters": null
+     },
+     "specVersion": null
+    },
+    "documentSha256": null,
+    "draftedBy": null,
+    "itemComponentRefs": null,
+    "publishedAt": null,
+    "revision": null,
+    "rowVersion": null,
+    "sourceListingId": null,
+    "status": null,
+    "statusReason": null,
+    "updatedAt": null,
+    "validation": {
+     "deferred": {
+      "missing": null,
+      "pointer": null,
+      "rule": null
+     },
+     "diagnostics": {
+      "code": null,
+      "message": null,
+      "phase": null,
+      "pointer": null,
+      "related": {
+       "artifact": null,
+       "pointer": null
+      },
+      "severity": null,
+      "stage": null
+     },
+     "phase": null,
+     "status": null,
+     "validationScope": null
+    },
+    "withdrawnAt": null
+   }
+  },
+  "POST /v1/components/{}/versions": {
+   "request": {
+    "document": {
+     "kind": null,
+     "metadata": {
+      "description": null,
+      "revision": null
+     },
+     "spec": {
+      "contract": {
+       "inputs": null,
+       "outputs": null,
+       "providedConnections": null
+      },
+      "type": null,
+      "workload": {
+       "build": {
+        "arguments": null,
+        "buildpacks": {
+         "builderImage": null
+        },
+        "context": null,
+        "dockerfile": null,
+        "secrets": null
+       },
+       "command": null,
+       "compute": {
+        "minimum": {
+         "memoryMiB": null,
+         "vcpus": null
+        },
+        "recommended": {
+         "memoryMiB": null,
+         "vcpus": null
+        }
+       },
+       "directories": null,
+       "endpoints": null,
+       "entrypoint": null,
+       "files": null,
+       "health": {
+        "liveness": {
+         "exec": {
+          "command": null
+         },
+         "failureThreshold": null,
+         "grpc": {
+          "endpoint": null,
+          "service": null
+         },
+         "http": {
+          "auth": {
+           "basic": {
+            "password": {
+             "input": null,
+             "value": null
+            },
+            "username": {
+             "input": null,
+             "value": null
+            }
+           },
+           "bearer": {
+            "token": {
+             "input": null,
+             "value": null
+            }
+           }
+          },
+          "endpoint": null,
+          "expectedStatuses": null,
+          "headers": null,
+          "path": null
+         },
+         "initialDelaySeconds": null,
+         "periodSeconds": null,
+         "successThreshold": null,
+         "tcp": {
+          "endpoint": null
+         },
+         "timeoutSeconds": null
+        },
+        "readiness": {
+         "exec": {
+          "command": null
+         },
+         "failureThreshold": null,
+         "grpc": {
+          "endpoint": null,
+          "service": null
+         },
+         "http": {
+          "auth": {
+           "basic": {
+            "password": {
+             "input": null,
+             "value": null
+            },
+            "username": {
+             "input": null,
+             "value": null
+            }
+           },
+           "bearer": {
+            "token": {
+             "input": null,
+             "value": null
+            }
+           }
+          },
+          "endpoint": null,
+          "expectedStatuses": null,
+          "headers": null,
+          "path": null
+         },
+         "initialDelaySeconds": null,
+         "periodSeconds": null,
+         "successThreshold": null,
+         "tcp": {
+          "endpoint": null
+         },
+         "timeoutSeconds": null
+        },
+        "startup": {
+         "exec": {
+          "command": null
+         },
+         "failureThreshold": null,
+         "grpc": {
+          "endpoint": null,
+          "service": null
+         },
+         "http": {
+          "auth": {
+           "basic": {
+            "password": {
+             "input": null,
+             "value": null
+            },
+            "username": {
+             "input": null,
+             "value": null
+            }
+           },
+           "bearer": {
+            "token": {
+             "input": null,
+             "value": null
+            }
+           }
+          },
+          "endpoint": null,
+          "expectedStatuses": null,
+          "headers": null,
+          "path": null
+         },
+         "initialDelaySeconds": null,
+         "periodSeconds": null,
+         "successThreshold": null,
+         "tcp": {
+          "endpoint": null
+         },
+         "timeoutSeconds": null
+        }
+       },
+       "schedule": {
+        "cron": null
+       },
+       "security": {
+        "capabilities": {
+         "add": null,
+         "drop": null
+        },
+        "readOnlyRootFilesystem": null,
+        "seccompProfile": null,
+        "shmSizeMiB": null,
+        "sysctls": null
+       },
+       "source": {
+        "git": {
+         "ref": {
+          "branch": null,
+          "commit": null,
+          "tag": null
+         },
+         "repositoryURL": null
+        },
+        "image": null,
+        "upload": {
+         "digest": null
+        }
+       },
+       "timeLimitSeconds": null,
+       "volumes": null
+      }
+     },
+     "specVersion": null
+    }
+   },
+   "response": {
+    "componentId": null,
+    "createdAt": null,
+    "deprecatedAt": null,
+    "document": {
+     "kind": null,
+     "metadata": {
+      "description": null,
+      "revision": null
+     },
+     "spec": {
+      "contract": {
+       "inputs": null,
+       "outputs": null,
+       "providedConnections": null
+      },
+      "type": null,
+      "workload": {
+       "build": {
+        "arguments": null,
+        "buildpacks": {
+         "builderImage": null
+        },
+        "context": null,
+        "dockerfile": null,
+        "secrets": null
+       },
+       "command": null,
+       "compute": {
+        "minimum": {
+         "memoryMiB": null,
+         "vcpus": null
+        },
+        "recommended": {
+         "memoryMiB": null,
+         "vcpus": null
+        }
+       },
+       "directories": null,
+       "endpoints": null,
+       "entrypoint": null,
+       "files": null,
+       "health": {
+        "liveness": {
+         "exec": {
+          "command": null
+         },
+         "failureThreshold": null,
+         "grpc": {
+          "endpoint": null,
+          "service": null
+         },
+         "http": {
+          "auth": {
+           "basic": {
+            "password": {
+             "input": null,
+             "value": null
+            },
+            "username": {
+             "input": null,
+             "value": null
+            }
+           },
+           "bearer": {
+            "token": {
+             "input": null,
+             "value": null
+            }
+           }
+          },
+          "endpoint": null,
+          "expectedStatuses": null,
+          "headers": null,
+          "path": null
+         },
+         "initialDelaySeconds": null,
+         "periodSeconds": null,
+         "successThreshold": null,
+         "tcp": {
+          "endpoint": null
+         },
+         "timeoutSeconds": null
+        },
+        "readiness": {
+         "exec": {
+          "command": null
+         },
+         "failureThreshold": null,
+         "grpc": {
+          "endpoint": null,
+          "service": null
+         },
+         "http": {
+          "auth": {
+           "basic": {
+            "password": {
+             "input": null,
+             "value": null
+            },
+            "username": {
+             "input": null,
+             "value": null
+            }
+           },
+           "bearer": {
+            "token": {
+             "input": null,
+             "value": null
+            }
+           }
+          },
+          "endpoint": null,
+          "expectedStatuses": null,
+          "headers": null,
+          "path": null
+         },
+         "initialDelaySeconds": null,
+         "periodSeconds": null,
+         "successThreshold": null,
+         "tcp": {
+          "endpoint": null
+         },
+         "timeoutSeconds": null
+        },
+        "startup": {
+         "exec": {
+          "command": null
+         },
+         "failureThreshold": null,
+         "grpc": {
+          "endpoint": null,
+          "service": null
+         },
+         "http": {
+          "auth": {
+           "basic": {
+            "password": {
+             "input": null,
+             "value": null
+            },
+            "username": {
+             "input": null,
+             "value": null
+            }
+           },
+           "bearer": {
+            "token": {
+             "input": null,
+             "value": null
+            }
+           }
+          },
+          "endpoint": null,
+          "expectedStatuses": null,
+          "headers": null,
+          "path": null
+         },
+         "initialDelaySeconds": null,
+         "periodSeconds": null,
+         "successThreshold": null,
+         "tcp": {
+          "endpoint": null
+         },
+         "timeoutSeconds": null
+        }
+       },
+       "schedule": {
+        "cron": null
+       },
+       "security": {
+        "capabilities": {
+         "add": null,
+         "drop": null
+        },
+        "readOnlyRootFilesystem": null,
+        "seccompProfile": null,
+        "shmSizeMiB": null,
+        "sysctls": null
+       },
+       "source": {
+        "git": {
+         "ref": {
+          "branch": null,
+          "commit": null,
+          "tag": null
+         },
+         "repositoryURL": null
+        },
+        "image": null,
+        "upload": {
+         "digest": null
+        }
+       },
+       "timeLimitSeconds": null,
+       "volumes": null
+      }
+     },
+     "specVersion": null
+    },
+    "documentSha256": null,
+    "draftedBy": null,
+    "publicationValidation": {
+     "deferred": {
+      "missing": null,
+      "pointer": null,
+      "rule": null
+     },
+     "diagnostics": {
+      "code": null,
+      "message": null,
+      "phase": null,
+      "pointer": null,
+      "related": {
+       "artifact": null,
+       "pointer": null
+      },
+      "severity": null,
+      "stage": null
+     },
+     "phase": null,
+     "status": null,
+     "validationScope": null
+    },
+    "publishedAt": null,
+    "publishedBy": null,
+    "revision": null,
+    "rowVersion": null,
+    "sourceRepository": {
+     "host": null,
+     "repositoryId": null
+    },
+    "status": null,
+    "statusReason": null,
+    "supersededByRevision": null,
+    "updatedAt": null,
+    "validation": {
+     "deferred": {
+      "missing": null,
+      "pointer": null,
+      "rule": null
+     },
+     "diagnostics": {
+      "code": null,
+      "message": null,
+      "phase": null,
+      "pointer": null,
+      "related": {
+       "artifact": null,
+       "pointer": null
+      },
+      "severity": null,
+      "stage": null
+     },
+     "phase": null,
+     "status": null,
+     "validationScope": null
+    },
+    "withdrawnAt": null
+   }
+  },
+  "POST /v1/components/{}/versions/{}:publish": {
+   "request": null,
+   "response": {
+    "componentId": null,
+    "createdAt": null,
+    "deprecatedAt": null,
+    "document": {
+     "kind": null,
+     "metadata": {
+      "description": null,
+      "revision": null
+     },
+     "spec": {
+      "contract": {
+       "inputs": null,
+       "outputs": null,
+       "providedConnections": null
+      },
+      "type": null,
+      "workload": {
+       "build": {
+        "arguments": null,
+        "buildpacks": {
+         "builderImage": null
+        },
+        "context": null,
+        "dockerfile": null,
+        "secrets": null
+       },
+       "command": null,
+       "compute": {
+        "minimum": {
+         "memoryMiB": null,
+         "vcpus": null
+        },
+        "recommended": {
+         "memoryMiB": null,
+         "vcpus": null
+        }
+       },
+       "directories": null,
+       "endpoints": null,
+       "entrypoint": null,
+       "files": null,
+       "health": {
+        "liveness": {
+         "exec": {
+          "command": null
+         },
+         "failureThreshold": null,
+         "grpc": {
+          "endpoint": null,
+          "service": null
+         },
+         "http": {
+          "auth": {
+           "basic": {
+            "password": {
+             "input": null,
+             "value": null
+            },
+            "username": {
+             "input": null,
+             "value": null
+            }
+           },
+           "bearer": {
+            "token": {
+             "input": null,
+             "value": null
+            }
+           }
+          },
+          "endpoint": null,
+          "expectedStatuses": null,
+          "headers": null,
+          "path": null
+         },
+         "initialDelaySeconds": null,
+         "periodSeconds": null,
+         "successThreshold": null,
+         "tcp": {
+          "endpoint": null
+         },
+         "timeoutSeconds": null
+        },
+        "readiness": {
+         "exec": {
+          "command": null
+         },
+         "failureThreshold": null,
+         "grpc": {
+          "endpoint": null,
+          "service": null
+         },
+         "http": {
+          "auth": {
+           "basic": {
+            "password": {
+             "input": null,
+             "value": null
+            },
+            "username": {
+             "input": null,
+             "value": null
+            }
+           },
+           "bearer": {
+            "token": {
+             "input": null,
+             "value": null
+            }
+           }
+          },
+          "endpoint": null,
+          "expectedStatuses": null,
+          "headers": null,
+          "path": null
+         },
+         "initialDelaySeconds": null,
+         "periodSeconds": null,
+         "successThreshold": null,
+         "tcp": {
+          "endpoint": null
+         },
+         "timeoutSeconds": null
+        },
+        "startup": {
+         "exec": {
+          "command": null
+         },
+         "failureThreshold": null,
+         "grpc": {
+          "endpoint": null,
+          "service": null
+         },
+         "http": {
+          "auth": {
+           "basic": {
+            "password": {
+             "input": null,
+             "value": null
+            },
+            "username": {
+             "input": null,
+             "value": null
+            }
+           },
+           "bearer": {
+            "token": {
+             "input": null,
+             "value": null
+            }
+           }
+          },
+          "endpoint": null,
+          "expectedStatuses": null,
+          "headers": null,
+          "path": null
+         },
+         "initialDelaySeconds": null,
+         "periodSeconds": null,
+         "successThreshold": null,
+         "tcp": {
+          "endpoint": null
+         },
+         "timeoutSeconds": null
+        }
+       },
+       "schedule": {
+        "cron": null
+       },
+       "security": {
+        "capabilities": {
+         "add": null,
+         "drop": null
+        },
+        "readOnlyRootFilesystem": null,
+        "seccompProfile": null,
+        "shmSizeMiB": null,
+        "sysctls": null
+       },
+       "source": {
+        "git": {
+         "ref": {
+          "branch": null,
+          "commit": null,
+          "tag": null
+         },
+         "repositoryURL": null
+        },
+        "image": null,
+        "upload": {
+         "digest": null
+        }
+       },
+       "timeLimitSeconds": null,
+       "volumes": null
+      }
+     },
+     "specVersion": null
+    },
+    "documentSha256": null,
+    "draftedBy": null,
+    "publicationValidation": {
+     "deferred": {
+      "missing": null,
+      "pointer": null,
+      "rule": null
+     },
+     "diagnostics": {
+      "code": null,
+      "message": null,
+      "phase": null,
+      "pointer": null,
+      "related": {
+       "artifact": null,
+       "pointer": null
+      },
+      "severity": null,
+      "stage": null
+     },
+     "phase": null,
+     "status": null,
+     "validationScope": null
+    },
+    "publishedAt": null,
+    "publishedBy": null,
+    "revision": null,
+    "rowVersion": null,
+    "sourceRepository": {
+     "host": null,
+     "repositoryId": null
+    },
+    "status": null,
+    "statusReason": null,
+    "supersededByRevision": null,
+    "updatedAt": null,
+    "validation": {
+     "deferred": {
+      "missing": null,
+      "pointer": null,
+      "rule": null
+     },
+     "diagnostics": {
+      "code": null,
+      "message": null,
+      "phase": null,
+      "pointer": null,
+      "related": {
+       "artifact": null,
+       "pointer": null
+      },
+      "severity": null,
+      "stage": null
+     },
+     "phase": null,
+     "status": null,
+     "validationScope": null
+    },
+    "withdrawnAt": null
+   }
+  },
+  "POST /v1/deployments/{}:redeploy": {
+   "request": {
+    "nodeNames": null,
+    "reason": null
+   },
+   "response": {
+    "metadata": {
+     "createdAt": null,
+     "createdBy": null,
+     "createdByApiKeyId": null,
+     "createdByClientAuthorizationId": null,
+     "createdByHostedAgentId": null,
+     "createdByTeammateId": null,
+     "deployedThroughClientName": null,
+     "id": null,
+     "name": null,
+     "organizationId": null,
+     "rowVersion": null,
+     "sourceListingCategory": null,
+     "sourceListingId": null,
+     "sourceListingName": null,
+     "sourceListingSlug": null,
+     "sourceListingVersion": null,
+     "updatedAt": null
+    },
+    "spec": {
+     "blueprintId": null,
+     "blueprintVersion": null,
+     "environmentId": null,
+     "resolutionId": null
+    },
+    "status": {
+     "allowedActions": {
+      "action": null,
+      "isAllowed": null,
+      "reason": null
+     },
+     "becameActiveAt": null,
+     "conditions": {
+      "lastTransitionAt": null,
+      "message": null,
+      "observedGeneration": null,
+      "reason": null,
+      "source": null,
+      "status": null,
+      "type": null
+     },
+     "deletedAt": null,
+     "desiredPhase": null,
+     "desiredReason": null,
+     "desiredSetAt": null,
+     "draftedAt": null,
+     "endpoints": {
+      "endpointName": null,
+      "id": null,
+      "nodeName": null,
+      "publicHostname": null,
+      "publicScheme": null,
+      "publicUrl": null,
+      "servingStatus": null,
+      "servingStatusMessage": null,
+      "servingStatusReason": null
+     },
+     "error": {
+      "code": null,
+      "detail": null,
+      "isRetryable": null,
+      "occurredAt": null,
+      "origin": null,
+      "remediation": null,
+      "title": null
+     },
+     "failedAt": null,
+     "health": null,
+     "phase": null,
+     "progress": {
+      "blockingNode": null,
+      "changedAt": null,
+      "expectedServingBy": null,
+      "isFailed": null,
+      "isLive": null,
+      "message": null,
+      "readyComponents": null,
+      "reason": null,
+      "stage": null,
+      "startOrder": {
+       "completion": null,
+       "waitingNodes": {
+        "node": null,
+        "state": null,
+        "waitingOn": {
+         "condition": null,
+         "node": null
+        }
+       }
+      },
+      "step": null,
+      "stepCount": null,
+      "totalComponents": null
+     },
+     "provisioningRequestedAt": null,
+     "readiness": null,
+     "reason": null,
+     "sources": {
+      "requestedAt": null,
+      "resolutionId": null,
+      "settledAt": null,
+      "state": null
+     },
+     "standing": {
+      "attention": null,
+      "blockingNode": null,
+      "components": {
+       "desired": null,
+       "failed": null,
+       "node": null,
+       "progressing": null,
+       "ready": null,
+       "unready": null
+      },
+      "isFailed": null,
+      "isLive": null,
+      "needsAttention": null,
+      "observedAt": null,
+      "readyComponents": null,
+      "reason": null,
+      "stage": null,
+      "step": null,
+      "stepCount": null,
+      "totalComponents": null,
+      "unhealthyComponents": null,
+      "unhealthyNodes": null
+     },
+     "suspendedAt": null
+    }
+   }
+  },
+  "POST /v1/deployments/{}:rollback": {
+   "request": {
+    "reason": null,
+    "recordId": null
+   },
+   "response": {
+    "metadata": {
+     "createdAt": null,
+     "createdBy": null,
+     "createdByApiKeyId": null,
+     "createdByClientAuthorizationId": null,
+     "createdByHostedAgentId": null,
+     "createdByTeammateId": null,
+     "deployedThroughClientName": null,
+     "id": null,
+     "name": null,
+     "organizationId": null,
+     "rowVersion": null,
+     "sourceListingCategory": null,
+     "sourceListingId": null,
+     "sourceListingName": null,
+     "sourceListingSlug": null,
+     "sourceListingVersion": null,
+     "updatedAt": null
+    },
+    "spec": {
+     "blueprintId": null,
+     "blueprintVersion": null,
+     "environmentId": null,
+     "resolutionId": null
+    },
+    "status": {
+     "allowedActions": {
+      "action": null,
+      "isAllowed": null,
+      "reason": null
+     },
+     "becameActiveAt": null,
+     "conditions": {
+      "lastTransitionAt": null,
+      "message": null,
+      "observedGeneration": null,
+      "reason": null,
+      "source": null,
+      "status": null,
+      "type": null
+     },
+     "deletedAt": null,
+     "desiredPhase": null,
+     "desiredReason": null,
+     "desiredSetAt": null,
+     "draftedAt": null,
+     "endpoints": {
+      "endpointName": null,
+      "id": null,
+      "nodeName": null,
+      "publicHostname": null,
+      "publicScheme": null,
+      "publicUrl": null,
+      "servingStatus": null,
+      "servingStatusMessage": null,
+      "servingStatusReason": null
+     },
+     "error": {
+      "code": null,
+      "detail": null,
+      "isRetryable": null,
+      "occurredAt": null,
+      "origin": null,
+      "remediation": null,
+      "title": null
+     },
+     "failedAt": null,
+     "health": null,
+     "phase": null,
+     "progress": {
+      "blockingNode": null,
+      "changedAt": null,
+      "expectedServingBy": null,
+      "isFailed": null,
+      "isLive": null,
+      "message": null,
+      "readyComponents": null,
+      "reason": null,
+      "stage": null,
+      "startOrder": {
+       "completion": null,
+       "waitingNodes": {
+        "node": null,
+        "state": null,
+        "waitingOn": {
+         "condition": null,
+         "node": null
+        }
+       }
+      },
+      "step": null,
+      "stepCount": null,
+      "totalComponents": null
+     },
+     "provisioningRequestedAt": null,
+     "readiness": null,
+     "reason": null,
+     "sources": {
+      "requestedAt": null,
+      "resolutionId": null,
+      "settledAt": null,
+      "state": null
+     },
+     "standing": {
+      "attention": null,
+      "blockingNode": null,
+      "components": {
+       "desired": null,
+       "failed": null,
+       "node": null,
+       "progressing": null,
+       "ready": null,
+       "unready": null
+      },
+      "isFailed": null,
+      "isLive": null,
+      "needsAttention": null,
+      "observedAt": null,
+      "readyComponents": null,
+      "reason": null,
+      "stage": null,
+      "step": null,
+      "stepCount": null,
+      "totalComponents": null,
+      "unhealthyComponents": null,
+      "unhealthyNodes": null
+     },
+     "suspendedAt": null
+    }
+   }
+  },
+  "POST /v1/deployments/{}:update": {
+   "request": {
+    "parameters": null,
+    "refresh": null,
+    "revision": null
+   },
+   "response": {
+    "metadata": {
+     "createdAt": null,
+     "createdBy": null,
+     "createdByApiKeyId": null,
+     "createdByClientAuthorizationId": null,
+     "createdByHostedAgentId": null,
+     "createdByTeammateId": null,
+     "deployedThroughClientName": null,
+     "id": null,
+     "name": null,
+     "organizationId": null,
+     "rowVersion": null,
+     "sourceListingCategory": null,
+     "sourceListingId": null,
+     "sourceListingName": null,
+     "sourceListingSlug": null,
+     "sourceListingVersion": null,
+     "updatedAt": null
+    },
+    "spec": {
+     "blueprintId": null,
+     "blueprintVersion": null,
+     "environmentId": null,
+     "resolutionId": null
+    },
+    "status": {
+     "allowedActions": {
+      "action": null,
+      "isAllowed": null,
+      "reason": null
+     },
+     "becameActiveAt": null,
+     "conditions": {
+      "lastTransitionAt": null,
+      "message": null,
+      "observedGeneration": null,
+      "reason": null,
+      "source": null,
+      "status": null,
+      "type": null
+     },
+     "deletedAt": null,
+     "desiredPhase": null,
+     "desiredReason": null,
+     "desiredSetAt": null,
+     "draftedAt": null,
+     "endpoints": {
+      "endpointName": null,
+      "id": null,
+      "nodeName": null,
+      "publicHostname": null,
+      "publicScheme": null,
+      "publicUrl": null,
+      "servingStatus": null,
+      "servingStatusMessage": null,
+      "servingStatusReason": null
+     },
+     "error": {
+      "code": null,
+      "detail": null,
+      "isRetryable": null,
+      "occurredAt": null,
+      "origin": null,
+      "remediation": null,
+      "title": null
+     },
+     "failedAt": null,
+     "health": null,
+     "phase": null,
+     "progress": {
+      "blockingNode": null,
+      "changedAt": null,
+      "expectedServingBy": null,
+      "isFailed": null,
+      "isLive": null,
+      "message": null,
+      "readyComponents": null,
+      "reason": null,
+      "stage": null,
+      "startOrder": {
+       "completion": null,
+       "waitingNodes": {
+        "node": null,
+        "state": null,
+        "waitingOn": {
+         "condition": null,
+         "node": null
+        }
+       }
+      },
+      "step": null,
+      "stepCount": null,
+      "totalComponents": null
+     },
+     "provisioningRequestedAt": null,
+     "readiness": null,
+     "reason": null,
+     "sources": {
+      "requestedAt": null,
+      "resolutionId": null,
+      "settledAt": null,
+      "state": null
+     },
+     "standing": {
+      "attention": null,
+      "blockingNode": null,
+      "components": {
+       "desired": null,
+       "failed": null,
+       "node": null,
+       "progressing": null,
+       "ready": null,
+       "unready": null
+      },
+      "isFailed": null,
+      "isLive": null,
+      "needsAttention": null,
+      "observedAt": null,
+      "readyComponents": null,
+      "reason": null,
+      "stage": null,
+      "step": null,
+      "stepCount": null,
+      "totalComponents": null,
+      "unhealthyComponents": null,
+      "unhealthyNodes": null
+     },
+     "suspendedAt": null
+    }
+   }
+  },
+  "POST /v1/organizations/{}/blueprints": {
+   "request": {
+    "document": null,
+    "slug": null
+   },
+   "response": {
+    "blueprintId": null,
+    "createdAt": null,
+    "document": {
+     "kind": null,
+     "metadata": {
+      "description": null,
+      "revision": null,
+      "slug": null
+     },
+     "spec": {
+      "exports": null,
+      "nodes": null,
+      "parameters": null
+     },
+     "specVersion": null
+    },
+    "documentSha256": null,
+    "draftedBy": null,
+    "itemComponentRefs": null,
+    "publishedAt": null,
+    "revision": null,
+    "rowVersion": null,
+    "sourceListingId": null,
+    "status": null,
+    "statusReason": null,
+    "updatedAt": null,
+    "validation": {
+     "deferred": {
+      "missing": null,
+      "pointer": null,
+      "rule": null
+     },
+     "diagnostics": {
+      "code": null,
+      "message": null,
+      "phase": null,
+      "pointer": null,
+      "related": {
+       "artifact": null,
+       "pointer": null
+      },
+      "severity": null,
+      "stage": null
+     },
+     "phase": null,
+     "status": null,
+     "validationScope": null
+    },
+    "withdrawnAt": null
+   }
+  },
+  "POST /v1/organizations/{}/blueprints:validate": {
+   "request": {
+    "document": null,
+    "scope": null,
+    "within": {
+     "blueprintId": null,
+     "revision": null
+    }
+   },
+   "response": {
+    "deferred": {
+     "missing": null,
+     "pointer": null,
+     "rule": null
+    },
+    "diagnostics": {
+     "code": null,
+     "message": null,
+     "phase": null,
+     "pointer": null,
+     "related": {
+      "artifact": null,
+      "pointer": null
+     },
+     "severity": null,
+     "stage": null
+    },
+    "phase": null,
+    "status": null,
+    "validationScope": null
+   }
+  },
+  "POST /v1/organizations/{}/components": {
+   "request": {
+    "document": {
+     "kind": null,
+     "metadata": {
+      "description": null,
+      "revision": null
+     },
+     "spec": {
+      "contract": {
+       "inputs": null,
+       "outputs": null,
+       "providedConnections": null
+      },
+      "type": null,
+      "workload": {
+       "build": {
+        "arguments": null,
+        "buildpacks": {
+         "builderImage": null
+        },
+        "context": null,
+        "dockerfile": null,
+        "secrets": null
+       },
+       "command": null,
+       "compute": {
+        "minimum": {
+         "memoryMiB": null,
+         "vcpus": null
+        },
+        "recommended": {
+         "memoryMiB": null,
+         "vcpus": null
+        }
+       },
+       "directories": null,
+       "endpoints": null,
+       "entrypoint": null,
+       "files": null,
+       "health": {
+        "liveness": {
+         "exec": {
+          "command": null
+         },
+         "failureThreshold": null,
+         "grpc": {
+          "endpoint": null,
+          "service": null
+         },
+         "http": {
+          "auth": {
+           "basic": {
+            "password": {
+             "input": null,
+             "value": null
+            },
+            "username": {
+             "input": null,
+             "value": null
+            }
+           },
+           "bearer": {
+            "token": {
+             "input": null,
+             "value": null
+            }
+           }
+          },
+          "endpoint": null,
+          "expectedStatuses": null,
+          "headers": null,
+          "path": null
+         },
+         "initialDelaySeconds": null,
+         "periodSeconds": null,
+         "successThreshold": null,
+         "tcp": {
+          "endpoint": null
+         },
+         "timeoutSeconds": null
+        },
+        "readiness": {
+         "exec": {
+          "command": null
+         },
+         "failureThreshold": null,
+         "grpc": {
+          "endpoint": null,
+          "service": null
+         },
+         "http": {
+          "auth": {
+           "basic": {
+            "password": {
+             "input": null,
+             "value": null
+            },
+            "username": {
+             "input": null,
+             "value": null
+            }
+           },
+           "bearer": {
+            "token": {
+             "input": null,
+             "value": null
+            }
+           }
+          },
+          "endpoint": null,
+          "expectedStatuses": null,
+          "headers": null,
+          "path": null
+         },
+         "initialDelaySeconds": null,
+         "periodSeconds": null,
+         "successThreshold": null,
+         "tcp": {
+          "endpoint": null
+         },
+         "timeoutSeconds": null
+        },
+        "startup": {
+         "exec": {
+          "command": null
+         },
+         "failureThreshold": null,
+         "grpc": {
+          "endpoint": null,
+          "service": null
+         },
+         "http": {
+          "auth": {
+           "basic": {
+            "password": {
+             "input": null,
+             "value": null
+            },
+            "username": {
+             "input": null,
+             "value": null
+            }
+           },
+           "bearer": {
+            "token": {
+             "input": null,
+             "value": null
+            }
+           }
+          },
+          "endpoint": null,
+          "expectedStatuses": null,
+          "headers": null,
+          "path": null
+         },
+         "initialDelaySeconds": null,
+         "periodSeconds": null,
+         "successThreshold": null,
+         "tcp": {
+          "endpoint": null
+         },
+         "timeoutSeconds": null
+        }
+       },
+       "schedule": {
+        "cron": null
+       },
+       "security": {
+        "capabilities": {
+         "add": null,
+         "drop": null
+        },
+        "readOnlyRootFilesystem": null,
+        "seccompProfile": null,
+        "shmSizeMiB": null,
+        "sysctls": null
+       },
+       "source": {
+        "git": {
+         "ref": {
+          "branch": null,
+          "commit": null,
+          "tag": null
+         },
+         "repositoryURL": null
+        },
+        "image": null,
+        "upload": {
+         "digest": null
+        }
+       },
+       "timeLimitSeconds": null,
+       "volumes": null
+      }
+     },
+     "specVersion": null
+    },
+    "slug": null
+   },
+   "response": {
+    "componentId": null,
+    "createdAt": null,
+    "deprecatedAt": null,
+    "document": {
+     "kind": null,
+     "metadata": {
+      "description": null,
+      "revision": null
+     },
+     "spec": {
+      "contract": {
+       "inputs": null,
+       "outputs": null,
+       "providedConnections": null
+      },
+      "type": null,
+      "workload": {
+       "build": {
+        "arguments": null,
+        "buildpacks": {
+         "builderImage": null
+        },
+        "context": null,
+        "dockerfile": null,
+        "secrets": null
+       },
+       "command": null,
+       "compute": {
+        "minimum": {
+         "memoryMiB": null,
+         "vcpus": null
+        },
+        "recommended": {
+         "memoryMiB": null,
+         "vcpus": null
+        }
+       },
+       "directories": null,
+       "endpoints": null,
+       "entrypoint": null,
+       "files": null,
+       "health": {
+        "liveness": {
+         "exec": {
+          "command": null
+         },
+         "failureThreshold": null,
+         "grpc": {
+          "endpoint": null,
+          "service": null
+         },
+         "http": {
+          "auth": {
+           "basic": {
+            "password": {
+             "input": null,
+             "value": null
+            },
+            "username": {
+             "input": null,
+             "value": null
+            }
+           },
+           "bearer": {
+            "token": {
+             "input": null,
+             "value": null
+            }
+           }
+          },
+          "endpoint": null,
+          "expectedStatuses": null,
+          "headers": null,
+          "path": null
+         },
+         "initialDelaySeconds": null,
+         "periodSeconds": null,
+         "successThreshold": null,
+         "tcp": {
+          "endpoint": null
+         },
+         "timeoutSeconds": null
+        },
+        "readiness": {
+         "exec": {
+          "command": null
+         },
+         "failureThreshold": null,
+         "grpc": {
+          "endpoint": null,
+          "service": null
+         },
+         "http": {
+          "auth": {
+           "basic": {
+            "password": {
+             "input": null,
+             "value": null
+            },
+            "username": {
+             "input": null,
+             "value": null
+            }
+           },
+           "bearer": {
+            "token": {
+             "input": null,
+             "value": null
+            }
+           }
+          },
+          "endpoint": null,
+          "expectedStatuses": null,
+          "headers": null,
+          "path": null
+         },
+         "initialDelaySeconds": null,
+         "periodSeconds": null,
+         "successThreshold": null,
+         "tcp": {
+          "endpoint": null
+         },
+         "timeoutSeconds": null
+        },
+        "startup": {
+         "exec": {
+          "command": null
+         },
+         "failureThreshold": null,
+         "grpc": {
+          "endpoint": null,
+          "service": null
+         },
+         "http": {
+          "auth": {
+           "basic": {
+            "password": {
+             "input": null,
+             "value": null
+            },
+            "username": {
+             "input": null,
+             "value": null
+            }
+           },
+           "bearer": {
+            "token": {
+             "input": null,
+             "value": null
+            }
+           }
+          },
+          "endpoint": null,
+          "expectedStatuses": null,
+          "headers": null,
+          "path": null
+         },
+         "initialDelaySeconds": null,
+         "periodSeconds": null,
+         "successThreshold": null,
+         "tcp": {
+          "endpoint": null
+         },
+         "timeoutSeconds": null
+        }
+       },
+       "schedule": {
+        "cron": null
+       },
+       "security": {
+        "capabilities": {
+         "add": null,
+         "drop": null
+        },
+        "readOnlyRootFilesystem": null,
+        "seccompProfile": null,
+        "shmSizeMiB": null,
+        "sysctls": null
+       },
+       "source": {
+        "git": {
+         "ref": {
+          "branch": null,
+          "commit": null,
+          "tag": null
+         },
+         "repositoryURL": null
+        },
+        "image": null,
+        "upload": {
+         "digest": null
+        }
+       },
+       "timeLimitSeconds": null,
+       "volumes": null
+      }
+     },
+     "specVersion": null
+    },
+    "documentSha256": null,
+    "draftedBy": null,
+    "publicationValidation": {
+     "deferred": {
+      "missing": null,
+      "pointer": null,
+      "rule": null
+     },
+     "diagnostics": {
+      "code": null,
+      "message": null,
+      "phase": null,
+      "pointer": null,
+      "related": {
+       "artifact": null,
+       "pointer": null
+      },
+      "severity": null,
+      "stage": null
+     },
+     "phase": null,
+     "status": null,
+     "validationScope": null
+    },
+    "publishedAt": null,
+    "publishedBy": null,
+    "revision": null,
+    "rowVersion": null,
+    "sourceRepository": {
+     "host": null,
+     "repositoryId": null
+    },
+    "status": null,
+    "statusReason": null,
+    "supersededByRevision": null,
+    "updatedAt": null,
+    "validation": {
+     "deferred": {
+      "missing": null,
+      "pointer": null,
+      "rule": null
+     },
+     "diagnostics": {
+      "code": null,
+      "message": null,
+      "phase": null,
+      "pointer": null,
+      "related": {
+       "artifact": null,
+       "pointer": null
+      },
+      "severity": null,
+      "stage": null
+     },
+     "phase": null,
+     "status": null,
+     "validationScope": null
+    },
+    "withdrawnAt": null
+   }
+  },
+  "POST /v1/organizations/{}/components:validate": {
+   "request": {
+    "document": null,
+    "scope": null
+   },
+   "response": {
+    "deferred": {
+     "missing": null,
+     "pointer": null,
+     "rule": null
+    },
+    "diagnostics": {
+     "code": null,
+     "message": null,
+     "phase": null,
+     "pointer": null,
+     "related": {
+      "artifact": null,
+      "pointer": null
+     },
+     "severity": null,
+     "stage": null
+    },
+    "phase": null,
+    "status": null,
+    "validationScope": null
+   }
+  },
+  "POST /v1/organizations/{}/deployments:deployBlueprint": {
+   "request": {
+    "blueprintId": null,
+    "connections": null,
+    "environmentId": null,
+    "name": null,
+    "parameters": null,
+    "replicas": null,
+    "revision": null
+   },
+   "response": {
+    "metadata": {
+     "createdAt": null,
+     "createdBy": null,
+     "createdByApiKeyId": null,
+     "createdByClientAuthorizationId": null,
+     "createdByHostedAgentId": null,
+     "createdByTeammateId": null,
+     "deployedThroughClientName": null,
+     "id": null,
+     "name": null,
+     "organizationId": null,
+     "rowVersion": null,
+     "sourceListingCategory": null,
+     "sourceListingId": null,
+     "sourceListingName": null,
+     "sourceListingSlug": null,
+     "sourceListingVersion": null,
+     "updatedAt": null
+    },
+    "spec": {
+     "blueprintId": null,
+     "blueprintVersion": null,
+     "environmentId": null,
+     "resolutionId": null
+    },
+    "status": {
+     "allowedActions": {
+      "action": null,
+      "isAllowed": null,
+      "reason": null
+     },
+     "becameActiveAt": null,
+     "conditions": {
+      "lastTransitionAt": null,
+      "message": null,
+      "observedGeneration": null,
+      "reason": null,
+      "source": null,
+      "status": null,
+      "type": null
+     },
+     "deletedAt": null,
+     "desiredPhase": null,
+     "desiredReason": null,
+     "desiredSetAt": null,
+     "draftedAt": null,
+     "endpoints": {
+      "endpointName": null,
+      "id": null,
+      "nodeName": null,
+      "publicHostname": null,
+      "publicScheme": null,
+      "publicUrl": null,
+      "servingStatus": null,
+      "servingStatusMessage": null,
+      "servingStatusReason": null
+     },
+     "error": {
+      "code": null,
+      "detail": null,
+      "isRetryable": null,
+      "occurredAt": null,
+      "origin": null,
+      "remediation": null,
+      "title": null
+     },
+     "failedAt": null,
+     "health": null,
+     "phase": null,
+     "progress": {
+      "blockingNode": null,
+      "changedAt": null,
+      "expectedServingBy": null,
+      "isFailed": null,
+      "isLive": null,
+      "message": null,
+      "readyComponents": null,
+      "reason": null,
+      "stage": null,
+      "startOrder": {
+       "completion": null,
+       "waitingNodes": {
+        "node": null,
+        "state": null,
+        "waitingOn": {
+         "condition": null,
+         "node": null
+        }
+       }
+      },
+      "step": null,
+      "stepCount": null,
+      "totalComponents": null
+     },
+     "provisioningRequestedAt": null,
+     "readiness": null,
+     "reason": null,
+     "sources": {
+      "requestedAt": null,
+      "resolutionId": null,
+      "settledAt": null,
+      "state": null
+     },
+     "standing": {
+      "attention": null,
+      "blockingNode": null,
+      "components": {
+       "desired": null,
+       "failed": null,
+       "node": null,
+       "progressing": null,
+       "ready": null,
+       "unready": null
+      },
+      "isFailed": null,
+      "isLive": null,
+      "needsAttention": null,
+      "observedAt": null,
+      "readyComponents": null,
+      "reason": null,
+      "stage": null,
+      "step": null,
+      "stepCount": null,
+      "totalComponents": null,
+      "unhealthyComponents": null,
+      "unhealthyNodes": null
+     },
+     "suspendedAt": null
+    }
+   }
+  },
+  "POST /v1/sessions": {
+   "request": {
+    "email": null,
+    "password": null
+   },
+   "response": {
+    "accessToken": null,
+    "expiresIn": null,
+    "sessionId": null,
+    "tokenType": null
+   }
+  },
+  "POST /v1/sessions/current:refresh": {
+   "request": {
+    "refreshToken": null
+   },
+   "response": {
+    "accessToken": null,
+    "expiresIn": null,
+    "sessionId": null,
+    "tokenType": null
+   }
+  },
+  "PUT /v1/blueprints/{}/versions/{}": {
+   "request": {
+    "document": {
+     "kind": null,
+     "metadata": {
+      "description": null,
+      "revision": null,
+      "slug": null
+     },
+     "spec": {
+      "exports": null,
+      "nodes": null,
+      "parameters": null
+     },
+     "specVersion": null
+    },
+    "expectedVersion": null
+   },
+   "response": {
+    "blueprintId": null,
+    "createdAt": null,
+    "document": {
+     "kind": null,
+     "metadata": {
+      "description": null,
+      "revision": null,
+      "slug": null
+     },
+     "spec": {
+      "exports": null,
+      "nodes": null,
+      "parameters": null
+     },
+     "specVersion": null
+    },
+    "documentSha256": null,
+    "draftedBy": null,
+    "itemComponentRefs": null,
+    "publishedAt": null,
+    "revision": null,
+    "rowVersion": null,
+    "sourceListingId": null,
+    "status": null,
+    "statusReason": null,
+    "updatedAt": null,
+    "validation": {
+     "deferred": {
+      "missing": null,
+      "pointer": null,
+      "rule": null
+     },
+     "diagnostics": {
+      "code": null,
+      "message": null,
+      "phase": null,
+      "pointer": null,
+      "related": {
+       "artifact": null,
+       "pointer": null
+      },
+      "severity": null,
+      "stage": null
+     },
+     "phase": null,
+     "status": null,
+     "validationScope": null
+    },
+    "withdrawnAt": null
+   }
+  },
+  "PUT /v1/components/{}/versions/{}": {
+   "request": {
+    "document": {
+     "kind": null,
+     "metadata": {
+      "description": null,
+      "revision": null
+     },
+     "spec": {
+      "contract": {
+       "inputs": null,
+       "outputs": null,
+       "providedConnections": null
+      },
+      "type": null,
+      "workload": {
+       "build": {
+        "arguments": null,
+        "buildpacks": {
+         "builderImage": null
+        },
+        "context": null,
+        "dockerfile": null,
+        "secrets": null
+       },
+       "command": null,
+       "compute": {
+        "minimum": {
+         "memoryMiB": null,
+         "vcpus": null
+        },
+        "recommended": {
+         "memoryMiB": null,
+         "vcpus": null
+        }
+       },
+       "directories": null,
+       "endpoints": null,
+       "entrypoint": null,
+       "files": null,
+       "health": {
+        "liveness": {
+         "exec": {
+          "command": null
+         },
+         "failureThreshold": null,
+         "grpc": {
+          "endpoint": null,
+          "service": null
+         },
+         "http": {
+          "auth": {
+           "basic": {
+            "password": {
+             "input": null,
+             "value": null
+            },
+            "username": {
+             "input": null,
+             "value": null
+            }
+           },
+           "bearer": {
+            "token": {
+             "input": null,
+             "value": null
+            }
+           }
+          },
+          "endpoint": null,
+          "expectedStatuses": null,
+          "headers": null,
+          "path": null
+         },
+         "initialDelaySeconds": null,
+         "periodSeconds": null,
+         "successThreshold": null,
+         "tcp": {
+          "endpoint": null
+         },
+         "timeoutSeconds": null
+        },
+        "readiness": {
+         "exec": {
+          "command": null
+         },
+         "failureThreshold": null,
+         "grpc": {
+          "endpoint": null,
+          "service": null
+         },
+         "http": {
+          "auth": {
+           "basic": {
+            "password": {
+             "input": null,
+             "value": null
+            },
+            "username": {
+             "input": null,
+             "value": null
+            }
+           },
+           "bearer": {
+            "token": {
+             "input": null,
+             "value": null
+            }
+           }
+          },
+          "endpoint": null,
+          "expectedStatuses": null,
+          "headers": null,
+          "path": null
+         },
+         "initialDelaySeconds": null,
+         "periodSeconds": null,
+         "successThreshold": null,
+         "tcp": {
+          "endpoint": null
+         },
+         "timeoutSeconds": null
+        },
+        "startup": {
+         "exec": {
+          "command": null
+         },
+         "failureThreshold": null,
+         "grpc": {
+          "endpoint": null,
+          "service": null
+         },
+         "http": {
+          "auth": {
+           "basic": {
+            "password": {
+             "input": null,
+             "value": null
+            },
+            "username": {
+             "input": null,
+             "value": null
+            }
+           },
+           "bearer": {
+            "token": {
+             "input": null,
+             "value": null
+            }
+           }
+          },
+          "endpoint": null,
+          "expectedStatuses": null,
+          "headers": null,
+          "path": null
+         },
+         "initialDelaySeconds": null,
+         "periodSeconds": null,
+         "successThreshold": null,
+         "tcp": {
+          "endpoint": null
+         },
+         "timeoutSeconds": null
+        }
+       },
+       "schedule": {
+        "cron": null
+       },
+       "security": {
+        "capabilities": {
+         "add": null,
+         "drop": null
+        },
+        "readOnlyRootFilesystem": null,
+        "seccompProfile": null,
+        "shmSizeMiB": null,
+        "sysctls": null
+       },
+       "source": {
+        "git": {
+         "ref": {
+          "branch": null,
+          "commit": null,
+          "tag": null
+         },
+         "repositoryURL": null
+        },
+        "image": null,
+        "upload": {
+         "digest": null
+        }
+       },
+       "timeLimitSeconds": null,
+       "volumes": null
+      }
+     },
+     "specVersion": null
+    },
+    "expectedVersion": null
+   },
+   "response": {
+    "componentId": null,
+    "createdAt": null,
+    "deprecatedAt": null,
+    "document": {
+     "kind": null,
+     "metadata": {
+      "description": null,
+      "revision": null
+     },
+     "spec": {
+      "contract": {
+       "inputs": null,
+       "outputs": null,
+       "providedConnections": null
+      },
+      "type": null,
+      "workload": {
+       "build": {
+        "arguments": null,
+        "buildpacks": {
+         "builderImage": null
+        },
+        "context": null,
+        "dockerfile": null,
+        "secrets": null
+       },
+       "command": null,
+       "compute": {
+        "minimum": {
+         "memoryMiB": null,
+         "vcpus": null
+        },
+        "recommended": {
+         "memoryMiB": null,
+         "vcpus": null
+        }
+       },
+       "directories": null,
+       "endpoints": null,
+       "entrypoint": null,
+       "files": null,
+       "health": {
+        "liveness": {
+         "exec": {
+          "command": null
+         },
+         "failureThreshold": null,
+         "grpc": {
+          "endpoint": null,
+          "service": null
+         },
+         "http": {
+          "auth": {
+           "basic": {
+            "password": {
+             "input": null,
+             "value": null
+            },
+            "username": {
+             "input": null,
+             "value": null
+            }
+           },
+           "bearer": {
+            "token": {
+             "input": null,
+             "value": null
+            }
+           }
+          },
+          "endpoint": null,
+          "expectedStatuses": null,
+          "headers": null,
+          "path": null
+         },
+         "initialDelaySeconds": null,
+         "periodSeconds": null,
+         "successThreshold": null,
+         "tcp": {
+          "endpoint": null
+         },
+         "timeoutSeconds": null
+        },
+        "readiness": {
+         "exec": {
+          "command": null
+         },
+         "failureThreshold": null,
+         "grpc": {
+          "endpoint": null,
+          "service": null
+         },
+         "http": {
+          "auth": {
+           "basic": {
+            "password": {
+             "input": null,
+             "value": null
+            },
+            "username": {
+             "input": null,
+             "value": null
+            }
+           },
+           "bearer": {
+            "token": {
+             "input": null,
+             "value": null
+            }
+           }
+          },
+          "endpoint": null,
+          "expectedStatuses": null,
+          "headers": null,
+          "path": null
+         },
+         "initialDelaySeconds": null,
+         "periodSeconds": null,
+         "successThreshold": null,
+         "tcp": {
+          "endpoint": null
+         },
+         "timeoutSeconds": null
+        },
+        "startup": {
+         "exec": {
+          "command": null
+         },
+         "failureThreshold": null,
+         "grpc": {
+          "endpoint": null,
+          "service": null
+         },
+         "http": {
+          "auth": {
+           "basic": {
+            "password": {
+             "input": null,
+             "value": null
+            },
+            "username": {
+             "input": null,
+             "value": null
+            }
+           },
+           "bearer": {
+            "token": {
+             "input": null,
+             "value": null
+            }
+           }
+          },
+          "endpoint": null,
+          "expectedStatuses": null,
+          "headers": null,
+          "path": null
+         },
+         "initialDelaySeconds": null,
+         "periodSeconds": null,
+         "successThreshold": null,
+         "tcp": {
+          "endpoint": null
+         },
+         "timeoutSeconds": null
+        }
+       },
+       "schedule": {
+        "cron": null
+       },
+       "security": {
+        "capabilities": {
+         "add": null,
+         "drop": null
+        },
+        "readOnlyRootFilesystem": null,
+        "seccompProfile": null,
+        "shmSizeMiB": null,
+        "sysctls": null
+       },
+       "source": {
+        "git": {
+         "ref": {
+          "branch": null,
+          "commit": null,
+          "tag": null
+         },
+         "repositoryURL": null
+        },
+        "image": null,
+        "upload": {
+         "digest": null
+        }
+       },
+       "timeLimitSeconds": null,
+       "volumes": null
+      }
+     },
+     "specVersion": null
+    },
+    "documentSha256": null,
+    "draftedBy": null,
+    "publicationValidation": {
+     "deferred": {
+      "missing": null,
+      "pointer": null,
+      "rule": null
+     },
+     "diagnostics": {
+      "code": null,
+      "message": null,
+      "phase": null,
+      "pointer": null,
+      "related": {
+       "artifact": null,
+       "pointer": null
+      },
+      "severity": null,
+      "stage": null
+     },
+     "phase": null,
+     "status": null,
+     "validationScope": null
+    },
+    "publishedAt": null,
+    "publishedBy": null,
+    "revision": null,
+    "rowVersion": null,
+    "sourceRepository": {
+     "host": null,
+     "repositoryId": null
+    },
+    "status": null,
+    "statusReason": null,
+    "supersededByRevision": null,
+    "updatedAt": null,
+    "validation": {
+     "deferred": {
+      "missing": null,
+      "pointer": null,
+      "rule": null
+     },
+     "diagnostics": {
+      "code": null,
+      "message": null,
+      "phase": null,
+      "pointer": null,
+      "related": {
+       "artifact": null,
+       "pointer": null
+      },
+      "severity": null,
+      "stage": null
+     },
+     "phase": null,
+     "status": null,
+     "validationScope": null
+    },
+    "withdrawnAt": null
+   }
+  }
+ },
+ "sha256": "d2ed2adbce1e28e7e5c051d187ac05946a963d512ea93efca840f60c43cc6802",
+ "source": "platform-api/contracts/openapi/public.json",
+ "version": "44.30.0"
+}

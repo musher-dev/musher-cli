@@ -850,16 +850,15 @@ func (r *captureReporter) stepNotesSnapshot() []string {
 	return append([]string(nil), r.stepNotes...)
 }
 
-// baseAPI returns a fake with a single org, a default STANDARD environment,
+// baseAPI returns a fake with a single org, a default environment,
 // a recommended compute profile, and empty libraries.
 func baseAPI() *fakeAPI {
 	return &fakeAPI{
 		orgs: []client.Organization{{ID: "org-1", Name: "Acme", Handle: "acme"}},
 		environments: []client.Environment{
-			{ID: "env-preview", Name: "preview", Kind: client.EnvironmentKindPreview, IsDefaultForKind: true},
+			{ID: "env-preview", Slug: "preview", Name: "Preview"},
 			{
-				ID: "env-prod", Name: "production", DisplayName: "Production",
-				Kind: client.EnvironmentKindStandard, IsDefaultForKind: true,
+				ID: "env-prod", Slug: "production", Name: "Production", IsDefault: true,
 			},
 		},
 		profiles: []client.ComputeProfile{
@@ -1021,10 +1020,10 @@ func TestDeployEnvironmentResolution(t *testing.T) {
 		want    string
 		wantErr bool
 	}{
-		{name: "default standard", wanted: "", want: "Production"},
-		{name: "by name", wanted: "preview", want: "preview"},
-		{name: "by display name", wanted: "Production", want: "Production"},
-		{name: "by id", wanted: "env-preview", want: "preview"},
+		{name: "default", wanted: "", want: "Production"},
+		{name: "by slug", wanted: "preview", want: "Preview"},
+		{name: "by name", wanted: "Production", want: "Production"},
+		{name: "by id", wanted: "env-preview", want: "Preview"},
 		{name: "unknown", wanted: "staging", wantErr: true},
 	}
 
@@ -1059,12 +1058,12 @@ func TestDeployEnvironmentResolution(t *testing.T) {
 	}
 }
 
-func TestDeployRefusesWhenOnlyPreviewEnvironmentsExist(t *testing.T) {
+func TestDeployRefusesWithoutADefaultEnvironment(t *testing.T) {
 	t.Parallel()
 
 	api := baseAPI()
 	api.environments = []client.Environment{
-		{ID: "env-preview", Name: "preview", Kind: client.EnvironmentKindPreview, IsDefaultForKind: true},
+		{ID: "env-preview", Slug: "preview", Name: "Preview"},
 	}
 
 	_, err := workflow.Deploy(t.Context(), api, nil, baseInput(), pollOptions(newFakeClock()))

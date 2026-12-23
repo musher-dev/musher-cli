@@ -57,7 +57,7 @@ func newFakePlatform() *fakePlatformAPI {
 	return &fakePlatformAPI{
 		fakeReader: &fakeReader{
 			orgs:         oneOrg(),
-			environments: []client.Environment{{ID: "env-1", Name: "production", DisplayName: "Production"}},
+			environments: []client.Environment{{ID: "env-1", Slug: "production", Name: "Production"}},
 			deployments: []client.Deployment{
 				{
 					Metadata: client.DeploymentMetadata{ID: "d1", Name: "web"}, Spec: client.DeploymentSpec{EnvironmentID: "env-1"},
@@ -66,7 +66,7 @@ func newFakePlatform() *fakePlatformAPI {
 				{Metadata: client.DeploymentMetadata{ID: "d2", Name: "old"}, Status: client.DeploymentStatus{Phase: phaseDeleted}},
 			},
 			endpoints: liveEndpoint(),
-			replicas:  []client.ReplicaGroup{{ComponentName: "web", Desired: 1, Ready: 1}},
+			replicas:  []client.ReplicaGroup{{Node: "web", Desired: 1, Ready: 1}},
 			logs: []client.LogEntry{
 				{ID: "2", Message: "second"},
 				{ID: "1", Message: "first"},
