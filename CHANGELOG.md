@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.5.0](https://github.com/musher-dev/musher-cli/compare/v0.4.4...v0.5.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* **auth:** `musher auth login` with nothing else signs in with the browser instead of asking for an API key, and `--web` means the browser. Use `--api-key -` to type or pipe a key, and `--password` for email and password.
+* **cli:** `musher deploy`, `build`, `status` and `logs` refuse a musher.yaml, and `--file` is gone from `deploy` and `build`. Run `musher init` in the directory of the musher.yaml. It writes a .musher/ project that updates the same app, and lists what you now pass as flags, such as --environment and --replicas. Check it with `musher validate`, then delete the musher.yaml.
+
+### Features
+
+* **auth:** sign in with the browser, or paste the code it shows ([#159](https://github.com/musher-dev/musher-cli/issues/159)) ([316225c](https://github.com/musher-dev/musher-cli/commit/316225c06d4e4bf7a2d7c02f159672baecb74526))
+* **cli:** init writes a .musher/ project and retires musher.yaml ([#156](https://github.com/musher-dev/musher-cli/issues/156)) ([004b5ff](https://github.com/musher-dev/musher-cli/commit/004b5ff1c8c602a4340fe26c754a159dc50fa8cb))
+* **deploy:** deploy, build and status read a .musher/ project ([#154](https://github.com/musher-dev/musher-cli/issues/154)) ([39a7cb8](https://github.com/musher-dev/musher-cli/commit/39a7cb8a89e4eee93a82fb3b86951ce9c94a4d31))
+* **validate:** check a project's documents with musher validate ([#151](https://github.com/musher-dev/musher-cli/issues/151)) ([2e5cc0c](https://github.com/musher-dev/musher-cli/commit/2e5cc0cd5bc50d27310066b1b7c7923fcbb5432e))
+* **validate:** decide every rule of a document before it is published ([#158](https://github.com/musher-dev/musher-cli/issues/158)) ([678c94d](https://github.com/musher-dev/musher-cli/commit/678c94d44229f79d8d674e71e1cd0b1618b5a4ce))
+
+
+### Bug Fixes
+
+* **cli:** check every project below a directory ([#157](https://github.com/musher-dev/musher-cli/issues/157)) ([b6e7cc7](https://github.com/musher-dev/musher-cli/commit/b6e7cc7e8eb5a9d25dc4de09dab4354d94bf04dc))
+* **client:** read environments, replicas and logs as the API sends them ([#161](https://github.com/musher-dev/musher-cli/issues/161)) ([7f77b4f](https://github.com/musher-dev/musher-cli/commit/7f77b4f69f0ddf790c350f54998c049126b09abd))
+* **client:** read environments, replicas and logs as the platform sends them ([7f77b4f](https://github.com/musher-dev/musher-cli/commit/7f77b4f69f0ddf790c350f54998c049126b09abd))
+* **safeio:** never delete a file while replacing it ([#155](https://github.com/musher-dev/musher-cli/issues/155)) ([9fd4a75](https://github.com/musher-dev/musher-cli/commit/9fd4a75e16209b2b32c3b38303009fc107ec2dff))
+
 ## [0.4.4](https://github.com/musher-dev/musher-cli/compare/v0.4.3...v0.4.4) (2026-12-17)
 
 
