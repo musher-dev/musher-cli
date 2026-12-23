@@ -135,6 +135,8 @@ from help). docs/runner-mode.md is the reference: its environment, exit codes
 - `doctor.go`, `update.go`, `version.go`, `completion.go`
 - `init.go`, `build.go` — recipe detection/writing and local builds
 - `deploy.go`, `deploy_report.go`, `list.go`, `status.go`, `logs.go` — deploy and observe
+- `desk.go`, `desk_work.go` — staff a desk and record its work. The caller is the
+  one who staffs it, so no command names an agent
 - `root_tui.go`, `tui_adapters.go` — TUI launch decision and service adapters
 
 ### Internal Packages — `internal/`

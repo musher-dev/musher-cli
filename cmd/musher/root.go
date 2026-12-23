@@ -27,6 +27,7 @@ func defaultOutput() *output.Writer {
 const (
 	groupBuild       = "build"
 	groupDeploy      = "deploy"
+	groupDesk        = "desk"
 	groupAuth        = "auth"
 	groupMaintenance = "maintenance"
 )
@@ -186,6 +187,7 @@ func registerRootCommands(rootCmd *cobra.Command) {
 	rootCmd.AddGroup(
 		&cobra.Group{ID: groupBuild, Title: "Build:"},
 		&cobra.Group{ID: groupDeploy, Title: "Deploy:"},
+		&cobra.Group{ID: groupDesk, Title: "Desks:"},
 		&cobra.Group{ID: groupAuth, Title: "Authentication:"},
 		&cobra.Group{ID: groupMaintenance, Title: "Maintenance:"},
 	)
@@ -203,6 +205,11 @@ func registerRootCommands(rootCmd *cobra.Command) {
 		deployCmd.GroupID = groupDeploy
 		rootCmd.AddCommand(deployCmd)
 	}
+
+	// Desk group
+	deskCmd := newDeskCmd()
+	deskCmd.GroupID = groupDesk
+	rootCmd.AddCommand(deskCmd)
 
 	// Auth group
 	authCmd := newAuthCmd()

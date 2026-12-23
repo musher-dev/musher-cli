@@ -645,6 +645,226 @@
       ]
     },
     {
+      "path": "musher desk",
+      "short": "Staff a desk and do its work",
+      "usage": "musher desk [flags]",
+      "aliases": [],
+      "group": "Desks",
+      "runnable": false,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for desk",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher desk list",
+      "short": "List the organization's desks",
+      "usage": "musher desk list [flags]",
+      "aliases": [
+        "ls"
+      ],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for list",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher desk show",
+      "short": "Show what a desk is for and the work it takes",
+      "usage": "musher desk show <desk> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for show",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher desk staff",
+      "short": "Staff a desk as the account you are signed in with",
+      "usage": "musher desk staff <desk> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for staff",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher desk work",
+      "short": "List, take and end work at a desk",
+      "usage": "musher desk work [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": false,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for work",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher desk work end",
+      "short": "Say how a piece of work you took ended",
+      "usage": "musher desk work end <desk> <work-id> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "done",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "The work is done",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for end",
+          "persistent": false
+        },
+        {
+          "name": "result",
+          "shorthand": "",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "URL of something the work produced; repeat for more, up to ten",
+          "persistent": false
+        },
+        {
+          "name": "summary",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "What came of it, up to 2,000 characters",
+          "persistent": false
+        },
+        {
+          "name": "unfinished",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Why it ended unfinished: blocked, handed-back or dropped",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher desk work list",
+      "short": "List a desk's work, in progress first",
+      "usage": "musher desk work list <desk> [flags]",
+      "aliases": [
+        "ls"
+      ],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for list",
+          "persistent": false
+        },
+        {
+          "name": "limit",
+          "shorthand": "",
+          "type": "int",
+          "default": "20",
+          "usage": "Maximum number of records to show, up to 100",
+          "persistent": false
+        },
+        {
+          "name": "phase",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Only work that is in-progress, done or unfinished",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher desk work take",
+      "short": "Take a piece of work at a desk you staff",
+      "usage": "musher desk work take <desk> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for take",
+          "persistent": false
+        },
+        {
+          "name": "kind",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Key of the kind of work it is",
+          "persistent": false
+        },
+        {
+          "name": "link",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "URL of where the work lives",
+          "persistent": false
+        },
+        {
+          "name": "title",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "What the work is, in one line",
+          "persistent": false
+        }
+      ]
+    },
+    {
       "path": "musher doctor",
       "short": "Diagnose common issues",
       "usage": "musher doctor [flags]",
