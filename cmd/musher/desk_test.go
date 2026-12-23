@@ -161,7 +161,7 @@ func TestShowDesk(t *testing.T) {
 		Charter: client.DeskCharter{Mission: "Ship planned changes", Never: []string{"Merge its own work"}},
 		KindsOfWork: []client.KindOfWork{{
 			WorkKey: "bug-fix", Name: "Bug fix",
-			Intake: client.WorkIntake{System: "GitHub", Occurrence: "issue labelled", OnlyWhen: "it is a bug"},
+			Intake: client.WorkIntake{System: "GitHub", Occurrence: "issue labeled", OnlyWhen: "it is a bug"},
 			Result: client.WorkResult{Deliverable: "A pull request", DoneWhen: "It is merged"},
 		}},
 		AccessRequirements: []client.AccessRequirement{{
@@ -175,7 +175,7 @@ func TestShowDesk(t *testing.T) {
 
 	for _, want := range []string{
 		"Product engineering (product-engineering), ready to staff", "Ship planned changes", "- Merge its own work",
-		"bug-fix: Bug fix", "comes in: GitHub, issue labelled, only when it is a bug", "done when: It is merged",
+		"bug-fix: Bug fix", "comes in: GitHub, issue labeled, only when it is a bug", "done when: It is merged",
 		"- GitHub, acme/app: contents:write", "asks first: releases",
 	} {
 		if !strings.Contains(stdout.String(), want) {

@@ -43,7 +43,7 @@ func TestGetDesk(t *testing.T) {
 		"id": "desk-1", "handle": "product-engineering", "phase": "OPEN",
 		"charter": {"mission": "Ship planned changes", "never": ["Merge its own work"]},
 		"kindsOfWork": [{"workKey": "bug-fix", "name": "Bug fix",
-			"intake": {"system": "GitHub", "occurrence": "issue labelled", "onlyWhen": null},
+			"intake": {"system": "GitHub", "occurrence": "issue labeled", "onlyWhen": null},
 			"result": {"deliverable": "A pull request", "doneWhen": "Merged"}}],
 		"accessRequirements": [{"system": "GitHub", "resource": "acme/app", "needs": ["contents:write"],
 			"asksFirst": [], "reason": null}]

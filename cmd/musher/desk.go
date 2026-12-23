@@ -69,9 +69,7 @@ func newDeskListCmd() *cobra.Command {
   musher desk list --json | jq -r '.[] | select(.readiness.ready) | .handle'`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return withDesks(cmd, func(ctx context.Context, api deskAPI, orgID string, out *output.Writer) error {
-				return listDesks(ctx, api, orgID, out)
-			})
+			return withDesks(cmd, listDesks)
 		},
 	}
 }
