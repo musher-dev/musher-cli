@@ -214,9 +214,17 @@ func requireAuthFromContext(ctx context.Context) (*client.Client, error) {
 	return c, err
 }
 
+// serviceKey is where a test puts the service that a command runs with, so that a
+// whole command line can be run against a scripted API.
+type serviceKey struct{}
+
 // platformService returns the use cases of the platform's resources, signed in
 // and in the organization and environment this command acts in.
 func platformService(ctx context.Context) (*platform.Service, error) {
+	if service, ok := ctx.Value(serviceKey{}).(*platform.Service); ok {
+		return service, nil
+	}
+
 	api, err := requireAuthFromContext(ctx)
 	if err != nil {
 		return nil, err

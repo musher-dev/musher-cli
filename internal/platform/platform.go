@@ -25,6 +25,7 @@ type API interface {
 	EnvironmentAPI
 	DeploymentAPI
 	LogAPI
+	DeskAPI
 }
 
 // PageInput selects the part of a list to read.

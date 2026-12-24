@@ -1,6 +1,70 @@
 {
  "components": {
   "schemas": {
+   "AccessRequirementResponse": {
+    "properties": {
+     "asksFirst": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "ceiling": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "needs": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "resource": {
+      "type": "string"
+     },
+     "system": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "asksFirst",
+     "ceiling",
+     "needs",
+     "reason",
+     "resource",
+     "system"
+    ],
+    "type": "object"
+   },
+   "AccessRequirementsConfirmationResponse": {
+    "properties": {
+     "confirmedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "confirmedBy": {
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "confirmedAt",
+     "confirmedBy"
+    ],
+    "type": "object"
+   },
    "AgentAttributionKind": {
     "enum": [
      "CONNECTED_CLIENT",
@@ -3611,6 +3675,308 @@
     },
     "type": "object"
    },
+   "DeskChannelResponse": {
+    "properties": {
+     "link": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "system": {
+      "type": "string"
+     },
+     "usedFor": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "link",
+     "name",
+     "system",
+     "usedFor"
+    ],
+    "type": "object"
+   },
+   "DeskCharterResponse": {
+    "properties": {
+     "doesNotOwn": {
+      "type": "string"
+     },
+     "mission": {
+      "type": "string"
+     },
+     "never": {
+      "type": "string"
+     },
+     "owns": {
+      "type": "string"
+     },
+     "priorities": {
+      "type": "string"
+     },
+     "stopsAndAsks": {
+      "type": "string"
+     },
+     "successCriteria": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "doesNotOwn",
+     "mission",
+     "never",
+     "owns",
+     "priorities",
+     "stopsAndAsks",
+     "successCriteria"
+    ],
+    "type": "object"
+   },
+   "DeskHolderResponse": {
+    "properties": {
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/DeskPartyKind"
+     }
+    },
+    "required": [
+     "id",
+     "kind"
+    ],
+    "type": "object"
+   },
+   "DeskListResponse": {
+    "properties": {
+     "data": {
+      "items": {
+       "$ref": "#/components/schemas/DeskSummaryResponse"
+      },
+      "type": "array"
+     },
+     "meta": {
+      "$ref": "#/components/schemas/PaginationMeta"
+     }
+    },
+    "required": [
+     "data",
+     "meta"
+    ],
+    "type": "object"
+   },
+   "DeskPartyKind": {
+    "enum": [
+     "MEMBER",
+     "AGENT"
+    ],
+    "type": "string"
+   },
+   "DeskPhase": {
+    "enum": [
+     "OPEN",
+     "CLOSED"
+    ],
+    "type": "string"
+   },
+   "DeskReadinessGap": {
+    "enum": [
+     "MISSION",
+     "ACCESS_REQUIREMENTS"
+    ],
+    "type": "string"
+   },
+   "DeskReadinessResponse": {
+    "properties": {
+     "missing": {
+      "items": {
+       "$ref": "#/components/schemas/DeskReadinessGap"
+      },
+      "type": "array"
+     },
+     "ready": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "missing",
+     "ready"
+    ],
+    "type": "object"
+   },
+   "DeskResponse": {
+    "properties": {
+     "accessRequirements": {
+      "items": {
+       "$ref": "#/components/schemas/AccessRequirementResponse"
+      },
+      "type": "array"
+     },
+     "accessRequirementsConfirmation": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AccessRequirementsConfirmationResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "channels": {
+      "items": {
+       "$ref": "#/components/schemas/DeskChannelResponse"
+      },
+      "type": "array"
+     },
+     "charter": {
+      "$ref": "#/components/schemas/DeskCharterResponse"
+     },
+     "closedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "closedBy": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "consoleUrl": {
+      "type": "string"
+     },
+     "handle": {
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "kindsOfWork": {
+      "items": {
+       "$ref": "#/components/schemas/KindOfWorkResponse"
+      },
+      "type": "array"
+     },
+     "name": {
+      "type": "string"
+     },
+     "openedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "openedBy": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "organizationId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "phase": {
+      "$ref": "#/components/schemas/DeskPhase"
+     },
+     "purpose": {
+      "type": "string"
+     },
+     "readiness": {
+      "$ref": "#/components/schemas/DeskReadinessResponse"
+     },
+     "reportsTo": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "revision": {
+      "type": "integer"
+     },
+     "sponsorId": {
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "accessRequirements",
+     "accessRequirementsConfirmation",
+     "channels",
+     "charter",
+     "closedAt",
+     "closedBy",
+     "consoleUrl",
+     "handle",
+     "id",
+     "kindsOfWork",
+     "name",
+     "openedAt",
+     "openedBy",
+     "organizationId",
+     "phase",
+     "purpose",
+     "readiness",
+     "reportsTo",
+     "revision",
+     "sponsorId"
+    ],
+    "type": "object"
+   },
+   "DeskSummaryResponse": {
+    "properties": {
+     "handle": {
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "phase": {
+      "$ref": "#/components/schemas/DeskPhase"
+     },
+     "purpose": {
+      "type": "string"
+     },
+     "readiness": {
+      "$ref": "#/components/schemas/DeskReadinessResponse"
+     },
+     "sponsorId": {
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "handle",
+     "id",
+     "name",
+     "phase",
+     "purpose",
+     "readiness",
+     "sponsorId"
+    ],
+    "type": "object"
+   },
    "DiagnosticPhase": {
     "enum": [
      "PARSER",
@@ -3620,6 +3986,44 @@
      "RESOLUTION"
     ],
     "type": "string"
+   },
+   "EndWorkRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "endsAs": {
+      "$ref": "#/components/schemas/WorkRecordPhase"
+     },
+     "resultLinks": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "summary": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "unfinishedReason": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/WorkUnfinishedReason"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "endsAs"
+    ],
+    "type": "object"
    },
    "EndpointAccessResponse": {
     "properties": {
@@ -4307,6 +4711,29 @@
     "type": "object"
    },
    "JsonValue": {},
+   "KindOfWorkResponse": {
+    "properties": {
+     "intake": {
+      "$ref": "#/components/schemas/WorkIntakeResponse"
+     },
+     "name": {
+      "type": "string"
+     },
+     "result": {
+      "$ref": "#/components/schemas/WorkResultResponse"
+     },
+     "workKey": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "intake",
+     "name",
+     "result",
+     "workKey"
+    ],
+    "type": "object"
+   },
    "ListingAlternativeResponse": {
     "properties": {
      "name": {
@@ -5190,6 +5617,174 @@
     ],
     "type": "object"
    },
+   "StaffDeskRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "agentId": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "doneThrough": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "trust": {
+      "$ref": "#/components/schemas/StaffingTrust"
+     }
+    },
+    "required": [
+     "trust"
+    ],
+    "type": "object"
+   },
+   "StaffingEnd": {
+    "enum": [
+     "ENDED_BY_MEMBER",
+     "DESK_CLOSED"
+    ],
+    "type": "string"
+   },
+   "StaffingListResponse": {
+    "properties": {
+     "data": {
+      "items": {
+       "$ref": "#/components/schemas/StaffingResponse"
+      },
+      "type": "array"
+     },
+     "meta": {
+      "$ref": "#/components/schemas/PaginationMeta"
+     }
+    },
+    "required": [
+     "data",
+     "meta"
+    ],
+    "type": "object"
+   },
+   "StaffingPhase": {
+    "enum": [
+     "ACTIVE",
+     "ENDED"
+    ],
+    "type": "string"
+   },
+   "StaffingResponse": {
+    "properties": {
+     "agentId": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "deskId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "doneThrough": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "endedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "endedBecause": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/StaffingEnd"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "endedBy": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "holder": {
+      "$ref": "#/components/schemas/DeskHolderResponse"
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "phase": {
+      "$ref": "#/components/schemas/StaffingPhase"
+     },
+     "staffedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "staffedBy": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "trust": {
+      "$ref": "#/components/schemas/StaffingTrust"
+     }
+    },
+    "required": [
+     "agentId",
+     "deskId",
+     "doneThrough",
+     "endedAt",
+     "endedBecause",
+     "endedBy",
+     "holder",
+     "id",
+     "phase",
+     "staffedAt",
+     "staffedBy",
+     "trust"
+    ],
+    "type": "object"
+   },
+   "StaffingTrust": {
+    "enum": [
+     "PROPOSE"
+    ],
+    "type": "string"
+   },
    "StartOrderCondition": {
     "enum": [
      "READY",
@@ -5209,6 +5804,32 @@
     "required": [
      "condition",
      "node"
+    ],
+    "type": "object"
+   },
+   "TakeWorkRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "title": {
+      "type": "string"
+     },
+     "workKey": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "workLink": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "title",
+     "workLink"
     ],
     "type": "object"
    },
@@ -5280,6 +5901,194 @@
      "VALID",
      "INVALID",
      "INCOMPLETE"
+    ],
+    "type": "string"
+   },
+   "WorkIntakeResponse": {
+    "properties": {
+     "occurrence": {
+      "type": "string"
+     },
+     "onlyWhen": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "system": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "occurrence",
+     "onlyWhen",
+     "system"
+    ],
+    "type": "object"
+   },
+   "WorkRecordListResponse": {
+    "properties": {
+     "data": {
+      "items": {
+       "$ref": "#/components/schemas/WorkRecordResponse"
+      },
+      "type": "array"
+     },
+     "meta": {
+      "$ref": "#/components/schemas/PaginationMeta"
+     }
+    },
+    "required": [
+     "data",
+     "meta"
+    ],
+    "type": "object"
+   },
+   "WorkRecordPhase": {
+    "enum": [
+     "IN_PROGRESS",
+     "DONE",
+     "UNFINISHED"
+    ],
+    "type": "string"
+   },
+   "WorkRecordResponse": {
+    "properties": {
+     "agentId": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "deskId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "endedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "holder": {
+      "$ref": "#/components/schemas/DeskHolderResponse"
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "kindOfWorkName": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "phase": {
+      "$ref": "#/components/schemas/WorkRecordPhase"
+     },
+     "resultLinks": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "summary": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "takenAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "unfinishedReason": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/WorkUnfinishedReason"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "workKey": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "workLink": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "agentId",
+     "deskId",
+     "endedAt",
+     "holder",
+     "id",
+     "kindOfWorkName",
+     "phase",
+     "resultLinks",
+     "summary",
+     "takenAt",
+     "title",
+     "unfinishedReason",
+     "workKey",
+     "workLink"
+    ],
+    "type": "object"
+   },
+   "WorkResultResponse": {
+    "properties": {
+     "deliverable": {
+      "type": "string"
+     },
+     "doneWhen": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "deliverable",
+     "doneWhen"
+    ],
+    "type": "object"
+   },
+   "WorkUnfinishedReason": {
+    "enum": [
+     "BLOCKED",
+     "HANDED_BACK",
+     "DROPPED"
     ],
     "type": "string"
    }
@@ -6634,6 +7443,275 @@
     }
    }
   },
+  "/v1/organizations/{}/desk-staffings/mine": {
+   "get": {
+    "operationId": "list_own_desk_staffings",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "phase",
+      "schema": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/StaffingPhase"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "cursor",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StaffingListResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/desks": {
+   "get": {
+    "operationId": "list_desks",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "cursor",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeskListResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/desks/{}": {
+   "get": {
+    "operationId": "get_desk",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeskResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/desks/{}/staffings": {
+   "post": {
+    "operationId": "staff_desk",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StaffDeskRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StaffingResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/desks/{}/staffings/{}:end": {
+   "post": {
+    "operationId": "end_staffing",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StaffingResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/desks/{}/work": {
+   "get": {
+    "operationId": "list_work",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "phase",
+      "schema": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/WorkRecordPhase"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "work_key",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "cursor",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorkRecordListResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "take_work",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TakeWorkRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorkRecordResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/desks/{}/work/{}:end": {
+   "post": {
+    "operationId": "end_work",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EndWorkRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorkRecordResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/organizations/{}/environments": {
    "get": {
     "operationId": "list_environments",
@@ -6841,5 +7919,5 @@
  },
  "sha256": "54de3fc58d44b80ed03d3760c87e4ba46987988dc4d673bfe70c9b0896ad8d35",
  "source": "platform-api/contracts/openapi/public.json",
- "version": "44.47.1"
+ "version": "45.0.0"
 }

@@ -25,6 +25,8 @@ import (
 
 // fakePlatformAPI is a fakeReader plus the detail and action routes.
 type fakePlatformAPI struct {
+	platform.DeskAPI
+
 	*fakeReader
 
 	deployment *client.Deployment

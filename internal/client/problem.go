@@ -42,6 +42,7 @@ const (
 	SlugRevisionConflict    = "revision-conflict"
 	SlugDraftAlreadyOpen    = "draft-already-open"
 	SlugImmutableState      = "immutable-state"
+	SlugDeskNotReady        = "desk-not-ready"
 	SlugSpecDocumentInvalid = "spec-document-invalid"
 	SlugResolutionInvalid   = "resolution-invalid"
 	SlugValidationError     = "validation-error"

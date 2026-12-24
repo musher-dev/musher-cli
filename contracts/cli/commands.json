@@ -861,6 +861,296 @@
       ]
     },
     {
+      "path": "musher desk",
+      "short": "Staff a desk and do its work",
+      "usage": "musher desk [flags]",
+      "aliases": [],
+      "group": "Organization",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for desk",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher desk get",
+      "short": "Get what a desk is for and what its staff do",
+      "usage": "musher desk get <desk> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for get",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher desk leave",
+      "short": "Stop staffing a desk",
+      "usage": "musher desk leave <desk> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for leave",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher desk list",
+      "short": "List the organization's desks",
+      "usage": "musher desk list [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "all",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "List all desks",
+          "persistent": false
+        },
+        {
+          "name": "cursor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Go on from where an earlier list stopped",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for list",
+          "persistent": false
+        },
+        {
+          "name": "limit",
+          "shorthand": "",
+          "type": "int",
+          "default": "50",
+          "usage": "Maximum number of desks to list",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher desk staff",
+      "short": "Staff a desk as the account you are signed in with",
+      "usage": "musher desk staff <desk> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for staff",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher desk work",
+      "short": "List, take and end work at a desk",
+      "usage": "musher desk work [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for work",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher desk work end",
+      "short": "Say how a piece of work you took ended",
+      "usage": "musher desk work end <work-id> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "desk",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Desk the work is at, by handle, name or id (required)",
+          "persistent": false
+        },
+        {
+          "name": "done",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "The work is done",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for end",
+          "persistent": false
+        },
+        {
+          "name": "result",
+          "shorthand": "",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "URL of something the work produced; repeat for more, up to ten",
+          "persistent": false
+        },
+        {
+          "name": "summary",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "What came of it, up to 2,000 characters",
+          "persistent": false
+        },
+        {
+          "name": "unfinished",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Why it ended unfinished: blocked, handed-back or dropped",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher desk work list",
+      "short": "List a desk's work, in progress first",
+      "usage": "musher desk work list [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "all",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "List all records of work",
+          "persistent": false
+        },
+        {
+          "name": "cursor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Go on from where an earlier list stopped",
+          "persistent": false
+        },
+        {
+          "name": "desk",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Desk the work is at, by handle, name or id (required)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for list",
+          "persistent": false
+        },
+        {
+          "name": "limit",
+          "shorthand": "",
+          "type": "int",
+          "default": "50",
+          "usage": "Maximum number of records of work to list",
+          "persistent": false
+        },
+        {
+          "name": "phase",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Only work that is in-progress, done or unfinished",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher desk work take",
+      "short": "Take a piece of work at a desk you staff",
+      "usage": "musher desk work take [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "desk",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Desk the work is at, by handle, name or id (required)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for take",
+          "persistent": false
+        },
+        {
+          "name": "link",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "URL of where the work lives",
+          "persistent": false
+        },
+        {
+          "name": "title",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "What the work is, in one line",
+          "persistent": false
+        }
+      ]
+    },
+    {
       "path": "musher doctor",
       "short": "Diagnose common issues",
       "usage": "musher doctor [flags]",
