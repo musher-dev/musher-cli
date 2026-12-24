@@ -94,7 +94,9 @@ func TestExtractUnpacksAGitHubTarball(t *testing.T) {
 		t.Fatalf("mode = %v, want 0755 without setuid", info.Mode())
 	}
 
-	if target, err := os.Readlink(filepath.Join(dest, "docs", "link")); err != nil || target != "../bin/run" {
+	// Windows resolves only backslashes in a link's target, so since Go 1.27
+	// os.Root.Symlink writes them there, as os.Symlink does.
+	if target, err := os.Readlink(filepath.Join(dest, "docs", "link")); err != nil || filepath.ToSlash(target) != "../bin/run" {
 		t.Fatalf("symlink = %q, %v", target, err)
 	}
 
