@@ -174,6 +174,15 @@ func (s *stubAPI) DeployBlueprint(
 	}, nil
 }
 
+func (s *stubAPI) DeployListing(
+	_ context.Context, _ string, input client.DeployListingInput,
+) (*client.Deployment, error) {
+	return &client.Deployment{
+		Metadata: client.DeploymentMetadata{ID: "dep-1", Name: input.Name},
+		Status:   client.DeploymentStatus{Phase: workflow.PhaseProvisioning},
+	}, nil
+}
+
 func (s *stubAPI) UpdateDeployment(
 	_ context.Context, id string, _ client.DeploymentUpdateInput,
 ) (*client.Deployment, error) {

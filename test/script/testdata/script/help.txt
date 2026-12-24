@@ -11,7 +11,7 @@ stdout 'Maintenance:'
 # the verbs are listed under them
 stdout 'init        Write a project''s .musher/ directory'
 stdout 'build       Build and push a project''s images'
-stdout 'deploy      Deploy a project or a container image'
+stdout 'deploy      Deploy a project, a container image or an app from the catalog'
 stdout 'auth        Manage authentication'
 stdout 'config      Manage Musher configuration'
 stdout 'doctor      Diagnose common issues'

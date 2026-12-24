@@ -206,6 +206,13 @@ func browserSession(server *oauth.Server, tokens *oauth.Tokens, now time.Time) *
 	}
 }
 
+// isNotFound reports whether the platform answered 404.
+func isNotFound(err error) bool {
+	var statusErr *client.HTTPStatusError
+
+	return errors.As(err, &statusErr) && statusErr.Status == statusNotFound
+}
+
 // requireAuthFromContext returns an authenticated API client or a CLIError.
 func requireAuthFromContext(ctx context.Context) (*client.Client, error) {
 	_, c, err := newAPIClientFromContext(ctx)
