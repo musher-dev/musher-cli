@@ -28,6 +28,8 @@ OPERATIONS = [
     "GET /v1/organizations/{}/desks",
     "GET /v1/organizations/{}/desks/{}",
     "POST /v1/organizations/{}/desks/{}/staffings",
+    "POST /v1/organizations/{}/desks/{}/staffings/{}:end",
+    "GET /v1/organizations/{}/desk-staffings/mine",
     "GET /v1/organizations/{}/desks/{}/work",
     "POST /v1/organizations/{}/desks/{}/work",
     "POST /v1/organizations/{}/desks/{}/work/{}:end",

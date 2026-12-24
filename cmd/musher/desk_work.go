@@ -71,14 +71,13 @@ func newDeskWorkTakeCmd() *cobra.Command {
 		Short: "Take a piece of work at a desk you staff",
 		Long: `Record that you took a piece of work, and print its id on stdout.
 
---kind is the key of one of the desk's kinds of work, as 'musher desk show'
-prints it. --link is where the work lives, such as the issue it answers.`,
-		Example: `  musher desk work take product-engineering --kind bug-fix \
+--link is where the work lives, such as the issue it answers.`,
+		Example: `  musher desk work take product-engineering \
     --title "Keep filters when switching tabs" --link https://github.com/acme/app/issues/12`,
 		Args: requireOneArg,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			for _, flag := range []struct{ name, value string }{
-				{"--kind", input.WorkKey}, {"--title", input.Title}, {"--link", input.WorkLink},
+				{"--title", input.Title}, {"--link", input.WorkLink},
 			} {
 				if strings.TrimSpace(flag.value) == "" {
 					return usageError(flag.name+" is needed to take work", "See 'musher desk work take --help'")
@@ -91,7 +90,6 @@ prints it. --link is where the work lives, such as the issue it answers.`,
 		},
 	}
 
-	cmd.Flags().StringVar(&input.WorkKey, "kind", "", "Key of the kind of work it is")
 	cmd.Flags().StringVar(&input.Title, "title", "", "What the work is, in one line")
 	cmd.Flags().StringVar(&input.WorkLink, "link", "", "URL of where the work lives")
 
@@ -238,13 +236,12 @@ func listWork(
 func renderWorkTable(out *output.Writer, records []client.WorkRecord, now time.Time) {
 	writer := tabwriter.NewWriter(out.Out, 0, 0, 2, ' ', 0)
 
-	fmt.Fprintln(writer, "ID\tSTATE\tKIND\tTAKEN\tTITLE")
+	fmt.Fprintln(writer, "ID\tSTATE\tTAKEN\tTITLE")
 
 	for index := range records {
 		record := &records[index]
-		fmt.Fprintf(writer, "%s\t%s\t%s\t%s\t%s\n",
-			record.ID, workState(record), orDash(record.KindOfWorkName),
-			relativeAge(record.TakenAt.Time, now), record.Title)
+		fmt.Fprintf(writer, "%s\t%s\t%s\t%s\n",
+			record.ID, workState(record), relativeAge(record.TakenAt.Time, now), record.Title)
 	}
 
 	_ = writer.Flush() //nolint:errcheck // a failed stdout flush is reported by the shell, not by us

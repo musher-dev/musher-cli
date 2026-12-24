@@ -10,6 +10,8 @@ const (
 	routeOrgDesks      = "/v1/organizations/{org}/desks"
 	routeDesk          = "/v1/organizations/{org}/desks/{desk}"
 	routeDeskStaffings = "/v1/organizations/{org}/desks/{desk}/staffings"
+	routeStaffingEnd   = "/v1/organizations/{org}/desks/{desk}/staffings/{id}:end"
+	routeOwnStaffings  = "/v1/organizations/{org}/desk-staffings/mine"
 	routeDeskWork      = "/v1/organizations/{org}/desks/{desk}/work"
 	routeDeskWorkEnd   = "/v1/organizations/{org}/desks/{desk}/work/{id}:end"
 )
@@ -20,6 +22,9 @@ const (
 	WorkDone       = "DONE"
 	WorkUnfinished = "UNFINISHED"
 )
+
+// StaffingActive is the phase of a staffing that has not ended.
+const StaffingActive = "ACTIVE"
 
 // TrustPropose is the only trust a staffing is declared at: whoever staffs the
 // desk proposes, and a person decides.
@@ -50,39 +55,29 @@ type Desk struct {
 	Phase              string              `json:"phase"`
 	Readiness          DeskReadiness       `json:"readiness"`
 	Charter            DeskCharter         `json:"charter"`
-	KindsOfWork        []KindOfWork        `json:"kindsOfWork"`
+	Channels           []DeskChannel       `json:"channels"`
 	AccessRequirements []AccessRequirement `json:"accessRequirements"`
+	ConsoleURL         string              `json:"consoleUrl"`
 }
 
-// DeskCharter says what the desk is for and where it stops.
+// DeskCharter says why the work matters and what staff do and leave alone. Every
+// part but the success criteria is text, blank when nobody wrote it.
 type DeskCharter struct {
-	Mission      string   `json:"mission"`
-	Owns         []string `json:"owns"`
-	DoesNotOwn   []string `json:"doesNotOwn"`
-	Priorities   []string `json:"priorities"`
-	Never        []string `json:"never"`
-	StopsAndAsks []string `json:"stopsAndAsks"`
+	Mission         string   `json:"mission"`
+	SuccessCriteria []string `json:"successCriteria"`
+	Owns            string   `json:"owns"`
+	DoesNotOwn      string   `json:"doesNotOwn"`
+	Priorities      string   `json:"priorities"`
+	Never           string   `json:"never"`
+	StopsAndAsks    string   `json:"stopsAndAsks"`
 }
 
-// KindOfWork is one kind of work a desk takes, named by its key.
-type KindOfWork struct {
-	WorkKey string     `json:"workKey"`
-	Name    string     `json:"name"`
-	Intake  WorkIntake `json:"intake"`
-	Result  WorkResult `json:"result"`
-}
-
-// WorkIntake is where a kind of work arrives from.
-type WorkIntake struct {
-	System     string `json:"system"`
-	Occurrence string `json:"occurrence"`
-	OnlyWhen   string `json:"onlyWhen,omitempty"`
-}
-
-// WorkResult is what goes out, and when the work is done.
-type WorkResult struct {
-	Deliverable string `json:"deliverable"`
-	DoneWhen    string `json:"doneWhen"`
+// DeskChannel is where a desk's work comes from, or where its staff talk.
+type DeskChannel struct {
+	System  string `json:"system"`
+	Name    string `json:"name"`
+	Link    string `json:"link"`
+	UsedFor string `json:"usedFor"`
 }
 
 // AccessRequirement is what the desk's work needs to reach in another system.
@@ -108,8 +103,6 @@ type Staffing struct {
 type WorkRecord struct {
 	ID               string   `json:"id"`
 	DeskID           string   `json:"deskId"`
-	WorkKey          string   `json:"workKey"`
-	KindOfWorkName   string   `json:"kindOfWorkName"`
 	Title            string   `json:"title"`
 	WorkLink         string   `json:"workLink"`
 	Phase            string   `json:"phase"`
@@ -126,9 +119,8 @@ type staffDeskInput struct {
 	Trust string `json:"trust"`
 }
 
-// TakeWorkInput names a piece of work and the kind of work it is.
+// TakeWorkInput names a piece of work and where it lives.
 type TakeWorkInput struct {
-	WorkKey  string `json:"workKey"`
 	Title    string `json:"title"`
 	WorkLink string `json:"workLink"`
 }
@@ -174,6 +166,35 @@ func (c *Client) StaffDesk(ctx context.Context, orgID, deskID string) (*Staffing
 		body:       staffDeskInput{Trust: TrustPropose},
 		idempotent: true,
 		op:         routeDeskStaffings,
+	})
+
+	return staffing, err
+}
+
+// ListOwnStaffings returns one page of the desks the caller staffs now.
+func (c *Client) ListOwnStaffings(
+	ctx context.Context, orgID string, limit int, cursor string,
+) (*Page[Staffing], error) {
+	query := pageQuery(limit, cursor)
+	query.Set("phase", StaffingActive)
+
+	page, _, err := do[Page[Staffing]](ctx, c, request{
+		method: http.MethodGet,
+		path:   []string{"v1", "organizations", orgID, "desk-staffings", "mine"},
+		query:  query,
+		op:     routeOwnStaffings,
+	})
+
+	return page, err
+}
+
+// EndStaffing ends a staffing for good.
+func (c *Client) EndStaffing(ctx context.Context, orgID, deskID, staffingID string) (*Staffing, error) {
+	staffing, _, err := do[Staffing](ctx, c, request{
+		method:     http.MethodPost,
+		path:       []string{"v1", "organizations", orgID, "desks", deskID, "staffings", staffingID + ":end"},
+		idempotent: true,
+		op:         routeStaffingEnd,
 	})
 
 	return staffing, err

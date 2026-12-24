@@ -663,6 +663,24 @@
       ]
     },
     {
+      "path": "musher desk leave",
+      "short": "Stop staffing a desk",
+      "usage": "musher desk leave <desk> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for leave",
+          "persistent": false
+        }
+      ]
+    },
+    {
       "path": "musher desk list",
       "short": "List the organization's desks",
       "usage": "musher desk list [flags]",
@@ -684,7 +702,7 @@
     },
     {
       "path": "musher desk show",
-      "short": "Show what a desk is for and the work it takes",
+      "short": "Show what a desk is for and what its staff do",
       "usage": "musher desk show <desk> [flags]",
       "aliases": [],
       "group": "",
@@ -836,14 +854,6 @@
           "type": "bool",
           "default": "false",
           "usage": "help for take",
-          "persistent": false
-        },
-        {
-          "name": "kind",
-          "shorthand": "",
-          "type": "string",
-          "default": "",
-          "usage": "Key of the kind of work it is",
           "persistent": false
         },
         {

@@ -8,7 +8,8 @@ import (
 )
 
 const workRecordJSON = `{
-	"id": "work-1", "deskId": "desk-1", "workKey": "bug-fix", "kindOfWorkName": "Bug fix",
+	"id": "work-1", "deskId": "desk-1", "workKey": null, "kindOfWorkName": null, "agentId": null,
+	"holder": {"kind": "MEMBER", "id": "user-1"},
 	"title": "Keep filters", "workLink": "https://example.com/12", "phase": "IN_PROGRESS",
 	"unfinishedReason": null, "summary": null, "resultLinks": [],
 	"takenAt": "2026-12-23T10:00:00Z", "endedAt": null
@@ -41,10 +42,9 @@ func TestGetDesk(t *testing.T) {
 
 	api, seen := recordingMock(t, http.StatusOK, `{
 		"id": "desk-1", "handle": "product-engineering", "phase": "OPEN",
-		"charter": {"mission": "Ship planned changes", "never": ["Merge its own work"]},
-		"kindsOfWork": [{"workKey": "bug-fix", "name": "Bug fix",
-			"intake": {"system": "GitHub", "occurrence": "issue labeled", "onlyWhen": null},
-			"result": {"deliverable": "A pull request", "doneWhen": "Merged"}}],
+		"charter": {"mission": "Ship planned changes", "successCriteria": ["Fewer reopened bugs"],
+			"never": "Merge their own work", "owns": ""},
+		"channels": [{"system": "Slack", "name": "#product", "link": "https://example.com/c", "usedFor": "Questions"}],
 		"accessRequirements": [{"system": "GitHub", "resource": "acme/app", "needs": ["contents:write"],
 			"asksFirst": [], "reason": null}]
 	}`)
@@ -58,7 +58,8 @@ func TestGetDesk(t *testing.T) {
 		t.Errorf("path = %q", seen.path)
 	}
 
-	if desk.KindsOfWork[0].Result.DoneWhen != "Merged" || desk.Charter.Never[0] != "Merge its own work" {
+	if desk.Channels[0].Name != "#product" || desk.Charter.Never != "Merge their own work" ||
+		desk.Charter.SuccessCriteria[0] != "Fewer reopened bugs" {
 		t.Errorf("desk = %+v", desk)
 	}
 }
@@ -84,6 +85,34 @@ func TestStaffDeskNamesNobodyElse(t *testing.T) {
 
 	if staffing.ID != "staffing-1" {
 		t.Errorf("staffing = %+v", staffing)
+	}
+}
+
+func TestOwnStaffings(t *testing.T) {
+	t.Parallel()
+
+	api, seen := recordingMock(t, http.StatusOK,
+		`{"data": [{"id": "staffing-1", "deskId": "desk-1", "phase": "ACTIVE"}], "meta": {"hasMore": false}}`)
+
+	page, err := api.ListOwnStaffings(t.Context(), "org-1", 100, "")
+	if err != nil {
+		t.Fatalf("ListOwnStaffings() error = %v", err)
+	}
+
+	if seen.path != "/v1/organizations/org-1/desk-staffings/mine" || seen.query != "limit=100&phase=ACTIVE" {
+		t.Errorf("request = %s?%s", seen.path, seen.query)
+	}
+
+	if len(page.Data) != 1 || page.Data[0].DeskID != "desk-1" {
+		t.Errorf("page = %+v", page)
+	}
+
+	if _, err := api.EndStaffing(t.Context(), "org-1", "desk-1", "staffing-1"); err != nil {
+		t.Fatalf("EndStaffing() error = %v", err)
+	}
+
+	if seen.method != http.MethodPost || seen.path != "/v1/organizations/org-1/desks/desk-1/staffings/staffing-1:end" {
+		t.Errorf("request = %s %s", seen.method, seen.path)
 	}
 }
 
@@ -113,13 +142,13 @@ func TestTakeAndEndWork(t *testing.T) {
 	api, seen := recordingMock(t, http.StatusCreated, workRecordJSON)
 
 	record, err := api.TakeWork(t.Context(), "org-1", "desk-1", client.TakeWorkInput{
-		WorkKey: "bug-fix", Title: "Keep filters", WorkLink: "https://example.com/12",
+		Title: "Keep filters", WorkLink: "https://example.com/12",
 	})
 	if err != nil {
 		t.Fatalf("TakeWork() error = %v", err)
 	}
 
-	want := `{"workKey":"bug-fix","title":"Keep filters","workLink":"https://example.com/12"}`
+	want := `{"title":"Keep filters","workLink":"https://example.com/12"}`
 	if seen.body != want {
 		t.Errorf("take body = %s", seen.body)
 	}

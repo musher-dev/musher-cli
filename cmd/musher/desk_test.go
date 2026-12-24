@@ -18,6 +18,7 @@ type fakeDesks struct {
 	desk   *client.Desk
 	work   *client.Page[client.WorkRecord]
 	record *client.WorkRecord
+	mine   map[string]*client.Page[client.Staffing]
 	err    error
 
 	asked []string
@@ -50,6 +51,22 @@ func (f *fakeDesks) StaffDesk(_ context.Context, _, deskID string) (*client.Staf
 	}
 
 	return &client.Staffing{ID: "staffing-1", DeskID: deskID}, nil
+}
+
+func (f *fakeDesks) ListOwnStaffings(
+	_ context.Context, _ string, _ int, cursor string,
+) (*client.Page[client.Staffing], error) {
+	if page := f.mine[cursor]; page != nil {
+		return page, nil
+	}
+
+	return &client.Page[client.Staffing]{}, nil
+}
+
+func (f *fakeDesks) EndStaffing(_ context.Context, _, deskID, staffingID string) (*client.Staffing, error) {
+	f.asked = append(f.asked, "leave "+deskID+" "+staffingID)
+
+	return &client.Staffing{ID: staffingID, DeskID: deskID}, nil
 }
 
 func (f *fakeDesks) ListWork(
@@ -158,12 +175,12 @@ func TestShowDesk(t *testing.T) {
 	api := &fakeDesks{desk: &client.Desk{
 		Name: "Product engineering", Handle: "product-engineering", Phase: "OPEN",
 		Readiness: client.DeskReadiness{Ready: true}, Purpose: "Planned changes",
-		Charter: client.DeskCharter{Mission: "Ship planned changes", Never: []string{"Merge its own work"}},
-		KindsOfWork: []client.KindOfWork{{
-			WorkKey: "bug-fix", Name: "Bug fix",
-			Intake: client.WorkIntake{System: "GitHub", Occurrence: "issue labeled", OnlyWhen: "it is a bug"},
-			Result: client.WorkResult{Deliverable: "A pull request", DoneWhen: "It is merged"},
+		Charter: client.DeskCharter{Mission: "Ship planned changes", SuccessCriteria: []string{"Fewer reopened bugs"},
+			Never: "Merge their own work\nSkip review"},
+		Channels: []client.DeskChannel{{
+			System: "Slack", Name: "#product", Link: "https://example.com/c", UsedFor: "Questions",
 		}},
+		ConsoleURL: "https://example.com/desks/1",
 		AccessRequirements: []client.AccessRequirement{{
 			System: "GitHub", Resource: "acme/app", Needs: []string{"contents:write"}, AsksFirst: []string{"releases"},
 		}},
@@ -174,8 +191,9 @@ func TestShowDesk(t *testing.T) {
 	}
 
 	for _, want := range []string{
-		"Product engineering (product-engineering), ready to staff", "Ship planned changes", "- Merge its own work",
-		"bug-fix: Bug fix", "comes in: GitHub, issue labeled, only when it is a bug", "done when: It is merged",
+		"Product engineering (product-engineering), ready to staff", "Ship planned changes",
+		"Going well when\n  - Fewer reopened bugs", "Staff never\n  Merge their own work\n  Skip review",
+		"- Slack, #product: Questions", "https://example.com/desks/1",
 		"- GitHub, acme/app: contents:write", "asks first: releases",
 	} {
 		if !strings.Contains(stdout.String(), want) {
@@ -203,12 +221,75 @@ func TestStaffDesk(t *testing.T) {
 	}
 }
 
+// secondPageStaffing is what the caller staffs, the wanted desk on page two.
+func secondPageStaffing() map[string]*client.Page[client.Staffing] {
+	return map[string]*client.Page[client.Staffing]{
+		"": {
+			Data: []client.Staffing{{ID: "staffing-0", DeskID: "other"}},
+			Meta: client.PageMeta{HasMore: true, NextCursor: "two"},
+		},
+		"two": {Data: []client.Staffing{{ID: "staffing-1", DeskID: testDeskID}}},
+	}
+}
+
+func TestStaffDeskTwiceChangesNothing(t *testing.T) {
+	t.Parallel()
+
+	conflict := &client.HTTPStatusError{
+		Status: 409, Problem: &client.Problem{Type: "https://example.com/errors/resource-conflict"},
+	}
+
+	out, _, stderr := testWriter(true, false)
+	api := &fakeDesks{err: conflict, mine: secondPageStaffing()}
+
+	if err := staffDesk(t.Context(), api, "org-1", testDeskID, out); err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(stderr.String(), "already") {
+		t.Errorf("stderr = %q", stderr.String())
+	}
+}
+
+func TestStaffDeskReportsAnyOtherFailure(t *testing.T) {
+	t.Parallel()
+
+	out, _, _ := testWriter(true, false)
+	closed := &client.HTTPStatusError{
+		Status: 409, Problem: &client.Problem{Type: "https://example.com/errors/immutable-state"},
+	}
+	err := staffDesk(t.Context(), &fakeDesks{err: closed}, "org-1", testDeskID, out)
+	wantCode(t, err, clierrors.ExitConflict, "Could not staff the desk")
+}
+
+func TestLeaveDesk(t *testing.T) {
+	t.Parallel()
+
+	out, _, stderr := testWriter(true, false)
+	api := &fakeDesks{mine: secondPageStaffing()}
+
+	if err := leaveDesk(t.Context(), api, "org-1", testDeskID, out); err != nil {
+		t.Fatal(err)
+	}
+
+	if last := api.asked[len(api.asked)-1]; last != "leave "+testDeskID+" staffing-1" {
+		t.Errorf("last call = %q", last)
+	}
+
+	if !strings.Contains(stderr.String(), "You no longer staff") {
+		t.Errorf("stderr = %q", stderr.String())
+	}
+
+	wantCode(t, leaveDesk(t.Context(), &fakeDesks{}, "org-1", testDeskID, out),
+		clierrors.ExitGeneral, "You do not staff the desk")
+}
+
 func TestTakeWorkPrintsOnlyTheID(t *testing.T) {
 	t.Parallel()
 
 	out, stdout, _ := testWriter(true, false)
 	api := &fakeDesks{record: &client.WorkRecord{ID: "work-1", Title: "Keep filters"}}
-	input := client.TakeWorkInput{WorkKey: "bug-fix", Title: "Keep filters", WorkLink: "https://example.com/12"}
+	input := client.TakeWorkInput{Title: "Keep filters", WorkLink: "https://example.com/12"}
 
 	if err := takeWork(t.Context(), api, "org-1", testDeskID, input, out); err != nil {
 		t.Fatal(err)
@@ -292,7 +373,7 @@ func TestListWorkTable(t *testing.T) {
 	out, stdout, stderr := testWriter(true, false)
 	api := &fakeDesks{work: &client.Page[client.WorkRecord]{
 		Data: []client.WorkRecord{{
-			ID: "work-1", Title: "Keep filters", KindOfWorkName: "Bug fix", Phase: client.WorkInProgress,
+			ID: "work-1", Title: "Keep filters", Phase: client.WorkInProgress,
 			TakenAt: client.APITime{Time: time.Now().Add(-2 * time.Hour)},
 		}},
 		Meta: client.PageMeta{HasMore: true},
@@ -302,7 +383,7 @@ func TestListWorkTable(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, want := range []string{"work-1", "in progress", "Bug fix", "2h", "Keep filters"} {
+	for _, want := range []string{"work-1", "in progress", "2h", "Keep filters"} {
 		if !strings.Contains(stdout.String(), want) {
 			t.Errorf("stdout = %q, want %q", stdout.String(), want)
 		}
@@ -320,8 +401,9 @@ func TestDeskCommandsRefuseABadCommandLine(t *testing.T) {
 	for _, args := range [][]string{
 		{"desk", "show"},
 		{"desk", "staff", "one", "two"},
+		{"desk", "leave"},
 		{"desk", "work", "list", "support", "--phase", "someday"},
-		{"desk", "work", "take", "support", "--kind", "bug-fix"},
+		{"desk", "work", "take", "support", "--title", "Keep filters"},
 		{"desk", "work", "end", "support"},
 		{"desk", "work", "end", "support", "work-1"},
 	} {

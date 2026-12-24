@@ -21,6 +21,8 @@ type deskAPI interface {
 	ListDesks(ctx context.Context, orgID string, limit int, cursor string) (*client.Page[client.DeskSummary], error)
 	GetDesk(ctx context.Context, orgID, deskID string) (*client.Desk, error)
 	StaffDesk(ctx context.Context, orgID, deskID string) (*client.Staffing, error)
+	ListOwnStaffings(ctx context.Context, orgID string, limit int, cursor string) (*client.Page[client.Staffing], error)
+	EndStaffing(ctx context.Context, orgID, deskID, staffingID string) (*client.Staffing, error)
 	ListWork(
 		ctx context.Context, orgID, deskID, phase string, limit int, cursor string,
 	) (*client.Page[client.WorkRecord], error)
@@ -44,18 +46,19 @@ func newDeskCmd() *cobra.Command {
 		Short: "Staff a desk and do its work",
 		Long: `Staff a desk and record the work done there.
 
-A desk is a standing area of work in an organization: what it is for, the kinds
-of work it takes, and what that work has to reach. Whoever is signed in is the
-one who staffs it, so an agent works from a desk by running these commands
+A desk is a place for one area of ongoing work: what the work is for, what its
+staff look after, and what they must be able to reach. Whoever is signed in is
+the one who staffs it, so an agent works from a desk by running these commands
 under the account it is signed in with.`,
 		Example: `  musher desk list
   musher desk show product-engineering
   musher desk staff product-engineering
-  musher desk work take product-engineering --kind bug-fix \
-    --title "Keep filters when switching tabs" --link https://github.com/acme/app/issues/12`,
+  musher desk work take product-engineering \
+    --title "Keep filters when switching tabs" --link https://github.com/acme/app/issues/12
+  musher desk leave product-engineering`,
 	}
 
-	cmd.AddCommand(newDeskListCmd(), newDeskShowCmd(), newDeskStaffCmd(), newDeskWorkCmd())
+	cmd.AddCommand(newDeskListCmd(), newDeskShowCmd(), newDeskStaffCmd(), newDeskLeaveCmd(), newDeskWorkCmd())
 
 	return cmd
 }
@@ -77,8 +80,8 @@ func newDeskListCmd() *cobra.Command {
 func newDeskShowCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "show <desk>",
-		Short: "Show what a desk is for and the work it takes",
-		Long: `Show a desk: its charter, its kinds of work and what the work has to reach.
+		Short: "Show what a desk is for and what its staff do",
+		Long: `Show a desk: its charter, its channels and what its staff must be able to reach.
 
 Name the desk by its handle or its id.`,
 		Example: `  musher desk show product-engineering`,
@@ -98,12 +101,30 @@ func newDeskStaffCmd() *cobra.Command {
 		Long: `Staff a desk, so that you can take work there.
 
 You staff it as the account this CLI is signed in with; check which with
-'musher auth status'. The desk has to be open and ready to staff.`,
+'musher auth status'. The desk has to be open and ready to staff. Staffing a
+desk you staff already changes nothing.`,
 		Example: `  musher desk staff product-engineering`,
 		Args:    requireOneArg,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return withDesks(cmd, func(ctx context.Context, api deskAPI, orgID string, out *output.Writer) error {
 				return staffDesk(ctx, api, orgID, args[0], out)
+			})
+		},
+	}
+}
+
+func newDeskLeaveCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "leave <desk>",
+		Short: "Stop staffing a desk",
+		Long: `Stop staffing a desk, so that you take no more work there.
+
+You can still end the work you took. Staff the desk again to take more.`,
+		Example: `  musher desk leave product-engineering`,
+		Args:    requireOneArg,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return withDesks(cmd, func(ctx context.Context, api deskAPI, orgID string, out *output.Writer) error {
+				return leaveDesk(ctx, api, orgID, args[0], out)
 			})
 		},
 	}
@@ -273,25 +294,27 @@ func renderDesk(out *output.Writer, desk *client.Desk) {
 	}
 
 	if desk.Charter.Mission != "" {
-		fmt.Fprintf(out.Out, "\nMission\n  %s\n", indentLines(desk.Charter.Mission))
+		fmt.Fprintf(out.Out, "\nWhy it matters\n  %s\n", indentLines(desk.Charter.Mission))
 	}
 
-	renderList(out, "Owns", desk.Charter.Owns)
-	renderList(out, "Does not own", desk.Charter.DoesNotOwn)
-	renderList(out, "Priorities", desk.Charter.Priorities)
-	renderList(out, "Never", desk.Charter.Never)
-	renderList(out, "Stops and asks", desk.Charter.StopsAndAsks)
+	renderList(out, "Going well when", desk.Charter.SuccessCriteria)
+	renderText(out, "Staff look after", desk.Charter.Owns)
+	renderText(out, "Staff leave to others", desk.Charter.DoesNotOwn)
+	renderText(out, "Staff put first", desk.Charter.Priorities)
+	renderText(out, "Staff stop and ask when", desk.Charter.StopsAndAsks)
+	renderText(out, "Staff never", desk.Charter.Never)
 
-	if len(desk.KindsOfWork) > 0 {
-		fmt.Fprintln(out.Out, "\nKinds of work")
+	if len(desk.Channels) > 0 {
+		fmt.Fprintln(out.Out, "\nChannels")
 	}
 
-	for index := range desk.KindsOfWork {
-		renderKindOfWork(out, &desk.KindsOfWork[index])
+	for index := range desk.Channels {
+		channel := &desk.Channels[index]
+		fmt.Fprintf(out.Out, "  - %s, %s: %s\n    %s\n", channel.System, channel.Name, channel.UsedFor, channel.Link)
 	}
 
 	if len(desk.AccessRequirements) > 0 {
-		fmt.Fprintln(out.Out, "\nHas to reach")
+		fmt.Fprintln(out.Out, "\nStaff must be able to reach")
 	}
 
 	for index := range desk.AccessRequirements {
@@ -302,19 +325,17 @@ func renderDesk(out *output.Writer, desk *client.Desk) {
 			fmt.Fprintf(out.Out, "    asks first: %s\n", strings.Join(need.AsksFirst, ", "))
 		}
 	}
+
+	if desk.ConsoleURL != "" {
+		fmt.Fprintf(out.Out, "\nIn the Console\n  %s\n", desk.ConsoleURL)
+	}
 }
 
-func renderKindOfWork(out *output.Writer, kind *client.KindOfWork) {
-	fmt.Fprintf(out.Out, "  %s: %s\n", kind.WorkKey, kind.Name)
-
-	comesIn := kind.Intake.System + ", " + kind.Intake.Occurrence
-	if kind.Intake.OnlyWhen != "" {
-		comesIn += ", only when " + kind.Intake.OnlyWhen
+// renderText writes one part of a charter, or nothing when nobody wrote it.
+func renderText(out *output.Writer, title, text string) {
+	if strings.TrimSpace(text) != "" {
+		fmt.Fprintf(out.Out, "\n%s\n  %s\n", title, indentLines(text))
 	}
-
-	fmt.Fprintf(out.Out, "    comes in: %s\n", comesIn)
-	fmt.Fprintf(out.Out, "    goes out: %s\n", kind.Result.Deliverable)
-	fmt.Fprintf(out.Out, "    done when: %s\n", kind.Result.DoneWhen)
 }
 
 func renderList(out *output.Writer, title string, items []string) {
@@ -331,7 +352,7 @@ func renderList(out *output.Writer, title string, items []string) {
 
 // indentLines keeps the later lines of a value under its first one.
 func indentLines(text string) string {
-	return strings.ReplaceAll(strings.TrimSpace(text), "\n", "\n    ")
+	return strings.ReplaceAll(strings.TrimSpace(text), "\n", "\n  ")
 }
 
 func staffDesk(ctx context.Context, api deskAPI, orgID, wanted string, out *output.Writer) error {
@@ -346,6 +367,12 @@ func staffDesk(ctx context.Context, api deskAPI, orgID, wanted string, out *outp
 			return noSuchDesk(wanted)
 		}
 
+		// The API answers 409 to someone who staffs the desk already, which is
+		// what they asked for.
+		if client.ProblemOf(err).Slug() == client.SlugResourceConflict {
+			return alreadyStaffed(ctx, api, orgID, deskID, wanted, out)
+		}
+
 		return apiFailure("Could not staff the desk", err)
 	}
 
@@ -355,6 +382,87 @@ func staffDesk(ctx context.Context, api deskAPI, orgID, wanted string, out *outp
 
 	out.Success("You staff %s", wanted)
 	out.Info("Read what it is for with 'musher desk show %s'", wanted)
+
+	return nil
+}
+
+// alreadyStaffed answers a second staffing with the one that stands.
+func alreadyStaffed(ctx context.Context, api deskAPI, orgID, deskID, wanted string, out *output.Writer) error {
+	staffing, err := ownStaffing(ctx, api, orgID, deskID)
+	if err != nil {
+		return err
+	}
+
+	if staffing == nil {
+		return noStaffing(wanted)
+	}
+
+	if out.JSON {
+		return writeJSONLine(out, staffing)
+	}
+
+	out.Success("You staff %s already", wanted)
+
+	return nil
+}
+
+// ownStaffing is the caller's active staffing of the desk, or nil.
+func ownStaffing(ctx context.Context, api deskAPI, orgID, deskID string) (*client.Staffing, error) {
+	cursor := ""
+
+	for {
+		page, err := api.ListOwnStaffings(ctx, orgID, deskPageSize, cursor)
+		if err != nil {
+			return nil, apiFailure("Could not read which desks you staff", err)
+		}
+
+		for index := range page.Data {
+			if page.Data[index].DeskID == deskID {
+				return &page.Data[index], nil
+			}
+		}
+
+		if !page.Meta.HasMore || page.Meta.NextCursor == "" || page.Meta.NextCursor == cursor {
+			return nil, nil //nolint:nilnil // staffing no such desk is an answer, not a failure
+		}
+
+		cursor = page.Meta.NextCursor
+	}
+}
+
+func noStaffing(wanted string) error {
+	return &clierrors.CLIError{
+		Message: "You do not staff the desk " + wanted,
+		Hint:    "Staff it with 'musher desk staff " + wanted + "'",
+		Code:    clierrors.ExitGeneral,
+	}
+}
+
+func leaveDesk(ctx context.Context, api deskAPI, orgID, wanted string, out *output.Writer) error {
+	deskID, err := resolveDeskID(ctx, api, orgID, wanted)
+	if err != nil {
+		return err
+	}
+
+	staffing, err := ownStaffing(ctx, api, orgID, deskID)
+	if err != nil {
+		return err
+	}
+
+	if staffing == nil {
+		return noStaffing(wanted)
+	}
+
+	ended, err := api.EndStaffing(ctx, orgID, deskID, staffing.ID)
+	if err != nil {
+		return apiFailure("Could not leave the desk", err)
+	}
+
+	if out.JSON {
+		return writeJSONLine(out, ended)
+	}
+
+	out.Success("You no longer staff %s", wanted)
 
 	return nil
 }

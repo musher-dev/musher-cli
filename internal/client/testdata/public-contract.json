@@ -1128,6 +1128,32 @@
     }
    }
   },
+  "GET /v1/organizations/{}/desk-staffings/mine": {
+   "request": null,
+   "response": {
+    "data": {
+     "agentId": null,
+     "deskId": null,
+     "doneThrough": null,
+     "endedAt": null,
+     "endedBecause": null,
+     "endedBy": null,
+     "holder": {
+      "id": null,
+      "kind": null
+     },
+     "id": null,
+     "phase": null,
+     "staffedAt": null,
+     "staffedBy": null,
+     "trust": null
+    },
+    "meta": {
+     "hasMore": null,
+     "nextCursor": null
+    }
+   }
+  },
   "GET /v1/organizations/{}/desks": {
    "request": null,
    "response": {
@@ -1164,16 +1190,24 @@
      "confirmedAt": null,
      "confirmedBy": null
     },
+    "channels": {
+     "link": null,
+     "name": null,
+     "system": null,
+     "usedFor": null
+    },
     "charter": {
      "doesNotOwn": null,
      "mission": null,
      "never": null,
      "owns": null,
      "priorities": null,
-     "stopsAndAsks": null
+     "stopsAndAsks": null,
+     "successCriteria": null
     },
     "closedAt": null,
     "closedBy": null,
+    "consoleUrl": null,
     "handle": null,
     "id": null,
     "kindsOfWork": {
@@ -1211,6 +1245,10 @@
      "agentId": null,
      "deskId": null,
      "endedAt": null,
+     "holder": {
+      "id": null,
+      "kind": null
+     },
      "id": null,
      "kindOfWorkName": null,
      "phase": null,
@@ -3274,14 +3312,40 @@
   "POST /v1/organizations/{}/desks/{}/staffings": {
    "request": {
     "agentId": null,
+    "doneThrough": null,
     "trust": null
    },
    "response": {
     "agentId": null,
     "deskId": null,
+    "doneThrough": null,
     "endedAt": null,
     "endedBecause": null,
     "endedBy": null,
+    "holder": {
+     "id": null,
+     "kind": null
+    },
+    "id": null,
+    "phase": null,
+    "staffedAt": null,
+    "staffedBy": null,
+    "trust": null
+   }
+  },
+  "POST /v1/organizations/{}/desks/{}/staffings/{}:end": {
+   "request": null,
+   "response": {
+    "agentId": null,
+    "deskId": null,
+    "doneThrough": null,
+    "endedAt": null,
+    "endedBecause": null,
+    "endedBy": null,
+    "holder": {
+     "id": null,
+     "kind": null
+    },
     "id": null,
     "phase": null,
     "staffedAt": null,
@@ -3299,6 +3363,10 @@
     "agentId": null,
     "deskId": null,
     "endedAt": null,
+    "holder": {
+     "id": null,
+     "kind": null
+    },
     "id": null,
     "kindOfWorkName": null,
     "phase": null,
@@ -3322,6 +3390,10 @@
     "agentId": null,
     "deskId": null,
     "endedAt": null,
+    "holder": {
+     "id": null,
+     "kind": null
+    },
     "id": null,
     "kindOfWorkName": null,
     "phase": null,
@@ -3889,7 +3961,7 @@
    }
   }
  },
- "sha256": "ed79b89a9a7a1cfb0156e0ba4ddc4d1b1cac94962ffc09961f7e3932d2c1995e",
+ "sha256": "54de3fc58d44b80ed03d3760c87e4ba46987988dc4d673bfe70c9b0896ad8d35",
  "source": "platform-api/contracts/openapi/public.json",
- "version": "44.34.2"
+ "version": "44.48.0-unreleased"
 }

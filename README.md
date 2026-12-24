@@ -260,15 +260,16 @@ The CLI covers building (`init`, `validate`, `build`), deploying (`deploy`, `lis
 
 ### Desks
 
-A desk is a standing area of work in an organization. Whoever is signed in staffs
+A desk is a place for one area of ongoing work. Whoever is signed in staffs
 it, so an agent works from a desk by running these under the account it is
 signed in with.
 
 | Command | Description |
 |---------|-------------|
 | `musher desk list` | List the organization's desks |
-| `musher desk show <desk>` | Show what a desk is for, the work it takes and what that work has to reach |
+| `musher desk show <desk>` | Show what a desk is for, what its staff do and what they must be able to reach |
 | `musher desk staff <desk>` | Staff a desk as the account you are signed in with |
+| `musher desk leave <desk>` | Stop staffing a desk |
 | `musher desk work list <desk>` | List a desk's work, in progress first |
 | `musher desk work take <desk>` | Take a piece of work; stdout is its id |
 | `musher desk work end <desk> <work-id>` | Say how work you took ended |
