@@ -79,8 +79,8 @@ func (t *DeploymentTarget) CheckAllowed(action, hint string) error {
 	return nil
 }
 
-func (t *DeploymentTarget) refuse(message, hint string) error {
-	return &clierrors.CLIError{Message: message, Hint: hint, Code: clierrors.ExitConflict}
+func (*DeploymentTarget) refuse(message, hint string) error {
+	return refuse(message, hint)
 }
 
 // checkRuns refuses to restart a deployment that does not run. The platform

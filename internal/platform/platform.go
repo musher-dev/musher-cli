@@ -23,6 +23,7 @@ import (
 type API interface {
 	OrganizationAPI
 	EnvironmentAPI
+	EnvironmentChangeAPI
 	DeploymentAPI
 	LogAPI
 	OperateAPI

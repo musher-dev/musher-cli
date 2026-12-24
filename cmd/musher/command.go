@@ -221,6 +221,18 @@ func (c *call) fillIn(spec *commandSpec, mustName bool) error {
 	return nil
 }
 
+// newNounCmd builds a command that only holds others.
+func newNounCmd(use, short, long string, commands ...*cobra.Command) *cobra.Command {
+	cmd := &cobra.Command{
+		Use: use, Short: short, Long: long, Args: groupArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
+	}
+
+	cmd.AddCommand(commands...)
+
+	return cmd
+}
+
 // argumentsOf reads the argument validator from a usage line.
 func argumentsOf(use string) cobra.PositionalArgs {
 	required, optional := strings.Count(use, "<"), strings.Count(use, "[")

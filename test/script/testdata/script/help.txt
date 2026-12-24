@@ -5,6 +5,7 @@ stdout 'Deploy and manage containerized applications on the Musher platform'
 # the command groups
 stdout 'Project:'
 stdout 'Run:'
+stdout 'Configure:'
 stdout 'This machine:'
 
 # the verbs are listed under them

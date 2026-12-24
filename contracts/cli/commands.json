@@ -1877,6 +1877,194 @@
       ]
     },
     {
+      "path": "musher environment",
+      "short": "Manage the environments apps are deployed into",
+      "usage": "musher environment [flags]",
+      "aliases": [],
+      "group": "Configure",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for environment",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher environment archive",
+      "short": "Archive an environment for good",
+      "usage": "musher environment archive <environment> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for archive",
+          "persistent": false
+        },
+        {
+          "name": "reason",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Why, for the audit log",
+          "persistent": false
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "Do not ask for confirmation",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher environment create",
+      "short": "Create an environment",
+      "usage": "musher environment create <slug> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "default",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Deploy into this one when none is chosen",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for create",
+          "persistent": false
+        },
+        {
+          "name": "name",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Name for people to read (default: the slug)",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher environment get",
+      "short": "Get an environment",
+      "usage": "musher environment get <environment> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for get",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher environment list",
+      "short": "List environments",
+      "usage": "musher environment list [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "all",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "List all environments",
+          "persistent": false
+        },
+        {
+          "name": "archived",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "List the archived ones too",
+          "persistent": false
+        },
+        {
+          "name": "cursor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Go on from where an earlier list stopped",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for list",
+          "persistent": false
+        },
+        {
+          "name": "limit",
+          "shorthand": "",
+          "type": "int",
+          "default": "50",
+          "usage": "Maximum number of environments to list",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher environment update",
+      "short": "Rename an environment or make it the default",
+      "usage": "musher environment update <environment> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "default",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Deploy into this one when none is chosen",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for update",
+          "persistent": false
+        },
+        {
+          "name": "name",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "New name",
+          "persistent": false
+        }
+      ]
+    },
+    {
       "path": "musher help",
       "short": "Help about any command",
       "usage": "musher help [command] [flags]",

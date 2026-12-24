@@ -72,6 +72,11 @@ MAPPED = {
     "desk work list": "list_work",
     "desk work take": "take_work",
     "desk work end": "end_work",
+    "environment list": "list_environments",
+    "environment get": "get_environment",
+    "environment create": "create_environment",
+    "environment update": "mark_environment_as_default rename_environment",
+    "environment archive": "archive_environment",
 }
 
 # The command is designed and does not call the operation yet.
@@ -80,11 +85,6 @@ COMMANDS = {
     # Run
     "replica exec": "close_debug_session issue_debug_session_credential open_replica_terminal",
     # Configure
-    "environment list": "list_environments",
-    "environment get": "get_environment",
-    "environment create": "create_environment",
-    "environment update": "mark_environment_as_default rename_environment",
-    "environment archive": "archive_environment",
     "variable list": "list_variables",
     "variable get": "get_variable",
     "variable create": "create_variable",

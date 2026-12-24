@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"context"
 	"slices"
 	"strconv"
 	"strings"
@@ -61,4 +62,62 @@ func lookup[T any](kind, wanted string, items []T, describe func(*T) named) (*T,
 		Code:      clierrors.ExitUsage,
 		ErrorCode: "ERR-NAME-AMBIGUOUS",
 	}
+}
+
+// resource is how one kind of thing in an organization is found.
+type resource[T any] struct {
+	// kind is the word for one, such as variable.
+	kind string
+	// read reads one by its ID.
+	read func(ctx context.Context, orgID, id string) (*T, error)
+	// owner is the ID of the organization it is in, or empty when read asks for one
+	// of the organization only.
+	owner func(*T) string
+	// list reads those that can have the name wanted. Every list is of the whole
+	// organization, so this is where an exact-name filter of the API goes.
+	list     func(ctx context.Context, orgID, wanted string) ([]T, error)
+	describe func(*T) named
+	// hint says where to look for what there is.
+	hint string
+}
+
+// find finds one thing of the organization, by its ID or a name.
+func find[T any](ctx context.Context, s *Service, wanted string, kind *resource[T]) (*T, error) {
+	organization, err := s.Organization(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if isID(wanted) {
+		item, readErr := kind.read(ctx, organization.ID, wanted)
+		if readErr == nil && (kind.owner(item) == "" || kind.owner(item) == organization.ID) {
+			return item, nil
+		}
+
+		if readErr != nil && !IsNotFound(readErr) {
+			return nil, Failure("Could not read the "+kind.kind, readErr)
+		}
+		// It can still be a name that reads like an ID.
+	}
+
+	items, err := kind.list(ctx, organization.ID, wanted)
+	if err != nil {
+		return nil, Failure("Could not look the "+kind.kind+" up", err)
+	}
+
+	item, err := lookup(kind.kind, wanted, items, kind.describe)
+	if err != nil || item != nil {
+		return item, err
+	}
+
+	return nil, &clierrors.CLIError{
+		Message: "No " + kind.kind + " named " + wanted + " in the organization " + organization.Label(),
+		Hint:    kind.hint,
+		Code:    clierrors.ExitNotFound,
+	}
+}
+
+// refuse is the failure of a change that cannot happen now.
+func refuse(message, hint string) error {
+	return &clierrors.CLIError{Message: message, Hint: hint, Code: clierrors.ExitConflict}
 }
