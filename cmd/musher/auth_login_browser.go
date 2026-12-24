@@ -34,10 +34,16 @@ func runBrowserLogin(cmd *cobra.Command, out *output.Writer, openBrowser bool) e
 	ctx, cancel := context.WithTimeout(cmd.Context(), signInPatience)
 	defer cancel()
 
+	asked := false
+
 	signIn := &oauth.SignIn{
 		HTTP:   httpClient,
 		APIURL: cfg.APIURL(),
-		Invite: func(link string, opened, shows bool) { inviteToSignIn(out, link, opened, shows) },
+		Invite: func(link string, opened, shows bool) {
+			inviteToSignIn(out, link, opened, shows)
+
+			asked = shows
+		},
 		Again: func(reason error) {
 			out.Debug("a pasted code was refused: %v", reason)
 			out.Warning("That code was not accepted. Copy the whole code, or open the link again for a new one.")
@@ -57,6 +63,13 @@ func runBrowserLogin(cmd *cobra.Command, out *output.Writer, openBrowser bool) e
 	}
 
 	server, tokens, err := signIn.Run(ctx)
+
+	// The cursor may still be behind "Code: ". What follows, a warning or an
+	// error included, starts on a line of its own.
+	if asked {
+		out.Error("\n")
+	}
+
 	if err != nil {
 		return signInFailed(err, cfg.APIURL())
 	}
@@ -66,7 +79,6 @@ func runBrowserLogin(cmd *cobra.Command, out *output.Writer, openBrowser bool) e
 		return storeErr
 	}
 
-	out.Println()
 	out.Success("Signed in")
 	reportSessionIdentity(cmd, out, client.NewWithHTTPClient(cfg.APIURL(), stored.AccessToken, httpClient))
 

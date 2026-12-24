@@ -99,8 +99,8 @@ func oneOrg() []client.Organization {
 
 func oneEnvironment() []client.Environment {
 	return []client.Environment{{
-		ID: "env-1", Name: "production", DisplayName: "Production",
-		Kind: client.EnvironmentKindStandard, IsDefaultForKind: true, Status: "ACTIVE",
+		ID: "env-1", Slug: "production", Name: "Production",
+		IsDefault: true, Status: "ACTIVE",
 	}}
 }
 

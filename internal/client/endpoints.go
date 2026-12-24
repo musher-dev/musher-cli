@@ -29,7 +29,7 @@ const (
 type Endpoint struct {
 	ID            string `json:"id,omitempty"`
 	PublicURL     string `json:"publicUrl,omitempty"`
-	Protocol      string `json:"protocol,omitempty"`
+	Protocol      string `json:"publicProtocol,omitempty"`
 	ContainerPort int    `json:"containerPort,omitempty"`
 	Visibility    string `json:"visibility,omitempty"`
 	State         string `json:"state,omitempty"`
