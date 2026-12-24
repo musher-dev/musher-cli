@@ -175,8 +175,10 @@ func TestShowDesk(t *testing.T) {
 	api := &fakeDesks{desk: &client.Desk{
 		Name: "Product engineering", Handle: "product-engineering", Phase: "OPEN",
 		Readiness: client.DeskReadiness{Ready: true}, Purpose: "Planned changes",
-		Charter: client.DeskCharter{Mission: "Ship planned changes", SuccessCriteria: []string{"Fewer reopened bugs"},
-			Never: "Merge their own work\nSkip review"},
+		Charter: client.DeskCharter{
+			Mission: "Ship planned changes", SuccessCriteria: []string{"Fewer reopened bugs"},
+			Never: "Merge their own work\nSkip review",
+		},
 		Channels: []client.DeskChannel{{
 			System: "Slack", Name: "#product", Link: "https://example.com/c", UsedFor: "Questions",
 		}},
