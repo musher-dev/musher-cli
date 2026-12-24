@@ -244,6 +244,7 @@ func TestRootCmdGroups(t *testing.T) {
 	wantGroups := map[string]bool{
 		groupBuild:       false,
 		groupDeploy:      false,
+		groupDesk:        false,
 		groupAuth:        false,
 		groupMaintenance: false,
 	}
@@ -275,6 +276,7 @@ func TestRootCmdRegistersAllTopLevelCommands(t *testing.T) {
 		"list":       false,
 		"status":     false,
 		"logs":       false,
+		"desk":       false,
 		"auth":       false,
 		"config":     false,
 		"doctor":     false,
