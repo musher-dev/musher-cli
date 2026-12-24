@@ -100,11 +100,11 @@ type DeployInput struct {
 	// Endpoints and Schedule are then not used: the documents say all of that. Image, Size and Env apply to a project with exactly one
 	// component.
 	Project *ProjectInput
-	// Listing deploys an app from the catalog. Only Name, Environment,
+	// App deploys what is published already. Only Name, Environment,
 	// Organization and Replicas are then used.
-	Listing *ListingInput
-	// Image is the container image to run. Required without a Project or a
-	// Listing.
+	App *AppInput
+	// Image is the container image to run. Required without a Project or an
+	// App.
 	Image        string
 	Environment  string
 	Organization string
@@ -377,8 +377,8 @@ type deployRun struct {
 
 // execute runs the deploy sequence end to end.
 func (r *deployRun) execute(ctx context.Context, input *DeployInput) (*DeployResult, error) {
-	if input.Listing != nil {
-		return r.executeListing(ctx, input)
+	if input.App != nil {
+		return r.executeApp(ctx, input)
 	}
 
 	if input.Project != nil {

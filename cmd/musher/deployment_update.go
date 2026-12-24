@@ -2,11 +2,7 @@ package main
 
 import (
 	"context"
-	"io"
-	"maps"
-	"os"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -14,10 +10,8 @@ import (
 	"github.com/spf13/pflag"
 
 	"github.com/musher-dev/musher-cli/internal/client"
-	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/platform"
-	"github.com/musher-dev/musher-cli/internal/safeio"
 )
 
 // refreshScopes are what --refresh takes: the API's words in lower case.
@@ -33,16 +27,14 @@ const (
 
 // updateFlags holds the parsed command line for `musher deployment update`.
 type updateFlags struct {
-	params     []string
-	paramFiles []string
-	clear      []string
-	revision   int
-	refresh    []string
-	idleStop   string
+	paramFlags
+
+	clear    []string
+	revision int
+	refresh  []string
+	idleStop string
 
 	// What check read from them.
-	given  map[string]string
-	files  map[string]string
 	scopes []string
 	idle   *client.IdleStopInput
 }
@@ -90,8 +82,7 @@ app they touch. To deploy a changed project, use 'musher deploy'.` + waitsHelp,
 }
 
 func (f *updateFlags) register(set *pflag.FlagSet) {
-	set.StringArrayVar(&f.params, "param", nil, "A value to set, as NAME=VALUE; repeat for more")
-	set.StringArrayVar(&f.paramFiles, "param-file", nil, "A value to read from a file, as NAME=PATH; repeat for more")
+	f.paramFlags.register(set)
 	set.StringArrayVar(&f.clear, "clear", nil, "A value to return to its default, by name; repeat for more")
 	set.IntVar(&f.revision, "revision", 0, "Blueprint revision to move to")
 	set.StringSliceVar(&f.refresh, "refresh", nil, "What to look up again: "+strings.ToLower(strings.Join(refreshScopes, ", ")))
@@ -115,19 +106,14 @@ func (f *updateFlags) check() error {
 		return usageFailure("--revision must be 1 or more", "Give the number of a revision of the blueprint")
 	}
 
-	var err error
-
-	if f.given, err = parseParams(f.params); err != nil {
-		return err
-	}
-
-	if f.files, err = parseParamFiles(f.paramFiles); err != nil {
+	err := f.paramFlags.check()
+	if err != nil {
 		return err
 	}
 
 	for name := range f.files {
-		if _, twice := f.given[name]; twice || slices.Contains(f.clear, name) {
-			return usageFailure(name+" is given twice", "Give each value once")
+		if slices.Contains(f.clear, name) {
+			return usageFailure(name+" is both set and cleared", "Give each value once")
 		}
 	}
 
@@ -154,31 +140,6 @@ func lastTrue(values []bool) int {
 	}
 
 	return -1
-}
-
-// parseParamFiles reads --param-file NAME=PATH.
-func parseParamFiles(pairs []string) (map[string]string, error) {
-	files := make(map[string]string, len(pairs))
-	stdin := 0
-
-	for _, pair := range pairs {
-		name, path, found := strings.Cut(pair, "=")
-		if name = strings.TrimSpace(name); !found || name == "" || path == "" {
-			return nil, usageFailure("Invalid --param-file value "+strconv.Quote(pair), "Use --param-file NAME=PATH")
-		}
-
-		if path == "-" {
-			stdin++
-		}
-
-		files[name] = path
-	}
-
-	if stdin > 1 {
-		return nil, usageFailure("Only one value can come from standard input", "Read the others from a file")
-	}
-
-	return files, nil
 }
 
 func parseRefresh(words []string) ([]string, error) {
@@ -236,32 +197,16 @@ func (f *updateFlags) run(ctx context.Context, c *call) (*platform.DeploymentCha
 	return c.UpdateDeployment(ctx, c.Target, input, narrate(c, "Updating")) //nolint:wrapcheck // the use case says what failed
 }
 
-// values reads the values to set, each as the type the app takes. A secret on the
-// command line would stay in the shell's history, so it is refused.
+// values reads the values to set, each as the type the app takes.
 func (f *updateFlags) values(ctx context.Context, c *call) (map[string]any, error) {
 	form, err := c.DeployForm(ctx, c.Target)
 	if err != nil {
 		return nil, err //nolint:wrapcheck // the use case says what failed
 	}
 
-	fields := make(map[string]*client.DeployField, len(form.Fields))
-	for index := range form.Fields {
-		fields[form.Fields[index].Name] = &form.Fields[index]
-	}
-
-	texts := maps.Clone(f.given)
-
-	for name := range f.given {
-		if field := fields[name]; field != nil && field.Sensitive {
-			return nil, usageFailure(name+" is a secret, and --param would leave it in your shell's history",
-				"Give it with --param-file "+name+"=PATH, or with - as the path to read standard input")
-		}
-	}
-
-	for name, path := range f.files {
-		if texts[name], err = readValue(path); err != nil {
-			return nil, err
-		}
+	texts, err := f.texts(form)
+	if err != nil {
+		return nil, err
 	}
 
 	values := make(map[string]any, len(texts))
@@ -271,31 +216,10 @@ func (f *updateFlags) values(ctx context.Context, c *call) (map[string]any, erro
 			return nil, usageFailure("The value of "+name+" is empty", "Return it to its default with --clear "+name)
 		}
 
-		if values[name], err = parameterValue(fields[name], name, text); err != nil {
-			return nil, err
+		if values[name], err = platform.ParameterValue(platform.FormField(form, name), name, text); err != nil {
+			return nil, err //nolint:wrapcheck // the use case says what failed
 		}
 	}
 
 	return values, nil
-}
-
-// readValue reads a value from a file, or from standard input for -, without the
-// line end that an editor or echo adds.
-func readValue(path string) (string, error) {
-	var (
-		data []byte
-		err  error
-	)
-
-	if path == "-" {
-		data, err = io.ReadAll(os.Stdin)
-	} else {
-		data, err = safeio.ReadFile(path)
-	}
-
-	if err != nil {
-		return "", clierrors.Wrap(clierrors.ExitUsage, "Could not read the value from "+path, err)
-	}
-
-	return strings.TrimSuffix(strings.TrimSuffix(string(data), "\n"), "\r"), nil
 }

@@ -252,7 +252,7 @@ add one.
 | `musher init [dir]` | Write what a project's `.musher/` lacks, or convert a `musher.yaml` |
 | `musher validate [path...]` | Check a project's `.musher/` documents without a network ([reference](docs/validate.md)) |
 | `musher build [dir]` | Build and push the project's images; stdout is each pushed `repo:tag@sha256:…` |
-| `musher deploy [name]` | Build what the project builds, and deploy it; `--image …` deploys an image that exists, and `--listing …` an app from the catalog |
+| `musher deploy [name]` | Build what the project builds, and deploy it; `--image …` deploys an image that exists, `--listing …` an app from the catalog, and `--blueprint …` one of your own blueprints |
 
 ### Run
 
@@ -327,6 +327,35 @@ file, stdin or a hidden prompt, never from a flag, and are never shown.
 | `musher registry-credential update <credential>` | Change its password, username or name |
 | `musher registry-credential verify <credential>` | Check that the registry accepts it |
 | `musher registry-credential delete <credential>` | Delete it, after asking |
+
+### Discover
+
+Find an app, see what it needs and costs, and deploy it: `musher listing get n8n`, then
+`musher deploy --listing n8n`. Blueprints and components are your organization's own. The CLI cannot write a new
+version of one yet, except by `musher deploy` in a project.
+
+| Command | Description |
+|---------|-------------|
+| `musher listing list` | List the apps in the catalog; `--search`, `--category`, `--components` |
+| `musher listing get <listing>` | Show what an app is, what it costs and the values it asks for |
+| `musher blueprint list` | List your organization's blueprints; `--search` |
+| `musher blueprint get <blueprint>` | Show one, and which of its versions is published |
+| `musher blueprint create <name>` | Create one as a draft, from `--file` or a `--listing` of the catalog |
+| `musher blueprint update <blueprint>` | Change the `--name` of one that has published nothing yet |
+| `musher blueprint delete <blueprint>` | Delete one and all its versions, unless something uses it. Asks for its name |
+| `musher blueprint version list --blueprint <name>` | List its versions, newest first |
+| `musher blueprint version get <version> --blueprint <name>` | Show a version, what uses it and what is wrong with it; `--json` has its document |
+| `musher blueprint version publish <version> --blueprint <name>` | Publish a draft for good, after asking |
+| `musher blueprint version withdraw <version> --blueprint <name>` | Take a published version out of use for good, after naming what uses it; `--reason` |
+| `musher component list` | List your organization's components; `--search` |
+| `musher component get <component>` | Show one, and which of its versions is published |
+| `musher component create <name>` | Create one as a draft, from `--file` or a `--listing` of the catalog |
+| `musher component update <component>` | Change the `--name` of one that has published nothing yet |
+| `musher component delete <component>` | Delete one and all its versions, unless something uses it. Asks for its name |
+| `musher component version list --component <name>` | List its versions, newest first |
+| `musher component version get <version> --component <name>` | Show a version, what uses it and what is wrong with it; `--json` has its document |
+| `musher component version publish <version> --component <name>` | Publish a draft for good, after asking |
+| `musher component version withdraw <version> --component <name>` | Take a published version out of use for good, after naming what uses it; `--reason` |
 
 ### Desks
 

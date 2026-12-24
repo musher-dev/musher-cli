@@ -204,6 +204,7 @@ func TestRootCmdGroups(t *testing.T) {
 		groupProject:      false,
 		groupRun:          false,
 		groupConfigure:    false,
+		groupDiscover:     false,
 		groupOrganization: false,
 		groupMachine:      false,
 	}

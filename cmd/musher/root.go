@@ -28,6 +28,7 @@ const (
 	groupProject      = "project"
 	groupRun          = "run"
 	groupConfigure    = "configure"
+	groupDiscover     = "discover"
 	groupOrganization = "organization"
 	groupMachine      = "machine"
 )
@@ -205,6 +206,7 @@ func registerRootCommands(rootCmd *cobra.Command) {
 		&cobra.Group{ID: groupProject, Title: "Project:"},
 		&cobra.Group{ID: groupRun, Title: "Run:"},
 		&cobra.Group{ID: groupConfigure, Title: "Configure:"},
+		&cobra.Group{ID: groupDiscover, Title: "Discover:"},
 		&cobra.Group{ID: groupOrganization, Title: "Organization:"},
 		&cobra.Group{ID: groupMachine, Title: "This machine:"},
 	)
@@ -213,6 +215,7 @@ func registerRootCommands(rootCmd *cobra.Command) {
 	addToGroup(rootCmd, groupRun, newDeploymentCmd(), newDeploymentStatusCmd(), newDeploymentLogsCmd(), newReplicaCmd())
 	addToGroup(rootCmd, groupConfigure, newEnvironmentCmd(), newVariableCmd(),
 		newCustomDomainCmd(), newEndpointCmd(), newVolumeCmd(), newSharedVolumeCmd(), newRegistryCredentialCmd())
+	addToGroup(rootCmd, groupDiscover, newListingCmd(), newBlueprintCmd(), newComponentCmd())
 	addToGroup(rootCmd, groupOrganization, newDeskCmd())
 	addToGroup(rootCmd, groupMachine,
 		newAuthCmd(), newConfigCmd(), newDoctorCmd(), newUpdateCmd(), newVersionCmd(), newCompletionCmd())

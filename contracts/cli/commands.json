@@ -205,6 +205,348 @@
       ]
     },
     {
+      "path": "musher blueprint",
+      "short": "Manage your organization's own blueprints",
+      "usage": "musher blueprint [flags]",
+      "aliases": [],
+      "group": "Discover",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for blueprint",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher blueprint create",
+      "short": "Create a blueprint from a file or from the catalog",
+      "usage": "musher blueprint create <name> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "file",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "File with the document, or - for standard input",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for create",
+          "persistent": false
+        },
+        {
+          "name": "listing",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Listing of the catalog to copy",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher blueprint delete",
+      "short": "Delete a blueprint and all its versions",
+      "usage": "musher blueprint delete <blueprint> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for delete",
+          "persistent": false
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "Do not ask for confirmation",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher blueprint get",
+      "short": "Show a blueprint",
+      "usage": "musher blueprint get <blueprint> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for get",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher blueprint list",
+      "short": "List your organization's blueprints",
+      "usage": "musher blueprint list [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "all",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "List all blueprints",
+          "persistent": false
+        },
+        {
+          "name": "cursor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Go on from where an earlier list stopped",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for list",
+          "persistent": false
+        },
+        {
+          "name": "limit",
+          "shorthand": "",
+          "type": "int",
+          "default": "50",
+          "usage": "Maximum number of blueprints to list",
+          "persistent": false
+        },
+        {
+          "name": "search",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Only those with this in their name",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher blueprint update",
+      "short": "Rename a blueprint that is not published yet",
+      "usage": "musher blueprint update <blueprint> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for update",
+          "persistent": false
+        },
+        {
+          "name": "name",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "New name: lower-case letters, digits and hyphens",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher blueprint version",
+      "short": "Manage the versions of a blueprint",
+      "usage": "musher blueprint version [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for version",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher blueprint version get",
+      "short": "Show a version of a blueprint and what uses it",
+      "usage": "musher blueprint version get <version> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "blueprint",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Name or ID of the blueprint (required)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for get",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher blueprint version list",
+      "short": "List the versions of a blueprint",
+      "usage": "musher blueprint version list [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "all",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "List all versions",
+          "persistent": false
+        },
+        {
+          "name": "blueprint",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Name or ID of the blueprint (required)",
+          "persistent": false
+        },
+        {
+          "name": "cursor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Go on from where an earlier list stopped",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for list",
+          "persistent": false
+        },
+        {
+          "name": "limit",
+          "shorthand": "",
+          "type": "int",
+          "default": "50",
+          "usage": "Maximum number of versions to list",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher blueprint version publish",
+      "short": "Publish a draft for good",
+      "usage": "musher blueprint version publish <version> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "blueprint",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Name or ID of the blueprint (required)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for publish",
+          "persistent": false
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "Do not ask for confirmation",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher blueprint version withdraw",
+      "short": "Take a published version out of use for good",
+      "usage": "musher blueprint version withdraw <version> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "blueprint",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Name or ID of the blueprint (required)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for withdraw",
+          "persistent": false
+        },
+        {
+          "name": "reason",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Why, for those who use it and the audit log",
+          "persistent": false
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "Do not ask for confirmation",
+          "persistent": false
+        }
+      ]
+    },
+    {
       "path": "musher build",
       "short": "Build and push a project's images",
       "usage": "musher build [dir] [flags]",
@@ -308,6 +650,348 @@
           "type": "bool",
           "default": "false",
           "usage": "help for completion",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher component",
+      "short": "Manage your organization's own components",
+      "usage": "musher component [flags]",
+      "aliases": [],
+      "group": "Discover",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for component",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher component create",
+      "short": "Create a component from a file or from the catalog",
+      "usage": "musher component create <name> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "file",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "File with the document, or - for standard input",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for create",
+          "persistent": false
+        },
+        {
+          "name": "listing",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Listing of the catalog to copy",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher component delete",
+      "short": "Delete a component and all its versions",
+      "usage": "musher component delete <component> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for delete",
+          "persistent": false
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "Do not ask for confirmation",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher component get",
+      "short": "Show a component",
+      "usage": "musher component get <component> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for get",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher component list",
+      "short": "List your organization's components",
+      "usage": "musher component list [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "all",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "List all components",
+          "persistent": false
+        },
+        {
+          "name": "cursor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Go on from where an earlier list stopped",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for list",
+          "persistent": false
+        },
+        {
+          "name": "limit",
+          "shorthand": "",
+          "type": "int",
+          "default": "50",
+          "usage": "Maximum number of components to list",
+          "persistent": false
+        },
+        {
+          "name": "search",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Only those with this in their name",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher component update",
+      "short": "Rename a component that is not published yet",
+      "usage": "musher component update <component> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for update",
+          "persistent": false
+        },
+        {
+          "name": "name",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "New name: lower-case letters, digits and hyphens",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher component version",
+      "short": "Manage the versions of a component",
+      "usage": "musher component version [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for version",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher component version get",
+      "short": "Show a version of a component and what uses it",
+      "usage": "musher component version get <version> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "component",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Name or ID of the component (required)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for get",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher component version list",
+      "short": "List the versions of a component",
+      "usage": "musher component version list [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "all",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "List all versions",
+          "persistent": false
+        },
+        {
+          "name": "component",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Name or ID of the component (required)",
+          "persistent": false
+        },
+        {
+          "name": "cursor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Go on from where an earlier list stopped",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for list",
+          "persistent": false
+        },
+        {
+          "name": "limit",
+          "shorthand": "",
+          "type": "int",
+          "default": "50",
+          "usage": "Maximum number of versions to list",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher component version publish",
+      "short": "Publish a draft for good",
+      "usage": "musher component version publish <version> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "component",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Name or ID of the component (required)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for publish",
+          "persistent": false
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "Do not ask for confirmation",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher component version withdraw",
+      "short": "Take a published version out of use for good",
+      "usage": "musher component version withdraw <version> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "component",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Name or ID of the component (required)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for withdraw",
+          "persistent": false
+        },
+        {
+          "name": "reason",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Why, for those who use it and the audit log",
+          "persistent": false
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "Do not ask for confirmation",
           "persistent": false
         }
       ]
@@ -696,12 +1380,20 @@
     },
     {
       "path": "musher deploy",
-      "short": "Deploy a project, a container image or an app from the catalog",
+      "short": "Deploy a project, an image, a catalog app or a blueprint",
       "usage": "musher deploy [name] [flags]",
       "aliases": [],
       "group": "Project",
       "runnable": true,
       "flags": [
+        {
+          "name": "blueprint",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Blueprint of the organization to deploy",
+          "persistent": false
+        },
         {
           "name": "degraded-grace",
           "shorthand": "",
@@ -779,7 +1471,7 @@
           "shorthand": "",
           "type": "string",
           "default": "",
-          "usage": "Slug of an app in the catalog to deploy, such as n8n",
+          "usage": "App in the catalog to deploy, such as n8n",
           "persistent": false
         },
         {
@@ -803,7 +1495,15 @@
           "shorthand": "",
           "type": "stringArray",
           "default": "[]",
-          "usage": "A value the listing asks for, as NAME=VALUE (repeatable)",
+          "usage": "A value to set, as NAME=VALUE; repeat for more",
+          "persistent": false
+        },
+        {
+          "name": "param-file",
+          "shorthand": "",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "A value to read from a file, as NAME=PATH; repeat for more",
           "persistent": false
         },
         {
@@ -836,6 +1536,14 @@
           "type": "string",
           "default": "",
           "usage": "Image repository to push the built image to (overrides the project)",
+          "persistent": false
+        },
+        {
+          "name": "revision",
+          "shorthand": "",
+          "type": "int",
+          "default": "0",
+          "usage": "Version of the blueprint (default: the newest that is published)",
           "persistent": false
         },
         {
@@ -2500,6 +3208,108 @@
           "type": "string",
           "default": "",
           "usage": "Image repository to push to, written to config.yaml",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher listing",
+      "short": "Find apps in the catalog",
+      "usage": "musher listing [flags]",
+      "aliases": [],
+      "group": "Discover",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for listing",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher listing get",
+      "short": "Show what an app is, what it needs and what it costs",
+      "usage": "musher listing get <listing> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for get",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher listing list",
+      "short": "List and search the apps in the catalog",
+      "usage": "musher listing list [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "all",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "List all listings",
+          "persistent": false
+        },
+        {
+          "name": "category",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Only those of one category: agents, automation, communication, databases, developer-tools, infrastructure, media, models, networking, observability, productivity, security, storage",
+          "persistent": false
+        },
+        {
+          "name": "components",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "List components, and not apps",
+          "persistent": false
+        },
+        {
+          "name": "cursor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Go on from where an earlier list stopped",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for list",
+          "persistent": false
+        },
+        {
+          "name": "limit",
+          "shorthand": "",
+          "type": "int",
+          "default": "50",
+          "usage": "Maximum number of listings to list",
+          "persistent": false
+        },
+        {
+          "name": "search",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Only those with this in their name or summary",
           "persistent": false
         }
       ]
