@@ -1,6 +1,10 @@
-package workflow
+package platform
 
-import "time"
+import (
+	"time"
+
+	"github.com/musher-dev/musher-cli/internal/client"
+)
 
 // Deployment phases as reported by the platform.
 //
@@ -212,4 +216,25 @@ func TrackDegraded(previous time.Time, snap DeploymentSnapshot, now time.Time) t
 	}
 
 	return previous
+}
+
+// SnapshotOf reduces a deployment document to the fields the watcher reasons
+// about. `musher deploy` and `musher status` both read it, so they can never
+// disagree about whether a deployment is done.
+func SnapshotOf(deployment *client.Deployment) DeploymentSnapshot {
+	if deployment == nil {
+		return DeploymentSnapshot{}
+	}
+
+	snap := DeploymentSnapshot{
+		Phase:     deployment.Status.Phase,
+		Readiness: deployment.Status.Readiness,
+		Health:    deployment.Status.Health,
+	}
+
+	if standing := deployment.Status.Standing; standing != nil {
+		snap.Standing = &Standing{IsFailed: standing.IsFailed, Attention: standing.Attention}
+	}
+
+	return snap
 }

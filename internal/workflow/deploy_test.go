@@ -17,6 +17,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/client/stream"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/platform"
 	"github.com/musher-dev/musher-cli/internal/testutil"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
@@ -680,7 +681,7 @@ func (f *fakeAPI) DeployBlueprint(
 	created := &client.Deployment{
 		Metadata: client.DeploymentMetadata{ID: "dep-1", Name: input.Name},
 		Spec:     client.DeploymentSpec{BlueprintID: input.BlueprintID, BlueprintVersion: input.Revision},
-		Status:   client.DeploymentStatus{Phase: workflow.PhaseProvisioning},
+		Status:   client.DeploymentStatus{Phase: platform.PhaseProvisioning},
 	}
 	f.existing = created
 
@@ -703,7 +704,7 @@ func (f *fakeAPI) UpdateDeployment(
 	updated := &client.Deployment{
 		Metadata: client.DeploymentMetadata{ID: deploymentID, Name: "api"},
 		Spec:     client.DeploymentSpec{BlueprintID: "bp-1", BlueprintVersion: input.Revision},
-		Status:   client.DeploymentStatus{Phase: workflow.PhaseProvisioning},
+		Status:   client.DeploymentStatus{Phase: platform.PhaseProvisioning},
 	}
 
 	if f.existing != nil && input.Revision > 0 {
@@ -720,7 +721,7 @@ func (f *fakeAPI) DeploymentAction(
 
 	return &client.Deployment{
 		Metadata: client.DeploymentMetadata{ID: deploymentID, Name: "api"},
-		Status:   client.DeploymentStatus{Phase: workflow.PhaseProvisioning},
+		Status:   client.DeploymentStatus{Phase: platform.PhaseProvisioning},
 	}, nil
 }
 
@@ -912,8 +913,8 @@ func TestDeployCreatesPublishesAndSettles(t *testing.T) {
 
 	api := baseAPI()
 	api.states = []*client.Deployment{
-		deployment(workflow.PhaseProvisioning, workflow.ReadinessNotReady),
-		deployment(workflow.PhaseActive, workflow.ReadinessReady),
+		deployment(platform.PhaseProvisioning, platform.ReadinessNotReady),
+		deployment(platform.PhaseActive, platform.ReadinessReady),
 	}
 	api.endpoints = [][]client.Endpoint{liveEndpoints()}
 
@@ -925,7 +926,7 @@ func TestDeployCreatesPublishesAndSettles(t *testing.T) {
 		t.Fatalf("Deploy() error = %v", err)
 	}
 
-	if result.Outcome != workflow.OutcomeSucceeded {
+	if result.Outcome != platform.OutcomeSucceeded {
 		t.Errorf("outcome = %v, want SUCCEEDED", result.Outcome)
 	}
 
@@ -1033,7 +1034,7 @@ func TestDeployEnvironmentResolution(t *testing.T) {
 			t.Parallel()
 
 			api := baseAPI()
-			api.states = []*client.Deployment{deployment(workflow.PhaseActive, workflow.ReadinessReady)}
+			api.states = []*client.Deployment{deployment(platform.PhaseActive, platform.ReadinessReady)}
 
 			input := baseInput()
 			input.Environment = tt.wanted
@@ -1068,7 +1069,9 @@ func TestDeployRefusesWithoutADefaultEnvironment(t *testing.T) {
 	}
 
 	_, err := workflow.Deploy(t.Context(), api, nil, baseInput(), pollOptions(newFakeClock()))
-	if err == nil || !strings.Contains(err.Error(), "--environment") {
+
+	var cliErr *repoerrors.CLIError
+	if !repoerrors.As(err, &cliErr) || !strings.Contains(cliErr.Hint, "--environment") {
 		t.Fatalf("err = %v, want advice to pass --environment", err)
 	}
 }
@@ -1078,7 +1081,7 @@ func TestDeployOrganizationSelection(t *testing.T) {
 
 	api := baseAPI()
 	api.orgs = append(api.orgs, client.Organization{ID: "org-2", Name: "Other", Handle: "other"})
-	api.states = []*client.Deployment{deployment(workflow.PhaseActive, workflow.ReadinessReady)}
+	api.states = []*client.Deployment{deployment(platform.PhaseActive, platform.ReadinessReady)}
 
 	input := baseInput()
 	input.Organization = "other"
@@ -1121,7 +1124,7 @@ func TestDeployPollLadderWidensWithoutSpendingRealTime(t *testing.T) {
 
 	api := baseAPI()
 	// Never settles: the watch must run out its budget instead.
-	api.states = []*client.Deployment{deployment(workflow.PhaseProvisioning, workflow.ReadinessNotReady)}
+	api.states = []*client.Deployment{deployment(platform.PhaseProvisioning, platform.ReadinessNotReady)}
 
 	clock := newFakeClock()
 
@@ -1130,7 +1133,7 @@ func TestDeployPollLadderWidensWithoutSpendingRealTime(t *testing.T) {
 		t.Fatalf("err = %v, want ErrDeployTimedOut", err)
 	}
 
-	if result.Outcome != workflow.OutcomeTimedOut {
+	if result.Outcome != platform.OutcomeTimedOut {
 		t.Errorf("outcome = %v, want TIMED_OUT", result.Outcome)
 	}
 
@@ -1156,7 +1159,7 @@ func TestDeployPollLadderWidensWithoutSpendingRealTime(t *testing.T) {
 func TestDeployFailureFetchesTheComposedError(t *testing.T) {
 	t.Parallel()
 
-	failed := deployment(workflow.PhaseFailed, workflow.ReadinessNotReady)
+	failed := deployment(platform.PhaseFailed, platform.ReadinessNotReady)
 	failed.Status.Error = &client.DeploymentError{
 		Code:        "IMAGE_PULL_FAILED",
 		Title:       "Could not pull the image",
@@ -1185,7 +1188,7 @@ func TestDeployFailureFetchesTheComposedError(t *testing.T) {
 		t.Error("CanRetry should be true when the failure is retryable and RETRY is allowed")
 	}
 
-	if result.Outcome != workflow.OutcomeFailed || result.Err == nil {
+	if result.Outcome != platform.OutcomeFailed || result.Err == nil {
 		t.Errorf("result = %+v", result)
 	}
 }
@@ -1193,7 +1196,7 @@ func TestDeployFailureFetchesTheComposedError(t *testing.T) {
 func TestDeployRetryIsNotOfferedWhenTheServerForbidsIt(t *testing.T) {
 	t.Parallel()
 
-	failed := deployment(workflow.PhaseFailed, workflow.ReadinessNotReady)
+	failed := deployment(platform.PhaseFailed, platform.ReadinessNotReady)
 	failed.Status.Error = &client.DeploymentError{Code: "QUOTA", Title: "Quota exceeded", IsRetryable: true}
 	failed.Status.AllowedActions = client.AllowedActions{{Action: "RETRY", IsAllowed: false}}
 
@@ -1215,7 +1218,7 @@ func TestDeployRetryIsNotOfferedWhenTheServerForbidsIt(t *testing.T) {
 func TestDeployFailureWithoutAComposedError(t *testing.T) {
 	t.Parallel()
 
-	failed := deployment(workflow.PhaseFailed, workflow.ReadinessNotReady)
+	failed := deployment(platform.PhaseFailed, platform.ReadinessNotReady)
 	failed.Status.Reason = "node pool exhausted"
 
 	api := baseAPI()
@@ -1233,14 +1236,14 @@ func TestDeployAbortedWhenSuspendedElsewhere(t *testing.T) {
 	t.Parallel()
 
 	api := baseAPI()
-	api.states = []*client.Deployment{deployment(workflow.PhaseSuspended, workflow.ReadinessNotReady)}
+	api.states = []*client.Deployment{deployment(platform.PhaseSuspended, platform.ReadinessNotReady)}
 
 	result, err := workflow.Deploy(t.Context(), api, nil, baseInput(), pollOptions(newFakeClock()))
 	if !errors.Is(err, workflow.ErrDeployAborted) {
 		t.Fatalf("err = %v, want ErrDeployAborted", err)
 	}
 
-	if result.Outcome != workflow.OutcomeAborted {
+	if result.Outcome != platform.OutcomeAborted {
 		t.Errorf("outcome = %v", result.Outcome)
 	}
 }
@@ -1250,9 +1253,9 @@ func TestDeployToleratesDegradedInsideTheGrace(t *testing.T) {
 
 	api := baseAPI()
 	api.states = []*client.Deployment{
-		deployment(workflow.PhaseDegraded, workflow.ReadinessNotReady),
-		deployment(workflow.PhaseDegraded, workflow.ReadinessNotReady),
-		deployment(workflow.PhaseActive, workflow.ReadinessReady),
+		deployment(platform.PhaseDegraded, platform.ReadinessNotReady),
+		deployment(platform.PhaseDegraded, platform.ReadinessNotReady),
+		deployment(platform.PhaseActive, platform.ReadinessReady),
 	}
 
 	result, err := workflow.Deploy(t.Context(), api, nil, baseInput(), pollOptions(newFakeClock()))
@@ -1260,7 +1263,7 @@ func TestDeployToleratesDegradedInsideTheGrace(t *testing.T) {
 		t.Fatalf("Deploy() error = %v", err)
 	}
 
-	if result.Outcome != workflow.OutcomeSucceeded {
+	if result.Outcome != platform.OutcomeSucceeded {
 		t.Errorf("outcome = %v, want a recovery inside the grace window to succeed", result.Outcome)
 	}
 }
@@ -1269,7 +1272,7 @@ func TestDeployFailsAfterTheDegradedGrace(t *testing.T) {
 	t.Parallel()
 
 	api := baseAPI()
-	api.states = []*client.Deployment{deployment(workflow.PhaseDegraded, workflow.ReadinessNotReady)}
+	api.states = []*client.Deployment{deployment(platform.PhaseDegraded, platform.ReadinessNotReady)}
 
 	opts := pollOptions(newFakeClock())
 	opts.DegradedGrace = 30 * time.Second
@@ -1286,7 +1289,7 @@ func TestDeployWaitForURLKeepsWatchingUntilAnEndpointIsLive(t *testing.T) {
 	t.Parallel()
 
 	api := baseAPI()
-	api.states = []*client.Deployment{deployment(workflow.PhaseActive, workflow.ReadinessReady)}
+	api.states = []*client.Deployment{deployment(platform.PhaseActive, platform.ReadinessReady)}
 	api.endpoints = [][]client.Endpoint{
 		{{PublicURL: "https://api.acme.dev", Visibility: client.VisibilityPublic, State: client.EndpointStatePending}},
 		{{PublicURL: "https://api.acme.dev", Visibility: client.VisibilityPublic, State: client.EndpointStatePending}},
@@ -1294,7 +1297,7 @@ func TestDeployWaitForURLKeepsWatchingUntilAnEndpointIsLive(t *testing.T) {
 	}
 
 	opts := pollOptions(newFakeClock())
-	opts.WaitFor = workflow.WaitURL
+	opts.WaitFor = platform.WaitURL
 
 	result, err := workflow.Deploy(t.Context(), api, nil, baseInput(), opts)
 	if err != nil {
@@ -1315,9 +1318,9 @@ func TestDeployReportsActivityOncePerEntry(t *testing.T) {
 
 	api := baseAPI()
 	api.states = []*client.Deployment{
-		deployment(workflow.PhaseProvisioning, workflow.ReadinessNotReady),
-		deployment(workflow.PhaseProvisioning, workflow.ReadinessNotReady),
-		deployment(workflow.PhaseActive, workflow.ReadinessReady),
+		deployment(platform.PhaseProvisioning, platform.ReadinessNotReady),
+		deployment(platform.PhaseProvisioning, platform.ReadinessNotReady),
+		deployment(platform.PhaseActive, platform.ReadinessReady),
 	}
 	api.activity = []client.Activity{
 		{ID: "a2", EventKind: "deployment.second"},
@@ -1366,8 +1369,8 @@ func TestDeployWatchesTheEventStream(t *testing.T) {
 	api := baseAPI()
 	api.endpoints = [][]client.Endpoint{liveEndpoints()}
 	api.states = []*client.Deployment{
-		deployment(workflow.PhaseProvisioning, workflow.ReadinessNotReady),
-		deployment(workflow.PhaseActive, workflow.ReadinessReady),
+		deployment(platform.PhaseProvisioning, platform.ReadinessNotReady),
+		deployment(platform.PhaseActive, platform.ReadinessReady),
 	}
 	api.openStream = func() (io.ReadCloser, error) {
 		return io.NopCloser(strings.NewReader(settlingStream)), nil
@@ -1383,7 +1386,7 @@ func TestDeployWatchesTheEventStream(t *testing.T) {
 		t.Fatalf("Deploy() error = %v", err)
 	}
 
-	if result.Outcome != workflow.OutcomeSucceeded {
+	if result.Outcome != platform.OutcomeSucceeded {
 		t.Errorf("outcome = %v, want the stream to settle it", result.Outcome)
 	}
 
@@ -1410,8 +1413,8 @@ data: {"deploymentId":"0193a5b2-7c41-7d2e-9f3a-5b8c1d2e3f40","newPhase":"ACTIVE"
 
 	api := baseAPI()
 	api.states = []*client.Deployment{
-		deployment(workflow.PhaseActive, workflow.ReadinessNotReady),
-		deployment(workflow.PhaseActive, workflow.ReadinessReady),
+		deployment(platform.PhaseActive, platform.ReadinessNotReady),
+		deployment(platform.PhaseActive, platform.ReadinessReady),
 	}
 	api.openStream = func() (io.ReadCloser, error) {
 		return io.NopCloser(strings.NewReader(activeFrame)), nil
@@ -1425,7 +1428,7 @@ data: {"deploymentId":"0193a5b2-7c41-7d2e-9f3a-5b8c1d2e3f40","newPhase":"ACTIVE"
 		t.Fatalf("Deploy() error = %v", err)
 	}
 
-	if result.Outcome != workflow.OutcomeSucceeded {
+	if result.Outcome != platform.OutcomeSucceeded {
 		t.Errorf("outcome = %v", result.Outcome)
 	}
 
@@ -1446,7 +1449,7 @@ func TestDeployFallsBackToPollingWhenTheStreamIsBlocked(t *testing.T) {
 	t.Parallel()
 
 	api := baseAPI()
-	api.states = []*client.Deployment{deployment(workflow.PhaseActive, workflow.ReadinessReady)}
+	api.states = []*client.Deployment{deployment(platform.PhaseActive, platform.ReadinessReady)}
 	api.openStream = func() (io.ReadCloser, error) {
 		return nil, errors.New("proxy blocked text/event-stream")
 	}
@@ -1461,7 +1464,7 @@ func TestDeployFallsBackToPollingWhenTheStreamIsBlocked(t *testing.T) {
 		t.Fatalf("Deploy() error = %v", err)
 	}
 
-	if result.Outcome != workflow.OutcomeSucceeded {
+	if result.Outcome != platform.OutcomeSucceeded {
 		t.Errorf("outcome = %v, want the poller to settle it", result.Outcome)
 	}
 
@@ -1486,7 +1489,7 @@ data: {not json
 `
 
 	api := baseAPI()
-	api.states = []*client.Deployment{deployment(workflow.PhaseActive, workflow.ReadinessReady)}
+	api.states = []*client.Deployment{deployment(platform.PhaseActive, platform.ReadinessReady)}
 	api.openStream = func() (io.ReadCloser, error) {
 		return io.NopCloser(strings.NewReader(garbled)), nil
 	}
@@ -1499,7 +1502,7 @@ data: {not json
 		t.Fatalf("Deploy() error = %v", err)
 	}
 
-	if result.Outcome != workflow.OutcomeSucceeded {
+	if result.Outcome != platform.OutcomeSucceeded {
 		t.Errorf("outcome = %v, want the frame's re-read to settle it", result.Outcome)
 	}
 }
@@ -1586,7 +1589,7 @@ func TestDeployRealClockIsTheDefault(t *testing.T) {
 	t.Parallel()
 
 	api := baseAPI()
-	api.states = []*client.Deployment{deployment(workflow.PhaseActive, workflow.ReadinessReady)}
+	api.states = []*client.Deployment{deployment(platform.PhaseActive, platform.ReadinessReady)}
 
 	result, err := workflow.Deploy(t.Context(), api, nil, baseInput(), workflow.DeployOptions{
 		Watch:         true,

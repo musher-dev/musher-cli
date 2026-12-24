@@ -11,6 +11,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
+	"github.com/musher-dev/musher-cli/internal/platform"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
 
@@ -289,7 +290,7 @@ func deployFailure(err error, name string) error {
 			ErrorCode: "ERR-DEPLOY-ABORTED",
 		}
 	default:
-		return apiFailure("Deploy failed", err)
+		return platform.Failure("Deploy failed", err) //nolint:wrapcheck // the use case says what failed
 	}
 }
 
@@ -425,22 +426,6 @@ func deploymentFailedError(deployErr *workflow.DeployError, name string) error {
 	}
 
 	return cliErr
-}
-
-// apiFailure converts a transport or API error into a CLIError, preserving the
-// exit code the server's problem document implies.
-func apiFailure(message string, err error) error {
-	var statusErr *client.HTTPStatusError
-	if errors.As(err, &statusErr) {
-		cliErr := clierrors.Wrap(statusErr.ExitCode(), message, err)
-		if slug := statusErr.Problem.Slug(); slug != "" {
-			cliErr = cliErr.WithErrorCode("ERR-API-" + strings.ToUpper(slug))
-		}
-
-		return cliErr
-	}
-
-	return clierrors.Wrap(clierrors.ExitGeneral, message, err)
 }
 
 // messageOr returns value, or fallback when value is blank.

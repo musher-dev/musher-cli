@@ -170,11 +170,28 @@ linters:
             - "**/internal/valueschema/**/*.go"
             - "**/internal/build/*.go"
             - "**/internal/build/**/*.go"
+            - "**/internal/platform/*.go"
+            - "**/internal/platform/**/*.go"
           deny:
             - pkg: github.com/musher-dev/musher-cli/internal/output
               desc: platform/core packages must not depend on output
             - pkg: github.com/musher-dev/musher-cli/internal/prompt
               desc: platform/core packages must not depend on prompt
+        use_cases_no_front_end:
+          # The commands and the interactive UI call the same use cases, so
+          # neither one's library may shape them.
+          files:
+            - "**/internal/platform/*.go"
+            - "**/internal/platform/**/*.go"
+          deny:
+            - pkg: github.com/spf13/cobra
+              desc: a use case takes typed input, never a command
+            - pkg: charm.land
+              desc: a use case reports through platform.Events, never to a screen
+            - pkg: github.com/musher-dev/musher-cli/internal/tui
+              desc: use cases must not depend on the interactive UI
+            - pkg: github.com/musher-dev/musher-cli/internal/workflow
+              desc: the deploy workflow calls the use cases, not the other way round
         build_engine_isolation:
           # The container toolchains (BuildKit, pack, the docker CLI and Engine
           # client, go-containerregistry) are a large dependency surface. Only

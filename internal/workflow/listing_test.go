@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/musher-dev/musher-cli/internal/client"
+	"github.com/musher-dev/musher-cli/internal/platform"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
 
@@ -28,7 +29,7 @@ func (f *fakeAPI) DeployListing(
 	return &client.Deployment{
 		Metadata: client.DeploymentMetadata{ID: "dep-1", Name: input.Name},
 		Spec:     client.DeploymentSpec{BlueprintID: "bp-9", BlueprintVersion: 3},
-		Status:   client.DeploymentStatus{Phase: workflow.PhaseProvisioning},
+		Status:   client.DeploymentStatus{Phase: platform.PhaseProvisioning},
 	}, nil
 }
 
@@ -45,7 +46,7 @@ func TestDeployListingCreatesAndSettles(t *testing.T) {
 	t.Parallel()
 
 	api := baseAPI()
-	api.states = []*client.Deployment{deployment(workflow.PhaseActive, workflow.ReadinessReady)}
+	api.states = []*client.Deployment{deployment(platform.PhaseActive, platform.ReadinessReady)}
 	api.endpoints = [][]client.Endpoint{liveEndpoints()}
 
 	result, err := workflow.Deploy(t.Context(), api, nil, listingInput(), pollOptions(newFakeClock()))
@@ -53,7 +54,7 @@ func TestDeployListingCreatesAndSettles(t *testing.T) {
 		t.Fatalf("Deploy() error = %v", err)
 	}
 
-	if result.Outcome != workflow.OutcomeSucceeded || result.URL == "" || result.Revision != 3 {
+	if result.Outcome != platform.OutcomeSucceeded || result.URL == "" || result.Revision != 3 {
 		t.Errorf("result = %+v", result)
 	}
 
@@ -76,7 +77,7 @@ func TestDeployListingRefusesANameInUse(t *testing.T) {
 	var taken *workflow.NameTakenError
 
 	api := baseAPI()
-	api.existing = deployment(workflow.PhaseActive, workflow.ReadinessReady)
+	api.existing = deployment(platform.PhaseActive, platform.ReadinessReady)
 
 	_, err := workflow.Deploy(t.Context(), api, nil, listingInput(), pollOptions(newFakeClock()))
 	if !errors.As(err, &taken) || slices.Contains(api.recorded(), "DeployListing") {

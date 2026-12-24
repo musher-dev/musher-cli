@@ -1,8 +1,6 @@
 package main
 
 import (
-	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"text/tabwriter"
@@ -13,18 +11,8 @@ import (
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
-	"github.com/musher-dev/musher-cli/internal/workflow"
+	"github.com/musher-dev/musher-cli/internal/platform"
 )
-
-// statusPollInterval is how often `musher status --watch` re-reads. It is
-// deliberately the same as the deploy watcher's first rung, so the two commands
-// feel like one thing.
-const statusPollInterval = 3 * time.Second
-
-// statusNotFound is HTTP 404, spelled out because cmd/ may not import net/http:
-// HTTP is internal/client's business, and this is the one status code the
-// command layer has to recognize to give better advice than "request failed".
-const statusNotFound = 404
 
 // statusFlags holds the parsed command line for `musher deployment status`.
 type statusFlags struct {
@@ -116,134 +104,47 @@ func runStatus(cmd *cobra.Command, args []string, flags *statusFlags) error {
 		return err
 	}
 
-	api, err := requireAuthFromContext(cmd.Context())
+	service, err := platformService(cmd.Context())
 	if err != nil {
 		return err
 	}
 
-	orgID, err := resolveOrgID(cmd.Context(), api)
+	deployment, err := service.GetDeployment(cmd.Context(), name)
 	if err != nil {
-		return err
-	}
-
-	deployment, err := readDeployment(cmd.Context(), api, orgID, name)
-	if err != nil {
-		return err
+		return err //nolint:wrapcheck // the use case says what failed
 	}
 
 	if flags.watch {
-		deployment, err = watchStatus(cmd.Context(), api, orgID, deployment, flags.timeout, out)
+		deployment, _, err = service.WatchDeployment(
+			cmd.Context(), deployment, platform.WatchOptions{Timeout: flags.timeout}, phaseNarrator{out})
 		if err != nil {
-			return err
+			return err //nolint:wrapcheck // the use case says what failed
 		}
 	}
 
-	return renderStatus(cmd.Context(), api, orgID, deployment, flags, out)
+	detail, err := service.DescribeDeployment(cmd.Context(), deployment, platform.DetailOptions{Replicas: flags.replicas})
+	if err != nil {
+		return err //nolint:wrapcheck // the use case says what failed
+	}
+
+	return renderStatus(detail, flags, out)
 }
 
-// readDeployment resolves a deployment by name, turning a 404 into advice.
-func readDeployment(
-	ctx context.Context,
-	api deploymentReader,
-	orgID, name string,
-) (*client.Deployment, error) {
-	deployment, err := api.GetDeploymentByName(ctx, orgID, name)
-	if err == nil {
-		return deployment, nil
-	}
+// phaseNarrator tells a person, on stderr, what a deployment goes through.
+type phaseNarrator struct{ out *output.Writer }
 
-	var statusErr *client.HTTPStatusError
-	if errors.As(err, &statusErr) && statusErr.Status == statusNotFound {
-		return nil, &clierrors.CLIError{
-			Message: "No deployment named " + name,
-			Hint:    "See what exists with 'musher deployment list'",
-			Code:    clierrors.ExitGeneral,
-		}
-	}
-
-	return nil, apiFailure("Could not read the deployment", err)
-}
-
-// watchStatus follows a deployment until it settles, narrating to stderr.
-//
-// It settles with the same predicate `musher deploy` uses, so the two commands
-// can never disagree about whether a deployment is done.
-func watchStatus(
-	ctx context.Context,
-	api deploymentReader,
-	orgID string,
-	deployment *client.Deployment,
-	timeout time.Duration,
-	out *output.Writer,
-) (*client.Deployment, error) {
-	opts := workflow.DefaultSettleOptions()
-	opts.Timeout = timeout
-
-	started := time.Now()
-	degradedSince := time.Time{}
-	previous := ""
-
-	for {
-		now := time.Now()
-		snap := workflow.SnapshotOf(deployment)
-		degradedSince = workflow.TrackDegraded(degradedSince, snap, now)
-
-		if snap.Phase != previous {
-			out.Muted("%s %s", now.UTC().Format(stampLayout), snap.Phase)
-
-			previous = snap.Phase
-		}
-
-		if workflow.Settle(snap, started, degradedSince, now, opts).Terminal() {
-			return deployment, nil
-		}
-
-		if err := sleepFor(ctx, statusPollInterval); err != nil {
-			// The wait only fails when the caller interrupted; the last
-			// snapshot is still the honest answer.
-			return deployment, nil //nolint:nilerr // an interrupted watch is not a read failure
-		}
-
-		next, err := api.GetDeploymentByName(ctx, orgID, deployment.Metadata.Name)
-		if err != nil {
-			return nil, apiFailure("Could not read the deployment", err)
-		}
-
-		deployment = next
-	}
-}
-
-// sleepFor waits, or returns as soon as ctx ends.
-func sleepFor(ctx context.Context, delay time.Duration) error {
-	timer := time.NewTimer(delay)
-	defer timer.Stop()
-
-	select {
-	case <-ctx.Done():
-		return clierrors.Errorf("wait: %w", ctx.Err())
-	case <-timer.C:
-		return nil
-	}
+// PhaseChanged implements platform.Events.
+func (n phaseNarrator) PhaseChanged(at time.Time, phase string) {
+	n.out.Muted("%s %s", at.UTC().Format(stampLayout), phase)
 }
 
 // renderStatus writes the answer: JSON on stdout, or a human summary.
-func renderStatus(
-	ctx context.Context,
-	api deploymentReader,
-	orgID string,
-	deployment *client.Deployment,
-	flags *statusFlags,
-	out *output.Writer,
-) error {
-	endpoints, _ := api.ListEndpoints(ctx, orgID, deployment.Metadata.ID) //nolint:errcheck // a missing endpoint list is not a failure of `status`
-	payload := newStatusPayload(deployment, endpoints)
+func renderStatus(detail *platform.DeploymentDetail, flags *statusFlags, out *output.Writer) error {
+	payload := newStatusPayload(detail.Deployment, detail.Endpoints)
+	payload.Replicas = replicaPayloads(detail.Replicas)
 
 	if flags.conditions {
-		payload.Conditions = conditionPayloads(deployment.Status.Conditions)
-	}
-
-	if flags.replicas {
-		payload.Replicas = replicaPayloads(ctx, api, deployment.Metadata.ID)
+		payload.Conditions = conditionPayloads(detail.Deployment.Status.Conditions)
 	}
 
 	if out.JSON {
@@ -321,13 +222,8 @@ func conditionPayloads(conditions []client.DeploymentCondition) []conditionPaylo
 	return rows
 }
 
-// replicaPayloads flattens the replica groups, best effort.
-func replicaPayloads(ctx context.Context, api deploymentReader, deploymentID string) []replicaPayload {
-	groups, err := api.ListReplicas(ctx, deploymentID)
-	if err != nil {
-		return []replicaPayload{}
-	}
-
+// replicaPayloads flattens the replica groups.
+func replicaPayloads(groups []client.ReplicaGroup) []replicaPayload {
 	rows := []replicaPayload{}
 
 	for groupIndex := range groups {

@@ -17,6 +17,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
+	"github.com/musher-dev/musher-cli/internal/platform"
 	"github.com/musher-dev/musher-cli/internal/terminal"
 	"github.com/musher-dev/musher-cli/internal/testutil"
 	"github.com/musher-dev/musher-cli/internal/workflow"
@@ -60,7 +61,7 @@ func (s *stubAPI) GetDeploymentByName(context.Context, string, string) (*client.
 		return s.existing, nil
 	}
 
-	return nil, &client.HTTPStatusError{Operation: "test", Status: statusNotFound}
+	return nil, &client.HTTPStatusError{Operation: "test", Status: 404}
 }
 
 func (s *stubAPI) ValidateComponent(context.Context, string, any, string) (*client.SpecValidationResult, error) {
@@ -123,7 +124,7 @@ func (s *stubAPI) ListBlueprintsBySlug(context.Context, string, string) ([]clien
 	return nil, nil
 }
 
-// statusUnprocessable is HTTP 422, spelled out as [statusNotFound] is.
+// statusUnprocessable is HTTP 422, spelled out as [404] is.
 const statusUnprocessable = 422
 
 // CreateBlueprint refuses a public endpoint without a readiness probe, as the
@@ -170,7 +171,7 @@ func (s *stubAPI) DeployBlueprint(
 ) (*client.Deployment, error) {
 	return &client.Deployment{
 		Metadata: client.DeploymentMetadata{ID: "dep-1", Name: input.Name},
-		Status:   client.DeploymentStatus{Phase: workflow.PhaseProvisioning},
+		Status:   client.DeploymentStatus{Phase: platform.PhaseProvisioning},
 	}, nil
 }
 
@@ -179,7 +180,7 @@ func (s *stubAPI) DeployListing(
 ) (*client.Deployment, error) {
 	return &client.Deployment{
 		Metadata: client.DeploymentMetadata{ID: "dep-1", Name: input.Name},
-		Status:   client.DeploymentStatus{Phase: workflow.PhaseProvisioning},
+		Status:   client.DeploymentStatus{Phase: platform.PhaseProvisioning},
 	}, nil
 }
 
@@ -245,8 +246,8 @@ func liveEndpoint() []client.Endpoint {
 
 func settledAPI() *stubAPI {
 	return &stubAPI{
-		phase:     workflow.PhaseActive,
-		readiness: workflow.ReadinessReady,
+		phase:     platform.PhaseActive,
+		readiness: platform.ReadinessReady,
 		endpoints: liveEndpoint(),
 	}
 }
@@ -407,8 +408,8 @@ func TestExecuteDeployReportsAFailedDeployment(t *testing.T) {
 	t.Parallel()
 
 	api := settledAPI()
-	api.phase = workflow.PhaseFailed
-	api.readiness = workflow.ReadinessNotReady
+	api.phase = platform.PhaseFailed
+	api.readiness = platform.ReadinessNotReady
 	api.failure = &client.DeploymentError{
 		Code:        "IMAGE_PULL_FAILED",
 		Title:       "Could not pull the image",
@@ -462,8 +463,8 @@ func TestDeployTimeoutIsNotADetach(t *testing.T) {
 	t.Parallel()
 
 	api := settledAPI()
-	api.phase = workflow.PhaseProvisioning
-	api.readiness = workflow.ReadinessNotReady
+	api.phase = platform.PhaseProvisioning
+	api.readiness = platform.ReadinessNotReady
 
 	out, _, _ := testWriter(false, true)
 
@@ -631,7 +632,7 @@ func TestDeployOptionsWaitTarget(t *testing.T) {
 		t.Fatalf("deployOptions() error = %v", err)
 	}
 
-	if opts.WaitFor != workflow.WaitURL {
+	if opts.WaitFor != platform.WaitURL {
 		t.Errorf("waitFor = %v, want WaitURL", opts.WaitFor)
 	}
 

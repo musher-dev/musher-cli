@@ -18,6 +18,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/client/stream"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/platform"
 	"github.com/musher-dev/musher-cli/internal/tui"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
@@ -53,6 +54,10 @@ func (f *fakePlatformAPI) DeploymentLogs(string) (stream.Minter, stream.Opener) 
 	return f.minter, f.opener
 }
 
+func tuiPlatformOf(api platform.API) *tuiPlatform {
+	return &tuiPlatform{service: platform.New(api, platform.Scope{})}
+}
+
 func newFakePlatform() *fakePlatformAPI {
 	return &fakePlatformAPI{
 		fakeReader: &fakeReader{
@@ -63,7 +68,7 @@ func newFakePlatform() *fakePlatformAPI {
 					Metadata: client.DeploymentMetadata{ID: "d1", Name: "web"}, Spec: client.DeploymentSpec{EnvironmentID: "env-1"},
 					Status: client.DeploymentStatus{Phase: "ACTIVE"},
 				},
-				{Metadata: client.DeploymentMetadata{ID: "d2", Name: "old"}, Status: client.DeploymentStatus{Phase: phaseDeleted}},
+				{Metadata: client.DeploymentMetadata{ID: "d2", Name: "old"}, Status: client.DeploymentStatus{Phase: platform.PhaseDeleted}},
 			},
 			endpoints: liveEndpoint(),
 			replicas:  []client.ReplicaGroup{{Node: "web", Desired: 1, Ready: 1}},
@@ -87,9 +92,9 @@ func TestTUIPlatformListAndDetail(t *testing.T) {
 	t.Parallel()
 
 	api := newFakePlatform()
-	platform := &tuiPlatform{api: api}
+	adapter := tuiPlatformOf(api)
 
-	rows, err := platform.ListDeployments(t.Context())
+	rows, err := adapter.ListDeployments(t.Context())
 	if err != nil {
 		t.Fatalf("ListDeployments() error = %v", err)
 	}
@@ -98,7 +103,7 @@ func TestTUIPlatformListAndDetail(t *testing.T) {
 		t.Errorf("rows = %+v, want web in Production without the deleted one", rows)
 	}
 
-	detail, err := platform.GetDeployment(t.Context(), "d1")
+	detail, err := adapter.GetDeployment(t.Context(), "d1")
 	if err != nil {
 		t.Fatalf("GetDeployment() error = %v", err)
 	}
@@ -108,13 +113,13 @@ func TestTUIPlatformListAndDetail(t *testing.T) {
 		t.Errorf("detail = %+v", detail)
 	}
 
-	if err := platform.Redeploy(t.Context(), "d1"); err != nil || api.actions[0] != "d1:"+client.ActionRedeploy {
+	if err := adapter.Redeploy(t.Context(), "d1"); err != nil || api.actions[0] != "d1:"+client.ActionRedeploy {
 		t.Errorf("Redeploy() = %v, actions = %v", err, api.actions)
 	}
 
 	api.actionErr = errors.New("nope")
 
-	if err := platform.Redeploy(t.Context(), "d1"); err == nil {
+	if err := adapter.Redeploy(t.Context(), "d1"); err == nil {
 		t.Error("a failed redeploy should be reported")
 	}
 }
@@ -125,7 +130,7 @@ func TestTUIPlatformUnauthenticated(t *testing.T) {
 	api := newFakePlatform()
 	api.orgsErr = client.ErrUnauthenticated
 
-	_, err := (&tuiPlatform{api: api}).ListDeployments(t.Context())
+	_, err := tuiPlatformOf(api).ListDeployments(t.Context())
 	if !errors.Is(err, tui.ErrNotAuthenticated) {
 		t.Errorf("error = %v, want tui.ErrNotAuthenticated", err)
 	}
@@ -133,14 +138,14 @@ func TestTUIPlatformUnauthenticated(t *testing.T) {
 	api = newFakePlatform()
 	api.getErr = client.ErrUnauthenticated
 
-	if _, err := (&tuiPlatform{api: api}).GetDeployment(t.Context(), "d1"); !errors.Is(err, tui.ErrNotAuthenticated) {
+	if _, err := tuiPlatformOf(api).GetDeployment(t.Context(), "d1"); !errors.Is(err, tui.ErrNotAuthenticated) {
 		t.Errorf("error = %v, want tui.ErrNotAuthenticated", err)
 	}
 
 	api = newFakePlatform()
 	api.listErr = errors.New("down")
 
-	if _, err := (&tuiPlatform{api: api}).ListDeployments(t.Context()); err == nil || errors.Is(err, tui.ErrNotAuthenticated) {
+	if _, err := tuiPlatformOf(api).ListDeployments(t.Context()); err == nil || errors.Is(err, tui.ErrNotAuthenticated) {
 		t.Errorf("error = %v, want a plain failure", err)
 	}
 }
@@ -164,7 +169,7 @@ func TestRedeployBlocked(t *testing.T) {
 func TestTUIPlatformRecentLogsOldestFirst(t *testing.T) {
 	t.Parallel()
 
-	entries, err := (&tuiPlatform{api: newFakePlatform()}).RecentLogs(t.Context(), "d1", "RUNTIME", 10)
+	entries, err := tuiPlatformOf(newFakePlatform()).RecentLogs(t.Context(), "d1", "RUNTIME", 10)
 	if err != nil || len(entries) != 2 || entries[0].Message != "first" {
 		t.Errorf("RecentLogs() = %+v, %v", entries, err)
 	}
@@ -172,7 +177,7 @@ func TestTUIPlatformRecentLogsOldestFirst(t *testing.T) {
 	api := newFakePlatform()
 	api.logsErr = client.ErrUnauthenticated
 
-	if _, err := (&tuiPlatform{api: api}).RecentLogs(t.Context(), "d1", "", 1); !errors.Is(err, tui.ErrNotAuthenticated) {
+	if _, err := tuiPlatformOf(api).RecentLogs(t.Context(), "d1", "", 1); !errors.Is(err, tui.ErrNotAuthenticated) {
 		t.Errorf("error = %v", err)
 	}
 }
@@ -225,7 +230,7 @@ func TestTUIPlatformTailLogs(t *testing.T) {
 
 	var got []string
 
-	err := (&tuiPlatform{api: api}).TailLogs(ctx, "d1", "system", func(entry client.LogEntry) {
+	err := tuiPlatformOf(api).TailLogs(ctx, "d1", "system", func(entry client.LogEntry) {
 		got = append(got, entry.Message)
 
 		cancel()
@@ -243,7 +248,7 @@ func TestTUIPlatformTailLogs(t *testing.T) {
 	}
 
 	// No stream source is a failure, not a hang.
-	if err := (&tuiPlatform{api: newFakePlatform()}).TailLogs(t.Context(), "d1", "", func(client.LogEntry) {}); err == nil {
+	if err := tuiPlatformOf(newFakePlatform()).TailLogs(t.Context(), "d1", "", func(client.LogEntry) {}); err == nil {
 		t.Error("a missing stream source should be reported")
 	}
 }

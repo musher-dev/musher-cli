@@ -3,11 +3,9 @@ package main
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"maps"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -17,9 +15,9 @@ import (
 	"github.com/musher-dev/musher-cli/internal/build/detect"
 	"github.com/musher-dev/musher-cli/internal/build/registry"
 	"github.com/musher-dev/musher-cli/internal/client"
-	"github.com/musher-dev/musher-cli/internal/client/stream"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/platform"
 	"github.com/musher-dev/musher-cli/internal/project"
 	"github.com/musher-dev/musher-cli/internal/tui"
 	"github.com/musher-dev/musher-cli/internal/workflow"
@@ -32,47 +30,11 @@ const (
 	tuiActivityLimit = 10
 	// tuiRedeployReason is recorded on redeploys requested from the TUI.
 	tuiRedeployReason = "musher tui redeploy"
-	// phaseDeleted marks deployments the list hides.
-	phaseDeleted = "DELETED"
 )
 
-// tuiPlatformAPI is the slice of the API client the deployments and logs
-// screens use. *client.Client satisfies it.
-type tuiPlatformAPI interface {
-	deploymentReader
-	GetDeployment(ctx context.Context, deploymentID string) (*client.Deployment, error)
-	ListActivity(ctx context.Context, deploymentID string, limit int, cursor string) (*client.Page[client.Activity], error)
-	DeploymentAction(ctx context.Context, deploymentID, action, reason string) (*client.Deployment, error)
-}
-
-// tuiPlatform adapts the API client to tui.DeploymentsService and
-// tui.LogsService. It resolves the organization once, lazily.
-type tuiPlatform struct {
-	api        tuiPlatformAPI
-	preference string
-
-	mu    sync.Mutex
-	orgID string
-}
-
-// orgID resolves and caches the organization the screens act in.
-func (p *tuiPlatform) org(ctx context.Context) (string, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-
-	if p.orgID != "" {
-		return p.orgID, nil
-	}
-
-	orgID, err := resolveOrgIDFor(ctx, p.api, p.preference)
-	if err != nil {
-		return "", tuiFailure(err)
-	}
-
-	p.orgID = orgID
-
-	return orgID, nil
-}
+// tuiPlatform adapts the platform's use cases to tui.DeploymentsService and
+// tui.LogsService.
+type tuiPlatform struct{ service *platform.Service }
 
 // tuiFailure maps an unauthenticated error onto the TUI's sign-in state.
 func tuiFailure(err error) error {
@@ -93,84 +55,58 @@ func (e *signInRequiredError) Unwrap() []error { return []error{tui.ErrNotAuthen
 
 // ListDeployments implements tui.DeploymentsService.
 func (p *tuiPlatform) ListDeployments(ctx context.Context) ([]tui.DeploymentSummary, error) {
-	orgID, err := p.org(ctx)
+	page, err := p.service.ListDeployments(ctx, platform.ListDeploymentsInput{Limit: tuiListLimit})
 	if err != nil {
-		return nil, err
+		return nil, tuiFailure(err)
 	}
 
-	page, err := p.api.ListDeployments(ctx, orgID, tuiListLimit, "")
-	if err != nil {
-		return nil, tuiFailure(apiFailure("Could not list deployments", err))
-	}
-
-	names := environmentNames(ctx, p.api, orgID)
 	rows := make([]tui.DeploymentSummary, 0, len(page.Data))
-
-	for idx := range page.Data {
-		if page.Data[idx].Status.Phase == phaseDeleted {
-			continue
-		}
-
-		rows = append(rows, summaryOf(&page.Data[idx], names))
+	for index := range page.Data {
+		rows = append(rows, tuiSummary(&page.Data[index]))
 	}
 
 	return rows, nil
 }
 
-// summaryOf projects a deployment onto a list row.
-func summaryOf(deployment *client.Deployment, names map[string]string) tui.DeploymentSummary {
-	updated := deployment.Metadata.UpdatedAt.Time
-	if updated.IsZero() {
-		updated = deployment.Metadata.CreatedAt.Time
-	}
-
+// tuiSummary projects a deployment onto a list row.
+func tuiSummary(deployment *platform.DeploymentSummary) tui.DeploymentSummary {
 	return tui.DeploymentSummary{
-		ID:          deployment.Metadata.ID,
-		Name:        deployment.Metadata.Name,
-		Phase:       deployment.Status.Phase,
-		Health:      deployment.Status.Health,
-		Readiness:   deployment.Status.Readiness,
-		Environment: names[deployment.Spec.EnvironmentID],
-		UpdatedAt:   updated,
+		ID:          deployment.ID,
+		Name:        deployment.Name,
+		Phase:       deployment.Phase,
+		Health:      deployment.Health,
+		Readiness:   deployment.Readiness,
+		Environment: deployment.Environment,
+		UpdatedAt:   deployment.UpdatedAt,
 	}
 }
 
-// GetDeployment implements tui.DeploymentsService. Replicas, endpoints and
-// activity are best effort: a detail view missing one is still useful.
+// GetDeployment implements tui.DeploymentsService.
 func (p *tuiPlatform) GetDeployment(ctx context.Context, deploymentID string) (*tui.DeploymentDetail, error) {
-	orgID, err := p.org(ctx)
+	deployment, err := p.service.GetDeploymentByID(ctx, deploymentID)
 	if err != nil {
-		return nil, err
+		return nil, tuiFailure(err)
 	}
 
-	deployment, err := p.api.GetDeployment(ctx, deploymentID)
+	detail, err := p.service.DescribeDeployment(ctx, deployment,
+		platform.DetailOptions{Environment: true, Replicas: true, Activity: tuiActivityLimit})
 	if err != nil {
-		return nil, tuiFailure(apiFailure("Could not read the deployment", err))
+		return nil, tuiFailure(err)
 	}
 
-	detail := &tui.DeploymentDetail{
-		Summary:    summaryOf(deployment, environmentNames(ctx, p.api, orgID)),
-		Reason:     deployment.Status.Reason,
-		Conditions: deployment.Status.Conditions,
-		Error:      deployment.Status.Error,
-	}
+	summary := tuiSummary(&detail.Summary)
+	summary.URL = client.PublicURL(detail.Endpoints)
 
-	if groups, groupsErr := p.api.ListReplicas(ctx, deploymentID); groupsErr == nil {
-		detail.Replicas = groups
-	}
-
-	if endpoints, endpointsErr := p.api.ListEndpoints(ctx, orgID, deploymentID); endpointsErr == nil {
-		detail.Endpoints = endpoints
-		detail.Summary.URL = client.PublicURL(endpoints)
-	}
-
-	if page, activityErr := p.api.ListActivity(ctx, deploymentID, tuiActivityLimit, ""); activityErr == nil && page != nil {
-		detail.Activity = page.Data
-	}
-
-	detail.RedeployBlocked = redeployBlocked(deployment.Status.AllowedActions)
-
-	return detail, nil
+	return &tui.DeploymentDetail{
+		Summary:         summary,
+		Reason:          deployment.Status.Reason,
+		Conditions:      deployment.Status.Conditions,
+		Error:           deployment.Status.Error,
+		Replicas:        detail.Replicas,
+		Endpoints:       detail.Endpoints,
+		Activity:        detail.Activity,
+		RedeployBlocked: redeployBlocked(deployment.Status.AllowedActions),
+	}, nil
 }
 
 // redeployBlocked returns the server's reason a redeploy is refused, or "".
@@ -190,46 +126,20 @@ func redeployBlocked(actions client.AllowedActions) string {
 // Redeploy implements tui.DeploymentsService with `deploy --force` semantics
 // for a digest-pinned image: replay what the deployment already records.
 func (p *tuiPlatform) Redeploy(ctx context.Context, deploymentID string) error {
-	if _, err := p.api.DeploymentAction(ctx, deploymentID, client.ActionRedeploy, tuiRedeployReason); err != nil {
-		return tuiFailure(apiFailure("Could not redeploy", err))
-	}
-
-	return nil
+	return tuiFailure(p.service.RedeployDeployment(ctx, deploymentID, tuiRedeployReason))
 }
 
 // RecentLogs implements tui.LogsService.
 func (p *tuiPlatform) RecentLogs(ctx context.Context, deploymentID, logStream string, limit int) ([]client.LogEntry, error) {
-	page, err := p.api.ListLogEntries(ctx, deploymentID, logStream, limit)
-	if err != nil {
-		return nil, tuiFailure(apiFailure("Could not read the logs", err))
-	}
+	entries, err := p.service.RecentLogs(ctx, deploymentID, platform.LogQuery{Stream: logStream}, limit)
 
-	entries := slices.Clone(page.Data)
-	slices.Reverse(entries) // the route returns newest first
-
-	return entries, nil
+	return entries, tuiFailure(err)
 }
 
-// TailLogs implements tui.LogsService over the ticket-minted SSE tail.
-// stream.Follow re-mints the single-use ticket on every reconnect.
+// TailLogs implements tui.LogsService.
 func (p *tuiPlatform) TailLogs(ctx context.Context, deploymentID, logStream string, sink func(client.LogEntry)) error {
-	minter, opener := p.api.DeploymentLogs(deploymentID)
-
-	err := stream.Follow(ctx, minter, opener, stream.Options{Query: streamQuery(logStream)},
-		func(event stream.Event) error {
-			var entry client.LogEntry
-			if json.Unmarshal(event.Data, &entry) == nil {
-				sink(entry)
-			}
-
-			return nil
-		})
-
-	if err != nil && ctx.Err() == nil {
-		return tuiFailure(clierrors.Wrap(clierrors.ExitNetwork, "Log stream ended unexpectedly", err))
-	}
-
-	return nil
+	return tuiFailure(p.service.TailLogs(ctx, deploymentID, platform.LogQuery{Stream: logStream},
+		func(entry *client.LogEntry) { sink(*entry) }))
 }
 
 // tuiBuild adapts the build workflow to tui.BuildService.
@@ -463,7 +373,7 @@ func (d *tuiDeploy) projectDefaults(defaults *tui.DeployDefaults, directory stri
 func (d *tuiDeploy) ComputeProfiles(ctx context.Context) ([]string, error) {
 	profiles, err := d.api.ListComputeProfiles(ctx)
 	if err != nil {
-		return nil, apiFailure("Could not list sizes", err)
+		return nil, platform.Failure("Could not list sizes", err) //nolint:wrapcheck // the use case says what failed
 	}
 
 	slugs := make([]string, 0, len(profiles))
@@ -523,7 +433,7 @@ func (d *tuiDeploy) Deploy(ctx context.Context, req *tui.DeployRequest, rep tui.
 	opts := workflow.DeployOptions{
 		Watch:         d.cfg.DeployWait(),
 		Timeout:       d.cfg.DeployTimeout(),
-		WaitFor:       workflow.WaitReady,
+		WaitFor:       platform.WaitReady,
 		ImageIsPublic: d.probe,
 	}
 
@@ -772,8 +682,8 @@ func newTUIServices(deps *tui.HomeDeps, cfg *config.Config, dir string, api *cli
 		return
 	}
 
-	platform := &tuiPlatform{api: api, preference: cfg.Organization()}
-	deps.Deployments = platform
-	deps.Logs = platform
+	adapter := &tuiPlatform{service: platform.New(api, scopeOf(cfg))}
+	deps.Deployments = adapter
+	deps.Logs = adapter
 	deps.Deploy = &tuiDeploy{dir: dir, cfg: cfg, api: api, engine: engine, probe: registry.IsPublic}
 }

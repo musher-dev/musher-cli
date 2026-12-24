@@ -10,11 +10,11 @@ import (
 
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/client/stream"
-	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/platform"
 )
 
-// fakeReader is a scripted deploymentReader.
+// fakeReader scripts the platform API's reads.
 //
 // The read commands are tested against this rather than an httptest server
 // because cmd/ may not import net/http: what a command owns is the translation
@@ -97,96 +97,21 @@ func oneOrg() []client.Organization {
 	return []client.Organization{{ID: "org-1", Name: "Acme", Handle: "acme"}}
 }
 
-func oneEnvironment() []client.Environment {
-	return []client.Environment{{
-		ID: "env-1", Slug: "production", Name: "Production",
-		IsDefault: true, Status: "ACTIVE",
-	}}
-}
-
-func TestResolveOrgIDPicksTheOnlyOrganization(t *testing.T) {
+func TestDeploymentRows(t *testing.T) {
 	t.Parallel()
 
-	api := &fakeReader{orgs: oneOrg()}
+	now := time.Date(2026, 4, 1, 12, 0, 0, 0, time.UTC)
 
-	orgID, err := resolveOrgID(t.Context(), api)
-	if err != nil {
-		t.Fatalf("resolveOrgID() error = %v", err)
-	}
+	rows := deploymentRows([]platform.DeploymentSummary{
+		{Name: "api", Environment: "Production", CreatedAt: now.Add(-2 * time.Hour)}, {Name: "orphan"},
+	}, now)
 
-	if orgID != "org-1" {
-		t.Errorf("orgID = %q", orgID)
-	}
-}
-
-func TestResolveOrgIDFailsWithNoOrganizations(t *testing.T) {
-	t.Parallel()
-
-	api := &fakeReader{}
-
-	_, err := resolveOrgID(t.Context(), api)
-
-	var cliErr *clierrors.CLIError
-	if !clierrors.As(err, &cliErr) || cliErr.Code != clierrors.ExitPermission {
-		t.Fatalf("err = %v, want a permission CLIError", err)
-	}
-}
-
-func TestSummarizeNamesEnvironmentsAndSkipsDeleted(t *testing.T) {
-	t.Parallel()
-
-	api := &fakeReader{environments: oneEnvironment()}
-
-	created := client.APITime{Time: time.Now().Add(-2 * time.Hour)}
-	deployments := []client.Deployment{
-		{
-			Metadata: client.DeploymentMetadata{ID: "dep-1", Name: "api", CreatedAt: created},
-			Spec:     client.DeploymentSpec{EnvironmentID: "env-1"},
-			Status:   client.DeploymentStatus{Phase: "ACTIVE", Health: "HEALTHY", Readiness: "READY"},
-		},
-		{
-			Metadata: client.DeploymentMetadata{ID: "dep-2", Name: "gone"},
-			Status:   client.DeploymentStatus{Phase: "DELETED"},
-		},
-		{
-			Metadata: client.DeploymentMetadata{ID: "dep-3", Name: "orphan"},
-			Spec:     client.DeploymentSpec{EnvironmentID: "env-missing"},
-		},
-	}
-
-	rows := summarize(t.Context(), api, "org-1", deployments, false)
-	if len(rows) != 2 {
-		t.Fatalf("rows = %d, want DELETED skipped", len(rows))
-	}
-
-	if rows[0].Environment != "Production" {
-		t.Errorf("environment = %q, want the display name", rows[0].Environment)
-	}
-
-	if rows[0].Age != "2h" {
-		t.Errorf("age = %q, want 2h", rows[0].Age)
+	if rows[0].Age != "2h" || rows[0].CreatedAt != "2026-04-01T10:00:00Z" || rows[0].Environment != "Production" {
+		t.Errorf("row = %+v", rows[0])
 	}
 
 	if rows[1].Environment != emptyCell || rows[1].Phase != emptyCell {
 		t.Errorf("unknown values = %+v, want dashes", rows[1])
-	}
-
-	if len(summarize(t.Context(), api, "org-1", deployments, true)) != 3 {
-		t.Error("--all must include DELETED")
-	}
-}
-
-func TestSummarizeSurvivesAnEnvironmentListingFailure(t *testing.T) {
-	t.Parallel()
-
-	api := &fakeReader{environmentErr: clierrors.Errorf("boom")}
-
-	rows := summarize(t.Context(), api, "org-1", []client.Deployment{
-		{Metadata: client.DeploymentMetadata{Name: "api"}},
-	}, false)
-
-	if len(rows) != 1 || rows[0].Environment != emptyCell {
-		t.Errorf("rows = %+v, want the listing to survive", rows)
 	}
 }
 
@@ -289,52 +214,6 @@ func TestOrDashAndFormatTimestamp(t *testing.T) {
 	when := time.Date(2026, 4, 1, 10, 0, 0, 0, time.UTC)
 	if formatTimestamp(when) != "2026-04-01T10:00:00Z" {
 		t.Errorf("formatTimestamp() = %q", formatTimestamp(when))
-	}
-}
-
-func TestResolveOrgIDSelectsByPreference(t *testing.T) {
-	t.Parallel()
-
-	api := &fakeReader{orgs: []client.Organization{
-		{ID: "org-1", Name: "Acme", Handle: "acme"},
-		{ID: "org-2", Name: "Other", Handle: "other"},
-	}}
-
-	tests := map[string]string{"org-2": "org-2", "other": "org-2", "Other": "org-2", "ACME": "org-1"}
-
-	for wanted, want := range tests {
-		t.Run(wanted, func(t *testing.T) {
-			t.Parallel()
-
-			ctx := config.WithContext(t.Context(),
-				config.LoadWithOverrides(config.Overrides{}))
-
-			orgID, err := resolveOrgIDFor(ctx, api, wanted)
-			if err != nil {
-				t.Fatalf("resolveOrgIDFor(%q) error = %v", wanted, err)
-			}
-
-			if orgID != want {
-				t.Errorf("orgID = %q, want %q", orgID, want)
-			}
-		})
-	}
-
-	if _, err := resolveOrgIDFor(t.Context(), api, "missing"); err == nil {
-		t.Fatal("expected an unknown organization to be rejected")
-	}
-}
-
-func TestResolveOrgIDSurfacesAPIFailures(t *testing.T) {
-	t.Parallel()
-
-	api := &fakeReader{orgsErr: &client.HTTPStatusError{Operation: "test", Status: 401}}
-
-	_, err := resolveOrgID(t.Context(), api)
-
-	var cliErr *clierrors.CLIError
-	if !clierrors.As(err, &cliErr) || cliErr.Code != clierrors.ExitAuth {
-		t.Fatalf("err = %v, want an auth CLIError", err)
 	}
 }
 

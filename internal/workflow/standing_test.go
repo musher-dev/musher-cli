@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/musher-dev/musher-cli/internal/client"
+	"github.com/musher-dev/musher-cli/internal/platform"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
 
@@ -59,48 +60,48 @@ func TestSettleOnRecordedShapes(t *testing.T) {
 	t.Parallel()
 
 	start := time.Date(2026, 11, 18, 9, 0, 0, 0, time.UTC)
-	opts := workflow.SettleOptions{DegradedGrace: time.Minute, Timeout: 15 * time.Minute}
+	opts := platform.SettleOptions{DegradedGrace: time.Minute, Timeout: 15 * time.Minute}
 
 	tests := []struct {
 		fixture string
 		// degradedFor is how long the watch has seen the deployment degraded.
 		degradedFor time.Duration
-		want        workflow.Outcome
+		want        platform.Outcome
 		why         string
 	}{
-		{"v30-active-ready.json", 0, workflow.OutcomeSucceeded, "the old happy path"},
-		{"v30-failed.json", 0, workflow.OutcomeFailed, "phase FAILED, as today"},
-		{"v30-degraded.json", 30 * time.Second, workflow.OutcomePending, "phase DEGRADED inside the grace, as today"},
-		{"v30-degraded.json", 90 * time.Second, workflow.OutcomeFailed, "phase DEGRADED past the grace, as today"},
-		{"v30-degraded-no-standing.json", 30 * time.Second, workflow.OutcomePending, "no standing: today's logic exactly"},
-		{"v30-degraded-no-standing.json", 90 * time.Second, workflow.OutcomeFailed, "no standing: today's logic exactly"},
+		{"v30-active-ready.json", 0, platform.OutcomeSucceeded, "the old happy path"},
+		{"v30-failed.json", 0, platform.OutcomeFailed, "phase FAILED, as today"},
+		{"v30-degraded.json", 30 * time.Second, platform.OutcomePending, "phase DEGRADED inside the grace, as today"},
+		{"v30-degraded.json", 90 * time.Second, platform.OutcomeFailed, "phase DEGRADED past the grace, as today"},
+		{"v30-degraded-no-standing.json", 30 * time.Second, platform.OutcomePending, "no standing: today's logic exactly"},
+		{"v30-degraded-no-standing.json", 90 * time.Second, platform.OutcomeFailed, "no standing: today's logic exactly"},
 		{
-			"recorded-27.0.1-degraded.json", 30 * time.Second, workflow.OutcomePending,
+			"recorded-27.0.1-degraded.json", 30 * time.Second, platform.OutcomePending,
 			"a recorded staging DEGRADED inside the grace, as today",
 		},
 		{
-			"recorded-27.0.1-degraded.json", 90 * time.Second, workflow.OutcomeFailed,
+			"recorded-27.0.1-degraded.json", 90 * time.Second, platform.OutcomeFailed,
 			"a recorded staging DEGRADED past the grace, as today",
 		},
-		{"v31-active-ready.json", 0, workflow.OutcomeSucceeded, "the new happy path"},
+		{"v31-active-ready.json", 0, platform.OutcomeSucceeded, "the new happy path"},
 		{
-			"v31-provisioning-component-failed.json", 0, workflow.OutcomeFailed,
+			"v31-provisioning-component-failed.json", 0, platform.OutcomeFailed,
 			"(a) a crash-looping first deploy stays PROVISIONING; standing.isFailed fails it at once",
 		},
 		{
-			"v31-active-degraded-not-ready.json", 30 * time.Second, workflow.OutcomePending,
+			"v31-active-degraded-not-ready.json", 30 * time.Second, platform.OutcomePending,
 			"(b) a broken update stays ACTIVE; inside the grace it may still recover",
 		},
 		{
-			"v31-active-degraded-not-ready.json", 90 * time.Second, workflow.OutcomeFailed,
+			"v31-active-degraded-not-ready.json", 90 * time.Second, platform.OutcomeFailed,
 			"(b) past the grace it is a failure, not a 15-minute hang",
 		},
 		{
-			"v31-active-degraded-ready.json", 30 * time.Second, workflow.OutcomePending,
+			"v31-active-degraded-ready.json", 30 * time.Second, platform.OutcomePending,
 			"(c) ACTIVE and READY with a failed replica is not yet a success",
 		},
 		{
-			"v31-active-degraded-ready.json", 90 * time.Second, workflow.OutcomeFailed,
+			"v31-active-degraded-ready.json", 90 * time.Second, platform.OutcomeFailed,
 			"(c) a partial failure past the grace is a failure, not a success",
 		},
 	}
@@ -109,13 +110,13 @@ func TestSettleOnRecordedShapes(t *testing.T) {
 		t.Run(tt.fixture+"/"+tt.degradedFor.String(), func(t *testing.T) {
 			t.Parallel()
 
-			snap := workflow.SnapshotOf(loadDeployment(t, tt.fixture))
+			snap := platform.SnapshotOf(loadDeployment(t, tt.fixture))
 			now := start.Add(2 * time.Minute)
 
-			degradedSince := workflow.TrackDegraded(time.Time{}, snap, now.Add(-tt.degradedFor))
-			degradedSince = workflow.TrackDegraded(degradedSince, snap, now)
+			degradedSince := platform.TrackDegraded(time.Time{}, snap, now.Add(-tt.degradedFor))
+			degradedSince = platform.TrackDegraded(degradedSince, snap, now)
 
-			if got := workflow.Settle(snap, start, degradedSince, now, opts); got != tt.want {
+			if got := platform.Settle(snap, start, degradedSince, now, opts); got != tt.want {
 				t.Errorf("Settle() = %v, want %v\nreason: %s", got, tt.want, tt.why)
 			}
 		})
@@ -137,7 +138,7 @@ func TestDeployFailsAFirstDeployWhoseComponentFailed(t *testing.T) {
 		t.Fatalf("err = %v, want the failed component to fail the deploy", err)
 	}
 
-	if result.Outcome != workflow.OutcomeFailed {
+	if result.Outcome != platform.OutcomeFailed {
 		t.Errorf("outcome = %v", result.Outcome)
 	}
 
@@ -173,7 +174,7 @@ func TestDeployFailsAnActiveDeploymentThatStaysDegraded(t *testing.T) {
 				t.Fatalf("err = %v, want a failure once the grace window closes", err)
 			}
 
-			if result.Outcome != workflow.OutcomeFailed {
+			if result.Outcome != platform.OutcomeFailed {
 				t.Errorf("outcome = %v, want FAILED, never SUCCEEDED or TIMED_OUT", result.Outcome)
 			}
 		})
@@ -195,7 +196,7 @@ func TestDeployAbsorbsAReplicaBrieflyUnreadyDuringAnUpdate(t *testing.T) {
 		t.Fatalf("Deploy() error = %v", err)
 	}
 
-	if result.Outcome != workflow.OutcomeSucceeded {
+	if result.Outcome != platform.OutcomeSucceeded {
 		t.Errorf("outcome = %v, want the grace to absorb a rolling update", result.Outcome)
 	}
 }
@@ -222,7 +223,7 @@ func TestDeployStreamSettlesAFaultThatMovesNoPhase(t *testing.T) {
 	opts.DisableStream = false
 
 	result, err := workflow.Deploy(t.Context(), api, nil, baseInput(), opts)
-	if err == nil || result.Outcome != workflow.OutcomeFailed {
+	if err == nil || result.Outcome != platform.OutcomeFailed {
 		t.Fatalf("outcome = %v, err = %v, want the replica frame's re-read to fail it", result.Outcome, err)
 	}
 

@@ -1,15 +1,13 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/musher-dev/musher-cli/internal/client"
-	clierrors "github.com/musher-dev/musher-cli/internal/errors"
-	"github.com/musher-dev/musher-cli/internal/workflow"
+	"github.com/musher-dev/musher-cli/internal/platform"
 )
 
 func statusDeployment(phase, readiness string) *client.Deployment {
@@ -22,47 +20,18 @@ func statusDeployment(phase, readiness string) *client.Deployment {
 	}
 }
 
-func TestReadDeploymentTurnsA404IntoAdvice(t *testing.T) {
-	t.Parallel()
-
-	api := &fakeReader{byNameErr: &client.HTTPStatusError{Operation: "test", Status: statusNotFound}}
-
-	_, err := readDeployment(t.Context(), api, "org-1", "api")
-
-	var cliErr *clierrors.CLIError
-	if !clierrors.As(err, &cliErr) {
-		t.Fatalf("err = %v, want a *CLIError", err)
-	}
-
-	if !strings.Contains(cliErr.Hint, "musher deployment list") {
-		t.Errorf("hint = %q, want a pointer to musher deployment list", cliErr.Hint)
-	}
-}
-
-func TestReadDeploymentPropagatesOtherFailures(t *testing.T) {
-	t.Parallel()
-
-	api := &fakeReader{byNameErr: &client.HTTPStatusError{Operation: "test", Status: 403}}
-
-	_, err := readDeployment(t.Context(), api, "org-1", "api")
-
-	var cliErr *clierrors.CLIError
-	if !clierrors.As(err, &cliErr) || cliErr.Code != clierrors.ExitPermission {
-		t.Fatalf("err = %v, want a permission CLIError", err)
-	}
-}
-
 func TestRenderStatusJSONIsOneObject(t *testing.T) {
 	t.Parallel()
 
-	deployment := statusDeployment(workflow.PhaseActive, workflow.ReadinessReady)
+	deployment := statusDeployment(platform.PhaseActive, platform.ReadinessReady)
 	deployment.Status.Conditions = []client.DeploymentCondition{
 		{Type: "Available", Status: "True", Reason: "MinimumReplicas", Message: "ok"},
 	}
 
-	api := &fakeReader{
-		endpoints: liveEndpoint(),
-		replicas: []client.ReplicaGroup{{
+	detail := &platform.DeploymentDetail{
+		Deployment: deployment,
+		Endpoints:  liveEndpoint(),
+		Replicas: []client.ReplicaGroup{{
 			Node: "api",
 			Replicas: []client.Replica{{
 				ActualState: "RUNNING", Health: "READY", Restarts: 1,
@@ -73,7 +42,7 @@ func TestRenderStatusJSONIsOneObject(t *testing.T) {
 	out, stdout, _ := testWriter(false, true)
 
 	flags := &statusFlags{conditions: true, replicas: true}
-	if err := renderStatus(t.Context(), api, "org-1", deployment, flags, out); err != nil {
+	if err := renderStatus(detail, flags, out); err != nil {
 		t.Fatalf("renderStatus() error = %v", err)
 	}
 
@@ -105,13 +74,13 @@ func TestRenderStatusJSONIsOneObject(t *testing.T) {
 func TestRenderStatusHumanPutsOnlyTheURLOnStdout(t *testing.T) {
 	t.Parallel()
 
-	deployment := statusDeployment(workflow.PhaseActive, workflow.ReadinessReady)
+	deployment := statusDeployment(platform.PhaseActive, platform.ReadinessReady)
 
-	api := &fakeReader{endpoints: liveEndpoint()}
+	detail := &platform.DeploymentDetail{Deployment: deployment, Endpoints: liveEndpoint()}
 
 	out, stdout, stderr := testWriter(true, false)
 
-	if err := renderStatus(t.Context(), api, "org-1", deployment, &statusFlags{}, out); err != nil {
+	if err := renderStatus(detail, &statusFlags{}, out); err != nil {
 		t.Fatalf("renderStatus() error = %v", err)
 	}
 
@@ -127,7 +96,7 @@ func TestRenderStatusHumanPutsOnlyTheURLOnStdout(t *testing.T) {
 func TestRenderStatusShowsAFailure(t *testing.T) {
 	t.Parallel()
 
-	deployment := statusDeployment(workflow.PhaseFailed, workflow.ReadinessNotReady)
+	deployment := statusDeployment(platform.PhaseFailed, platform.ReadinessNotReady)
 	deployment.Status.Error = &client.DeploymentError{
 		Title:       "Could not pull the image",
 		Remediation: "Check the registry credentials",
@@ -137,7 +106,7 @@ func TestRenderStatusShowsAFailure(t *testing.T) {
 
 	out, _, stderr := testWriter(true, false)
 
-	if err := renderStatus(t.Context(), &fakeReader{}, "org-1", deployment, &statusFlags{}, out); err != nil {
+	if err := renderStatus(&platform.DeploymentDetail{Deployment: deployment}, &statusFlags{}, out); err != nil {
 		t.Fatalf("renderStatus() error = %v", err)
 	}
 
@@ -149,58 +118,14 @@ func TestRenderStatusShowsAFailure(t *testing.T) {
 	}
 }
 
-func TestReplicaPayloadsSurviveAFailedRead(t *testing.T) {
+func TestPhaseNarratorWritesToStderr(t *testing.T) {
 	t.Parallel()
 
-	api := &fakeReader{replicasErr: clierrors.Errorf("boom")}
+	out, stdout, stderr := testWriter(false, false)
+	phaseNarrator{out}.PhaseChanged(time.Now(), platform.PhaseActive)
 
-	if rows := replicaPayloads(t.Context(), api, "dep-1"); len(rows) != 0 {
-		t.Errorf("rows = %v, want an empty list rather than a failure", rows)
-	}
-}
-
-func TestWatchStatusSettlesImmediatelyWhenReady(t *testing.T) {
-	t.Parallel()
-
-	api := &fakeReader{}
-	out, _, stderr := testWriter(false, false)
-
-	deployment, err := watchStatus(
-		t.Context(), api, "org-1",
-		statusDeployment(workflow.PhaseActive, workflow.ReadinessReady),
-		time.Minute, out)
-	if err != nil {
-		t.Fatalf("watchStatus() error = %v", err)
-	}
-
-	if deployment.Status.Phase != workflow.PhaseActive {
-		t.Errorf("phase = %q", deployment.Status.Phase)
-	}
-
-	if !strings.Contains(stderr.String(), workflow.PhaseActive) {
-		t.Errorf("stderr = %q, want the phase transition narrated", stderr.String())
-	}
-}
-
-func TestWatchStatusStopsWhenTheCallerLeaves(t *testing.T) {
-	t.Parallel()
-
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-
-	api := &fakeReader{}
-	out, _, _ := testWriter(false, false)
-
-	deployment, err := watchStatus(
-		ctx, api, "org-1",
-		statusDeployment(workflow.PhaseProvisioning, workflow.ReadinessNotReady),
-		time.Minute, out)
-	if err != nil {
-		t.Fatalf("watchStatus() error = %v", err)
-	}
-
-	if deployment.Status.Phase != workflow.PhaseProvisioning {
-		t.Errorf("phase = %q, want the last snapshot returned", deployment.Status.Phase)
+	if stdout.Len() != 0 || !strings.Contains(stderr.String(), platform.PhaseActive) {
+		t.Errorf("stdout = %q, stderr = %q, want the phase on stderr", stdout.String(), stderr.String())
 	}
 }
 
@@ -236,7 +161,7 @@ func TestStatusCommandShape(t *testing.T) {
 func TestEndpointAndConditionPayloadsAreNeverNil(t *testing.T) {
 	t.Parallel()
 
-	payload := newStatusPayload(statusDeployment(workflow.PhaseActive, workflow.ReadinessReady), nil)
+	payload := newStatusPayload(statusDeployment(platform.PhaseActive, platform.ReadinessReady), nil)
 
 	if payload.URL != nil {
 		t.Errorf("url = %v, want nil when nothing is live", payload.URL)
@@ -250,12 +175,12 @@ func TestEndpointAndConditionPayloadsAreNeverNil(t *testing.T) {
 func TestRenderStatusHumanTables(t *testing.T) {
 	t.Parallel()
 
-	deployment := statusDeployment(workflow.PhaseDegraded, workflow.ReadinessNotReady)
+	deployment := statusDeployment(platform.PhaseDegraded, platform.ReadinessNotReady)
 	deployment.Status.Conditions = []client.DeploymentCondition{
 		{Type: "Available", Status: "False", Reason: "MinimumReplicasUnavailable"},
 	}
 
-	api := &fakeReader{replicas: []client.ReplicaGroup{{
+	detail := &platform.DeploymentDetail{Deployment: deployment, Replicas: []client.ReplicaGroup{{
 		Node: "api",
 		Replicas: []client.Replica{
 			{ActualState: "CRASH_LOOP", Health: "UNREADY", Restarts: 7},
@@ -265,7 +190,7 @@ func TestRenderStatusHumanTables(t *testing.T) {
 	out, stdout, stderr := testWriter(true, false)
 
 	flags := &statusFlags{conditions: true, replicas: true}
-	if err := renderStatus(t.Context(), api, "org-1", deployment, flags, out); err != nil {
+	if err := renderStatus(detail, flags, out); err != nil {
 		t.Fatalf("renderStatus() error = %v", err)
 	}
 

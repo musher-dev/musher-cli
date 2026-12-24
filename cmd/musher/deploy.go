@@ -17,6 +17,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/deployspec"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
+	"github.com/musher-dev/musher-cli/internal/platform"
 	"github.com/musher-dev/musher-cli/internal/project"
 	"github.com/musher-dev/musher-cli/internal/prompt"
 	"github.com/musher-dev/musher-cli/internal/safeio"
@@ -33,9 +34,9 @@ const exitInterrupted = 130
 const doubleInterruptWindow = 2 * time.Second
 
 // waitTargets maps the --wait-for vocabulary onto the workflow's target.
-var waitTargets = map[string]workflow.WaitTarget{
-	"ready": workflow.WaitReady,
-	"url":   workflow.WaitURL,
+var waitTargets = map[string]platform.WaitTarget{
+	"ready": platform.WaitReady,
+	"url":   platform.WaitURL,
 }
 
 // deployFlags holds the parsed command line for `musher deploy`.
@@ -764,14 +765,14 @@ func (b *buildAwareReporter) Step(id, state, note string) {
 // not drawn: the reporter summarizes the build under its checklist instead of
 // interleaving a BuildKit display with it.
 func deployBuildOptions(flags *deployFlags, cfg *config.Config) *workflow.DeployBuild {
-	platform := strings.TrimSpace(flags.platform)
-	if platform == "" {
-		platform = cfg.BuildPlatform()
+	target := strings.TrimSpace(flags.platform)
+	if target == "" {
+		target = cfg.BuildPlatform()
 	}
 
 	return &workflow.DeployBuild{
 		Engine:   engineFor(build.Options{BuildKitAddress: cfg.BuildKitHost()}),
 		Tag:      strings.TrimSpace(flags.tag),
-		Platform: platform,
+		Platform: target,
 	}
 }

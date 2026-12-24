@@ -1,18 +1,14 @@
 package main
 
 import (
-	"context"
-	"encoding/json"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/musher-dev/musher-cli/internal/client"
-	"github.com/musher-dev/musher-cli/internal/client/stream"
-	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
+	"github.com/musher-dev/musher-cli/internal/platform"
 )
 
 // defaultLogTail is how many lines a bare `musher logs` shows.
@@ -84,108 +80,43 @@ func runLogs(cmd *cobra.Command, args []string, flags *logsFlags) error {
 		return err
 	}
 
-	api, err := requireAuthFromContext(cmd.Context())
+	service, err := platformService(cmd.Context())
 	if err != nil {
 		return err
 	}
 
-	orgID, err := resolveOrgID(cmd.Context(), api)
+	deployment, err := service.GetDeployment(cmd.Context(), name)
 	if err != nil {
-		return err
+		return err //nolint:wrapcheck // the use case says what failed
 	}
 
-	deployment, err := readDeployment(cmd.Context(), api, orgID, name)
+	query := platform.LogQuery{Stream: flags.logStream, Replica: flags.replica, Severity: flags.severity}
+
+	entries, err := service.RecentLogs(cmd.Context(), deployment.Metadata.ID, query, flags.tail)
 	if err != nil {
-		return err
+		return err //nolint:wrapcheck // the use case says what failed
 	}
 
-	if err := printRecentLogs(cmd.Context(), api, deployment.Metadata.ID, flags, out); err != nil {
-		return err
+	for index := range entries {
+		writeLogEntry(out, &entries[index], flags.timestamps)
 	}
 
 	if !flags.follow {
 		return nil
 	}
 
-	return followLogs(cmd.Context(), api, deployment.Metadata.ID, flags, out)
-}
-
-// printRecentLogs writes the backlog, oldest first.
-func printRecentLogs(
-	ctx context.Context,
-	api deploymentReader,
-	deploymentID string,
-	flags *logsFlags,
-	out *output.Writer,
-) error {
-	page, err := api.ListLogEntries(ctx, deploymentID, strings.ToUpper(flags.logStream), flags.tail)
-	if err != nil {
-		return apiFailure("Could not read the logs", err)
-	}
-
-	// The route returns newest first; a log reads forwards.
-	for index := len(page.Data) - 1; index >= 0; index-- {
-		writeLogEntry(out, &page.Data[index], flags)
-	}
-
-	return nil
-}
-
-// followLogs tails the deployment's log stream until the caller stops it.
-//
-// Ctrl-C ends the tail and is not an error: a tail has no natural end, so the
-// only way to leave it is to interrupt it.
-func followLogs(
-	ctx context.Context,
-	api deploymentReader,
-	deploymentID string,
-	flags *logsFlags,
-	out *output.Writer,
-) error {
-	minter, opener := api.DeploymentLogs(deploymentID)
-
-	tailCtx, _, stop := watchWithInterrupt(ctx, out, "")
+	// Ctrl-C ends the tail and is not an error: it has no end of its own.
+	tailCtx, _, stop := watchWithInterrupt(cmd.Context(), out, "")
 	defer stop()
 
-	err := stream.Follow(tailCtx, minter, opener, stream.Options{
-		Query: streamQuery(flags.logStream),
-	}, func(event stream.Event) error {
-		var entry client.LogEntry
-
-		// A line this client cannot parse is one line lost, not a reason to
-		// drop the tail.
-		if json.Unmarshal(event.Data, &entry) != nil {
-			return nil //nolint:nilerr // an unreadable frame must not end the tail
-		}
-
-		writeLogEntry(out, &entry, flags)
-
-		return nil
+	//nolint:wrapcheck // the use case says what failed
+	return service.TailLogs(tailCtx, deployment.Metadata.ID, query, func(entry *client.LogEntry) {
+		writeLogEntry(out, entry, flags.timestamps)
 	})
-
-	if err != nil && tailCtx.Err() == nil {
-		return clierrors.Wrap(clierrors.ExitNetwork, "Log stream ended unexpectedly", err)
-	}
-
-	return nil
 }
 
-// streamQuery selects the log stream on the tail route.
-func streamQuery(name string) map[string][]string {
-	trimmed := strings.ToUpper(strings.TrimSpace(name))
-	if trimmed == "" {
-		trimmed = client.LogStreamRuntime
-	}
-
-	return map[string][]string{"stream": {trimmed}}
-}
-
-// writeLogEntry renders one line to stdout, honoring the filters.
-func writeLogEntry(out *output.Writer, entry *client.LogEntry, flags *logsFlags) {
-	if !matchesFilters(entry, flags) {
-		return
-	}
-
+// writeLogEntry renders one line to stdout.
+func writeLogEntry(out *output.Writer, entry *client.LogEntry, timestamps bool) {
 	if out.JSON {
 		_ = writeJSONLine(out, logPayload{ //nolint:errcheck // a broken stdout is reported by the shell
 			Timestamp: formatTimestamp(entry.Timestamp.Time),
@@ -199,30 +130,9 @@ func writeLogEntry(out *output.Writer, entry *client.LogEntry, flags *logsFlags)
 	}
 
 	line := entry.Message
-	if flags.timestamps && !entry.Timestamp.IsZero() {
+	if timestamps && !entry.Timestamp.IsZero() {
 		line = entry.Timestamp.UTC().Format(time.RFC3339) + " " + line
 	}
 
 	fmt.Fprintln(out.Out, line)
 }
-
-// matchesFilters applies --replica and --severity client-side.
-//
-// The filters are applied here rather than pushed into the query because the
-// tail route's filter vocabulary is not part of the published contract, and a
-// silently ignored server-side filter is worse than an obviously local one.
-func matchesFilters(entry *client.LogEntry, flags *logsFlags) bool {
-	if replica := strings.TrimSpace(flags.replica); replica != "" &&
-		!strings.EqualFold(entry.ReplicaID, replica) {
-		return false
-	}
-
-	wanted := strings.ToUpper(strings.TrimSpace(flags.severity))
-	if wanted == "" {
-		return true
-	}
-
-	return severityRank(entry.Severity) >= severityRank(wanted)
-}
-
-func severityRank(value string) int { return client.LogSeverityRank(value) }
