@@ -251,11 +251,6 @@ func TestListDeployments(t *testing.T) {
 		t.Errorf("rows = %+v", page.Data)
 	}
 
-	if page, err = service.ListDeployments(t.Context(), platform.ListDeploymentsInput{IncludeDeleted: true}); err != nil ||
-		len(page.Data) != 3 {
-		t.Errorf("rows = %+v, %v, want the deleted one too", page, err)
-	}
-
 	api.envErr = clierrors.Errorf("boom")
 	if page, err = service.ListDeployments(t.Context(), platform.ListDeploymentsInput{}); err != nil || len(page.Data) != 2 {
 		t.Errorf("rows = %+v, %v, want the list to survive without environments", page, err)

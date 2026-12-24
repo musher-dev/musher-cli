@@ -1,10 +1,12 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/output"
@@ -18,10 +20,8 @@ const defaultLogTail = 100
 type logsFlags struct {
 	follow     bool
 	timestamps bool
-	logStream  string
-	replica    string
-	severity   string
 	tail       int
+	query      platform.LogQuery
 }
 
 // newDeploymentLogsCmd builds `musher deployment logs`, and `musher logs`, which
@@ -29,7 +29,7 @@ type logsFlags struct {
 func newDeploymentLogsCmd() *cobra.Command {
 	flags := &logsFlags{}
 
-	cmd := &cobra.Command{
+	return newRunCmd(&commandSpec{
 		Use:   "logs [name]",
 		Short: "Read a deployment's logs",
 		Long: `Print recent log lines for a deployment, or follow them live.
@@ -38,29 +38,24 @@ With no name, the deployment of the project around the current directory is
 used. 'musher logs' is short for 'musher deployment logs'.
 
 Log lines are the answer, so they go to stdout; everything else goes to
-stderr.`,
+stderr. With --json each line is an object of its own.`,
 		Example: `  musher logs api
   musher logs api --follow
   musher logs api -n 500 --timestamps
   musher logs api --severity ERROR`,
-		Args: cobra.MaximumNArgs(1),
-		Annotations: calls(
-			"list_organizations", "get_deployment_by_name", "list_deployment_log_entries",
-			"mint_deployment_logs_ticket",
-		),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			return runLogs(cmd, args, flags)
+		Operations: []string{
+			"list_organizations", "get_deployment_by_name", "list_deployment_log_entries", "mint_deployment_logs_ticket",
 		},
-	}
-
-	cmd.Flags().BoolVarP(&flags.follow, "follow", "f", false, "Stream new log lines as they arrive")
-	cmd.Flags().StringVar(&flags.logStream, "stream", client.LogStreamRuntime, "Log stream to read: RUNTIME or BUILD")
-	cmd.Flags().StringVar(&flags.replica, "replica", "", "Show only lines from this replica")
-	cmd.Flags().StringVar(&flags.severity, "severity", "", "Show only lines at or above this severity")
-	cmd.Flags().IntVarP(&flags.tail, "tail", "n", defaultLogTail, "Number of recent lines to show")
-	cmd.Flags().BoolVar(&flags.timestamps, "timestamps", false, "Prefix each line with its timestamp")
-
-	return cmd
+		Flags: func(set *pflag.FlagSet) {
+			set.BoolVarP(&flags.follow, "follow", "f", false, "Stream new log lines as they arrive")
+			set.StringVar(&flags.query.Stream, "stream", client.LogStreamRuntime, "Log stream to read: RUNTIME or BUILD")
+			set.StringVar(&flags.query.Replica, "replica", "", "Show only lines from this replica")
+			set.StringVar(&flags.query.Severity, "severity", "", "Show only lines at or above this severity")
+			set.IntVarP(&flags.tail, "tail", "n", defaultLogTail, "Number of recent lines to show")
+			set.BoolVar(&flags.timestamps, "timestamps", false, "Prefix each line with its timestamp")
+		},
+		Default: projectDeployment,
+	}, func(ctx context.Context, c *call) error { return runLogs(ctx, c, flags) })
 }
 
 // logPayload is one machine-readable log line.
@@ -72,33 +67,21 @@ type logPayload struct {
 	Message   string `json:"message"`
 }
 
-func runLogs(cmd *cobra.Command, args []string, flags *logsFlags) error {
-	out := output.FromContext(cmd.Context())
-
-	name, err := resolveDeploymentName(out, args)
-	if err != nil {
-		return err
-	}
-
-	service, err := platformService(cmd.Context())
-	if err != nil {
-		return err
-	}
-
-	deployment, err := service.GetDeployment(cmd.Context(), name)
+func runLogs(ctx context.Context, c *call, flags *logsFlags) error {
+	deployment, err := c.GetDeployment(ctx, c.Name)
 	if err != nil {
 		return err //nolint:wrapcheck // the use case says what failed
 	}
 
-	query := platform.LogQuery{Stream: flags.logStream, Replica: flags.replica, Severity: flags.severity}
+	write := func(entry *client.LogEntry) { writeLogEntry(c.Out, entry, flags.timestamps) }
 
-	entries, err := service.RecentLogs(cmd.Context(), deployment.Metadata.ID, query, flags.tail)
+	entries, err := c.RecentLogs(ctx, deployment.Metadata.ID, flags.query, flags.tail)
 	if err != nil {
 		return err //nolint:wrapcheck // the use case says what failed
 	}
 
 	for index := range entries {
-		writeLogEntry(out, &entries[index], flags.timestamps)
+		write(&entries[index])
 	}
 
 	if !flags.follow {
@@ -106,13 +89,10 @@ func runLogs(cmd *cobra.Command, args []string, flags *logsFlags) error {
 	}
 
 	// Ctrl-C ends the tail and is not an error: it has no end of its own.
-	tailCtx, _, stop := watchWithInterrupt(cmd.Context(), out, "")
+	tailCtx, _, stop := watchWithInterrupt(ctx, c.Out, "")
 	defer stop()
 
-	//nolint:wrapcheck // the use case says what failed
-	return service.TailLogs(tailCtx, deployment.Metadata.ID, query, func(entry *client.LogEntry) {
-		writeLogEntry(out, entry, flags.timestamps)
-	})
+	return c.TailLogs(tailCtx, deployment.Metadata.ID, flags.query, write) //nolint:wrapcheck // the use case says what failed
 }
 
 // writeLogEntry renders one line to stdout.

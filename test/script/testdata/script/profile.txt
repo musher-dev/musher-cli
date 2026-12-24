@@ -35,14 +35,25 @@ env MUSHER_PROFILE=
 exec $MUSHER_BIN --no-color --no-input --profile staging config profile get
 stdout '^staging$'
 
-# 'profile list' marks the active profile on stderr and the rest on stdout
+# the whole list is on stdout, and --profile says which one is active
 exec $MUSHER_BIN --no-color --no-input config profile list
-stderr 'default \(active\)'
-stdout 'staging'
+stdout '^default +yes$'
+stdout '^staging +-$'
+! stderr .
+exec $MUSHER_BIN --no-color --no-input --profile staging --json config profile list
+stdout '^{"data":\[{"name":"default","active":false},{"name":"staging","active":true}\],"meta":{"hasMore":false}}$'
 
 # keys absent from the profile still fall through to the base config
 exec $MUSHER_BIN --no-color --no-input --profile staging config get network.ca_cert_file
 stdout '^/tmp/base-ca\.pem$'
+
+# deleting asks first, and nobody is there to answer
+! exec $MUSHER_BIN --no-color --no-input config profile delete staging
+stderr 'Confirmation needed'
+stderr '--yes'
+exists $MUSHER_CONFIG_HOME/profiles/staging/config.yaml
+exec $MUSHER_BIN --no-color --no-input config profile delete staging --yes
+! exists $MUSHER_CONFIG_HOME/profiles/staging/config.yaml
 
 -- base-config.yaml --
 api:

@@ -21,8 +21,8 @@ func TestReportAuthStatusJSONShape(t *testing.T) {
 		{ID: "o2", Name: "Beta"},
 	}
 
-	if err := reportAuthStatus(out, config.Load(), auth.SourceKeyring, orgs, ""); err != nil {
-		t.Fatalf("reportAuthStatus() error = %v", err)
+	if err := answer(out, newAuthStatus(config.Load(), auth.SourceKeyring, orgs, ""), renderAuthStatus); err != nil {
+		t.Fatalf("answer() error = %v", err)
 	}
 
 	var got authStatusResult
@@ -69,8 +69,8 @@ func TestReportAuthStatusJSONDropsRetiredFields(t *testing.T) {
 	out, stdout, _ := newTestWriter()
 	out.JSON = true
 
-	if err := reportAuthStatus(out, config.Load(), auth.SourceEnv, nil, ""); err != nil {
-		t.Fatalf("reportAuthStatus() error = %v", err)
+	if err := answer(out, newAuthStatus(config.Load(), auth.SourceEnv, nil, ""), renderAuthStatus); err != nil {
+		t.Fatalf("answer() error = %v", err)
 	}
 
 	var raw map[string]any
@@ -95,8 +95,8 @@ func TestReportAuthStatusJSONWarning(t *testing.T) {
 
 	const warning = "The credential lacks the 'organizations:read' permission"
 
-	if err := reportAuthStatus(out, config.Load(), auth.SourceEnv, nil, warning); err != nil {
-		t.Fatalf("reportAuthStatus() error = %v", err)
+	if err := answer(out, newAuthStatus(config.Load(), auth.SourceEnv, nil, warning), renderAuthStatus); err != nil {
+		t.Fatalf("answer() error = %v", err)
 	}
 
 	var got authStatusResult
@@ -125,8 +125,8 @@ func TestReportAuthStatusTextListsOrganizations(t *testing.T) {
 		{ID: "o2", Name: "Beta"},
 	}
 
-	if err := reportAuthStatus(out, config.Load(), auth.SourceKeyring, orgs, ""); err != nil {
-		t.Fatalf("reportAuthStatus() error = %v", err)
+	if err := answer(out, newAuthStatus(config.Load(), auth.SourceKeyring, orgs, ""), renderAuthStatus); err != nil {
+		t.Fatalf("answer() error = %v", err)
 	}
 
 	got := stdout.String()

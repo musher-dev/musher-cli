@@ -114,25 +114,51 @@ $ echo $?
 | Topic | Rule |
 | --- | --- |
 | Output | Data goes to stdout and everything else to stderr |
-| `--json` | One item is an object. A list is `{"data": [...], "meta": {...}}` (*not yet*) |
-| Lists | Offer `--limit`, `--all` (every page) and `--cursor`. Say on stderr when a list is cut short (*not yet*) |
+| `--json` | One item is an object. A list is `{"data": [...], "meta": {"hasMore": true, "nextCursor": "..."}}`. Compact, on one line |
+| Lists | Offer `--limit`, `--all` (every page) and `--cursor`. Say on stderr when a list is cut short; with `--json`, `meta` says it |
 | Errors | Say what failed and the next command to run. With `--json`, write an object with a stable `code` to stderr (*not yet*) |
-| Exit codes | See the list in [`.claude/CLAUDE.md`](../.claude/CLAUDE.md). 14, not found, and 15, confirmation needed, are *not yet* used |
+| Exit codes | See [Exit codes](#exit-codes) |
 | Wrong arguments | Exit 64 (*not yet* on every command: Cobra's own argument checks exit 1). An unknown subcommand never prints help and exits 0 |
 | Following | `--follow` streams lines. `--watch` redraws a state |
 | Waiting | A change that rolls out waits until it is done. Offer `--no-wait` and `--timeout` (*not yet*). Read the end from the deployment, never from the 202 |
-| Destroying | Ask on a terminal. Without one, refuse unless `--yes` is given. Deleting a deployment or volume asks for its name |
+| Destroying | Ask on a terminal. Without one, refuse with exit 15 unless `--yes` is given. Deleting a deployment or volume asks for its name |
 | Context | `--org` and `--environment`, then variables, the project and the config (*not yet*). A change prints the organization and environment it used |
+
+### Exit codes
+
+A code, once shipped, never changes its meaning. They are defined in `internal/errors`.
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Success |
+| 1 | Any other failure |
+| 2 | Not signed in, or the credential was refused |
+| 3 | The network, or the platform could not be reached |
+| 4 | Configuration |
+| 5 | Timed out |
+| 6 | A program the command ran failed |
+| 8 | The deployment failed |
+| 9 | The credential lacks the permission |
+| 10 | Conflict |
+| 11 | The request or document is not valid |
+| 12 | The plan does not include it |
+| 13 | Rate limited |
+| 14 | Not found (*not yet* used) |
+| 15 | Confirmation needed |
+| 64 | Wrong command line |
+
+7 is retired. 20 to 23 belong to [runner mode](runner-mode.md).
 
 ## API operations
 
 Each command names the public API operations it calls, by `operationId`:
 
 ```go
-Annotations: calls("list_organizations", "list_deployments", "list_environments"),
+Operations: []string{"list_organizations", "list_deployments", "list_environments"},
 ```
 
-A command that calls none says `calls()`. Leaving the annotation out fails the test. Do not list the renewal of an
+A command that calls none leaves it out. One that is not made with a constructor carries `Annotations: calls(...)`, and
+leaving that out fails the test. Do not list the renewal of an
 expired sign-in, which the client does by itself.
 
 [`contracts/cli/coverage.json`](../contracts/cli/coverage.json) says what the CLI does about every public operation:
@@ -166,26 +192,45 @@ This adds `musher deployment restart <name>`.
    settled. If it has only a `group`, choose the name with the rules above and add it to `COMMANDS` in the script.
 2. **Check the words.** `deployment` is active, and `restart` is registered for it. For a new word, add a line to
    `vocabulary.json`. Change a planned noun to `active` in the pull request that first uses it.
-3. **Write the constructor** in `cmd/musher` and add it to its noun's command:
+3. **Write the use case** in the resource's file in `internal/platform`: typed input, a typed result, and an error from
+   `Failure`. The interactive UI calls the same method.
+
+   ```go
+   func (s *Service) RestartDeployment(ctx context.Context, name string) (*client.Deployment, error) {
+   ```
+
+   The result is what `--json` prints, so its fields carry JSON names. A route it calls joins the resource's interface
+   there.
+4. **Write the command** in `cmd/musher` with a constructor from `command.go`, and add it to its noun's command:
 
    ```go
    func newDeploymentRestartCmd() *cobra.Command {
-       return &cobra.Command{
-           Use:         "restart <name>",
-           Short:       "Restart a deployment",
-           Example:     `  musher deployment restart api`,
-           Args:        requireOneArg,
-           Annotations: calls("list_organizations", "get_deployment_by_name", "restart_deployment"),
-           RunE:        runDeploymentRestart,
-       }
+       return newActionCmd(&actionSpec[*client.Deployment]{
+           Use:        "restart <name>",
+           Short:      "Restart a deployment",
+           Example:    `  musher deployment restart api`,
+           Operations: []string{"list_organizations", "get_deployment_by_name", "restart_deployment"},
+           Run: func(ctx context.Context, c *call) (*client.Deployment, error) {
+               return c.RestartDeployment(ctx, c.Name)
+           },
+           Text: func(out *output.Writer, d *client.Deployment) { out.Success("Restarted %s", d.Metadata.Name) },
+       })
    }
    ```
 
-   A command that only holds others takes `Args: groupArgs` and a `RunE` that prints its help. A new noun at the root goes
-   in its help group in `registerRootCommands`.
-4. **Mark the operation mapped.** Move it from `COMMANDS` to `MAPPED` in the script and run `task contracts:coverage`.
-5. **Update the command list** with `task contracts:generate`, and the tables in the README.
-6. **Check it** with `task contracts:check`. Each failure names the command and what to change.
+   | Constructor | For | You add |
+   | --- | --- | --- |
+   | `newListCmd` | `list` | The table's columns, and what to say when there are none |
+   | `newGetCmd` | `get`, and a view | The text for a person |
+   | `newActionCmd` | Anything that changes something | The text, and `Confirm` when it destroys |
+   | `newRunCmd` | A command that streams | All of its output |
+
+   They count the arguments from `Use`, sign in, page, ask, and print `--json`. A command that only holds others takes
+   `Args: groupArgs` and a `RunE` that prints its help. A new noun at the root goes in its help group in
+   `registerRootCommands`.
+5. **Mark the operation mapped.** Move it from `COMMANDS` to `MAPPED` in the script and run `task contracts:coverage`.
+6. **Update the command list** with `task contracts:generate`, and the tables in the README.
+7. **Check it** with `task contracts:check`. Each failure names the command and what to change.
 
 ## What the test checks
 

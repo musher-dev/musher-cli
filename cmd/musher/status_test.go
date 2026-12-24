@@ -41,9 +41,8 @@ func TestRenderStatusJSONIsOneObject(t *testing.T) {
 
 	out, stdout, _ := testWriter(false, true)
 
-	flags := &statusFlags{conditions: true, replicas: true}
-	if err := renderStatus(detail, flags, out); err != nil {
-		t.Fatalf("renderStatus() error = %v", err)
+	if err := answer(out, newStatusPayload(detail, true), renderStatusHuman); err != nil {
+		t.Fatalf("answer() error = %v", err)
 	}
 
 	body := stdout.String()
@@ -80,8 +79,8 @@ func TestRenderStatusHumanPutsOnlyTheURLOnStdout(t *testing.T) {
 
 	out, stdout, stderr := testWriter(true, false)
 
-	if err := renderStatus(detail, &statusFlags{}, out); err != nil {
-		t.Fatalf("renderStatus() error = %v", err)
+	if err := answer(out, newStatusPayload(detail, false), renderStatusHuman); err != nil {
+		t.Fatalf("answer() error = %v", err)
 	}
 
 	if stdout.String() != "https://api.acme.dev\n" {
@@ -106,8 +105,8 @@ func TestRenderStatusShowsAFailure(t *testing.T) {
 
 	out, _, stderr := testWriter(true, false)
 
-	if err := renderStatus(&platform.DeploymentDetail{Deployment: deployment}, &statusFlags{}, out); err != nil {
-		t.Fatalf("renderStatus() error = %v", err)
+	if err := answer(out, newStatusPayload(&platform.DeploymentDetail{Deployment: deployment}, false), renderStatusHuman); err != nil {
+		t.Fatalf("answer() error = %v", err)
 	}
 
 	story := stderr.String()
@@ -126,19 +125,6 @@ func TestPhaseNarratorWritesToStderr(t *testing.T) {
 
 	if stdout.Len() != 0 || !strings.Contains(stderr.String(), platform.PhaseActive) {
 		t.Errorf("stdout = %q, stderr = %q, want the phase on stderr", stdout.String(), stderr.String())
-	}
-}
-
-func TestResolveDeploymentName(t *testing.T) {
-	t.Parallel()
-
-	name, err := resolveDeploymentName(discardWriter(), []string{"  api  "})
-	if err != nil || name != "api" {
-		t.Fatalf("resolveDeploymentName() = %q, %v", name, err)
-	}
-
-	if _, err := resolveDeploymentName(discardWriter(), nil); err == nil {
-		t.Fatal("expected a usage error with no name and no file")
 	}
 }
 
@@ -161,7 +147,9 @@ func TestStatusCommandShape(t *testing.T) {
 func TestEndpointAndConditionPayloadsAreNeverNil(t *testing.T) {
 	t.Parallel()
 
-	payload := newStatusPayload(statusDeployment(platform.PhaseActive, platform.ReadinessReady), nil)
+	payload := newStatusPayload(&platform.DeploymentDetail{
+		Deployment: statusDeployment(platform.PhaseActive, platform.ReadinessReady),
+	}, false)
 
 	if payload.URL != nil {
 		t.Errorf("url = %v, want nil when nothing is live", payload.URL)
@@ -189,9 +177,8 @@ func TestRenderStatusHumanTables(t *testing.T) {
 
 	out, stdout, stderr := testWriter(true, false)
 
-	flags := &statusFlags{conditions: true, replicas: true}
-	if err := renderStatus(detail, flags, out); err != nil {
-		t.Fatalf("renderStatus() error = %v", err)
+	if err := answer(out, newStatusPayload(detail, true), renderStatusHuman); err != nil {
+		t.Fatalf("answer() error = %v", err)
 	}
 
 	if stdout.Len() != 0 {

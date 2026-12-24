@@ -29,28 +29,24 @@ type DeploymentAPI interface {
 // DeploymentSummary is a deployment as a list shows it. A value the platform did
 // not send is empty.
 type DeploymentSummary struct {
-	ID          string
-	Name        string
-	Phase       string
-	Health      string
-	Readiness   string
-	Environment string
-	CreatedAt   time.Time
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	Phase       string    `json:"phase"`
+	Health      string    `json:"health"`
+	Readiness   string    `json:"readiness"`
+	Environment string    `json:"environment"`
+	CreatedAt   time.Time `json:"createdAt,omitzero"`
 	// UpdatedAt is the creation when nothing has changed since.
-	UpdatedAt time.Time
+	UpdatedAt time.Time `json:"updatedAt,omitzero"`
 }
 
 // ListDeploymentsInput selects deployments.
 type ListDeploymentsInput struct {
-	// Limit is how many to read, over as many pages as that takes. 0 reads all.
-	Limit int
-	// Cursor is where an earlier list stopped.
-	Cursor string
-	// IncludeDeleted keeps the deployments that are gone.
-	IncludeDeleted bool
+	PageInput
 }
 
-// ListDeployments lists the organization's deployments, newest first.
+// ListDeployments lists the organization's deployments, newest first and without
+// the deleted ones.
 func (s *Service) ListDeployments(
 	ctx context.Context, input ListDeploymentsInput,
 ) (*client.Page[DeploymentSummary], error) {
@@ -71,7 +67,7 @@ func (s *Service) ListDeployments(
 	list := &client.Page[DeploymentSummary]{Data: make([]DeploymentSummary, 0, len(page.Data)), Meta: page.Meta}
 
 	for index := range page.Data {
-		if page.Data[index].Status.Phase != PhaseDeleted || input.IncludeDeleted {
+		if page.Data[index].Status.Phase != PhaseDeleted {
 			list.Data = append(list.Data, summaryOf(&page.Data[index], names))
 		}
 	}
@@ -92,8 +88,8 @@ func summaryOf(deployment *client.Deployment, environments map[string]string) De
 		Health:      deployment.Status.Health,
 		Readiness:   deployment.Status.Readiness,
 		Environment: environments[deployment.Spec.EnvironmentID],
-		CreatedAt:   deployment.Metadata.CreatedAt.Time,
-		UpdatedAt:   updated,
+		CreatedAt:   deployment.Metadata.CreatedAt.UTC(),
+		UpdatedAt:   updated.UTC(),
 	}
 }
 

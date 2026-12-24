@@ -409,6 +409,14 @@
           "default": "false",
           "usage": "help for delete",
           "persistent": false
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "Do not ask for confirmation",
+          "persistent": false
         }
       ]
     },
@@ -691,7 +699,15 @@
           "shorthand": "",
           "type": "bool",
           "default": "false",
-          "usage": "Include deployments in every environment",
+          "usage": "List all deployments",
+          "persistent": false
+        },
+        {
+          "name": "cursor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Go on from where an earlier list stopped",
           "persistent": false
         },
         {
@@ -707,7 +723,7 @@
           "shorthand": "",
           "type": "int",
           "default": "50",
-          "usage": "Maximum number of deployments to show",
+          "usage": "Maximum number of deployments to list",
           "persistent": false
         }
       ]

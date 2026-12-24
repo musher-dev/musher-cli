@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/spf13/cobra"
@@ -10,29 +11,30 @@ import (
 	"github.com/musher-dev/musher-cli/internal/output"
 )
 
-func newConfigGetCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:         "get <key>",
-		Short:       "Get a configuration value",
-		Args:        requireOneArg,
-		Annotations: calls(),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			out := output.FromContext(cmd.Context())
-			cfg := config.FromContext(cmd.Context())
-			key := args[0]
+// configValue is one configuration key and what it is set to.
+type configValue struct {
+	Key   string `json:"key"`
+	Value any    `json:"value"`
+}
 
-			val := cfg.Get(key)
-			if val == nil {
-				return &clierrors.CLIError{
-					Message: fmt.Sprintf("configuration key %q is not set", key),
+func newConfigGetCmd() *cobra.Command {
+	return newGetCmd(&getSpec[configValue]{
+		Use:     "get <key>",
+		Short:   "Get a configuration value",
+		Example: `  musher config get api.url`,
+		Local:   true,
+		Fetch: func(ctx context.Context, c *call) (configValue, error) {
+			value := config.FromContext(ctx).Get(c.Name)
+			if value == nil {
+				return configValue{}, &clierrors.CLIError{
+					Message: fmt.Sprintf("configuration key %q is not set", c.Name),
 					Hint:    "Run 'musher config list' to see available keys",
 					Code:    clierrors.ExitConfig,
 				}
 			}
 
-			out.Print("%v\n", val)
-
-			return nil
+			return configValue{Key: c.Name, Value: value}, nil
 		},
-	}
+		Text: func(out *output.Writer, setting configValue) { out.Print("%v\n", setting.Value) },
+	})
 }

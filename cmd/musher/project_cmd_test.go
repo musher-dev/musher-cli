@@ -378,7 +378,7 @@ func TestSourcePrecedence(t *testing.T) {
 		}
 
 		out, _, named := testWriter(false, false)
-		if name, err := resolveDeploymentName(out, nil); err != nil || name != "shop" {
+		if name, err := projectDeployment(out); err != nil || name != "shop" {
 			t.Errorf("status names %q, %v", name, err)
 		}
 
@@ -403,7 +403,7 @@ func TestSourcePrecedence(t *testing.T) {
 		_, err := resolveDeployInput(discardWriter(), nil, &deployFlags{}, config.Load())
 		wantCLIError(t, err, clierrors.ExitInvalidSpec, "incomplete", "musher init")
 
-		_, err = resolveDeploymentName(discardWriter(), nil)
+		_, err = projectDeployment(discardWriter())
 		wantCLIError(t, err, clierrors.ExitInvalidSpec, "incomplete")
 	})
 
@@ -453,12 +453,8 @@ func TestAMusherYAMLIsRefused(t *testing.T) {
 			wantCLIError(t, err, clierrors.ExitUsage, want...)
 
 			// status and logs take their name from the same place.
-			_, err = resolveDeploymentName(discardWriter(), nil)
+			_, err = projectDeployment(discardWriter())
 			wantCLIError(t, err, clierrors.ExitUsage, want...)
-
-			if app, nameErr := resolveDeploymentName(discardWriter(), []string{"web"}); nameErr != nil || app != "web" {
-				t.Errorf("a name that is given is %q, %v", app, nameErr)
-			}
 
 			// An image is a complete request.
 			input, err := resolveDeployInput(discardWriter(), []string{"web"}, &deployFlags{image: "ghcr.io/acme/web:v1"}, config.Load())
@@ -478,13 +474,13 @@ func TestAMusherYAMLIsRefused(t *testing.T) {
 func TestStatusNameFromAProjectBeingEdited(t *testing.T) {
 	inProject(t, map[string]string{".musher/blueprint.yaml": "a: ["})
 
-	if name, err := resolveDeploymentName(discardWriter(), nil); err != nil || name != "shop" {
+	if name, err := projectDeployment(discardWriter()); err != nil || name != "shop" {
 		t.Errorf("name = %q, %v, want the project's slug", name, err)
 	}
 
 	writeTestFile(t, filepath.Join(".musher", "config.yaml"), "a: [")
 
-	_, err := resolveDeploymentName(discardWriter(), nil)
+	_, err := projectDeployment(discardWriter())
 	wantCLIError(t, err, clierrors.ExitUsage, "Pass a name")
 }
 

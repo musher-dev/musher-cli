@@ -55,7 +55,9 @@ func (e *signInRequiredError) Unwrap() []error { return []error{tui.ErrNotAuthen
 
 // ListDeployments implements tui.DeploymentsService.
 func (p *tuiPlatform) ListDeployments(ctx context.Context) ([]tui.DeploymentSummary, error) {
-	page, err := p.service.ListDeployments(ctx, platform.ListDeploymentsInput{Limit: tuiListLimit})
+	page, err := p.service.ListDeployments(ctx, platform.ListDeploymentsInput{
+		Limit: tuiListLimit,
+	})
 	if err != nil {
 		return nil, tuiFailure(err)
 	}

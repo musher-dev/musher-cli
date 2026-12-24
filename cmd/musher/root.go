@@ -219,19 +219,6 @@ func validateAPIURL(raw string) (string, error) {
 	return validatedURL, nil
 }
 
-// requireOneArg returns a Cobra positional-arg validator that requires exactly one argument.
-func requireOneArg(cmd *cobra.Command, args []string) error {
-	if len(args) != 1 {
-		return &clierrors.CLIError{
-			Message: fmt.Sprintf("'%s' requires exactly one argument", cmd.CommandPath()),
-			Hint:    fmt.Sprintf("Usage: %s\nRun '%s --help' for details", cmd.UseLine(), cmd.CommandPath()),
-			Code:    clierrors.ExitUsage,
-		}
-	}
-
-	return nil
-}
-
 // movedCommands names the new form of commands that were renamed. They are not
 // aliases: the old name fails, and says what to type.
 var movedCommands = map[string]string{
@@ -257,17 +244,4 @@ func groupArgs(cmd *cobra.Command, args []string) error {
 		Hint:    hint,
 		Code:    clierrors.ExitUsage,
 	}
-}
-
-// noArgs returns a Cobra positional-arg validator that rejects any arguments.
-func noArgs(cmd *cobra.Command, args []string) error {
-	if len(args) > 0 {
-		return &clierrors.CLIError{
-			Message: fmt.Sprintf("'%s' accepts no arguments", cmd.CommandPath()),
-			Hint:    fmt.Sprintf("Run '%s --help' for usage", cmd.CommandPath()),
-			Code:    clierrors.ExitUsage,
-		}
-	}
-
-	return nil
 }

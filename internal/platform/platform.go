@@ -27,6 +27,15 @@ type API interface {
 	LogAPI
 }
 
+// PageInput selects the part of a list to read.
+type PageInput struct {
+	// Limit is how many items to read, over as many pages as that takes. 0 reads
+	// all of them.
+	Limit int
+	// Cursor is where an earlier list stopped.
+	Cursor string
+}
+
 // Scope is the organization and environment asked for: a name, a handle or slug,
 // or an ID. Empty takes the default.
 type Scope struct {

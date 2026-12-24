@@ -34,6 +34,8 @@ const (
 	ExitInvalidSpec  = 11 // 400/422: the request or spec failed validation
 	ExitEntitlement  = 12 // 403 + entitlement-required: the plan does not include this
 	ExitRateLimited  = 13 // 429 after retries were exhausted
+	ExitNotFound     = 14 // what the command names does not exist, or this credential cannot see it
+	ExitConfirmation = 15 // a change that destroys something was not confirmed
 	ExitUsage        = 64
 )
 

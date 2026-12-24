@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -11,7 +10,6 @@ import (
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/client/stream"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
-	"github.com/musher-dev/musher-cli/internal/platform"
 )
 
 // fakeReader scripts the platform API's reads.
@@ -95,109 +93,6 @@ func (f *fakeReader) DeploymentLogs(string) (stream.Minter, stream.Opener) { ret
 
 func oneOrg() []client.Organization {
 	return []client.Organization{{ID: "org-1", Name: "Acme", Handle: "acme"}}
-}
-
-func TestDeploymentRows(t *testing.T) {
-	t.Parallel()
-
-	now := time.Date(2026, 4, 1, 12, 0, 0, 0, time.UTC)
-
-	rows := deploymentRows([]platform.DeploymentSummary{
-		{Name: "api", Environment: "Production", CreatedAt: now.Add(-2 * time.Hour)}, {Name: "orphan"},
-	}, now)
-
-	if rows[0].Age != "2h" || rows[0].CreatedAt != "2026-04-01T10:00:00Z" || rows[0].Environment != "Production" {
-		t.Errorf("row = %+v", rows[0])
-	}
-
-	if rows[1].Environment != emptyCell || rows[1].Phase != emptyCell {
-		t.Errorf("unknown values = %+v, want dashes", rows[1])
-	}
-}
-
-func TestRenderDeploymentTable(t *testing.T) {
-	t.Parallel()
-
-	out, stdout, stderr := testWriter(true, false)
-
-	renderDeploymentTable(out, []deploymentSummary{
-		{Name: "api", Phase: "ACTIVE", Health: "HEALTHY", Readiness: "READY", Environment: "Production", Age: "2h"},
-	})
-
-	table := stdout.String()
-	if !strings.Contains(table, "NAME") || !strings.Contains(table, "api") {
-		t.Errorf("stdout = %q, want a table", table)
-	}
-
-	if stderr.Len() != 0 {
-		t.Errorf("stderr = %q, want the table on stdout", stderr.String())
-	}
-}
-
-func TestRenderDeploymentTableEmpty(t *testing.T) {
-	t.Parallel()
-
-	out, stdout, stderr := testWriter(true, false)
-
-	renderDeploymentTable(out, nil)
-
-	if stdout.Len() != 0 {
-		t.Errorf("stdout = %q, want nothing when there is nothing", stdout.String())
-	}
-
-	if !strings.Contains(stderr.String(), "musher deploy") {
-		t.Errorf("stderr = %q, want a hint", stderr.String())
-	}
-}
-
-func TestWriteJSONLineIsExactlyOneLine(t *testing.T) {
-	t.Parallel()
-
-	out, stdout, _ := testWriter(false, true)
-
-	if err := writeJSONLine(out, []deploymentSummary{{Name: "api"}}); err != nil {
-		t.Fatalf("writeJSONLine() error = %v", err)
-	}
-
-	body := stdout.String()
-	if strings.Count(body, "\n") != 1 {
-		t.Errorf("stdout = %q, want one line", body)
-	}
-
-	var decoded []deploymentSummary
-	if err := json.Unmarshal([]byte(body), &decoded); err != nil {
-		t.Fatalf("stdout is not JSON: %v", err)
-	}
-}
-
-func TestWriteJSONLineRejectsUnencodableValues(t *testing.T) {
-	t.Parallel()
-
-	out, _, _ := testWriter(false, true)
-
-	if err := writeJSONLine(out, make(chan int)); err == nil {
-		t.Fatal("expected an encode error")
-	}
-}
-
-func TestListCommandShape(t *testing.T) {
-	t.Parallel()
-
-	cmd := newDeploymentListCmd()
-
-	if cmd.Name() != "list" {
-		t.Errorf("name = %q", cmd.Name())
-	}
-
-	if len(cmd.Aliases) != 0 {
-		t.Errorf("aliases = %v, want none", cmd.Aliases)
-	}
-
-	for _, flag := range []string{"limit", "all"} {
-		if cmd.Flags().Lookup(flag) == nil {
-			t.Errorf("missing flag --%s", flag)
-		}
-	}
 }
 
 func TestOrDashAndFormatTimestamp(t *testing.T) {

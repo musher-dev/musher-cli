@@ -30,7 +30,7 @@ func TestRunAuthStatusNoAuth(t *testing.T) {
 	cmd := &cobra.Command{Use: "test"}
 	cmd.SetContext(t.Context())
 
-	err := runAuthStatus(cmd, out)
+	_, err := readAuthStatus(cmd.Context(), &call{Out: out})
 	if err == nil {
 		t.Fatal("expected auth error when no credentials are available")
 	}

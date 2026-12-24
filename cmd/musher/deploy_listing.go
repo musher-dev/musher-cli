@@ -313,10 +313,6 @@ func takesText(kind any) bool {
 	}
 }
 
-func usageFailure(message, hint string) error {
-	return &clierrors.CLIError{Message: message, Hint: hint, Code: clierrors.ExitUsage}
-}
-
 // confirmListing says what will run and what it costs, and asks to go on.
 func confirmListing(
 	ctx context.Context, out *output.Writer, api catalogReader,

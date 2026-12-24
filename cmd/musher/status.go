@@ -1,15 +1,15 @@
 package main
 
 import (
+	"context"
 	"fmt"
-	"strings"
 	"text/tabwriter"
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/musher-dev/musher-cli/internal/client"
-	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/platform"
 )
@@ -27,7 +27,7 @@ type statusFlags struct {
 func newDeploymentStatusCmd() *cobra.Command {
 	flags := &statusFlags{}
 
-	cmd := &cobra.Command{
+	return newGetCmd(&getSpec[*statusPayload]{
 		Use:   "status [name]",
 		Short: "Show the state of a deployment",
 		Long: `Show the phase, health, readiness and URL of a deployment.
@@ -38,22 +38,19 @@ used. 'musher status' is short for 'musher deployment status'.`,
   musher status api --watch
   musher status api --replicas --conditions
   musher status api --json | jq -r '.url'`,
-		Args: cobra.MaximumNArgs(1),
-		Annotations: calls(
-			"list_organizations", "get_deployment_by_name", "list_deployment_endpoints",
-			"list_deployment_replicas",
-		),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			return runStatus(cmd, args, flags)
+		Operations: []string{
+			"list_organizations", "get_deployment_by_name", "list_deployment_endpoints", "list_deployment_replicas",
 		},
-	}
-
-	cmd.Flags().BoolVar(&flags.watch, "watch", false, "Follow the deployment until it settles")
-	cmd.Flags().BoolVar(&flags.replicas, "replicas", false, "Include per-replica detail")
-	cmd.Flags().BoolVar(&flags.conditions, "conditions", false, "Include the status conditions")
-	cmd.Flags().DurationVar(&flags.timeout, "timeout", 15*time.Minute, "How long --watch waits before giving up")
-
-	return cmd
+		Flags: func(set *pflag.FlagSet) {
+			set.BoolVar(&flags.watch, "watch", false, "Follow the deployment until it settles")
+			set.BoolVar(&flags.replicas, "replicas", false, "Include per-replica detail")
+			set.BoolVar(&flags.conditions, "conditions", false, "Include the status conditions")
+			set.DurationVar(&flags.timeout, "timeout", 15*time.Minute, "How long --watch waits before giving up")
+		},
+		Default: projectDeployment,
+		Fetch:   func(ctx context.Context, c *call) (*statusPayload, error) { return readStatus(ctx, c, flags) },
+		Text:    renderStatusHuman,
+	})
 }
 
 // statusPayload is the machine-readable answer of `musher status`.
@@ -96,38 +93,27 @@ type endpointPayload struct {
 	State      string `json:"state"`
 }
 
-func runStatus(cmd *cobra.Command, args []string, flags *statusFlags) error {
-	out := output.FromContext(cmd.Context())
-
-	name, err := resolveDeploymentName(out, args)
+// readStatus reads the deployment, after it settles with --watch.
+func readStatus(ctx context.Context, c *call, flags *statusFlags) (*statusPayload, error) {
+	deployment, err := c.GetDeployment(ctx, c.Name)
 	if err != nil {
-		return err
-	}
-
-	service, err := platformService(cmd.Context())
-	if err != nil {
-		return err
-	}
-
-	deployment, err := service.GetDeployment(cmd.Context(), name)
-	if err != nil {
-		return err //nolint:wrapcheck // the use case says what failed
+		return nil, err //nolint:wrapcheck // the use case says what failed
 	}
 
 	if flags.watch {
-		deployment, _, err = service.WatchDeployment(
-			cmd.Context(), deployment, platform.WatchOptions{Timeout: flags.timeout}, phaseNarrator{out})
+		deployment, _, err = c.WatchDeployment(
+			ctx, deployment, platform.WatchOptions{Timeout: flags.timeout}, phaseNarrator{c.Out})
 		if err != nil {
-			return err //nolint:wrapcheck // the use case says what failed
+			return nil, err //nolint:wrapcheck // the use case says what failed
 		}
 	}
 
-	detail, err := service.DescribeDeployment(cmd.Context(), deployment, platform.DetailOptions{Replicas: flags.replicas})
+	detail, err := c.DescribeDeployment(ctx, deployment, platform.DetailOptions{Replicas: flags.replicas})
 	if err != nil {
-		return err //nolint:wrapcheck // the use case says what failed
+		return nil, err //nolint:wrapcheck // the use case says what failed
 	}
 
-	return renderStatus(detail, flags, out)
+	return newStatusPayload(detail, flags.conditions), nil
 }
 
 // phaseNarrator tells a person, on stderr, what a deployment goes through.
@@ -138,27 +124,11 @@ func (n phaseNarrator) PhaseChanged(at time.Time, phase string) {
 	n.out.Muted("%s %s", at.UTC().Format(stampLayout), phase)
 }
 
-// renderStatus writes the answer: JSON on stdout, or a human summary.
-func renderStatus(detail *platform.DeploymentDetail, flags *statusFlags, out *output.Writer) error {
-	payload := newStatusPayload(detail.Deployment, detail.Endpoints)
-	payload.Replicas = replicaPayloads(detail.Replicas)
-
-	if flags.conditions {
-		payload.Conditions = conditionPayloads(detail.Deployment.Status.Conditions)
-	}
-
-	if out.JSON {
-		return writeJSONLine(out, payload)
-	}
-
-	renderStatusHuman(out, &payload)
-
-	return nil
-}
-
 // newStatusPayload projects a deployment onto the JSON contract.
-func newStatusPayload(deployment *client.Deployment, endpoints []client.Endpoint) statusPayload {
-	payload := statusPayload{
+func newStatusPayload(detail *platform.DeploymentDetail, conditions bool) *statusPayload {
+	deployment := detail.Deployment
+
+	payload := &statusPayload{
 		ID:         deployment.Metadata.ID,
 		Name:       deployment.Metadata.Name,
 		Phase:      deployment.Status.Phase,
@@ -168,11 +138,15 @@ func newStatusPayload(deployment *client.Deployment, endpoints []client.Endpoint
 		CreatedAt:  formatTimestamp(deployment.Metadata.CreatedAt.Time),
 		UpdatedAt:  formatTimestamp(deployment.Metadata.UpdatedAt.Time),
 		Conditions: []conditionPayload{},
-		Replicas:   []replicaPayload{},
-		Endpoints:  endpointPayloads(endpoints),
+		Replicas:   replicaPayloads(detail.Replicas),
+		Endpoints:  endpointPayloads(detail.Endpoints),
 	}
 
-	if url := client.PublicURL(endpoints); url != "" {
+	if conditions {
+		payload.Conditions = conditionPayloads(deployment.Status.Conditions)
+	}
+
+	if url := client.PublicURL(detail.Endpoints); url != "" {
 		payload.URL = &url
 	}
 
@@ -302,21 +276,13 @@ func renderReplicaTable(out *output.Writer, replicas []replicaPayload) {
 	_ = writer.Flush() //nolint:errcheck // a failed stderr flush is not actionable
 }
 
-// resolveDeploymentName takes the name from the command line, falling back to
-// the project's so `musher status` works from its directory.
-func resolveDeploymentName(out *output.Writer, args []string) (string, error) {
-	if len(args) == 1 && strings.TrimSpace(args[0]) != "" {
-		return strings.TrimSpace(args[0]), nil
-	}
-
+// projectDeployment names the deployment of the project around the working
+// directory, for a command that was given none.
+func projectDeployment(out *output.Writer) (string, error) {
 	name, err := deploymentNameHere(out)
 	if err != nil || name != "" {
 		return name, err
 	}
 
-	return "", &clierrors.CLIError{
-		Message: "No deployment name",
-		Hint:    "Pass a name, or run this from a project",
-		Code:    clierrors.ExitUsage,
-	}
+	return "", usageFailure("No deployment name", "Pass a name, or run this from a project")
 }
