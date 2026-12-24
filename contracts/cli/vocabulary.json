@@ -28,7 +28,7 @@
     {"name": "agent", "plural": "agents", "status": "planned", "group": "run", "model": "Agent", "note": "Who the agent is. What runs it is a hosted-agent."},
     {"name": "hosted-agent", "plural": "hosted-agents", "status": "planned", "group": "run", "model": "HostedAgent", "note": "The runtime Musher keeps for an agent. Who it is stays the agent."},
     {"name": "environment", "plural": "environments", "status": "active", "group": "configure", "model": "DeploymentEnvironment"},
-    {"name": "variable", "plural": "variables", "status": "planned", "group": "configure", "model": "OrganizationVariable"},
+    {"name": "variable", "plural": "variables", "status": "active", "group": "configure", "model": "OrganizationVariable"},
     {"name": "custom-domain", "plural": "custom-domains", "status": "planned", "group": "configure", "model": "DomainBinding", "customer": "your own domain"},
     {"name": "endpoint", "plural": "endpoints", "status": "planned", "group": "configure", "model": null, "customer": "app URL"},
     {"name": "volume", "plural": "volumes", "status": "planned", "group": "configure", "model": "PersistentVolume", "customer": "disk"},

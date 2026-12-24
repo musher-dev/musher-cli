@@ -2477,6 +2477,274 @@
       ]
     },
     {
+      "path": "musher variable",
+      "short": "Manage the values that deployments share",
+      "usage": "musher variable [flags]",
+      "aliases": [],
+      "group": "Configure",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for variable",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher variable create",
+      "short": "Create a variable",
+      "usage": "musher variable create <path> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "available-in",
+          "shorthand": "",
+          "type": "stringSlice",
+          "default": "[]",
+          "usage": "Environments that may read it (default: all of them)",
+          "persistent": false
+        },
+        {
+          "name": "description",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "What it is for",
+          "persistent": false
+        },
+        {
+          "name": "environment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Only this environment reads the value (default: all of them)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for create",
+          "persistent": false
+        },
+        {
+          "name": "secret",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Never show the value again",
+          "persistent": false
+        },
+        {
+          "name": "type",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "How to read the value: text, or json for a number, true, false, a list or an object",
+          "persistent": false
+        },
+        {
+          "name": "value",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "The value; not for a secret",
+          "persistent": false
+        },
+        {
+          "name": "value-file",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "File to read the value from, or - for standard input",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher variable delete",
+      "short": "Delete a variable and all its values",
+      "usage": "musher variable delete <path> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for delete",
+          "persistent": false
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "Do not ask for confirmation",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher variable get",
+      "short": "Get a variable and its values",
+      "usage": "musher variable get <path> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for get",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher variable list",
+      "short": "List variables, without the value of a secret",
+      "usage": "musher variable list [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "all",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "List all variables",
+          "persistent": false
+        },
+        {
+          "name": "cursor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Go on from where an earlier list stopped",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for list",
+          "persistent": false
+        },
+        {
+          "name": "limit",
+          "shorthand": "",
+          "type": "int",
+          "default": "50",
+          "usage": "Maximum number of variables to list",
+          "persistent": false
+        },
+        {
+          "name": "search",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Only the variables whose path contains this",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher variable update",
+      "short": "Change a variable, and see what needs a refresh",
+      "usage": "musher variable update <path> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "available-in",
+          "shorthand": "",
+          "type": "stringSlice",
+          "default": "[]",
+          "usage": "Environments that may read it, or all",
+          "persistent": false
+        },
+        {
+          "name": "clear",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Take the value away",
+          "persistent": false
+        },
+        {
+          "name": "description",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "What it is for",
+          "persistent": false
+        },
+        {
+          "name": "environment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Change only the value that this environment reads",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for update",
+          "persistent": false
+        },
+        {
+          "name": "secret",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Never show the value again; cannot be undone",
+          "persistent": false
+        },
+        {
+          "name": "type",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "How to read the value: text, or json for a number, true, false, a list or an object",
+          "persistent": false
+        },
+        {
+          "name": "value",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "The value; not for a secret",
+          "persistent": false
+        },
+        {
+          "name": "value-file",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "File to read the value from, or - for standard input",
+          "persistent": false
+        }
+      ]
+    },
+    {
       "path": "musher version",
       "short": "Show version information",
       "usage": "musher version [flags]",

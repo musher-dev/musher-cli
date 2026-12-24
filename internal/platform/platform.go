@@ -24,6 +24,7 @@ type API interface {
 	OrganizationAPI
 	EnvironmentAPI
 	EnvironmentChangeAPI
+	VariableAPI
 	DeploymentAPI
 	LogAPI
 	OperateAPI

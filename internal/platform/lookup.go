@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
@@ -115,6 +116,16 @@ func find[T any](ctx context.Context, s *Service, wanted string, kind *resource[
 		Hint:    kind.hint,
 		Code:    clierrors.ExitNotFound,
 	}
+}
+
+// all reads every page of a list.
+func all[T any](ctx context.Context, fetch client.PageFetcher[T]) ([]T, error) {
+	page, err := client.Collect(ctx, 0, "", fetch)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // the caller says what failed
+	}
+
+	return page.Data, nil
 }
 
 // refuse is the failure of a change that cannot happen now.

@@ -77,6 +77,11 @@ MAPPED = {
     "environment create": "create_environment",
     "environment update": "mark_environment_as_default rename_environment",
     "environment archive": "archive_environment",
+    "variable list": "list_variables",
+    "variable get": "get_variable",
+    "variable create": "create_variable",
+    "variable update": "delete_variable_override replace_variable_override update_variable",
+    "variable delete": "delete_variable",
 }
 
 # The command is designed and does not call the operation yet.
@@ -85,11 +90,6 @@ COMMANDS = {
     # Run
     "replica exec": "close_debug_session issue_debug_session_credential open_replica_terminal",
     # Configure
-    "variable list": "list_variables",
-    "variable get": "get_variable",
-    "variable create": "create_variable",
-    "variable update": "delete_variable_override replace_variable_override update_variable",
-    "variable delete": "delete_variable",
     "custom-domain list": "list_deployment_custom_domains",
     "custom-domain get": "get_custom_domain",
     "custom-domain create": "register_custom_domain",

@@ -131,6 +131,16 @@ func (s *Service) ListEnvironments(
 	return page, nil
 }
 
+// ActiveEnvironment finds an environment that is in use, by its ID, slug or name.
+func (s *Service) ActiveEnvironment(ctx context.Context, wanted string) (*client.Environment, error) {
+	organization, err := s.Organization(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return ResolveEnvironment(ctx, s.api, organization.ID, wanted)
+}
+
 // GetEnvironment finds an environment by its ID, slug or name. One that is active
 // wins over an archived one of the same name.
 func (s *Service) GetEnvironment(ctx context.Context, wanted string) (*client.Environment, error) {
