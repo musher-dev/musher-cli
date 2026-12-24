@@ -142,6 +142,10 @@ from help). docs/runner-mode.md is the reference: its environment, exit codes
 - `deployment_operate.go`, `deployment_update.go`, `deployment_read.go`,
   `deployment_credential.go`, `replica.go` — operate what runs. The use cases are in
   `internal/platform/operate.go`, and `rollout.go` there decides when a change is done
+- `environment.go`, `variable.go`, `endpoint.go`, `custom_domain.go`, `volume.go`
+  (volumes and shared volumes), `registry_credential.go` — what deployments are
+  configured with. `value.go` reads a value or a password: a secret never comes from
+  a flag. `configure_test.go` has the test helpers they share
 - `desk.go`, `desk_work.go` — staff a desk and record its work. The caller is the
   one who staffs it, so no command names an agent. The use cases are in
   `internal/platform/desk.go`

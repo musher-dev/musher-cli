@@ -286,6 +286,48 @@ add one.
 
 Where there is no terminal to ask on, a command that asks needs `--yes` and the name of the deployment.
 
+### Configure
+
+What a deployment reads and has: variables, addresses and storage. The value of a secret and a password come from a
+file, stdin or a hidden prompt, never from a flag, and are never shown.
+
+| Command | Description |
+|---------|-------------|
+| `musher environment list` | List environments, such as production and staging; `--archived` for the ones put away |
+| `musher environment get <environment>` | Show one |
+| `musher environment create <slug>` | Create one; `--name`, `--default` |
+| `musher environment update <environment>` | Change its `--name`, or make it the `--default` |
+| `musher environment archive <environment>` | Put an empty one away for good, after asking |
+| `musher variable list` | List variables; a secret says that it is one |
+| `musher variable get <name>` | Show its value in each environment, and what reads it |
+| `musher variable create <name>` | Create one from `--value`, `--value-file` or a prompt; `--secret`, `--environment` |
+| `musher variable update <name>` | Change it, for all environments or one `--environment`, and list the deployments to refresh |
+| `musher variable delete <name>` | Delete it and all its values, after asking |
+| `musher custom-domain list --deployment <name>` | List a deployment's custom domains. Musher does not check or serve them yet |
+| `musher custom-domain get <hostname> --deployment <name>` | Show one and the DNS records it needs |
+| `musher custom-domain create <hostname> --deployment <name>` | Add one, and print the DNS records to add |
+| `musher custom-domain verify <hostname> --deployment <name>` | Check its DNS records |
+| `musher custom-domain delete <hostname> --deployment <name>` | Take it off the deployment, after asking |
+| `musher endpoint list --deployment <name>` | List a deployment's addresses |
+| `musher endpoint get <endpoint> --deployment <name>` | Show one and whether it answers |
+| `musher endpoint update <endpoint> --deployment <name>` | Change who may open it (`--allow`), or its `--preview` |
+| `musher volume list` | List volumes, each a disk of one replica; `--deployment`, `--search` |
+| `musher volume get <name>` | Show one, how full it is and why it is not ready |
+| `musher volume create <name> --deployment <name>` | Add one; `--size` in GiB and `--mount-path` |
+| `musher volume delete <name>` | Delete one that no replica has, and its data. Asks for its name |
+| `musher volume retry <name>` | Try one that failed again |
+| `musher shared-volume list` | List shared volumes, each storage that all replicas use at once |
+| `musher shared-volume get <name>` | Show one |
+| `musher shared-volume create <name> --deployment <name>` | Add one; `--size` in GiB and `--mount-path` |
+| `musher shared-volume delete <name>` | Delete one and its data. Asks for its name |
+| `musher shared-volume retry <name>` | Try one that failed again |
+| `musher registry-credential list` | List the logins Musher pulls private images with |
+| `musher registry-credential get <credential>` | Show one, without its password |
+| `musher registry-credential create <host>` | Store one; `--username`, `--password-file` or a prompt |
+| `musher registry-credential update <credential>` | Change its password, username or name |
+| `musher registry-credential verify <credential>` | Check that the registry accepts it |
+| `musher registry-credential delete <credential>` | Delete it, after asking |
+
 ### Desks
 
 A desk is a place for one area of ongoing work. Whoever is signed in staffs
