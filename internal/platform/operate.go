@@ -25,7 +25,6 @@ type OperateAPI interface {
 	ListReleases(ctx context.Context, deploymentID string, limit int, cursor string) (*client.Page[client.Release], error)
 	FilterActivity(ctx context.Context, deploymentID string, filter client.ActivityFilter, limit int, cursor string) (*client.Page[client.Activity], error)
 	GetMetrics(ctx context.Context, deploymentID string, wanted client.MetricsQuery) (*client.Metrics, error)
-	GetDeployForm(ctx context.Context, blueprintID string, revision int) (*client.DeployForm, error)
 	GetIdleStop(ctx context.Context, deploymentID string) (*client.IdleStop, error)
 	SetIdleStop(ctx context.Context, deploymentID string, input client.IdleStopInput) (*client.IdleStop, error)
 }
@@ -256,18 +255,6 @@ func (s *Service) UpdateDeployment(
 
 		return nil
 	})
-}
-
-// DeployForm reads the parameters of the blueprint a deployment runs.
-func (s *Service) DeployForm(ctx context.Context, target *DeploymentTarget) (*client.DeployForm, error) {
-	spec := &target.Deployment.Spec
-
-	form, err := s.api.GetDeployForm(ctx, spec.BlueprintID, spec.BlueprintVersion)
-	if err != nil {
-		return nil, Failure("Could not read the parameters "+target.Name()+" takes", err)
-	}
-
-	return form, nil
 }
 
 // personOnly is the failure of a route that only a person's own sign-in may call.

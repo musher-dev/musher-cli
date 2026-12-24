@@ -42,6 +42,7 @@ const (
 	SlugRevisionConflict    = "revision-conflict"
 	SlugDraftAlreadyOpen    = "draft-already-open"
 	SlugImmutableState      = "immutable-state"
+	SlugManagementLocked    = "management-locked"
 	SlugDeskNotReady        = "desk-not-ready"
 	SlugSpecDocumentInvalid = "spec-document-invalid"
 	SlugResolutionInvalid   = "resolution-invalid"
@@ -314,7 +315,7 @@ func exitCodeForSlug(slug string) (int, bool) {
 	case "forbidden":
 		return repoerrors.ExitPermission, true
 	case SlugResourceConflict, SlugRevisionConflict, SlugImmutableState, SlugDraftAlreadyOpen,
-		"management-locked", "host-has-live-workloads", "region-has-live-workloads",
+		SlugManagementLocked, "host-has-live-workloads", "region-has-live-workloads",
 		"last-sign-in-method":
 		return repoerrors.ExitConflict, true
 	case SlugValidationError, "bad-request", SlugSpecDocumentInvalid, SlugResolutionInvalid:

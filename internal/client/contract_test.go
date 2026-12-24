@@ -194,7 +194,7 @@ func TestTypesMatchThePublicContract(t *testing.T) {
 		versions := one + "/versions"
 
 		operations["GET "+inLibrary] = operation{response: Page[LibraryItem]{}}
-		operations["POST "+inLibrary+":cloneFromListing"] = operation{request: cloneListingRequest{}}
+		operations["POST "+inLibrary+":cloneFromListing"] = operation{cloneListingRequest{}, types.version}
 		operations["GET "+one] = operation{response: LibraryItem{}}
 		operations["PATCH "+one] = operation{renameLibraryItemRequest{}, LibraryItem{}}
 		operations["DELETE "+one] = operation{}

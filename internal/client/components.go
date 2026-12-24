@@ -161,6 +161,12 @@ func (c *Client) CreateComponent(
 	return createLineage[ComponentVersion](ctx, c, ComponentLibrary, orgID, slug, doc)
 }
 
+// CloneComponent copies the component of a listing into the library, as a draft. When
+// slug is taken, the copy becomes the next draft of the one that has it.
+func (c *Client) CloneComponent(ctx context.Context, orgID, listingID, slug string) (*ComponentVersion, error) {
+	return cloneListing[ComponentVersion](ctx, c, ComponentLibrary, orgID, listingID, slug)
+}
+
 // LatestComponentRevision returns the component's newest revision, or nil.
 func (c *Client) LatestComponentRevision(ctx context.Context, componentID string) (*VersionSummary, error) {
 	return latestRevision(ctx, c, ComponentLibrary, componentID)

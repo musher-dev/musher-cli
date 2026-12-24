@@ -108,6 +108,12 @@ func (c *Client) CreateBlueprint(
 	return createLineage[BlueprintVersion](ctx, c, BlueprintLibrary, orgID, slug, doc)
 }
 
+// CloneBlueprint copies the blueprint of a listing into the library, as a draft. When
+// slug is taken, the copy becomes the next draft of the one that has it.
+func (c *Client) CloneBlueprint(ctx context.Context, orgID, listingID, slug string) (*BlueprintVersion, error) {
+	return cloneListing[BlueprintVersion](ctx, c, BlueprintLibrary, orgID, listingID, slug)
+}
+
 // LatestBlueprintRevision returns the blueprint's newest revision, or nil.
 func (c *Client) LatestBlueprintRevision(ctx context.Context, blueprintID string) (*VersionSummary, error) {
 	return latestRevision(ctx, c, BlueprintLibrary, blueprintID)

@@ -36,6 +36,8 @@ type API interface {
 	CredentialAPI
 	ReplicaAPI
 	DeskAPI
+	CatalogAPI
+	LibraryAPI
 }
 
 // PageInput selects the part of a list to read.

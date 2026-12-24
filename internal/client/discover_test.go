@@ -40,7 +40,10 @@ func TestDiscoverRequests(t *testing.T) {
 			return c.DeleteLibraryItem(ctx, blueprints, "x")
 		}},
 		{"POST /v1/organizations/o/components:cloneFromListing", `{"listingId": "l", "slug": "web"}`, func(ctx context.Context, c *client.Client) error {
-			return c.CloneListing(ctx, components, "o", "l", "web")
+			return answered(c.CloneComponent(ctx, "o", "l", "web"))
+		}},
+		{"POST /v1/organizations/o/blueprints:cloneFromListing", `{"listingId": "l", "slug": "shop"}`, func(ctx context.Context, c *client.Client) error {
+			return answered(c.CloneBlueprint(ctx, "o", "l", "shop"))
 		}},
 		{"GET /v1/blueprints/x/versions?cursor=c&limit=5", "", func(ctx context.Context, c *client.Client) error {
 			return answered(c.ListLibraryVersions(ctx, blueprints, "x", 5, "c"))

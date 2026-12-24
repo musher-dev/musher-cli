@@ -175,19 +175,6 @@ func (c *Client) DeleteLibraryItem(ctx context.Context, lib Library, id string) 
 	return err
 }
 
-// CloneListing copies what a listing offers into the library, as a draft. When slug
-// is taken by one that exists, the copy becomes its next draft.
-func (c *Client) CloneListing(ctx context.Context, lib Library, orgID, listingID, slug string) error {
-	_, err := doNoContent(ctx, c, request{
-		method: http.MethodPost,
-		path:   []string{"v1", "organizations", orgID, lib.collection + actionClone},
-		body:   cloneListingRequest{ListingID: listingID, Slug: slug},
-		op:     lib.routeOrg() + actionClone,
-	})
-
-	return err
-}
-
 // ListLibraryVersions lists one page of the versions of one, newest first.
 func (c *Client) ListLibraryVersions(
 	ctx context.Context, lib Library, id string, limit int, cursor string,
@@ -241,6 +228,19 @@ func createLineage[V any](ctx context.Context, c *Client, lib Library, orgID, sl
 		path:   []string{"v1", "organizations", orgID, lib.collection},
 		body:   createLineageRequest{Document: document, Slug: slug},
 		op:     lib.routeOrg(),
+	})
+
+	return version, err
+}
+
+// cloneListing copies what a listing offers into the library, as a draft. When slug
+// is taken by a lineage that exists, the copy becomes its next draft.
+func cloneListing[V any](ctx context.Context, c *Client, lib Library, orgID, listingID, slug string) (*V, error) {
+	version, _, err := do[V](ctx, c, request{
+		method: http.MethodPost,
+		path:   []string{"v1", "organizations", orgID, lib.collection + actionClone},
+		body:   cloneListingRequest{ListingID: listingID, Slug: slug},
+		op:     lib.routeOrg() + actionClone,
 	})
 
 	return version, err
