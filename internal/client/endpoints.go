@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"net/http"
+	"strings"
 )
 
 // Stable route templates for the endpoint operations.
@@ -147,6 +148,16 @@ func (c *Client) SetEndpointPreview(
 	return preview, err
 }
 
+// URL is the public address as a browser takes it, or "" without one. A TCP or UDP
+// address has no scheme.
+func (e *Endpoint) URL() string {
+	if e.PublicURL == "" || e.PublicScheme == "" || strings.Contains(e.PublicURL, "://") {
+		return e.PublicURL
+	}
+
+	return e.PublicScheme + "://" + e.PublicURL
+}
+
 // PublicURL returns the first live public URL among endpoints, or "".
 //
 // Ordering is the server's; the CLI does not try to rank endpoints, because a
@@ -155,7 +166,7 @@ func (c *Client) SetEndpointPreview(
 func PublicURL(endpoints []Endpoint) string {
 	for i := range endpoints {
 		if endpoints[i].IsLive() {
-			return endpoints[i].PublicURL
+			return endpoints[i].URL()
 		}
 	}
 

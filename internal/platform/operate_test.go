@@ -600,6 +600,9 @@ func TestUpdateRestartsWhatTheReleaseChanges(t *testing.T) {
 func TestUpdateWaitsForTheSources(t *testing.T) {
 	t.Parallel()
 
+	// The first read of each is of the deployment before the update.
+	before := in("ACTIVE")
+
 	resolving := in("ACTIVE")
 	resolving.Sources = &client.DeploymentSources{State: client.SourcesResolving}
 
@@ -611,7 +614,7 @@ func TestUpdateWaitsForTheSources(t *testing.T) {
 	rollouts := []*client.Rollout{rollout(ready("web", "a"))}
 
 	service, target := aim(t, &fakeFleet{
-		phases: []client.DeploymentStatus{resolving, resolving, in("ACTIVE")}, applied: []*client.Activity{first, first, first, second},
+		phases: []client.DeploymentStatus{before, resolving, resolving, in("ACTIVE")}, applied: []*client.Activity{first, first, first, second},
 		rollouts: rollouts,
 	})
 	events := &recorder{}
@@ -622,13 +625,13 @@ func TestUpdateWaitsForTheSources(t *testing.T) {
 	}
 
 	service, target = aim(t, &fakeFleet{
-		phases: []client.DeploymentStatus{resolving, failed}, applied: []*client.Activity{first}, rollouts: rollouts,
+		phases: []client.DeploymentStatus{before, resolving, failed}, applied: []*client.Activity{first}, rollouts: rollouts,
 	})
 	_, err = service.UpdateDeployment(t.Context(), target, input, &recorder{})
 	wantCode(t, err, clierrors.ExitDeployFailed)
 
 	service, target = aim(t, &fakeFleet{
-		phases: []client.DeploymentStatus{resolving}, applied: []*client.Activity{first}, rollouts: rollouts,
+		phases: []client.DeploymentStatus{before, resolving}, applied: []*client.Activity{first}, rollouts: rollouts,
 	})
 	input.Detach = true
 

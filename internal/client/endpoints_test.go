@@ -29,6 +29,22 @@ func TestListEndpoints(t *testing.T) {
 	}
 }
 
+// The platform sends an address and its scheme apart.
+func TestEndpointURLHasItsScheme(t *testing.T) {
+	t.Parallel()
+
+	for want, endpoint := range map[string]client.Endpoint{
+		"https://api.example.dev": {PublicURL: "api.example.dev", PublicScheme: "https"},
+		"https://whole.dev":       {PublicURL: "https://whole.dev", PublicScheme: "https"},
+		"tcp.example.dev:5432":    {PublicURL: "tcp.example.dev:5432"},
+		"":                        {PublicScheme: "https"},
+	} {
+		if got := endpoint.URL(); got != want {
+			t.Errorf("URL() = %q, want %q", got, want)
+		}
+	}
+}
+
 func TestPublicURLOnlyReturnsLiveEndpoints(t *testing.T) {
 	t.Parallel()
 
