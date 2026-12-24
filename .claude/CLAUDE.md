@@ -62,7 +62,8 @@ Key API facts that constrain the design:
   10-second TTL, so every reconnect must re-mint. Heartbeats are bare `: ping`
   *comment* frames every 15s. These routes are `include_in_schema=False`, so they
   cannot be code-generated.
-- **`Idempotency-Key` is accepted** on writes, but deploy does not rely on it:
+- **Every write carries an `Idempotency-Key`**, so the client retries writes as it
+  does reads. Deploy does not rely on it to be run again:
   a key minted per invocation cannot make a re-run idempotent. Idempotency
   comes from natural keys (read-before-write, 409-tolerance, adopting the
   `componentId`/`blueprintId` a `resource-conflict` names).

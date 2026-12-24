@@ -121,11 +121,10 @@ func (c *Client) GetDeployForm(ctx context.Context, blueprintID string, revision
 // deployment is already on its way: there is no second request to make.
 func (c *Client) DeployListing(ctx context.Context, orgID string, input DeployListingInput) (*Deployment, error) {
 	deployment, _, err := do[Deployment](ctx, c, request{
-		method:     http.MethodPost,
-		path:       []string{"v1", "organizations", orgID, "deployments:cloneFromListing"},
-		body:       input,
-		idempotent: true,
-		op:         routeDeployListing,
+		method: http.MethodPost,
+		path:   []string{"v1", "organizations", orgID, "deployments:cloneFromListing"},
+		body:   input,
+		op:     routeDeployListing,
 	})
 
 	return deployment, err
