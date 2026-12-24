@@ -8,8 +8,7 @@ import (
 
 // Stable route templates for reference data and registry credentials.
 const (
-	routeComputeProfiles     = "/v1/reference/compute-profiles"
-	routeRegistryCredentials = "/v1/organizations/{org}/registry-credentials"
+	routeComputeProfiles = "/v1/reference/compute-profiles"
 )
 
 // ComputeProfileStatusActive marks a profile that can be selected.
@@ -76,40 +75,4 @@ func (c *Client) GetRecommendedComputeProfile(ctx context.Context) (string, erro
 	}
 
 	return RecommendedComputeProfile(profiles)
-}
-
-// RegistryCredential is a container-registry login an organization stored so
-// the platform can pull private images. The secret itself is never returned.
-type RegistryCredential struct {
-	ID                        string  `json:"id"`
-	OrganizationID            string  `json:"organizationId,omitempty"`
-	DisplayName               string  `json:"displayName,omitempty"`
-	RegistryHost              string  `json:"registryHost"`
-	Username                  string  `json:"username,omitempty"`
-	SecretLastFour            string  `json:"secretLastFour,omitempty"`
-	VerificationStatus        string  `json:"verificationStatus,omitempty"`
-	LastVerifiedAt            APITime `json:"lastVerifiedAt,omitzero"`
-	LastVerificationErrorCode string  `json:"lastVerificationErrorCode,omitempty"`
-	CreatedAt                 APITime `json:"createdAt,omitzero"`
-	UpdatedAt                 APITime `json:"updatedAt,omitzero"`
-}
-
-// ListRegistryCredentials returns every registry credential an organization
-// holds, following pagination.
-func (c *Client) ListRegistryCredentials(ctx context.Context, orgID string) ([]RegistryCredential, error) {
-	all, err := Collect(ctx, 0, "", func(ctx context.Context, limit int, cursor string) (*Page[RegistryCredential], error) {
-		page, _, err := do[Page[RegistryCredential]](ctx, c, request{
-			method: http.MethodGet,
-			path:   []string{"v1", "organizations", orgID, "registry-credentials"},
-			query:  pageQuery(limit, cursor),
-			op:     routeRegistryCredentials,
-		})
-
-		return page, err
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	return all.Data, nil
 }

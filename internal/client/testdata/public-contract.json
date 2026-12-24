@@ -73,6 +73,42 @@
     ],
     "type": "string"
    },
+   "AmendRegistryCredentialRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "displayName": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "secret": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "username": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object"
+   },
    "BlueprintListResponse": {
     "properties": {
      "data": {
@@ -1917,6 +1953,244 @@
     ],
     "type": "object"
    },
+   "CreateVariableRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "environmentAccess": {
+      "$ref": "#/components/schemas/EnvironmentAccess"
+     },
+     "environmentIds": {
+      "items": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "isSensitive": {
+      "type": "boolean"
+     },
+     "overrides": {
+      "items": {
+       "$ref": "#/components/schemas/VariableOverrideEntry"
+      },
+      "type": "array"
+     },
+     "path": {
+      "type": "string"
+     },
+     "value": {
+      "$ref": "#/components/schemas/JsonValue"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   },
+   "CustomDomainListResponse": {
+    "properties": {
+     "data": {
+      "items": {
+       "$ref": "#/components/schemas/CustomDomainResponse"
+      },
+      "type": "array"
+     },
+     "meta": {
+      "$ref": "#/components/schemas/PaginationMeta"
+     }
+    },
+    "required": [
+     "data",
+     "meta"
+    ],
+    "type": "object"
+   },
+   "CustomDomainMetadataResponse": {
+    "properties": {
+     "createdAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "deploymentId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "organizationId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "updatedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "createdAt",
+     "deploymentId",
+     "id",
+     "organizationId",
+     "updatedAt"
+    ],
+    "type": "object"
+   },
+   "CustomDomainRegisterRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "hostname": {
+      "type": "string"
+     },
+     "verificationMethod": {
+      "enum": [
+       "DNS_TXT",
+       "DNS_CNAME",
+       "HTTP_TOKEN"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "hostname"
+    ],
+    "type": "object"
+   },
+   "CustomDomainResponse": {
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/CustomDomainMetadataResponse"
+     },
+     "spec": {
+      "$ref": "#/components/schemas/CustomDomainSpecResponse"
+     },
+     "status": {
+      "$ref": "#/components/schemas/CustomDomainStatusResponse"
+     }
+    },
+    "required": [
+     "metadata",
+     "spec",
+     "status"
+    ],
+    "type": "object"
+   },
+   "CustomDomainRetireRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "reason": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "CustomDomainSpecResponse": {
+    "properties": {
+     "hostname": {
+      "type": "string"
+     },
+     "verificationMethod": {
+      "enum": [
+       "DNS_TXT",
+       "DNS_CNAME",
+       "HTTP_TOKEN"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "hostname",
+     "verificationMethod"
+    ],
+    "type": "object"
+   },
+   "CustomDomainStatusResponse": {
+    "properties": {
+     "dnsRecords": {
+      "items": {
+       "$ref": "#/components/schemas/DnsRecord"
+      },
+      "type": "array"
+     },
+     "lastCheckedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "status": {
+      "enum": [
+       "PENDING",
+       "ACTIVE",
+       "SUSPENDED",
+       "RETIRED"
+      ],
+      "type": "string"
+     },
+     "tlsCertificate": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TlsCertificateResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "verificationStatus": {
+      "enum": [
+       "PENDING",
+       "VERIFIED",
+       "FAILED",
+       "EXPIRED"
+      ],
+      "type": "string"
+     },
+     "verifiedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "dnsRecords",
+     "lastCheckedAt",
+     "status",
+     "tlsCertificate",
+     "verificationStatus",
+     "verifiedAt"
+    ],
+    "type": "object"
+   },
    "DeployFormConnectionNeed": {
     "properties": {
      "capabilities": {
@@ -2367,6 +2641,37 @@
     ],
     "type": "object"
    },
+   "DeploymentConnectionResponse": {
+    "properties": {
+     "costOwner": {
+      "type": "string"
+     },
+     "credentialIdentity": {
+      "type": "string"
+     },
+     "credentialRotation": {
+      "type": "integer"
+     },
+     "kind": {
+      "type": "string"
+     },
+     "model": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "costOwner",
+     "credentialIdentity",
+     "credentialRotation",
+     "kind",
+     "model",
+     "path"
+    ],
+    "type": "object"
+   },
    "DeploymentCredentialListResponse": {
     "properties": {
      "data": {
@@ -2602,6 +2907,48 @@
      "creator.identity",
      "creator.email",
      "creator.name"
+    ],
+    "type": "string"
+   },
+   "DeploymentFactResponse": {
+    "properties": {
+     "path": {
+      "$ref": "#/components/schemas/DeploymentFact"
+     },
+     "status": {
+      "$ref": "#/components/schemas/DeploymentFactStatus"
+     },
+     "unavailableReason": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/DeploymentFactUnavailableReason"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "path",
+     "status",
+     "unavailableReason"
+    ],
+    "type": "object"
+   },
+   "DeploymentFactStatus": {
+    "enum": [
+     "CAPTURED",
+     "UNAVAILABLE"
+    ],
+    "type": "string"
+   },
+   "DeploymentFactUnavailableReason": {
+    "enum": [
+     "SERVICE_CREATOR",
+     "EMAIL_NOT_VERIFIED",
+     "NAME_NOT_SET",
+     "CREATOR_GONE"
     ],
     "type": "string"
    },
@@ -3573,6 +3920,59 @@
     ],
     "type": "object"
    },
+   "DeploymentResolutionResponse": {
+    "properties": {
+     "connections": {
+      "items": {
+       "$ref": "#/components/schemas/DeploymentConnectionResponse"
+      },
+      "type": "array"
+     },
+     "deploymentFacts": {
+      "items": {
+       "$ref": "#/components/schemas/DeploymentFactResponse"
+      },
+      "type": "array"
+     },
+     "inspection": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/JsonValue"
+      },
+      "type": "object"
+     },
+     "parameters": {
+      "$ref": "#/components/schemas/DeploymentParametersResponse"
+     },
+     "record": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/JsonValue"
+      },
+      "type": "object"
+     },
+     "recordId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "resolutionId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "snapshotVersion": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "connections",
+     "deploymentFacts",
+     "inspection",
+     "parameters",
+     "record",
+     "recordId",
+     "resolutionId",
+     "snapshotVersion"
+    ],
+    "type": "object"
+   },
    "DeploymentResponse": {
     "properties": {
      "metadata": {
@@ -4462,6 +4862,25 @@
     ],
     "type": "string"
    },
+   "DnsRecord": {
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     },
+     "value": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "type",
+     "value"
+    ],
+    "type": "object"
+   },
    "EditDeploymentParametersRequest": {
     "additionalProperties": false,
     "properties": {
@@ -4763,6 +5182,83 @@
      "redirectUris",
      "secretIssuedAt",
      "secretRotation"
+    ],
+    "type": "object"
+   },
+   "EndpointPreviewImageResponse": {
+    "properties": {
+     "capturedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "height": {
+      "type": "integer"
+     },
+     "url": {
+      "type": "string"
+     },
+     "urlExpiresAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "width": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "capturedAt",
+     "height",
+     "url",
+     "urlExpiresAt",
+     "width"
+    ],
+    "type": "object"
+   },
+   "EndpointPreviewResponse": {
+    "properties": {
+     "endpointId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "image": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/EndpointPreviewImageResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "isCaptureEnabled": {
+      "type": "boolean"
+     },
+     "status": {
+      "enum": [
+       "CAPTURED",
+       "PENDING",
+       "FAILED",
+       "NOT_ELIGIBLE"
+      ],
+      "type": "string"
+     },
+     "statusReason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "endpointId",
+     "image",
+     "isCaptureEnabled",
+     "status",
+     "statusReason"
     ],
     "type": "object"
    },
@@ -5071,6 +5567,44 @@
     ],
     "type": "object"
    },
+   "EnvironmentAccess": {
+    "enum": [
+     "ALL",
+     "LISTED"
+    ],
+    "type": "string"
+   },
+   "EnvironmentArchiveRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "reason": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason"
+    ],
+    "type": "object"
+   },
+   "EnvironmentCreateRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "isDefault": {
+      "type": "boolean"
+     },
+     "name": {
+      "type": "string"
+     },
+     "slug": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "slug"
+    ],
+    "type": "object"
+   },
    "EnvironmentListResponse": {
     "properties": {
      "data": {
@@ -5086,6 +5620,18 @@
     "required": [
      "data",
      "meta"
+    ],
+    "type": "object"
+   },
+   "EnvironmentRenameRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
     ],
     "type": "object"
    },
@@ -5497,6 +6043,26 @@
     ],
     "type": "object"
    },
+   "NfsExportResponse": {
+    "properties": {
+     "exportPath": {
+      "type": "string"
+     },
+     "exporterHostId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "meshIp": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "exportPath",
+     "exporterHostId",
+     "meshIp"
+    ],
+    "type": "object"
+   },
    "NodeCostResponse": {
     "properties": {
      "computeProfile": {
@@ -5700,6 +6266,457 @@
     ],
     "type": "string"
    },
+   "PersistentVolumeConditionResponse": {
+    "properties": {
+     "lastTransitionAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "status": {
+      "enum": [
+       "TRUE",
+       "FALSE",
+       "UNKNOWN"
+      ],
+      "type": "string"
+     },
+     "type": {
+      "enum": [
+       "PROVISIONED",
+       "ATTACHED"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "lastTransitionAt",
+     "message",
+     "reason",
+     "status",
+     "type"
+    ],
+    "type": "object"
+   },
+   "PersistentVolumeListResponse": {
+    "properties": {
+     "data": {
+      "items": {
+       "$ref": "#/components/schemas/PersistentVolumeResponse"
+      },
+      "type": "array"
+     },
+     "meta": {
+      "$ref": "#/components/schemas/PaginationMeta"
+     }
+    },
+    "required": [
+     "data",
+     "meta"
+    ],
+    "type": "object"
+   },
+   "PersistentVolumeMetadataResponse": {
+    "properties": {
+     "createdAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "deploymentId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "nodeName": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "organizationId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "updatedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "volumeName": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "createdAt",
+     "deploymentId",
+     "id",
+     "name",
+     "nodeName",
+     "organizationId",
+     "updatedAt",
+     "volumeName"
+    ],
+    "type": "object"
+   },
+   "PersistentVolumeRegisterRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "isReadOnly": {
+      "type": "boolean"
+     },
+     "mountPath": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "sizeGib": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "mountPath",
+     "name",
+     "sizeGib"
+    ],
+    "type": "object"
+   },
+   "PersistentVolumeResponse": {
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/PersistentVolumeMetadataResponse"
+     },
+     "spec": {
+      "$ref": "#/components/schemas/PersistentVolumeSpecResponse"
+     },
+     "status": {
+      "$ref": "#/components/schemas/PersistentVolumeStatusResponse"
+     }
+    },
+    "required": [
+     "metadata",
+     "spec",
+     "status"
+    ],
+    "type": "object"
+   },
+   "PersistentVolumeSpecResponse": {
+    "properties": {
+     "isReadOnly": {
+      "type": "boolean"
+     },
+     "minIops": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "mountPath": {
+      "type": "string"
+     },
+     "sizeGib": {
+      "type": "integer"
+     },
+     "storageClass": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "isReadOnly",
+     "minIops",
+     "mountPath",
+     "sizeGib",
+     "storageClass"
+    ],
+    "type": "object"
+   },
+   "PersistentVolumeStatusResponse": {
+    "properties": {
+     "attachAttempts": {
+      "type": "integer"
+     },
+     "attachBlockReason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "attachFailureReason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "attachments": {
+      "items": {
+       "$ref": "#/components/schemas/VolumeAttachmentResponse"
+      },
+      "type": "array"
+     },
+     "blockedReason": {
+      "anyOf": [
+       {
+        "enum": [
+         "AWAITING_PLACEMENT",
+         "INSUFFICIENT_STORAGE_NODES",
+         "STORAGE_FLEET_UNAVAILABLE"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "conditions": {
+      "items": {
+       "$ref": "#/components/schemas/PersistentVolumeConditionResponse"
+      },
+      "type": "array"
+     },
+     "failureReason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "health": {
+      "enum": [
+       "HEALTHY",
+       "DEGRADED",
+       "UNHEALTHY",
+       "UNKNOWN"
+      ],
+      "type": "string"
+     },
+     "hostId": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "nextAttachAttemptAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "nextProvisioningAttemptAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "nextTeardownAttemptAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "phase": {
+      "enum": [
+       "PENDING",
+       "PROVISIONING",
+       "AVAILABLE",
+       "ATTACHED",
+       "DETACHING",
+       "FAILED",
+       "RETIRED"
+      ],
+      "type": "string"
+     },
+     "provisioningAttempts": {
+      "type": "integer"
+     },
+     "readiness": {
+      "enum": [
+       "READY",
+       "NOT_READY",
+       "UNKNOWN"
+      ],
+      "type": "string"
+     },
+     "teardownAttempts": {
+      "type": "integer"
+     },
+     "teardownFailedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "teardownFailureReason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "usage": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PersistentVolumeUsageResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "vendorVolumeRef": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "attachAttempts",
+     "attachBlockReason",
+     "attachFailureReason",
+     "attachments",
+     "blockedReason",
+     "conditions",
+     "failureReason",
+     "health",
+     "hostId",
+     "nextAttachAttemptAt",
+     "nextProvisioningAttemptAt",
+     "nextTeardownAttemptAt",
+     "phase",
+     "provisioningAttempts",
+     "readiness",
+     "teardownAttempts",
+     "teardownFailedAt",
+     "teardownFailureReason",
+     "usage",
+     "vendorVolumeRef"
+    ],
+    "type": "object"
+   },
+   "PersistentVolumeUsageResponse": {
+    "properties": {
+     "availableBytes": {
+      "type": "integer"
+     },
+     "observedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "usedBytes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "availableBytes",
+     "observedAt",
+     "usedBytes"
+    ],
+    "type": "object"
+   },
    "PublisherRefResponse": {
     "properties": {
      "avatarUrl": {
@@ -5765,6 +6782,30 @@
       ]
      }
     },
+    "type": "object"
+   },
+   "RegisterRegistryCredentialRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "displayName": {
+      "type": "string"
+     },
+     "registryHost": {
+      "type": "string"
+     },
+     "secret": {
+      "type": "string"
+     },
+     "username": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "displayName",
+     "registryHost",
+     "secret",
+     "username"
+    ],
     "type": "object"
    },
    "RegistryCredentialListResponse": {
@@ -6061,6 +7102,39 @@
     },
     "required": [
      "document"
+    ],
+    "type": "object"
+   },
+   "ReplaceVariableOverrideRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "expectedValueId": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "expectedVersion": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "value": {
+      "$ref": "#/components/schemas/JsonValue"
+     }
+    },
+    "required": [
+     "value"
     ],
     "type": "object"
    },
@@ -6490,6 +7564,408 @@
     ],
     "type": "object"
    },
+   "SetEndpointAccessPolicyRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "allowedViewers": {
+      "enum": [
+       "DEPLOYMENT_MANAGERS",
+       "ORGANIZATION_MEMBERS"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "allowedViewers"
+    ],
+    "type": "object"
+   },
+   "SetEndpointPreviewCaptureRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "isCaptureEnabled": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "isCaptureEnabled"
+    ],
+    "type": "object"
+   },
+   "SharedVolumeConditionResponse": {
+    "properties": {
+     "lastTransitionAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "source": {
+      "enum": [
+       "DERIVED",
+       "REPORTED"
+      ],
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "TRUE",
+       "FALSE",
+       "UNKNOWN"
+      ],
+      "type": "string"
+     },
+     "type": {
+      "enum": [
+       "PROVISIONED",
+       "EXPORT_SERVING",
+       "EXPORT_HEALTHY",
+       "MOUNTS_DELIVERED"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "lastTransitionAt",
+     "message",
+     "reason",
+     "source",
+     "status",
+     "type"
+    ],
+    "type": "object"
+   },
+   "SharedVolumeListResponse": {
+    "properties": {
+     "data": {
+      "items": {
+       "$ref": "#/components/schemas/SharedVolumeResponse"
+      },
+      "type": "array"
+     },
+     "meta": {
+      "$ref": "#/components/schemas/PaginationMeta"
+     }
+    },
+    "required": [
+     "data",
+     "meta"
+    ],
+    "type": "object"
+   },
+   "SharedVolumeMetadataResponse": {
+    "properties": {
+     "createdAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "deploymentId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "nodeName": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "organizationId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "updatedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "volumeName": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "createdAt",
+     "deploymentId",
+     "id",
+     "name",
+     "nodeName",
+     "organizationId",
+     "updatedAt",
+     "volumeName"
+    ],
+    "type": "object"
+   },
+   "SharedVolumeRegisterRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "mountPath": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "sizeGib": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "mountPath",
+     "name",
+     "sizeGib"
+    ],
+    "type": "object"
+   },
+   "SharedVolumeResponse": {
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/SharedVolumeMetadataResponse"
+     },
+     "spec": {
+      "$ref": "#/components/schemas/SharedVolumeSpecResponse"
+     },
+     "status": {
+      "$ref": "#/components/schemas/SharedVolumeStatusResponse"
+     }
+    },
+    "required": [
+     "metadata",
+     "spec",
+     "status"
+    ],
+    "type": "object"
+   },
+   "SharedVolumeSpecResponse": {
+    "properties": {
+     "isReadOnly": {
+      "type": "boolean"
+     },
+     "minIops": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "mountPath": {
+      "type": "string"
+     },
+     "sizeGib": {
+      "type": "integer"
+     },
+     "storageClass": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "isReadOnly",
+     "minIops",
+     "mountPath",
+     "sizeGib",
+     "storageClass"
+    ],
+    "type": "object"
+   },
+   "SharedVolumeStatusResponse": {
+    "properties": {
+     "accessMode": {
+      "const": "READ_WRITE_MANY",
+      "type": "string"
+     },
+     "backingHostIds": {
+      "items": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "blockedReason": {
+      "anyOf": [
+       {
+        "enum": [
+         "AWAITING_PLACEMENT",
+         "INSUFFICIENT_STORAGE_NODES",
+         "STORAGE_FLEET_UNAVAILABLE"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "conditions": {
+      "items": {
+       "$ref": "#/components/schemas/SharedVolumeConditionResponse"
+      },
+      "type": "array"
+     },
+     "failureReason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "health": {
+      "enum": [
+       "HEALTHY",
+       "DEGRADED",
+       "UNHEALTHY",
+       "UNKNOWN"
+      ],
+      "type": "string"
+     },
+     "linstorResourceName": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "nfsExport": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/NfsExportResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "phase": {
+      "enum": [
+       "PENDING",
+       "PROVISIONING",
+       "EXPORTING",
+       "AVAILABLE",
+       "RETIRING",
+       "RETIRED",
+       "FAILED"
+      ],
+      "type": "string"
+     },
+     "readiness": {
+      "enum": [
+       "READY",
+       "NOT_READY",
+       "UNKNOWN"
+      ],
+      "type": "string"
+     },
+     "replicaCount": {
+      "type": "integer"
+     },
+     "usage": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SharedVolumeUsageResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "accessMode",
+     "backingHostIds",
+     "blockedReason",
+     "conditions",
+     "failureReason",
+     "health",
+     "linstorResourceName",
+     "nfsExport",
+     "phase",
+     "readiness",
+     "replicaCount",
+     "usage"
+    ],
+    "type": "object"
+   },
+   "SharedVolumeUsageResponse": {
+    "properties": {
+     "availableBytes": {
+      "type": "integer"
+     },
+     "observedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "usedBytes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "availableBytes",
+     "observedAt",
+     "usedBytes"
+    ],
+    "type": "object"
+   },
    "SourceRepositoryResponse": {
     "properties": {
      "host": {
@@ -6835,6 +8311,181 @@
     ],
     "type": "object"
    },
+   "TlsCertificateResponse": {
+    "properties": {
+     "createdAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "domainBindingId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "expiresAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "fingerprintSha256": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "issuedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "issuer": {
+      "enum": [
+       "LETS_ENCRYPT",
+       "ZEROSSL",
+       "MANUAL"
+      ],
+      "type": "string"
+     },
+     "renewedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "status": {
+      "enum": [
+       "PENDING",
+       "ACTIVE",
+       "EXPIRED",
+       "REVOKED",
+       "FAILED"
+      ],
+      "type": "string"
+     },
+     "updatedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "createdAt",
+     "domainBindingId",
+     "expiresAt",
+     "fingerprintSha256",
+     "id",
+     "issuedAt",
+     "issuer",
+     "renewedAt",
+     "status",
+     "updatedAt"
+    ],
+    "type": "object"
+   },
+   "UpdateVariableRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "environmentAccess": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/EnvironmentAccess"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "environmentIds": {
+      "anyOf": [
+       {
+        "items": {
+         "format": "uuid",
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "expectedValueId": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "expectedValueVersion": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "isSensitive": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "value": {
+      "$ref": "#/components/schemas/JsonValue"
+     }
+    },
+    "type": "object"
+   },
    "ValidateBlueprintDocumentRequest": {
     "additionalProperties": false,
     "properties": {
@@ -6905,6 +8556,253 @@
      "INCOMPLETE"
     ],
     "type": "string"
+   },
+   "VariableListResponse": {
+    "properties": {
+     "data": {
+      "items": {
+       "$ref": "#/components/schemas/VariableResponse"
+      },
+      "type": "array"
+     },
+     "meta": {
+      "$ref": "#/components/schemas/PaginationMeta"
+     }
+    },
+    "required": [
+     "data",
+     "meta"
+    ],
+    "type": "object"
+   },
+   "VariableOverrideEntry": {
+    "additionalProperties": false,
+    "properties": {
+     "environmentId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "value": {
+      "$ref": "#/components/schemas/JsonValue"
+     }
+    },
+    "required": [
+     "environmentId",
+     "value"
+    ],
+    "type": "object"
+   },
+   "VariableOverrideResponse": {
+    "properties": {
+     "environmentId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "isRedacted": {
+      "type": "boolean"
+     },
+     "updatedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "value": {
+      "$ref": "#/components/schemas/JsonValue"
+     },
+     "version": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "environmentId",
+     "id",
+     "isRedacted",
+     "updatedAt",
+     "value",
+     "version"
+    ],
+    "type": "object"
+   },
+   "VariableResponse": {
+    "properties": {
+     "createdAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "environmentAccess": {
+      "$ref": "#/components/schemas/EnvironmentAccess"
+     },
+     "environmentIds": {
+      "items": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "isSensitive": {
+      "type": "boolean"
+     },
+     "organizationId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "organizationValue": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/VariableValueResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "overrides": {
+      "items": {
+       "$ref": "#/components/schemas/VariableOverrideResponse"
+      },
+      "type": "array"
+     },
+     "path": {
+      "type": "string"
+     },
+     "updatedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "createdAt",
+     "description",
+     "environmentAccess",
+     "environmentIds",
+     "id",
+     "isSensitive",
+     "organizationId",
+     "organizationValue",
+     "overrides",
+     "path",
+     "updatedAt"
+    ],
+    "type": "object"
+   },
+   "VariableValueResponse": {
+    "properties": {
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "isRedacted": {
+      "type": "boolean"
+     },
+     "updatedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "value": {
+      "$ref": "#/components/schemas/JsonValue"
+     },
+     "version": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "isRedacted",
+     "updatedAt",
+     "value",
+     "version"
+    ],
+    "type": "object"
+   },
+   "VolumeAttachmentResponse": {
+    "properties": {
+     "attachedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "detachedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "ATTACHING",
+       "ATTACHED",
+       "DETACHING",
+       "DETACHED",
+       "FAILED"
+      ],
+      "type": "string"
+     },
+     "workloadRuntimeId": {
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "attachedAt",
+     "detachedAt",
+     "id",
+     "status",
+     "workloadRuntimeId"
+    ],
+    "type": "object"
    },
    "WorkIntakeResponse": {
     "properties": {
@@ -7489,6 +9387,66 @@
     }
    }
   },
+  "/v1/custom-domains/{}": {
+   "get": {
+    "operationId": "get_custom_domain",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CustomDomainResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/custom-domains/{}:retire": {
+   "post": {
+    "operationId": "retire_custom_domain",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CustomDomainRetireRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CustomDomainResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/custom-domains/{}:verify": {
+   "post": {
+    "operationId": "verify_custom_domain",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CustomDomainResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/deployments/{}": {
    "delete": {
     "operationId": "delete_deployment",
@@ -7635,6 +9593,69 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/DeploymentRevealedCredentialResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/deployments/{}/custom-domains": {
+   "get": {
+    "operationId": "list_deployment_custom_domains",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "cursor",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CustomDomainListResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "register_custom_domain",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CustomDomainRegisterRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CustomDomainResponse"
         }
        }
       }
@@ -7931,6 +9952,23 @@
     }
    }
   },
+  "/v1/deployments/{}/resolution": {
+   "get": {
+    "operationId": "get_deployment_resolution",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeploymentResolutionResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/deployments/{}:cancel": {
    "post": {
     "operationId": "cancel_deployment",
@@ -8201,6 +10239,90 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/DeploymentResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/environments/{}": {
+   "get": {
+    "operationId": "get_environment",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EnvironmentResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "operationId": "rename_environment",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EnvironmentRenameRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EnvironmentResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/environments/{}:archive": {
+   "post": {
+    "operationId": "archive_environment",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EnvironmentArchiveRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EnvironmentResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/environments/{}:markAsDefault": {
+   "post": {
+    "operationId": "mark_environment_as_default",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EnvironmentResponse"
         }
        }
       }
@@ -8853,6 +10975,132 @@
     }
    }
   },
+  "/v1/organizations/{}/deployments/{}/shared-volumes": {
+   "get": {
+    "operationId": "list_deployment_shared_volumes",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "cursor",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SharedVolumeListResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "register_shared_volume",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SharedVolumeRegisterRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SharedVolumeResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/deployments/{}/volumes": {
+   "get": {
+    "operationId": "list_deployment_volumes",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "cursor",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PersistentVolumeListResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "register_volume",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PersistentVolumeRegisterRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PersistentVolumeResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/organizations/{}/deployments:byName": {
    "get": {
     "operationId": "get_deployment_by_name",
@@ -9199,6 +11447,75 @@
     }
    }
   },
+  "/v1/organizations/{}/endpoints/{}": {
+   "get": {
+    "operationId": "get_endpoint",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EndpointResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/endpoints/{}:setAccessPolicy": {
+   "post": {
+    "operationId": "set_endpoint_access_policy",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SetEndpointAccessPolicyRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EndpointResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/endpoints/{}:setPreviewCapture": {
+   "post": {
+    "operationId": "set_endpoint_preview_capture",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SetEndpointPreviewCaptureRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EndpointPreviewResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/organizations/{}/environments": {
    "get": {
     "operationId": "list_environments",
@@ -9243,6 +11560,30 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/EnvironmentListResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "create_environment",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EnvironmentCreateRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EnvironmentResponse"
         }
        }
       }
@@ -9296,6 +11637,359 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/RegistryCredentialListResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "create_registry_credential",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RegisterRegistryCredentialRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RegistryCredentialResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/registry-credentials/{}": {
+   "delete": {
+    "operationId": "delete_registry_credential",
+    "parameters": [],
+    "responses": {
+     "204": {}
+    }
+   },
+   "get": {
+    "operationId": "get_registry_credential",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RegistryCredentialResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "operationId": "update_registry_credential",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AmendRegistryCredentialRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RegistryCredentialResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/registry-credentials/{}:verify": {
+   "post": {
+    "operationId": "verify_registry_credential",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RegistryCredentialResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/shared-volumes": {
+   "get": {
+    "operationId": "list_shared_volumes",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "cursor",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "search",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SharedVolumeListResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/variables": {
+   "get": {
+    "operationId": "list_variables",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "search",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "cursor",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VariableListResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "create_variable",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateVariableRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VariableResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/variables/{}": {
+   "delete": {
+    "operationId": "delete_variable",
+    "parameters": [],
+    "responses": {
+     "204": {}
+    }
+   },
+   "get": {
+    "operationId": "get_variable",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VariableResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "operationId": "update_variable",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UpdateVariableRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VariableResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/variables/{}/overrides/{}": {
+   "delete": {
+    "operationId": "delete_variable_override",
+    "parameters": [],
+    "responses": {
+     "204": {}
+    }
+   },
+   "put": {
+    "operationId": "replace_variable_override",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReplaceVariableOverrideRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VariableResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/volumes": {
+   "get": {
+    "operationId": "list_volumes",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "cursor",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "search",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PersistentVolumeListResponse"
         }
        }
       }
@@ -9528,9 +12222,75 @@
     }
    }
   },
+  "/v1/shared-volumes/{}": {
+   "delete": {
+    "operationId": "delete_shared_volume",
+    "parameters": [],
+    "responses": {
+     "204": {}
+    }
+   },
+   "get": {
+    "operationId": "get_shared_volume",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SharedVolumeResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/shared-volumes/{}:retry": {
+   "post": {
+    "operationId": "retry_shared_volume",
+    "parameters": [],
+    "responses": {
+     "204": {}
+    }
+   }
+  },
   "/v1/users/me/sessions/{}": {
    "delete": {
     "operationId": "delete_user_session",
+    "parameters": [],
+    "responses": {
+     "204": {}
+    }
+   }
+  },
+  "/v1/volumes/{}": {
+   "delete": {
+    "operationId": "delete_volume",
+    "parameters": [],
+    "responses": {
+     "204": {}
+    }
+   },
+   "get": {
+    "operationId": "get_volume",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PersistentVolumeResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/volumes/{}:retry": {
+   "post": {
+    "operationId": "retry_volume",
     "parameters": [],
     "responses": {
      "204": {}

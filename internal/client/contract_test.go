@@ -2,6 +2,7 @@ package client
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -136,6 +137,49 @@ func TestTypesMatchThePublicContract(t *testing.T) {
 		"POST /v1/sessions":                                      {sessionCreateBody{}, sessionEnvelope{}},
 		"DELETE /v1/users/me/sessions/{}":                        {},
 		"POST /v1/sessions/current:refresh":                      {sessionRefreshBody{}, sessionEnvelope{}},
+	}
+
+	maps.Copy(operations, map[string]operation{
+		"POST /v1/organizations/{}/environments":                   {CreateEnvironmentInput{}, Environment{}},
+		"GET /v1/environments/{}":                                  {response: Environment{}},
+		"PATCH /v1/environments/{}":                                {renameEnvironmentInput{}, Environment{}},
+		"POST /v1/environments/{}:markAsDefault":                   {response: Environment{}},
+		"POST /v1/environments/{}:archive":                         {requiredReasonInput{}, Environment{}},
+		"GET /v1/organizations/{}/variables":                       {response: Page[Variable]{}},
+		"POST /v1/organizations/{}/variables":                      {CreateVariableInput{}, Variable{}},
+		"GET /v1/organizations/{}/variables/{}":                    {response: Variable{}},
+		"PATCH /v1/organizations/{}/variables/{}":                  {UpdateVariableInput{}, Variable{}},
+		"DELETE /v1/organizations/{}/variables/{}":                 {},
+		"PUT /v1/organizations/{}/variables/{}/overrides/{}":       {variableOverrideInput{}, Variable{}},
+		"DELETE /v1/organizations/{}/variables/{}/overrides/{}":    {},
+		"GET /v1/deployments/{}/resolution":                        {response: DeploymentResolution{}},
+		"GET /v1/deployments/{}/custom-domains":                    {response: Page[CustomDomain]{}},
+		"POST /v1/deployments/{}/custom-domains":                   {createCustomDomainInput{}, CustomDomain{}},
+		"GET /v1/custom-domains/{}":                                {response: CustomDomain{}},
+		"POST /v1/custom-domains/{}:verify":                        {response: CustomDomain{}},
+		"POST /v1/custom-domains/{}:retire":                        {deploymentActionInput{}, CustomDomain{}},
+		"GET /v1/organizations/{}/endpoints/{}":                    {response: Endpoint{}},
+		"POST /v1/organizations/{}/endpoints/{}:setAccessPolicy":   {endpointAccessInput{}, Endpoint{}},
+		"POST /v1/organizations/{}/endpoints/{}:setPreviewCapture": {endpointPreviewInput{}, EndpointPreview{}},
+		"POST /v1/organizations/{}/registry-credentials":           {CreateRegistryCredentialInput{}, RegistryCredential{}},
+		"GET /v1/organizations/{}/registry-credentials/{}":         {response: RegistryCredential{}},
+		"PATCH /v1/organizations/{}/registry-credentials/{}":       {UpdateRegistryCredentialInput{}, RegistryCredential{}},
+		"POST /v1/organizations/{}/registry-credentials/{}:verify": {response: RegistryCredential{}},
+		"DELETE /v1/organizations/{}/registry-credentials/{}":      {},
+	})
+
+	for collection, types := range map[volumeCollection]struct{ list, item, input any }{
+		blockVolumes:  {Page[Volume]{}, Volume{}, CreateVolumeInput{}},
+		sharedVolumes: {Page[SharedVolume]{}, SharedVolume{}, createSharedVolumeInput{}},
+	} {
+		of, one := "/v1/organizations/{}/deployments/{}/"+string(collection), "/v1/"+string(collection)+"/{}"
+
+		operations["GET /v1/organizations/{}/"+string(collection)] = operation{response: types.list}
+		operations["GET "+of] = operation{response: types.list}
+		operations["POST "+of] = operation{types.input, types.item}
+		operations["GET "+one] = operation{response: types.item}
+		operations["DELETE "+one] = operation{}
+		operations["POST "+one+":retry"] = operation{}
 	}
 
 	for collection, types := range map[string]struct{ lineage, version any }{
@@ -408,15 +452,24 @@ func TestConstantsMatchThePublicContract(t *testing.T) {
 		"DeploymentAllowedActionResponse.action": {
 			strings.ToUpper(ActionRetry), strings.ToUpper(ActionSuspend), strings.ToUpper(ActionResume), strings.ToUpper(ActionCancel),
 		},
-		"RefreshScope":                             {RefreshVariables, RefreshImages, RefreshCompute, RefreshConnections, RefreshSources},
-		"ComponentType":                            {ComponentTypeService, ComponentTypeWorker, ComponentTypeJob},
-		"ValidationScope":                          {ScopeParser, ScopeStructural, ScopeDocument, ScopePublication, ScopeDeployment},
-		"SpecDiagnostic.severity":                  {SeverityError, SeverityWarning},
-		"ValidationStatus":                         {ValidationValid, ValidationInvalid, ValidationIncomplete},
-		"ComponentStatus":                          {VersionStatusDraft, VersionStatusPublished, VersionStatusDeprecated, VersionStatusWithdrawn},
-		"EnvironmentResponse.status":               {EnvironmentStatusActive},
-		"/v1/organizations/{}/environments status": {EnvironmentStatusActive, EnvironmentStatusAll},
-		"/v1/deployments/{}/log-entries stream":    {LogStreamRuntime, LogStreamSystem, LogStreamBuild},
+		"RefreshScope":                                   {RefreshVariables, RefreshImages, RefreshCompute, RefreshConnections, RefreshSources},
+		"ComponentType":                                  {ComponentTypeService, ComponentTypeWorker, ComponentTypeJob},
+		"ValidationScope":                                {ScopeParser, ScopeStructural, ScopeDocument, ScopePublication, ScopeDeployment},
+		"SpecDiagnostic.severity":                        {SeverityError, SeverityWarning},
+		"ValidationStatus":                               {ValidationValid, ValidationInvalid, ValidationIncomplete},
+		"ComponentStatus":                                {VersionStatusDraft, VersionStatusPublished, VersionStatusDeprecated, VersionStatusWithdrawn},
+		"EnvironmentResponse.status":                     {EnvironmentStatusActive},
+		"EnvironmentAccess":                              {EnvironmentAccessAll, EnvironmentAccessListed},
+		"EndpointAccessResponse.mode":                    {AccessOpen, AccessRestricted},
+		"SetEndpointAccessPolicyRequest.allowedViewers":  {ViewersManagers, ViewersMembers},
+		"CustomDomainRegisterRequest.verificationMethod": {VerifyByTXT, VerifyByCNAME},
+		"CustomDomainStatusResponse.verificationStatus":  {DomainPending, DomainVerified, DomainFailed, DomainExpired},
+		"PersistentVolumeStatusResponse.phase":           {VolumeAvailable, VolumeAttached, VolumeDetaching, VolumeFailed},
+		"PersistentVolumeStatusResponse.blockedReason":   {VolumeAwaitingPlacement},
+		"SharedVolumeStatusResponse.phase":               {VolumeAvailable, VolumeFailed},
+		"VolumeAttachmentResponse.status":                {VolumeDetached, VolumeFailed},
+		"/v1/organizations/{}/environments status":       {EnvironmentStatusActive, EnvironmentStatusAll},
+		"/v1/deployments/{}/log-entries stream":          {LogStreamRuntime, LogStreamSystem, LogStreamBuild},
 	}
 
 	for name, used := range values {
