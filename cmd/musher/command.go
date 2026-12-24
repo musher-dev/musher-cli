@@ -52,6 +52,13 @@ type commandSpec struct {
 	// OfDeployment marks a command for something that belongs to a deployment. It
 	// adds --deployment, which is the project's here when it is not given.
 	OfDeployment bool
+	// OnDeployment looks up the deployment the command acts on, as c.Target: the one
+	// --deployment names for a command that is OfDeployment, or else its argument,
+	// which is the project's here when it is not given.
+	OnDeployment bool
+	// Rolls marks a command whose change the platform rolls out after it answers. It
+	// adds --no-wait and --timeout, as c.Wait.
+	Rolls bool
 	// Local marks a command that uses no Service, so nobody has to be signed in.
 	Local bool
 }
@@ -67,13 +74,28 @@ type call struct {
 	// Deployment is the name of the deployment the thing belongs to, for a command
 	// that is OfDeployment.
 	Deployment string
+	// Target is the deployment to act on, for a command that is OnDeployment.
+	Target *platform.DeploymentTarget
+	// Wait says how long to follow the change, for a command that Rolls.
+	Wait platform.WaitOptions
 	// Args are all of its arguments.
 	Args []string
 }
 
 // newRunCmd builds a command that writes its own output.
 func newRunCmd(spec *commandSpec, run func(ctx context.Context, c *call) error) *cobra.Command {
-	deployment := ""
+	return newNamedRunCmd(spec, nil, run)
+}
+
+// newNamedRunCmd is newRunCmd for a command that must not guess what it acts on
+// while mustName says so.
+func newNamedRunCmd(
+	spec *commandSpec, mustName func() bool, run func(ctx context.Context, c *call) error,
+) *cobra.Command {
+	var (
+		deployment string
+		wait       platform.WaitOptions
+	)
 
 	cmd := &cobra.Command{
 		Use:         spec.Use,
@@ -85,10 +107,16 @@ func newRunCmd(spec *commandSpec, run func(ctx context.Context, c *call) error) 
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 
-			current, err := newCall(ctx, spec, args, deployment)
+			if spec.Rolls && wait.Timeout <= 0 {
+				return usageFailure("--timeout must be more than 0", "Use --no-wait to not wait at all")
+			}
+
+			current, err := newCall(ctx, spec, args, deployment, mustName != nil && mustName())
 			if err != nil {
 				return err
 			}
+
+			current.Wait = wait
 
 			return run(ctx, current)
 		},
@@ -102,12 +130,22 @@ func newRunCmd(spec *commandSpec, run func(ctx context.Context, c *call) error) 
 		cmd.Flags().StringVar(&deployment, "deployment", "", "Deployment it belongs to (default: the project here)")
 	}
 
+	if spec.Rolls {
+		timeout := platform.DefaultSettleOptions().Timeout
+
+		cmd.Flags().BoolVar(&wait.Detach, "no-wait", false, "Return as soon as the platform accepts the change")
+		cmd.Flags().DurationVar(&wait.Timeout, "timeout", timeout, "How long to wait for the change")
+		cmd.MarkFlagsMutuallyExclusive("no-wait", "timeout")
+	}
+
 	return cmd
 }
 
-// newCall checks the command line and signs in, in that order: a typo is worth
-// saying before "not authenticated" is.
-func newCall(ctx context.Context, spec *commandSpec, args []string, deployment string) (*call, error) {
+// newCall checks the command line, signs in and looks up what the command acts
+// on, in that order: a typo is worth saying before "not authenticated" is.
+func newCall(
+	ctx context.Context, spec *commandSpec, args []string, deployment string, mustName bool,
+) (*call, error) {
 	current := &call{Out: output.FromContext(ctx), Args: args, Deployment: strings.TrimSpace(deployment)}
 
 	if spec.Check != nil {
@@ -120,22 +158,8 @@ func newCall(ctx context.Context, spec *commandSpec, args []string, deployment s
 		current.Name = strings.TrimSpace(args[0])
 	}
 
-	if current.Name == "" && spec.Default != nil {
-		name, err := spec.Default(current.Out)
-		if err != nil {
-			return nil, err
-		}
-
-		current.Name = name
-	}
-
-	if current.Deployment == "" && spec.OfDeployment {
-		name, err := projectDeployment(current.Out)
-		if err != nil {
-			return nil, err
-		}
-
-		current.Deployment = name
+	if err := current.fillIn(spec, mustName); err != nil {
+		return nil, err
 	}
 
 	if spec.Local {
@@ -149,7 +173,52 @@ func newCall(ctx context.Context, spec *commandSpec, args []string, deployment s
 
 	current.Service = service
 
+	if spec.OnDeployment {
+		name := current.Name
+		if spec.OfDeployment {
+			name = current.Deployment
+		}
+
+		if current.Target, err = service.FindDeployment(ctx, name); err != nil {
+			return nil, err //nolint:wrapcheck // the use case says what failed
+		}
+	}
+
 	return current, nil
+}
+
+// fillIn completes a command line that leaves out what the command acts on. With
+// mustName it refuses to: a person who is not asked must have said what they mean.
+func (c *call) fillIn(spec *commandSpec, mustName bool) error {
+	otherwise := spec.Default
+	if otherwise == nil && spec.OnDeployment && !spec.OfDeployment {
+		otherwise = projectDeployment
+	}
+
+	missing, target := c.Name == "" && otherwise != nil, &c.Name
+	how := "Give its name before --yes"
+
+	if spec.OfDeployment && c.Deployment == "" {
+		missing, target, otherwise = true, &c.Deployment, projectDeployment
+		how = "Name the deployment with --deployment"
+	}
+
+	if !missing {
+		return nil
+	}
+
+	if mustName {
+		return usageFailure("--yes does not guess the deployment from the project here", how)
+	}
+
+	name, err := otherwise(c.Out)
+	if err != nil {
+		return err
+	}
+
+	*target = name
+
+	return nil
 }
 
 // argumentsOf reads the argument validator from a usage line.
@@ -173,6 +242,8 @@ type listSpec[T any] struct {
 
 	// Things are the items in the plural, for the messages.
 	Things string
+	// Whole marks a list the API answers in one piece. It has no paging flags.
+	Whole bool
 	// Empty tells a person what to do about having none.
 	Empty   string
 	Columns []column[T]
@@ -186,6 +257,8 @@ func newListCmd[T any](spec *listSpec[T]) *cobra.Command {
 		page platform.PageInput
 		all  bool
 	)
+
+	paged := !spec.Local && !spec.Whole
 
 	base := spec.commandSpec
 	base.Check = func() error {
@@ -201,7 +274,7 @@ func newListCmd[T any](spec *listSpec[T]) *cobra.Command {
 	}
 
 	cmd := newRunCmd(&base, func(ctx context.Context, c *call) error {
-		if all || spec.Local {
+		if all || !paged {
 			page.Limit = 0
 		}
 
@@ -225,7 +298,7 @@ func newListCmd[T any](spec *listSpec[T]) *cobra.Command {
 
 	page.Limit = listPageSize
 
-	if !spec.Local {
+	if paged {
 		cmd.Flags().IntVar(&page.Limit, "limit", listPageSize, "Maximum number of "+spec.Things+" to list")
 		cmd.Flags().BoolVar(&all, "all", false, "List all "+spec.Things)
 		cmd.Flags().StringVar(&page.Cursor, "cursor", "", "Go on from where an earlier list stopped")
@@ -297,8 +370,9 @@ func newGetCmd[T any](spec *getSpec[T]) *cobra.Command {
 type actionSpec[T any] struct {
 	commandSpec
 
-	// Confirm asks before the change, and adds --yes. Nil asks nothing.
-	Confirm func(name string) confirmation
+	// Confirm says what to ask before the change, and adds --yes. It can refuse a
+	// change that cannot happen instead of asking. Nil asks nothing.
+	Confirm func(ctx context.Context, c *call) (confirmation, error)
 	Run     func(ctx context.Context, c *call) (T, error)
 	Text    func(out *output.Writer, done T)
 }
@@ -307,10 +381,17 @@ type actionSpec[T any] struct {
 func newActionCmd[T any](spec *actionSpec[T]) *cobra.Command {
 	yes := false
 
-	cmd := newRunCmd(&spec.commandSpec, func(ctx context.Context, c *call) error {
-		if spec.Confirm != nil && !yes {
-			if err := confirm(newConfirmPrompter(c.Out), spec.Confirm(c.Name)); err != nil {
+	cmd := newNamedRunCmd(&spec.commandSpec, func() bool { return yes }, func(ctx context.Context, c *call) error {
+		if spec.Confirm != nil {
+			asked, err := spec.Confirm(ctx, c)
+			if err != nil {
 				return err
+			}
+
+			if !yes {
+				if err := confirm(newConfirmPrompter(c.Out), asked); err != nil {
+					return err
+				}
 			}
 		}
 

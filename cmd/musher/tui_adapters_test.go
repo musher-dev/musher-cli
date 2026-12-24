@@ -23,10 +23,12 @@ import (
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
 
+// unscripted has every route, one level below what a fake scripts.
+type unscripted struct{ platform.API }
+
 // fakePlatformAPI is a fakeReader plus the detail and action routes.
 type fakePlatformAPI struct {
-	platform.DeskAPI
-
+	unscripted
 	*fakeReader
 
 	deployment *client.Deployment
@@ -46,7 +48,7 @@ func (f *fakePlatformAPI) ListActivity(context.Context, string, int, string) (*c
 	return &client.Page[client.Activity]{Data: f.activity}, nil
 }
 
-func (f *fakePlatformAPI) DeploymentAction(_ context.Context, id, action, _ string) (*client.Deployment, error) {
+func (f *fakePlatformAPI) RollNodes(_ context.Context, id, action, _ string, _ []string) (*client.Deployment, error) {
 	f.actions = append(f.actions, id+":"+action)
 
 	return nil, f.actionErr

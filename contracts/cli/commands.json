@@ -678,7 +678,7 @@
     },
     {
       "path": "musher deployment",
-      "short": "See the apps you run",
+      "short": "See and operate the apps you run",
       "usage": "musher deployment [flags]",
       "aliases": [],
       "group": "Run",
@@ -690,6 +690,270 @@
           "type": "bool",
           "default": "false",
           "usage": "help for deployment",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher deployment activity",
+      "short": "See what happened to a deployment and who did it",
+      "usage": "musher deployment activity [name] [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "all",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "List all entries",
+          "persistent": false
+        },
+        {
+          "name": "cursor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Go on from where an earlier list stopped",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for activity",
+          "persistent": false
+        },
+        {
+          "name": "limit",
+          "shorthand": "",
+          "type": "int",
+          "default": "50",
+          "usage": "Maximum number of entries to list",
+          "persistent": false
+        },
+        {
+          "name": "node",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Only what happened to this part of the app",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher deployment cancel",
+      "short": "Give up a deployment that has not gone live",
+      "usage": "musher deployment cancel [name] [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for cancel",
+          "persistent": false
+        },
+        {
+          "name": "reason",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Why, for the deployment's timeline",
+          "persistent": false
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "Do not ask for confirmation",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher deployment credential",
+      "short": "Manage the passwords Musher made for a deployment",
+      "usage": "musher deployment credential [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for credential",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher deployment credential list",
+      "short": "List a deployment's generated credentials, without their values",
+      "usage": "musher deployment credential list [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to (default: the project here)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for list",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher deployment credential reveal",
+      "short": "Print the value of a generated credential",
+      "usage": "musher deployment credential reveal <credential> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to (default: the project here)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for reveal",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher deployment credential rotate",
+      "short": "Replace a generated credential with a new one",
+      "usage": "musher deployment credential rotate <credential> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to (default: the project here)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for rotate",
+          "persistent": false
+        },
+        {
+          "name": "no-wait",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Return as soon as the platform accepts the change",
+          "persistent": false
+        },
+        {
+          "name": "timeout",
+          "shorthand": "",
+          "type": "duration",
+          "default": "15m0s",
+          "usage": "How long to wait for the change",
+          "persistent": false
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "Do not ask for confirmation",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher deployment delete",
+      "short": "Delete a deployment, its volumes and their data",
+      "usage": "musher deployment delete [name] [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "force",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Delete it even while another deployment imports from it",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for delete",
+          "persistent": false
+        },
+        {
+          "name": "reason",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Why, for the deployment's timeline",
+          "persistent": false
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "Do not ask for confirmation",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher deployment get",
+      "short": "Get what a deployment is and where it runs",
+      "usage": "musher deployment get [name] [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for get",
           "persistent": false
         }
       ]
@@ -811,6 +1075,334 @@
       ]
     },
     {
+      "path": "musher deployment metrics",
+      "short": "See what a deployment uses, over time",
+      "usage": "musher deployment metrics [name] [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for metrics",
+          "persistent": false
+        },
+        {
+          "name": "node",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Only this part of the app",
+          "persistent": false
+        },
+        {
+          "name": "since",
+          "shorthand": "",
+          "type": "duration",
+          "default": "1h0m0s",
+          "usage": "How far back to go, such as 30m or 24h; 720h at most",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher deployment redeploy",
+      "short": "Roll the current version out again, as a new release",
+      "usage": "musher deployment redeploy [name] [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for redeploy",
+          "persistent": false
+        },
+        {
+          "name": "no-wait",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Return as soon as the platform accepts the change",
+          "persistent": false
+        },
+        {
+          "name": "node",
+          "shorthand": "",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "Only this part of the app; repeat for more (default: all of it)",
+          "persistent": false
+        },
+        {
+          "name": "reason",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Why, for the deployment's timeline",
+          "persistent": false
+        },
+        {
+          "name": "timeout",
+          "shorthand": "",
+          "type": "duration",
+          "default": "15m0s",
+          "usage": "How long to wait for the change",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher deployment release",
+      "short": "See the releases of a deployment",
+      "usage": "musher deployment release [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for release",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher deployment release list",
+      "short": "List a deployment's releases, newest first",
+      "usage": "musher deployment release list [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "all",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "List all releases",
+          "persistent": false
+        },
+        {
+          "name": "cursor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Go on from where an earlier list stopped",
+          "persistent": false
+        },
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to (default: the project here)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for list",
+          "persistent": false
+        },
+        {
+          "name": "limit",
+          "shorthand": "",
+          "type": "int",
+          "default": "50",
+          "usage": "Maximum number of releases to list",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher deployment restart",
+      "short": "Restart a deployment as it runs now",
+      "usage": "musher deployment restart [name] [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for restart",
+          "persistent": false
+        },
+        {
+          "name": "no-wait",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Return as soon as the platform accepts the change",
+          "persistent": false
+        },
+        {
+          "name": "node",
+          "shorthand": "",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "Only this part of the app; repeat for more (default: all of it)",
+          "persistent": false
+        },
+        {
+          "name": "reason",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Why, for the deployment's timeline",
+          "persistent": false
+        },
+        {
+          "name": "timeout",
+          "shorthand": "",
+          "type": "duration",
+          "default": "15m0s",
+          "usage": "How long to wait for the change",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher deployment resume",
+      "short": "Start a suspended deployment again",
+      "usage": "musher deployment resume [name] [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for resume",
+          "persistent": false
+        },
+        {
+          "name": "no-wait",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Return as soon as the platform accepts the change",
+          "persistent": false
+        },
+        {
+          "name": "timeout",
+          "shorthand": "",
+          "type": "duration",
+          "default": "15m0s",
+          "usage": "How long to wait for the change",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher deployment retry",
+      "short": "Try a deployment that failed to start again",
+      "usage": "musher deployment retry [name] [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for retry",
+          "persistent": false
+        },
+        {
+          "name": "no-wait",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Return as soon as the platform accepts the change",
+          "persistent": false
+        },
+        {
+          "name": "reason",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Why, for the deployment's timeline",
+          "persistent": false
+        },
+        {
+          "name": "timeout",
+          "shorthand": "",
+          "type": "duration",
+          "default": "15m0s",
+          "usage": "How long to wait for the change",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher deployment rollback",
+      "short": "Go back to an earlier release",
+      "usage": "musher deployment rollback [name] [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for rollback",
+          "persistent": false
+        },
+        {
+          "name": "no-wait",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Return as soon as the platform accepts the change",
+          "persistent": false
+        },
+        {
+          "name": "reason",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Why, for the deployment's timeline",
+          "persistent": false
+        },
+        {
+          "name": "release",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Release to go back to, by number or ID (default: the previous one)",
+          "persistent": false
+        },
+        {
+          "name": "timeout",
+          "shorthand": "",
+          "type": "duration",
+          "default": "15m0s",
+          "usage": "How long to wait for the change",
+          "persistent": false
+        }
+      ]
+    },
+    {
       "path": "musher deployment status",
       "short": "Show the state of a deployment",
       "usage": "musher deployment status [name] [flags]",
@@ -856,6 +1448,122 @@
           "type": "bool",
           "default": "false",
           "usage": "Follow the deployment until it settles",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher deployment suspend",
+      "short": "Stop a deployment and keep its data",
+      "usage": "musher deployment suspend [name] [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for suspend",
+          "persistent": false
+        },
+        {
+          "name": "reason",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Why, for the deployment's timeline",
+          "persistent": false
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "Do not ask for confirmation",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher deployment update",
+      "short": "Change a deployment's values, version or idle stop",
+      "usage": "musher deployment update [name] [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "clear",
+          "shorthand": "",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "A value to return to its default, by name; repeat for more",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for update",
+          "persistent": false
+        },
+        {
+          "name": "idle-stop",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Stop after this long with no request, such as 30m, or on or off",
+          "persistent": false
+        },
+        {
+          "name": "no-wait",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Return as soon as the platform accepts the change",
+          "persistent": false
+        },
+        {
+          "name": "param",
+          "shorthand": "",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "A value to set, as NAME=VALUE; repeat for more",
+          "persistent": false
+        },
+        {
+          "name": "param-file",
+          "shorthand": "",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "A value to read from a file, as NAME=PATH; repeat for more",
+          "persistent": false
+        },
+        {
+          "name": "refresh",
+          "shorthand": "",
+          "type": "stringSlice",
+          "default": "[]",
+          "usage": "What to look up again: variables, images, compute, connections, sources",
+          "persistent": false
+        },
+        {
+          "name": "revision",
+          "shorthand": "",
+          "type": "int",
+          "default": "0",
+          "usage": "Blueprint revision to move to",
+          "persistent": false
+        },
+        {
+          "name": "timeout",
+          "shorthand": "",
+          "type": "duration",
+          "default": "15m0s",
+          "usage": "How long to wait for the change",
           "persistent": false
         }
       ]
@@ -1346,6 +2054,134 @@
           "type": "bool",
           "default": "false",
           "usage": "Prefix each line with its timestamp",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher replica",
+      "short": "See and restart single copies of an app",
+      "usage": "musher replica [flags]",
+      "aliases": [],
+      "group": "Run",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for replica",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher replica get",
+      "short": "Get the state of one replica, and why it last failed",
+      "usage": "musher replica get <replica> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for get",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher replica list",
+      "short": "List a deployment's replicas",
+      "usage": "musher replica list [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "all",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "List all replicas",
+          "persistent": false
+        },
+        {
+          "name": "cursor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Go on from where an earlier list stopped",
+          "persistent": false
+        },
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to (default: the project here)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for list",
+          "persistent": false
+        },
+        {
+          "name": "limit",
+          "shorthand": "",
+          "type": "int",
+          "default": "50",
+          "usage": "Maximum number of replicas to list",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher replica restart",
+      "short": "Replace one replica with a new one",
+      "usage": "musher replica restart <replica> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for restart",
+          "persistent": false
+        },
+        {
+          "name": "no-wait",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Return as soon as the platform accepts the change",
+          "persistent": false
+        },
+        {
+          "name": "reason",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Why, for the deployment's timeline",
+          "persistent": false
+        },
+        {
+          "name": "timeout",
+          "shorthand": "",
+          "type": "duration",
+          "default": "15m0s",
+          "usage": "How long to wait for the change",
           "persistent": false
         }
       ]

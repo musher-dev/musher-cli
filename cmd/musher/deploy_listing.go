@@ -293,7 +293,7 @@ func parameterValue(field *client.DeployField, name, text string) (any, error) {
 
 	if err := decoder.Decode(&value); err != nil || !json.Valid([]byte(text)) {
 		return nil, usageFailure(
-			"The value of "+name+" is not of the type the listing takes",
+			"The value of "+name+" is not of the type the app takes",
 			"Write a number or true or false plainly, and a list or an object as JSON")
 	}
 

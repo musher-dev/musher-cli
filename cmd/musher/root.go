@@ -208,7 +208,7 @@ func registerRootCommands(rootCmd *cobra.Command) {
 	)
 
 	addToGroup(rootCmd, groupProject, newInitCmd(), newValidateCmd(), newBuildCmd(), newDeployCmd())
-	addToGroup(rootCmd, groupRun, newDeploymentCmd(), newDeploymentStatusCmd(), newDeploymentLogsCmd())
+	addToGroup(rootCmd, groupRun, newDeploymentCmd(), newDeploymentStatusCmd(), newDeploymentLogsCmd(), newReplicaCmd())
 	addToGroup(rootCmd, groupOrganization, newDeskCmd())
 	addToGroup(rootCmd, groupMachine,
 		newAuthCmd(), newConfigCmd(), newDoctorCmd(), newUpdateCmd(), newVersionCmd(), newCompletionCmd())

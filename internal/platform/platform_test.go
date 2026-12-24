@@ -92,7 +92,7 @@ func (f *fakeAPI) ListActivity(context.Context, string, int, string) (*client.Pa
 	return &client.Page[client.Activity]{Data: []client.Activity{{EventKind: "created"}}}, f.partsErr
 }
 
-func (f *fakeAPI) DeploymentAction(_ context.Context, deploymentID, action, reason string) (*client.Deployment, error) {
+func (f *fakeAPI) RollNodes(_ context.Context, deploymentID, action, reason string, _ []string) (*client.Deployment, error) {
 	f.action = strings.Join([]string{deploymentID, action, reason}, " ")
 
 	return nil, f.actionErr

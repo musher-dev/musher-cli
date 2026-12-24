@@ -46,6 +46,7 @@ const (
 	SlugSpecDocumentInvalid = "spec-document-invalid"
 	SlugResolutionInvalid   = "resolution-invalid"
 	SlugValidationError     = "validation-error"
+	SlugUserSessionRequired = "user-session-required"
 )
 
 // Problem extension members that name the resource a conflict is about.

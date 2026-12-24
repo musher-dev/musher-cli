@@ -25,6 +25,9 @@ type API interface {
 	EnvironmentAPI
 	DeploymentAPI
 	LogAPI
+	OperateAPI
+	CredentialAPI
+	ReplicaAPI
 	DeskAPI
 }
 

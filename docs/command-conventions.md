@@ -3,8 +3,7 @@
 How a `musher` command is named and how it behaves. Read this before you add or change one. The reasons are in
 [decision 0001](decisions/0001-commands-are-a-noun-then-a-verb.md).
 
-A test enforces the naming rules. The behaviour rule marked *not yet* describes where commands are going: write new
-commands that way, and expect some older ones to differ.
+A test enforces the naming rules.
 
 ## The grammar
 
@@ -115,13 +114,13 @@ $ echo $?
 | --- | --- |
 | Output | Data goes to stdout and everything else to stderr |
 | `--json` | One item is an object. A list is `{"data": [...], "meta": {"hasMore": true, "nextCursor": "..."}}`. Compact, on one line |
-| Lists | Offer `--limit`, `--all` (every page) and `--cursor`. Say on stderr when a list is cut short; with `--json`, `meta` says it |
+| Lists | Offer `--limit`, `--all` (every page) and `--cursor`. Say on stderr when a list is cut short; with `--json`, `meta` says it. A list the API answers in one piece has none of the three: set `Whole` |
 | Errors | Say what failed and the next command to run. With `--json`, stderr has [one object](#errors-with---json) and nothing else |
 | Exit codes | See [Exit codes](#exit-codes) |
 | Wrong arguments | Exit 64. An unknown subcommand never prints help and exits 0 |
 | Following | `--follow` streams lines. `--watch` redraws a state |
-| Waiting | A change that rolls out waits until it is done. Offer `--no-wait` and `--timeout` (*not yet*). Read the end from the deployment, never from the 202 |
-| Destroying | Ask on a terminal. Without one, refuse with exit 15 unless `--yes` is given. Deleting a deployment or volume asks for its name |
+| Waiting | A change that rolls out waits until it is done. Offer `--no-wait` and `--timeout`: set `Rolls`. Read the end from the deployment and its replicas, never from the 202. After a timeout, say how to go on watching |
+| Destroying | Ask on a terminal. Without one, refuse with exit 15 unless `--yes` is given. The question names the thing, where it is and what is lost. Deleting a deployment or volume asks for its name. `--yes` never goes with a deployment that only the project here names: exit 64 |
 | Context | `--org`, then `MUSHER_ORG`, then the config, and with none the first organization of the credential. A command that creates in an environment takes `--environment`, then `MUSHER_ENV`, then the config, then the default one. A list shows every environment unless `--environment` is given. A change prints the organization and environment it used |
 
 ### Errors with `--json`
@@ -197,7 +196,7 @@ It stops on an operation that no rule covers, so that somebody decides what to d
 
 ## How to add a command
 
-This adds `musher deployment restart <name>`.
+This adds `musher deployment restart [name]`.
 
 1. **Find its operation** in `coverage.json`. `restart_deployment` is planned as `deployment restart`, so the name is
    settled. If it has only a `group`, choose the name with the rules above and add it to `COMMANDS` in the script.
@@ -207,7 +206,9 @@ This adds `musher deployment restart <name>`.
    `Failure`. The interactive UI calls the same method.
 
    ```go
-   func (s *Service) RestartDeployment(ctx context.Context, name string) (*client.Deployment, error) {
+   func (s *Service) RollDeployment(
+       ctx context.Context, target *DeploymentTarget, action string, nodes []string, input ChangeInput, events RolloutEvents,
+   ) (*DeploymentChange, error) {
    ```
 
    A route `internal/client` does not call yet gets its method there, its line in `OPERATIONS` in
@@ -220,15 +221,17 @@ This adds `musher deployment restart <name>`.
 
    ```go
    func newDeploymentRestartCmd() *cobra.Command {
-       return newActionCmd(&actionSpec[*client.Deployment]{
-           Use:        "restart <name>",
-           Short:      "Restart a deployment",
-           Example:    `  musher deployment restart api`,
-           Operations: []string{"list_organizations", "get_deployment_by_name", "restart_deployment"},
-           Run: func(ctx context.Context, c *call) (*client.Deployment, error) {
-               return c.RestartDeployment(ctx, c.Name)
+       return newActionCmd(&actionSpec[*platform.DeploymentChange]{
+           Use:          "restart [name]",
+           Short:        "Restart a deployment as it runs now",
+           Example:      `  musher deployment restart api`,
+           Operations:   also(followsRollout, "restart_deployment"),
+           OnDeployment: true, // looks it up, as c.Target
+           Rolls:        true, // adds --no-wait and --timeout, as c.Wait
+           Run: func(ctx context.Context, c *call) (*platform.DeploymentChange, error) {
+               return c.RollDeployment(ctx, c.Target, client.ActionRestart, nil, changeInput(c, ""), narrate(c, "Restarting"))
            },
-           Text: func(out *output.Writer, d *client.Deployment) { out.Success("Restarted %s", d.Metadata.Name) },
+           Text: changed("Restarted"),
        })
    }
    ```

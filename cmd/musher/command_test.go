@@ -176,7 +176,9 @@ func TestGet(t *testing.T) {
 func deleteWidget(ran *bool) *cobra.Command {
 	return newActionCmd(&actionSpec[widget]{
 		Use: "delete <name>", Local: true,
-		Confirm: func(name string) confirmation { return confirmation{Question: "Delete " + name + "?"} },
+		Confirm: func(_ context.Context, c *call) (confirmation, error) {
+			return confirmation{Question: "Delete " + c.Name + "?"}, nil
+		},
 		Run: func(_ context.Context, c *call) (widget, error) {
 			*ran = true
 

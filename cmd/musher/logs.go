@@ -44,7 +44,7 @@ stderr. With --json each line is an object of its own.`,
   musher logs api -n 500 --timestamps
   musher logs api --severity ERROR`,
 		Operations: []string{
-			"list_organizations", "get_deployment_by_name", "list_deployment_log_entries", "mint_deployment_logs_ticket",
+			"list_organizations", "get_deployment_by_name", "get_deployment", "list_deployment_log_entries", "mint_deployment_logs_ticket",
 		},
 		Flags: func(set *pflag.FlagSet) {
 			set.BoolVarP(&flags.follow, "follow", "f", false, "Stream new log lines as they arrive")

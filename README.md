@@ -256,11 +256,35 @@ add one.
 
 ### Run
 
+`[name]` defaults to the deployment of the project here. A command that rolls something out waits until it is done;
+`--no-wait` returns at once, and `--timeout` says how long to wait.
+
 | Command | Description |
 |---------|-------------|
 | `musher deployment list` | List deployments, `--limit` at a time or `--all`, and of one `--environment` |
+| `musher deployment get [name]` | Show what a deployment is, where it runs, its address and its idle stop |
 | `musher deployment status [name]` | Show the state of a deployment. `musher status` is short for it |
 | `musher deployment logs [name]` | Read a deployment's logs. `musher logs` is short for it |
+| `musher deployment metrics [name]` | Show CPU, memory, traffic, response times, errors and storage; `--since 24h`, `--node` |
+| `musher deployment activity [name]` | List what happened to a deployment and who did it, newest first |
+| `musher deployment update [name]` | Change its values (`--param`, `--param-file`, `--clear`), its version (`--revision`, `--refresh`) or its `--idle-stop` |
+| `musher deployment restart [name]` | Replace its replicas with new ones of the same release; `--node` for a part |
+| `musher deployment redeploy [name]` | Roll its current version out again, as a new release |
+| `musher deployment rollback [name]` | Go back to the previous release that ran something else, or to `--release` |
+| `musher deployment suspend [name]` | Stop it and keep its data, after asking |
+| `musher deployment resume [name]` | Start a suspended deployment again |
+| `musher deployment retry [name]` | Try one that failed again |
+| `musher deployment cancel [name]` | Give up and delete one that has not gone live. Asks for its name |
+| `musher deployment delete [name]` | Delete it, its volumes and their data. Asks for its name |
+| `musher deployment release list --deployment <name>` | List its releases |
+| `musher deployment credential list --deployment <name>` | List the credentials Musher made for it, without their values |
+| `musher deployment credential reveal <credential> --deployment <name>` | Print the value of one, and only that |
+| `musher deployment credential rotate <credential> --deployment <name>` | Replace one, and restart what reads it, after asking |
+| `musher replica list --deployment <name>` | List its replicas |
+| `musher replica get <replica>` | Show one replica, and why it last failed |
+| `musher replica restart <replica>` | Replace one replica with a new one |
+
+Where there is no terminal to ask on, a command that asks needs `--yes` and the name of the deployment.
 
 ### Desks
 
