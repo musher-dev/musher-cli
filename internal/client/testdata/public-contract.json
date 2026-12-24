@@ -4246,5 +4246,5 @@
  },
  "sha256": "54de3fc58d44b80ed03d3760c87e4ba46987988dc4d673bfe70c9b0896ad8d35",
  "source": "platform-api/contracts/openapi/public.json",
- "version": "44.48.0-unreleased"
+ "version": "45.0.0"
 }
