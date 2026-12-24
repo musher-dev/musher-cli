@@ -345,8 +345,8 @@ func convergeFailure(err error, name string) error {
 	if errors.As(err, &foreignErr) {
 		return &clierrors.CLIError{
 			Message: "Refusing to update " + strconv.Quote(foreignErr.Name) + ": " + foreignErr.Error(),
-			Hint: "Deploy under another name (--name), or delete the existing " +
-				"deployment with the Console first",
+			Hint: "Deploy under another name (--name), or delete the existing one with " +
+				"'musher deployment delete " + foreignErr.Name + "', which deletes its data too",
 			Code:      clierrors.ExitConflict,
 			ErrorCode: "ERR-DEPLOY-FOREIGN-BLUEPRINT",
 		}

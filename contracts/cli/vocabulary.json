@@ -22,9 +22,9 @@
   ],
   "nouns": [
     {"name": "deployment", "plural": "deployments", "status": "active", "group": "run", "model": "Deployment", "customer": "app"},
-    {"name": "release", "plural": "releases", "status": "planned", "group": "run", "parents": ["deployment"], "model": "Release"},
-    {"name": "credential", "plural": "credentials", "status": "planned", "group": "run", "parents": ["deployment"], "model": "GeneratedCredential", "customer": "generated password"},
-    {"name": "replica", "plural": "replicas", "status": "planned", "group": "run", "model": "Replica"},
+    {"name": "release", "plural": "releases", "status": "active", "group": "run", "parents": ["deployment"], "model": "Release"},
+    {"name": "credential", "plural": "credentials", "status": "active", "group": "run", "parents": ["deployment"], "model": "GeneratedCredential", "customer": "generated password"},
+    {"name": "replica", "plural": "replicas", "status": "active", "group": "run", "model": "Replica"},
     {"name": "agent", "plural": "agents", "status": "planned", "group": "run", "model": "Agent", "note": "Who the agent is. What runs it is a hosted-agent."},
     {"name": "hosted-agent", "plural": "hosted-agents", "status": "planned", "group": "run", "model": "HostedAgent", "note": "The runtime Musher keeps for an agent. Who it is stays the agent."},
     {"name": "environment", "plural": "environments", "status": "planned", "group": "configure", "model": "DeploymentEnvironment"},

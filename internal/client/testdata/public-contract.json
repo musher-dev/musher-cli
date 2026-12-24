@@ -2266,6 +2266,18 @@
     ],
     "type": "object"
    },
+   "DeploymentCancelRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "reason": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason"
+    ],
+    "type": "object"
+   },
    "DeploymentCloneFromListingRequest": {
     "additionalProperties": false,
     "properties": {
@@ -2352,6 +2364,62 @@
      "source",
      "status",
      "type"
+    ],
+    "type": "object"
+   },
+   "DeploymentCredentialListResponse": {
+    "properties": {
+     "data": {
+      "items": {
+       "$ref": "#/components/schemas/DeploymentCredentialResponse"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "data"
+    ],
+    "type": "object"
+   },
+   "DeploymentCredentialResponse": {
+    "properties": {
+     "hashedBy": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "isDisclosable": {
+      "type": "boolean"
+     },
+     "label": {
+      "type": "string"
+     },
+     "parameterKey": {
+      "type": "string"
+     },
+     "rotation": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "hashedBy",
+     "isDisclosable",
+     "label",
+     "parameterKey",
+     "rotation"
+    ],
+    "type": "object"
+   },
+   "DeploymentDeleteRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "reason": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason"
     ],
     "type": "object"
    },
@@ -2537,6 +2605,108 @@
     ],
     "type": "string"
    },
+   "DeploymentIdleStopResponse": {
+    "properties": {
+     "dailyWakeCap": {
+      "type": "integer"
+     },
+     "deploymentId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "enabled": {
+      "type": "boolean"
+     },
+     "lastRequestAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "lastWakeAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "refusal": {
+      "anyOf": [
+       {
+        "enum": [
+         "WORKER",
+         "SCHEDULED_JOB",
+         "TCP_OR_UDP_ENDPOINT"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "refusingNode": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "status": {
+      "enum": [
+       "OFF",
+       "WATCHING",
+       "STOPPED",
+       "WAKING",
+       "RETIRED"
+      ],
+      "type": "string"
+     },
+     "stoppedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "wakesToday": {
+      "type": "integer"
+     },
+     "windowMinutes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "dailyWakeCap",
+     "deploymentId",
+     "enabled",
+     "lastRequestAt",
+     "lastWakeAt",
+     "refusal",
+     "refusingNode",
+     "status",
+     "stoppedAt",
+     "wakesToday",
+     "windowMinutes"
+    ],
+    "type": "object"
+   },
    "DeploymentListResponse": {
     "properties": {
      "data": {
@@ -2719,6 +2889,39 @@
     ],
     "type": "object"
    },
+   "DeploymentMetricsResponse": {
+    "properties": {
+     "deploymentId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "series": {
+      "items": {
+       "$ref": "#/components/schemas/MetricSeriesResponse"
+      },
+      "type": "array"
+     },
+     "stepSeconds": {
+      "type": "integer"
+     },
+     "windowEnd": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "windowStart": {
+      "format": "date-time",
+      "type": "string"
+     }
+    },
+    "required": [
+     "deploymentId",
+     "series",
+     "stepSeconds",
+     "windowEnd",
+     "windowStart"
+    ],
+    "type": "object"
+   },
    "DeploymentNodeKind": {
     "enum": [
      "WORKLOAD",
@@ -2749,6 +2952,186 @@
      "componentType",
      "kind",
      "node"
+    ],
+    "type": "object"
+   },
+   "DeploymentParameterFieldResponse": {
+    "properties": {
+     "control": {
+      "enum": [
+       "TEXT",
+       "CONCEALED",
+       "OPTIONS",
+       "ENUM",
+       "MULTI_CHOICE",
+       "BOOLEAN",
+       "JSON"
+      ],
+      "type": "string"
+     },
+     "default": {
+      "$ref": "#/components/schemas/JsonValue"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "editable": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "enumLabels": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "string"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "hasDefault": {
+      "type": "boolean"
+     },
+     "label": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "options": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/DeploymentParameterOptionResponse"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "order": {
+      "type": "integer"
+     },
+     "prominence": {
+      "enum": [
+       "PRIMARY",
+       "SECONDARY"
+      ],
+      "type": "string"
+     },
+     "required": {
+      "type": "boolean"
+     },
+     "sensitive": {
+      "type": "boolean"
+     },
+     "state": {
+      "$ref": "#/components/schemas/ParameterValueState"
+     },
+     "value": {
+      "$ref": "#/components/schemas/JsonValue"
+     },
+     "value_schema": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "$ref": "#/components/schemas/JsonValue"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "value_schemas": {
+      "items": {
+       "additionalProperties": {
+        "$ref": "#/components/schemas/JsonValue"
+       },
+       "type": "object"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "control",
+     "description",
+     "hasDefault",
+     "label",
+     "name",
+     "order",
+     "prominence",
+     "required",
+     "sensitive",
+     "state",
+     "value_schema",
+     "value_schemas"
+    ],
+    "type": "object"
+   },
+   "DeploymentParameterOptionResponse": {
+    "properties": {
+     "label": {
+      "type": "string"
+     },
+     "value": {
+      "$ref": "#/components/schemas/JsonValue"
+     }
+    },
+    "required": [
+     "label",
+     "value"
+    ],
+    "type": "object"
+   },
+   "DeploymentParametersResponse": {
+    "properties": {
+     "blueprintId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "blueprintRevision": {
+      "type": "integer"
+     },
+     "deploymentId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "fields": {
+      "items": {
+       "$ref": "#/components/schemas/DeploymentParameterFieldResponse"
+      },
+      "type": "array"
+     },
+     "snapshotVersion": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "blueprintId",
+     "blueprintRevision",
+     "deploymentId",
+     "fields",
+     "snapshotVersion"
     ],
     "type": "object"
    },
@@ -3209,6 +3592,74 @@
     ],
     "type": "object"
    },
+   "DeploymentRestartReplicasRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "nodeNames": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object"
+   },
+   "DeploymentRetryRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object"
+   },
+   "DeploymentRevealedCredentialResponse": {
+    "properties": {
+     "label": {
+      "type": "string"
+     },
+     "parameterKey": {
+      "type": "string"
+     },
+     "rotation": {
+      "type": "integer"
+     },
+     "value": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "label",
+     "parameterKey",
+     "rotation",
+     "value"
+    ],
+    "type": "object"
+   },
    "DeploymentRollbackRequest": {
     "additionalProperties": false,
     "properties": {
@@ -3229,6 +3680,18 @@
     },
     "required": [
      "recordId"
+    ],
+    "type": "object"
+   },
+   "DeploymentRotateCredentialRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "parameter": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "parameter"
     ],
     "type": "object"
    },
@@ -3643,6 +4106,18 @@
     ],
     "type": "object"
    },
+   "DeploymentSuspendRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "reason": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason"
+    ],
+    "type": "object"
+   },
    "DeploymentUpdateRequest": {
     "additionalProperties": false,
     "properties": {
@@ -3986,6 +4461,42 @@
      "RESOLUTION"
     ],
     "type": "string"
+   },
+   "EditDeploymentParametersRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "clear": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "expectedSnapshotVersion": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "fulfils": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "set": {
+      "type": "object"
+     }
+    },
+    "type": "object"
    },
    "EndWorkRequest": {
     "additionalProperties": false,
@@ -4874,6 +5385,118 @@
     ],
     "type": "string"
    },
+   "MetricKind": {
+    "enum": [
+     "CPU_PCT",
+     "MEMORY_BYTES",
+     "REQUESTS_PER_SECOND",
+     "LATENCY_P50_MS",
+     "LATENCY_P95_MS",
+     "RESPONSES_5XX_PCT",
+     "VOLUME_USED_BYTES"
+    ],
+    "type": "string"
+   },
+   "MetricPointResponse": {
+    "properties": {
+     "observedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "value": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "observedAt",
+     "value"
+    ],
+    "type": "object"
+   },
+   "MetricSeriesResponse": {
+    "properties": {
+     "endpointId": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "kind": {
+      "enum": [
+       "CPU_PCT",
+       "MEMORY_BYTES",
+       "REQUESTS_PER_SECOND",
+       "LATENCY_P50_MS",
+       "LATENCY_P95_MS",
+       "RESPONSES_5XX_PCT",
+       "VOLUME_USED_BYTES"
+      ],
+      "type": "string"
+     },
+     "node": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "points": {
+      "items": {
+       "$ref": "#/components/schemas/MetricPointResponse"
+      },
+      "type": "array"
+     },
+     "replicaId": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "unit": {
+      "enum": [
+       "PERCENT",
+       "BYTES",
+       "REQUESTS_PER_SECOND",
+       "MILLISECONDS"
+      ],
+      "type": "string"
+     },
+     "volumeId": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "endpointId",
+     "kind",
+     "node",
+     "points",
+     "replicaId",
+     "unit",
+     "volumeId"
+    ],
+    "type": "object"
+   },
    "NodeCostResponse": {
     "properties": {
      "computeProfile": {
@@ -5069,6 +5692,14 @@
     ],
     "type": "object"
    },
+   "ParameterValueState": {
+    "enum": [
+     "SET",
+     "DEFAULT",
+     "UNSET"
+    ],
+    "type": "string"
+   },
    "PublisherRefResponse": {
     "properties": {
      "avatarUrl": {
@@ -5238,6 +5869,161 @@
     ],
     "type": "object"
    },
+   "ReleaseListResponse": {
+    "properties": {
+     "data": {
+      "items": {
+       "$ref": "#/components/schemas/ReleaseResponse"
+      },
+      "type": "array"
+     },
+     "meta": {
+      "$ref": "#/components/schemas/PaginationMeta"
+     }
+    },
+    "required": [
+     "data",
+     "meta"
+    ],
+    "type": "object"
+   },
+   "ReleaseResponse": {
+    "properties": {
+     "actorId": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "actorKind": {
+      "type": "string"
+     },
+     "appliedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "blueprintId": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "blueprintVersion": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "deploymentId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "deploymentSnapshotVersion": {
+      "type": "integer"
+     },
+     "generation": {
+      "type": "integer"
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "isCurrent": {
+      "type": "boolean"
+     },
+     "isRollbackEligible": {
+      "type": "boolean"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "recordId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "rolledBackAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "sourceVersionId": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "status": {
+      "type": "string"
+     },
+     "supersededAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "triggerKind": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "actorId",
+     "actorKind",
+     "appliedAt",
+     "blueprintId",
+     "blueprintVersion",
+     "deploymentId",
+     "deploymentSnapshotVersion",
+     "generation",
+     "id",
+     "isCurrent",
+     "isRollbackEligible",
+     "reason",
+     "recordId",
+     "rolledBackAt",
+     "sourceVersionId",
+     "status",
+     "supersededAt",
+     "triggerKind"
+    ],
+    "type": "object"
+   },
    "ReplaceBlueprintVersionRequest": {
     "additionalProperties": false,
     "properties": {
@@ -5276,6 +6062,200 @@
     "required": [
      "document"
     ],
+    "type": "object"
+   },
+   "ReplicaListResponse": {
+    "properties": {
+     "data": {
+      "items": {
+       "$ref": "#/components/schemas/ReplicaResponse"
+      },
+      "type": "array"
+     },
+     "meta": {
+      "$ref": "#/components/schemas/PaginationMeta"
+     }
+    },
+    "required": [
+     "data",
+     "meta"
+    ],
+    "type": "object"
+   },
+   "ReplicaResponse": {
+    "properties": {
+     "componentId": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "componentVersion": {
+      "type": "integer"
+     },
+     "conditions": {
+      "items": {
+       "$ref": "#/components/schemas/WorkloadRuntimeConditionResponse"
+      },
+      "type": "array"
+     },
+     "crashLoopDetectedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "createdAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "deploymentId": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "hostId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "incarnation": {
+      "type": "integer"
+     },
+     "lastExitCode": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "lastFailureAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "lastFailureReason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "node": {
+      "type": "string"
+     },
+     "organizationId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "restartCount": {
+      "type": "integer"
+     },
+     "rowVersion": {
+      "type": "integer"
+     },
+     "standing": {
+      "enum": [
+       "READY",
+       "PROGRESSING",
+       "UNREADY",
+       "FAILED"
+      ],
+      "type": "string"
+     },
+     "standingMessage": {
+      "type": "string"
+     },
+     "standingReason": {
+      "type": "string"
+     },
+     "state": {
+      "enum": [
+       "BINDING",
+       "PROVISIONING",
+       "RUNNING",
+       "TERMINATING",
+       "TERMINATED",
+       "FAILED"
+      ],
+      "type": "string"
+     },
+     "updatedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "componentId",
+     "componentVersion",
+     "createdAt",
+     "deploymentId",
+     "hostId",
+     "id",
+     "incarnation",
+     "node",
+     "organizationId",
+     "rowVersion",
+     "standing",
+     "standingMessage",
+     "standingReason",
+     "state",
+     "updatedAt"
+    ],
+    "type": "object"
+   },
+   "ReplicaRestartRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
     "type": "object"
    },
    "ResolutionStage": {
@@ -5485,6 +6465,28 @@
      "accessToken",
      "expiresIn",
      "sessionId"
+    ],
+    "type": "object"
+   },
+   "SetDeploymentIdleStopRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     },
+     "windowMinutes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "enabled"
     ],
     "type": "object"
    },
@@ -6091,6 +7093,69 @@
      "DROPPED"
     ],
     "type": "string"
+   },
+   "WorkloadRuntimeConditionResponse": {
+    "properties": {
+     "lastTransitionAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "message": {
+      "type": "string"
+     },
+     "observedGeneration": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "reason": {
+      "type": "string"
+     },
+     "source": {
+      "enum": [
+       "DERIVED",
+       "REPORTED"
+      ],
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "TRUE",
+       "FALSE",
+       "UNKNOWN"
+      ],
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lastTransitionAt",
+     "message",
+     "observedGeneration",
+     "reason",
+     "source",
+     "status",
+     "type"
+    ],
+    "type": "object"
+   },
+   "WorkloadRuntimePhase": {
+    "enum": [
+     "BINDING",
+     "PROVISIONING",
+     "RUNNING",
+     "TERMINATING",
+     "TERMINATED",
+     "FAILED"
+    ],
+    "type": "string"
    }
   }
  },
@@ -6425,6 +7490,38 @@
    }
   },
   "/v1/deployments/{}": {
+   "delete": {
+    "operationId": "delete_deployment",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "force",
+      "schema": {
+       "type": "boolean"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DeploymentDeleteRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeploymentResponse"
+        }
+       }
+      }
+     }
+    }
+   },
    "get": {
     "operationId": "get_deployment",
     "parameters": [],
@@ -6504,6 +7601,57 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/DeploymentActivityListResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/deployments/{}/credentials": {
+   "get": {
+    "operationId": "list_deployment_credentials",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeploymentCredentialListResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/deployments/{}/credentials/{}:reveal": {
+   "post": {
+    "operationId": "reveal_deployment_credential",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeploymentRevealedCredentialResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/deployments/{}/idle-stop": {
+   "get": {
+    "operationId": "get_deployment_idle_stop",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeploymentIdleStopResponse"
         }
        }
       }
@@ -6626,6 +7774,146 @@
     }
    }
   },
+  "/v1/deployments/{}/metrics": {
+   "get": {
+    "operationId": "get_deployment_metrics",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "from",
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date-time",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "to",
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date-time",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "step_seconds",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "node",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "replica_id",
+      "schema": {
+       "anyOf": [
+        {
+         "format": "uuid",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "kind",
+      "schema": {
+       "anyOf": [
+        {
+         "items": {
+          "$ref": "#/components/schemas/MetricKind"
+         },
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeploymentMetricsResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/deployments/{}/releases": {
+   "get": {
+    "operationId": "list_deployment_releases",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "cursor",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReleaseListResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/deployments/{}/replicas": {
    "get": {
     "operationId": "list_deployment_replicas",
@@ -6636,6 +7924,58 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/DeploymentReplicasResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/deployments/{}:cancel": {
+   "post": {
+    "operationId": "cancel_deployment",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DeploymentCancelRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeploymentResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/deployments/{}:editParameters": {
+   "post": {
+    "operationId": "edit_deployment_parameters",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EditDeploymentParametersRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeploymentParametersResponse"
         }
        }
       }
@@ -6669,6 +8009,75 @@
     }
    }
   },
+  "/v1/deployments/{}:restart": {
+   "post": {
+    "operationId": "restart_deployment",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DeploymentRestartReplicasRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeploymentResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/deployments/{}:resume": {
+   "post": {
+    "operationId": "resume_deployment",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeploymentResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/deployments/{}:retry": {
+   "post": {
+    "operationId": "retry_deployment",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DeploymentRetryRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeploymentResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/deployments/{}:rollback": {
    "post": {
     "operationId": "rollback_deployment",
@@ -6684,6 +8093,84 @@
     },
     "responses": {
      "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeploymentResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/deployments/{}:rotateCredential": {
+   "post": {
+    "operationId": "rotate_deployment_credential",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DeploymentRotateCredentialRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeploymentResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/deployments/{}:setIdleStop": {
+   "post": {
+    "operationId": "set_deployment_idle_stop",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SetDeploymentIdleStopRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeploymentIdleStopResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/deployments/{}:suspend": {
+   "post": {
+    "operationId": "suspend_deployment",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DeploymentSuspendRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
       "content": {
        "application/json": {
         "schema": {
@@ -7841,6 +9328,140 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/ComputeProfileListResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/replicas": {
+   "get": {
+    "operationId": "list_replicas",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "organization_id",
+      "schema": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "placement_id",
+      "schema": {
+       "anyOf": [
+        {
+         "format": "uuid",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "deployment_id",
+      "schema": {
+       "anyOf": [
+        {
+         "format": "uuid",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "state",
+      "schema": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/WorkloadRuntimePhase"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "cursor",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReplicaListResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/replicas/{}": {
+   "get": {
+    "operationId": "get_replica",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReplicaResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/replicas/{}:restart": {
+   "post": {
+    "operationId": "restart_replica",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReplicaRestartRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReplicaResponse"
         }
        }
       }

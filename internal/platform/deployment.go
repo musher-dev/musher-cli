@@ -107,21 +107,33 @@ func summaryOf(deployment *client.Deployment, environments map[string]string) De
 	}
 }
 
-// GetDeployment reads a deployment by its name.
-func (s *Service) GetDeployment(ctx context.Context, name string) (*client.Deployment, error) {
+// GetDeployment reads a deployment of the organization by its name or ID.
+func (s *Service) GetDeployment(ctx context.Context, wanted string) (*client.Deployment, error) {
 	organization, err := s.Organization(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	deployment, err := s.api.GetDeploymentByName(ctx, organization.ID, name)
+	if isID(wanted) {
+		deployment, idErr := s.api.GetDeployment(ctx, wanted)
+		if idErr == nil && deployment.Metadata.OrganizationID == organization.ID {
+			return deployment, nil
+		}
+
+		if idErr != nil && !IsNotFound(idErr) {
+			return nil, Failure(readDeploymentFailed, idErr)
+		}
+		// It can still be a name that reads like an ID.
+	}
+
+	deployment, err := s.api.GetDeploymentByName(ctx, organization.ID, wanted)
 
 	switch {
 	case err == nil:
 		return deployment, nil
 	case IsNotFound(err):
 		return nil, &clierrors.CLIError{
-			Message: "No deployment named " + name,
+			Message: "No deployment named " + wanted + " in the organization " + organization.Label(),
 			Hint:    "See what exists with 'musher deployment list'",
 			Code:    clierrors.ExitNotFound,
 		}
@@ -276,9 +288,50 @@ func wait(ctx context.Context, delay time.Duration) bool {
 // RedeployDeployment rolls a deployment out again as it is recorded. reason goes
 // into its timeline.
 func (s *Service) RedeployDeployment(ctx context.Context, deploymentID, reason string) error {
-	if _, err := s.api.DeploymentAction(ctx, deploymentID, client.ActionRedeploy, reason); err != nil {
+	if _, err := s.api.RollNodes(ctx, deploymentID, client.ActionRedeploy, reason, nil); err != nil {
 		return Failure("Could not redeploy", err)
 	}
 
 	return nil
+}
+
+// DeploymentInfo is what a deployment is: where it lives, what it runs and where
+// it answers. How it does now is its status.
+type DeploymentInfo struct {
+	DeploymentSummary
+
+	Organization string `json:"organization"`
+	// URL is the public address, or null without one.
+	URL               *string `json:"url"`
+	BlueprintID       string  `json:"blueprintId"`
+	BlueprintRevision int     `json:"blueprintRevision"`
+	// IdleStop is null when it could not be read.
+	IdleStop *client.IdleStop `json:"idleStop"`
+}
+
+// DescribeTarget reads what a deployment is.
+func (s *Service) DescribeTarget(ctx context.Context, target *DeploymentTarget) (*DeploymentInfo, error) {
+	detail, err := s.DescribeDeployment(ctx, target.Deployment, DetailOptions{})
+	if err != nil {
+		return nil, err
+	}
+
+	info := &DeploymentInfo{
+		DeploymentSummary: detail.Summary,
+		Organization:      target.Organization,
+		BlueprintID:       target.Deployment.Spec.BlueprintID,
+		BlueprintRevision: target.Deployment.Spec.BlueprintVersion,
+	}
+	info.Environment = target.Environment
+
+	if url := client.PublicURL(detail.Endpoints); url != "" {
+		info.URL = &url
+	}
+
+	// The deployment is worth showing without it.
+	if idle, idleErr := s.api.GetIdleStop(ctx, target.ID()); idleErr == nil {
+		info.IdleStop = idle
+	}
+
+	return info, nil
 }

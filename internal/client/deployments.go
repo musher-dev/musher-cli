@@ -265,6 +265,9 @@ type DeploymentStatus struct {
 	// It is nil when the response carries none: the platform answers null
 	// from lifecycle actions, and an older platform omits it.
 	Standing *DeploymentStanding `json:"standing,omitempty"`
+	// Sources is the newest build of the git sources it is made from, or nil for a
+	// deployment that has none.
+	Sources *DeploymentSources `json:"sources,omitempty"`
 }
 
 // DeploymentStanding is the subset of status.standing the CLI reads.
@@ -313,6 +316,7 @@ const (
 	RefreshImages      = "IMAGES"
 	RefreshCompute     = "COMPUTE"
 	RefreshConnections = "CONNECTIONS"
+	RefreshSources     = "SOURCES"
 )
 
 // DeploymentUpdateInput is the body of POST /v1/deployments/{id}:update.
@@ -369,16 +373,13 @@ type ReplicaGroup struct {
 	Desired     int       `json:"desiredReplicas,omitempty"`
 	Ready       int       `json:"readyReplicas,omitempty"`
 	Replicas    []Replica `json:"instances,omitempty"`
+	// StageMessage is a sentence saying how far the node's rollout is.
+	StageMessage string `json:"rolloutStageMessage,omitempty"`
 }
 
 // ReplicaName names one of the group's replicas as the timeline does: node#0.
 func (g *ReplicaGroup) ReplicaName(replica *Replica) string {
 	return g.Node + "#" + strconv.Itoa(replica.Index)
-}
-
-// replicaList is the answer of the replicas route.
-type replicaList struct {
-	Components []ReplicaGroup `json:"components"`
 }
 
 // Activity is one entry of a deployment's human-readable timeline.
@@ -598,13 +599,16 @@ func (c *Client) UpdateDeployment(
 
 // DeploymentAction runs one lifecycle verb against a deployment.
 //
-// One method covers redeploy/retry/suspend/resume/cancel/restart because the
-// routes differ only in the verb; a method per verb would be six copies of the
-// same four lines.
+// One method covers retry, suspend and cancel because the routes differ only in
+// the verb. RollNodes covers restart and redeploy, which also take nodes.
 func (c *Client) DeploymentAction(
 	ctx context.Context,
 	deploymentID, action, reason string,
 ) (*Deployment, error) {
+	if action == ActionSuspend || action == ActionCancel {
+		return c.deploymentAction(ctx, deploymentID, action, requiredReasonInput{Reason: reason})
+	}
+
 	return c.deploymentAction(ctx, deploymentID, action, deploymentActionInput{Reason: reason})
 }
 
@@ -638,16 +642,12 @@ func (c *Client) deploymentAction(
 
 // ListReplicas returns the per-component replica groups of a deployment.
 func (c *Client) ListReplicas(ctx context.Context, deploymentID string) ([]ReplicaGroup, error) {
-	list, _, err := do[replicaList](ctx, c, request{
-		method: http.MethodGet,
-		path:   []string{"v1", "deployments", deploymentID, "replicas"},
-		op:     routeDeploymentRepl,
-	})
+	rollout, err := c.GetRollout(ctx, deploymentID)
 	if err != nil {
 		return nil, err
 	}
 
-	return list.Components, nil
+	return rollout.Components, nil
 }
 
 // ListActivity returns one page of a deployment's timeline, newest first.
@@ -657,14 +657,7 @@ func (c *Client) ListActivity(
 	limit int,
 	cursor string,
 ) (*Page[Activity], error) {
-	page, _, err := do[Page[Activity]](ctx, c, request{
-		method: http.MethodGet,
-		path:   []string{"v1", "deployments", deploymentID, "activity"},
-		query:  pageQuery(limit, cursor),
-		op:     routeDeploymentActs,
-	})
-
-	return page, err
+	return c.FilterActivity(ctx, deploymentID, ActivityFilter{}, limit, cursor)
 }
 
 // ListLogEntries returns the most recent log lines of a deployment, newest

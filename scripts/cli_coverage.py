@@ -45,20 +45,7 @@ MAPPED = {
     """,
     "deployment list": "list_deployments",
     "deployment logs": "list_deployment_log_entries mint_deployment_logs_ticket",
-    "deployment status": "get_deployment_by_name",
-    "desk list": "list_desks",
-    "desk get": "get_desk",
-    "desk staff": "staff_desk",
-    "desk leave": "end_staffing list_own_desk_staffings",
-    "desk work list": "list_work",
-    "desk work take": "take_work",
-    "desk work end": "end_work",
-}
-
-# The command is designed and does not call the operation yet.
-COMMANDS = {
-    "auth status": "get_current_user",
-    # Run
+    "deployment status": "get_deployment_by_name list_deployment_replicas",
     "deployment get": "get_deployment get_deployment_idle_stop",
     "deployment update": "edit_deployment_parameters set_deployment_idle_stop update_deployment",
     "deployment delete": "delete_deployment",
@@ -75,9 +62,22 @@ COMMANDS = {
     "deployment credential list": "list_deployment_credentials",
     "deployment credential reveal": "reveal_deployment_credential",
     "deployment credential rotate": "rotate_deployment_credential",
-    "replica list": "list_deployment_replicas list_replicas",
     "replica get": "get_replica",
     "replica restart": "restart_replica",
+    "replica list": "list_replicas",
+    "desk list": "list_desks",
+    "desk get": "get_desk",
+    "desk staff": "staff_desk",
+    "desk leave": "end_staffing list_own_desk_staffings",
+    "desk work list": "list_work",
+    "desk work take": "take_work",
+    "desk work end": "end_work",
+}
+
+# The command is designed and does not call the operation yet.
+COMMANDS = {
+    "auth status": "get_current_user",
+    # Run
     "replica exec": "close_debug_session issue_debug_session_credential open_replica_terminal",
     # Configure
     "environment list": "list_environments",

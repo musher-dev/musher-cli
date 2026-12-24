@@ -39,7 +39,7 @@ used. 'musher status' is short for 'musher deployment status'.`,
   musher status api --replicas --conditions
   musher status api --json | jq -r '.url'`,
 		Operations: []string{
-			"list_organizations", "get_deployment_by_name", "list_deployment_endpoints", "list_deployment_replicas",
+			"list_organizations", "get_deployment_by_name", "get_deployment", "list_deployment_endpoints", "list_deployment_replicas",
 		},
 		Flags: func(set *pflag.FlagSet) {
 			set.BoolVar(&flags.watch, "watch", false, "Follow the deployment until it settles")

@@ -21,18 +21,25 @@ func calls(operations ...string) map[string]string {
 func newDeploymentCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "deployment",
-		Short: "See the apps you run",
-		Long: `List your deployments, and see the state and logs of one.
+		Short: "See and operate the apps you run",
+		Long: `List your deployments, see how one does, and change what it does.
 
-A deployment is an app running on Musher. Create or update one with 'musher
-deploy'.`,
+A deployment is an app running on Musher. Create one, or deploy a new version of
+it, with 'musher deploy'. A command that is given no name takes the deployment of
+the project here.`,
 		Args: groupArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return cmd.Help()
 		},
 	}
 
-	cmd.AddCommand(newDeploymentListCmd(), newDeploymentStatusCmd(), newDeploymentLogsCmd())
+	cmd.AddCommand(
+		newDeploymentListCmd(), newDeploymentGetCmd(), newDeploymentStatusCmd(), newDeploymentLogsCmd(),
+		newDeploymentMetricsCmd(), newDeploymentActivityCmd(),
+		newDeploymentUpdateCmd(), newDeploymentRestartCmd(), newDeploymentRedeployCmd(), newDeploymentRollbackCmd(),
+		newDeploymentSuspendCmd(), newDeploymentResumeCmd(), newDeploymentRetryCmd(), newDeploymentCancelCmd(),
+		newDeploymentDeleteCmd(), newDeploymentReleaseCmd(), newDeploymentCredentialCmd(),
+	)
 
 	return cmd
 }

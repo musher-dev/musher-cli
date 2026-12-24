@@ -61,7 +61,7 @@ func newConfigProfileListCmd() *cobra.Command {
 			{Title: "NAME", Value: func(p *profileState) string { return p.Name }},
 			{Title: "ACTIVE", Value: func(p *profileState) string {
 				if p.Active {
-					return "yes"
+					return yesText
 				}
 
 				return ""
@@ -142,8 +142,8 @@ func newConfigProfileDeleteCmd() *cobra.Command {
 		Short:   "Delete a profile",
 		Example: `  musher config profile delete staging`,
 		Local:   true,
-		Confirm: func(name string) confirmation {
-			return confirmation{Question: "Delete the profile " + name + " and its settings?"}
+		Confirm: func(_ context.Context, c *call) (confirmation, error) {
+			return confirmation{Question: "Delete the profile " + c.Name + " and its settings?"}, nil
 		},
 		Run: func(_ context.Context, c *call) (profileState, error) {
 			names, err := config.ListProfiles()
