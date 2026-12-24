@@ -1,0 +1,132 @@
+{
+  "$comment": "The words musher commands are made of. docs/command-conventions.md explains the rules and cmd/musher/command_policy_test.go holds the command tree to this file. Edited by hand; validates against vocabulary.schema.json.",
+  "schemaVersion": 1,
+  "helpGroups": [
+    {"id": "project", "title": "Project"},
+    {"id": "run", "title": "Run"},
+    {"id": "configure", "title": "Configure"},
+    {"id": "discover", "title": "Discover"},
+    {"id": "organization", "title": "Organization"},
+    {"id": "billing", "title": "Billing"},
+    {"id": "machine", "title": "This machine"}
+  ],
+  "deferredGroups": [
+    {"id": "agent", "description": "Agents, the hosted agents that run them, and the AI clients people connect."},
+    {"id": "assistant", "description": "Musher AI: its conversations, runs, tasks and memories."},
+    {"id": "codebase", "description": "Codebases, their files and snapshots, and builds from source."},
+    {"id": "connection", "description": "The kinds of connection an app uses, vendor accounts and exports."},
+    {"id": "model", "description": "AI models, providers, gateways, routers and their keys."},
+    {"id": "reference", "description": "Regions, compute profiles and other facts Musher publishes."},
+    {"id": "sharing", "description": "Links and invitations that let people without an account open an app."},
+    {"id": "support", "description": "Support tickets, feedback and feature requests."}
+  ],
+  "nouns": [
+    {"name": "deployment", "plural": "deployments", "status": "active", "group": "run", "model": "Deployment", "customer": "app"},
+    {"name": "release", "plural": "releases", "status": "planned", "group": "run", "parents": ["deployment"], "model": "Release"},
+    {"name": "credential", "plural": "credentials", "status": "planned", "group": "run", "parents": ["deployment"], "model": "GeneratedCredential", "customer": "generated password"},
+    {"name": "replica", "plural": "replicas", "status": "planned", "group": "run", "model": "Replica"},
+    {"name": "agent", "plural": "agents", "status": "planned", "group": "run", "model": "Agent", "note": "Who the agent is. What runs it is a hosted-agent."},
+    {"name": "hosted-agent", "plural": "hosted-agents", "status": "planned", "group": "run", "model": "HostedAgent", "note": "The runtime Musher keeps for an agent. Who it is stays the agent."},
+    {"name": "environment", "plural": "environments", "status": "planned", "group": "configure", "model": "DeploymentEnvironment"},
+    {"name": "variable", "plural": "variables", "status": "planned", "group": "configure", "model": "OrganizationVariable"},
+    {"name": "custom-domain", "plural": "custom-domains", "status": "planned", "group": "configure", "model": "DomainBinding", "customer": "your own domain"},
+    {"name": "endpoint", "plural": "endpoints", "status": "planned", "group": "configure", "model": null, "customer": "app URL"},
+    {"name": "volume", "plural": "volumes", "status": "planned", "group": "configure", "model": "PersistentVolume", "customer": "disk"},
+    {"name": "shared-volume", "plural": "shared-volumes", "status": "planned", "group": "configure", "model": null, "customer": "shared folder"},
+    {"name": "registry-credential", "plural": "registry-credentials", "status": "planned", "group": "configure", "model": "RegistryCredential"},
+    {"name": "listing", "plural": "listings", "status": "planned", "group": "discover", "model": "CatalogListing", "customer": "catalog app"},
+    {"name": "blueprint", "plural": "blueprints", "status": "planned", "group": "discover", "model": "Blueprint"},
+    {"name": "component", "plural": "components", "status": "planned", "group": "discover", "model": "Component"},
+    {"name": "version", "plural": "versions", "status": "planned", "group": "discover", "parents": ["blueprint", "component"], "model": "BlueprintVersion, ComponentVersion"},
+    {"name": "organization", "plural": "organizations", "status": "planned", "group": "organization", "model": "Organization"},
+    {"name": "member", "plural": "members", "status": "planned", "group": "organization", "model": "OrganizationMembership"},
+    {"name": "invitation", "plural": "invitations", "status": "planned", "group": "organization", "model": "Invitation"},
+    {"name": "role", "plural": "roles", "status": "planned", "group": "organization", "model": "Role"},
+    {"name": "api-key", "plural": "api-keys", "status": "planned", "group": "organization", "model": "ApiKey"},
+    {"name": "audit-log", "plural": "audit-logs", "status": "planned", "group": "organization", "model": "AuditEntry"},
+    {"name": "desk", "plural": "desks", "status": "planned", "group": "organization", "model": "Desk"},
+    {"name": "work", "plural": "works", "status": "planned", "group": "organization", "parents": ["desk"], "model": "WorkRecord"},
+    {"name": "balance", "plural": "balances", "status": "planned", "group": "billing", "model": null, "customer": "credit left"},
+    {"name": "usage", "plural": "usages", "status": "planned", "group": "billing", "model": "UsageRollup"},
+    {"name": "spend-cap", "plural": "spend-caps", "status": "planned", "group": "billing", "model": "SpendCap", "customer": "spending limit"},
+    {"name": "top-up", "plural": "top-ups", "status": "planned", "group": "billing", "model": "TopUp", "customer": "added credit"},
+    {"name": "invoice", "plural": "invoices", "status": "planned", "group": "billing", "model": null},
+    {"name": "subscription", "plural": "subscriptions", "status": "planned", "group": "billing", "model": null, "customer": "plan"},
+    {"name": "auth", "plural": "auths", "status": "active", "group": "machine", "model": null, "customer": "sign-in", "machine": true},
+    {"name": "config", "plural": "configs", "status": "active", "group": "machine", "model": null, "customer": "settings of this CLI", "machine": true},
+    {"name": "profile", "plural": "profiles", "status": "active", "group": "machine", "parents": ["config"], "model": null, "machine": true}
+  ],
+  "standardVerbs": [
+    {"name": "list", "meaning": "Read many. Searching is --search, not a verb.", "insteadOf": ["search", "find", "query"]},
+    {"name": "get", "meaning": "Read one, by name or ID.", "insteadOf": ["read", "fetch"]},
+    {"name": "create", "meaning": "Make a new one.", "insteadOf": ["new", "register", "open", "issue", "connect"]},
+    {"name": "update", "meaning": "Change some fields and leave the rest.", "insteadOf": ["change", "edit", "modify", "rename", "replace", "patch"]},
+    {"name": "delete", "meaning": "Destroy it.", "insteadOf": ["retire", "unlink", "rm", "erase"]},
+    {"name": "add", "meaning": "Put a thing that exists into a set.", "insteadOf": ["attach", "invite"]},
+    {"name": "remove", "meaning": "Take a thing out of a set. The thing itself stays.", "insteadOf": ["detach"]},
+    {"name": "revoke", "meaning": "End access that a key, link or invitation gives.", "insteadOf": ["invalidate"]}
+  ],
+  "domainVerbs": [
+    {"name": "restart", "nouns": ["deployment", "replica"], "reason": "It replaces running processes and changes no field, so update does not fit."},
+    {"name": "redeploy", "nouns": ["deployment"], "reason": "It starts a new release of the same version. A restart makes no release."},
+    {"name": "rollback", "nouns": ["deployment"], "reason": "It returns to an earlier release, chosen from history and not by editing fields."},
+    {"name": "suspend", "nouns": ["deployment"], "reason": "It stops the app and its compute charges and keeps its data. Delete would lose the data.", "opposite": "resume"},
+    {"name": "resume", "nouns": ["deployment"], "reason": "It starts a suspended app again. Create would make a second one.", "opposite": "suspend"},
+    {"name": "cancel", "nouns": ["deployment", "top-up"], "reason": "It stops something still in progress. Delete is for a thing that exists."},
+    {"name": "retry", "nouns": ["deployment", "volume", "shared-volume"], "reason": "It runs a failed step again with the same input. No field changes."},
+    {"name": "archive", "nouns": ["environment"], "reason": "It retires an environment and keeps its history. Delete would promise that it is gone."},
+    {"name": "verify", "nouns": ["custom-domain", "registry-credential"], "reason": "It asks Musher to check the thing now and records the answer. Get only reads."},
+    {"name": "reveal", "nouns": ["deployment credential"], "reason": "It returns a secret and is audited. Get never prints a secret."},
+    {"name": "rotate", "nouns": ["deployment credential"], "reason": "It replaces a secret with one the platform makes. Update takes the new value from the caller."},
+    {"name": "publish", "nouns": ["blueprint version", "component version"], "reason": "It fixes a draft for good so that others can use it. No later update can change it.", "opposite": "withdraw"},
+    {"name": "withdraw", "nouns": ["blueprint version", "component version"], "reason": "It takes a published version out of use. Apps that already run it keep it, so delete does not fit.", "opposite": "publish"},
+    {"name": "exec", "nouns": ["replica"], "reason": "It runs a command inside the replica. It is the word docker and kubectl taught."},
+    {"name": "staff", "nouns": ["desk"], "reason": "It puts the caller at the desk. Add names who is added, and here nobody else can be.", "opposite": "leave"},
+    {"name": "leave", "nouns": ["desk"], "reason": "It ends the caller's own staffing. Remove would read as removing the desk.", "opposite": "staff"},
+    {"name": "take", "nouns": ["desk work"], "reason": "It records work and claims it for the caller in one step. Create would not say who has it.", "opposite": "end"},
+    {"name": "end", "nouns": ["desk work"], "reason": "It records how the work finished. The record stays, so delete does not fit.", "opposite": "take"},
+    {"name": "login", "nouns": ["auth"], "reason": "It is the word every CLI uses for signing in.", "opposite": "logout"},
+    {"name": "logout", "nouns": ["auth"], "reason": "It is the word every CLI uses for signing out.", "opposite": "login"},
+    {"name": "elevate", "nouns": ["auth"], "reason": "It asks for a browser confirmation that lasts a short time. The stored sign-in does not change."},
+    {"name": "set", "nouns": ["config"], "reason": "It writes one key whether or not it has a value, so neither create nor update fits. git config and gh config use it too.", "arguments": 2}
+  ],
+  "views": [
+    {"name": "status", "nouns": ["deployment", "auth"], "meaning": "What state it is in now, put together for a person."},
+    {"name": "logs", "nouns": ["deployment"], "meaning": "The lines it wrote."},
+    {"name": "metrics", "nouns": ["deployment"], "meaning": "What it uses, over time."},
+    {"name": "activity", "nouns": ["deployment"], "meaning": "What happened to it and who did it."}
+  ],
+  "rootShortcuts": [
+    {"name": "deploy", "group": "project", "reason": "The main job of the CLI. It acts on the project here and may create several things, so it has no single noun."},
+    {"name": "status", "group": "run", "runs": "deployment status", "reason": "Typed many times a day, from a project's directory."},
+    {"name": "logs", "group": "run", "runs": "deployment logs", "reason": "Typed many times a day, from a project's directory."}
+  ],
+  "toolCommands": [
+    {"name": "init", "group": "project", "reason": "Writes the project's files."},
+    {"name": "validate", "group": "project", "reason": "Checks the project's files."},
+    {"name": "build", "group": "project", "reason": "Builds the project's images on this machine."},
+    {"name": "doctor", "group": "machine", "reason": "Checks this machine's set-up."},
+    {"name": "update", "group": "machine", "reason": "Updates the musher binary."},
+    {"name": "version", "group": "machine", "reason": "Prints the binary's version."},
+    {"name": "completion", "group": "machine", "reason": "Writes shell completion scripts."},
+    {"name": "help", "group": "", "reason": "Cobra adds it to every tree."}
+  ],
+  "hiddenCommands": [
+    {"name": "runner", "reason": "Runner mode. The host agent runs it inside an isolation guest, so no person types it. docs/runner-mode.md is its reference."}
+  ],
+  "bannedVerbs": [
+    {"name": "show", "use": "get"},
+    {"name": "describe", "use": "get"},
+    {"name": "info", "use": "get"},
+    {"name": "view", "use": "get"},
+    {"name": "destroy", "use": "delete"},
+    {"name": "ls", "use": "list"}
+  ],
+  "bannedNouns": [
+    {"name": "app", "use": "deployment", "reason": "Help text may say app. The command says deployment."},
+    {"name": "stack", "use": "deployment", "reason": "Pelorus uses it for a customer's whole application."},
+    {"name": "account", "use": "organization", "reason": "It could be the person, the organization or the bill."},
+    {"name": "teammate", "use": "agent", "reason": "Pelorus ADR 0218 retires the word, and the API is retiring /teammates."},
+    {"name": "connection", "use": "the kind, such as llm-connection or github-connection", "reason": "There are five kinds, and the bare word does not say which."}
+  ]
+}
