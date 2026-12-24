@@ -89,7 +89,7 @@ func find[T any](ctx context.Context, s *Service, wanted string, kind *resource[
 		return nil, err
 	}
 
-	if isID(wanted) {
+	if IsID(wanted) {
 		item, readErr := kind.read(ctx, organization.ID, wanted)
 		if readErr == nil && (kind.owner(item) == "" || kind.owner(item) == organization.ID) {
 			return item, nil

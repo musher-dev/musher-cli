@@ -1877,6 +1877,118 @@
       ]
     },
     {
+      "path": "musher endpoint",
+      "short": "See an app's addresses and who may open them",
+      "usage": "musher endpoint [flags]",
+      "aliases": [],
+      "group": "Configure",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for endpoint",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher endpoint get",
+      "short": "Get an endpoint and whether it answers",
+      "usage": "musher endpoint get <endpoint> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to (default: the project here)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for get",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher endpoint list",
+      "short": "List a deployment's endpoints",
+      "usage": "musher endpoint list [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to (default: the project here)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for list",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher endpoint update",
+      "short": "Change who may open an endpoint, or its preview",
+      "usage": "musher endpoint update <endpoint> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "allow",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Who may open it after signing in: managers or members",
+          "persistent": false
+        },
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to (default: the project here)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for update",
+          "persistent": false
+        },
+        {
+          "name": "preview",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Whether Musher may take pictures of its page: on or off",
+          "persistent": false
+        }
+      ]
+    },
+    {
       "path": "musher environment",
       "short": "Manage the environments apps are deployed into",
       "usage": "musher environment [flags]",

@@ -88,6 +88,9 @@ MAPPED = {
     "registry-credential update": "update_registry_credential",
     "registry-credential verify": "verify_registry_credential",
     "registry-credential delete": "delete_registry_credential",
+    "endpoint list": "list_deployment_endpoints",
+    "endpoint get": "get_endpoint",
+    "endpoint update": "set_endpoint_access_policy set_endpoint_preview_capture",
 }
 
 # The command is designed and does not call the operation yet.
@@ -101,9 +104,6 @@ COMMANDS = {
     "custom-domain create": "register_custom_domain",
     "custom-domain verify": "verify_custom_domain",
     "custom-domain delete": "retire_custom_domain",
-    "endpoint list": "list_deployment_endpoints",
-    "endpoint get": "get_endpoint",
-    "endpoint update": "set_endpoint_access_policy set_endpoint_preview_capture",
     "volume list": "list_deployment_volumes list_volumes",
     "volume get": "get_volume",
     "volume create": "mint_volume_events_ticket register_volume",

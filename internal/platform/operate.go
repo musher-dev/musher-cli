@@ -585,8 +585,8 @@ func (s *Service) SetIdleStop(
 	return change, nil
 }
 
-// isID reports whether a resource was asked for by its ID.
-func isID(wanted string) bool {
+// IsID reports whether a resource was asked for by its ID.
+func IsID(wanted string) bool {
 	_, err := uuid.Parse(wanted)
 
 	return err == nil

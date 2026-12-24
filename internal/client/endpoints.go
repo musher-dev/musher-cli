@@ -32,9 +32,11 @@ const (
 // A deployment can be ACTIVE and READY for a beat before its endpoint reaches
 // ACTIVE, which is exactly why `--wait-for url` exists.
 type Endpoint struct {
-	ID            string `json:"id,omitempty"`
-	PublicURL     string `json:"publicUrl,omitempty"`
-	Protocol      string `json:"publicProtocol,omitempty"`
+	ID        string `json:"id,omitempty"`
+	PublicURL string `json:"publicUrl,omitempty"`
+	Protocol  string `json:"publicProtocol,omitempty"`
+	// PublicScheme goes in front of PublicURL. TCP and UDP have none.
+	PublicScheme  string `json:"publicScheme,omitempty"`
 	ContainerPort int    `json:"containerPort,omitempty"`
 	Visibility    string `json:"visibility,omitempty"`
 	State         string `json:"state,omitempty"`

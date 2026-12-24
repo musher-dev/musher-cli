@@ -114,7 +114,7 @@ func (s *Service) GetDeployment(ctx context.Context, wanted string) (*client.Dep
 		return nil, err
 	}
 
-	if isID(wanted) {
+	if IsID(wanted) {
 		deployment, idErr := s.api.GetDeployment(ctx, wanted)
 		if idErr == nil && deployment.Metadata.OrganizationID == organization.ID {
 			return deployment, nil

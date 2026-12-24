@@ -30,7 +30,7 @@
     {"name": "environment", "plural": "environments", "status": "active", "group": "configure", "model": "DeploymentEnvironment"},
     {"name": "variable", "plural": "variables", "status": "active", "group": "configure", "model": "OrganizationVariable"},
     {"name": "custom-domain", "plural": "custom-domains", "status": "planned", "group": "configure", "model": "DomainBinding", "customer": "your own domain"},
-    {"name": "endpoint", "plural": "endpoints", "status": "planned", "group": "configure", "model": null, "customer": "app URL"},
+    {"name": "endpoint", "plural": "endpoints", "status": "active", "group": "configure", "model": null, "customer": "app URL"},
     {"name": "volume", "plural": "volumes", "status": "planned", "group": "configure", "model": "PersistentVolume", "customer": "disk"},
     {"name": "shared-volume", "plural": "shared-volumes", "status": "planned", "group": "configure", "model": null, "customer": "shared folder"},
     {"name": "registry-credential", "plural": "registry-credentials", "status": "active", "group": "configure", "model": "RegistryCredential"},
