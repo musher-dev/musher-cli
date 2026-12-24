@@ -84,6 +84,13 @@ def main() -> int:
         print(proc.stderr, file=sys.stderr)
         return 1
 
+    # In JSON mode govulncheck exits 0 whatever it finds, so anything else is a
+    # scan that broke off. What it printed first must not read as "no findings".
+    if proc.returncode != 0:
+        print(f"govulncheck failed with exit code {proc.returncode}", file=sys.stderr)
+        print(proc.stderr, file=sys.stderr)
+        return 1
+
     # govulncheck streams concatenated JSON objects, not a JSON array.
     decoder = json.JSONDecoder()
     payload: list[dict] = []
