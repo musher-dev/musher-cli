@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.6.0](https://github.com/musher-dev/musher-cli/compare/v0.5.0...v0.6.0) (2026-12-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* **cli:** `musher list`, `musher ls` and `musher config profile active` are gone, with no alias. They exit 64 and name the command to use.
+* **cli:** `musher list`, `musher ls` and `musher config profile active` are gone, with no alias. They exit 64 and name the command to use.
+
+### Features
+
+* **cli:** name commands as a noun and then a verb ([#167](https://github.com/musher-dev/musher-cli/issues/167)) ([5a26bdc](https://github.com/musher-dev/musher-cli/commit/5a26bdc603c29015e0d5e7603d9af556074ae32e))
+* **cli:** share one set of handlers and one behaviour across commands ([#168](https://github.com/musher-dev/musher-cli/issues/168)) ([5ba7efc](https://github.com/musher-dev/musher-cli/commit/5ba7efc3317a5c33f6c2d8e1538c41c4fb21ffc3))
+* **cli:** staff a desk and record the work done there ([#163](https://github.com/musher-dev/musher-cli/issues/163)) ([58f8d59](https://github.com/musher-dev/musher-cli/commit/58f8d591c6c4855ec1ab6289cc9534e4dfc75f75))
+* **deploy:** deploy an app from the catalog ([#165](https://github.com/musher-dev/musher-cli/issues/165)) ([b181f1b](https://github.com/musher-dev/musher-cli/commit/b181f1b401d43510fa7c1d6fe277392345794cd4))
+
 ## [0.5.0](https://github.com/musher-dev/musher-cli/compare/v0.4.4...v0.5.0) (2026-12-23)
 
 
