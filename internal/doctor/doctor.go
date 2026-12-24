@@ -299,7 +299,7 @@ func checkCredentialsFile(ctx context.Context) Result {
 	}
 
 	mode := info.Mode().Perm()
-	if mode&(fs.FileMode(0o077)) != 0 {
+	if mode&fs.FileMode(0o077) != 0 {
 		return Result{
 			Status:  StatusWarn,
 			Message: fmt.Sprintf("Credentials file too permissive (%04o)", mode),

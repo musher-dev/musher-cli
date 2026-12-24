@@ -287,7 +287,7 @@ func unexpectedStatus(operation string, resp *http.Response) error {
 	return &HTTPStatusError{
 		Operation: operation,
 		Status:    resp.StatusCode,
-		RequestID: strings.TrimSpace(resp.Header.Get("X-Request-Id")),
+		RequestID: strings.TrimSpace(resp.Header.Get("X-Request-ID")),
 		TraceID:   problem.TraceID,
 		Detail:    detail,
 		Problem:   problem,

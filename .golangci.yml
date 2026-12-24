@@ -78,6 +78,12 @@ linters:
         - shadow        # Variable shadowing detection
     copyloopvar:
       check-alias: true
+    wrapcheck:
+      ignore-package-globs:
+        - github.com/musher-dev/musher-cli/internal/errors  # Its constructors are the wrapping
+    modernize:
+      disable:
+        - errorsastype  # New with Go 1.26's errors.AsType; rewriting every errors.As is a change of its own
     errcheck:
       check-type-assertions: true
       check-blank: true
@@ -350,6 +356,9 @@ linters:
     goconst:
       min-len: 3
       min-occurrences: 3
+      exclude-types:
+        - Call          # The default
+        - CompositeLit  # Counted since golangci-lint 2.16: route segments, command names
     nakedret:
       max-func-lines: 15
     gocognit:
@@ -395,4 +404,6 @@ formatters:
     - goimports       # Import management
   settings:
     gofumpt:
-      extra-rules: true
+      extra:
+        group-params: true
+        clothe-returns: true

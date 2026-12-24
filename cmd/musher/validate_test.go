@@ -71,9 +71,9 @@ func TestValidateFailureKeepsAnUnexpectedCause(t *testing.T) {
 func TestProblemIsOneSafeLine(t *testing.T) {
 	t.Parallel()
 
-	line := problem(&project.Diagnostic{Diagnostic: document.Diagnostic{
+	line := problem(&project.Diagnostic{
 		Code: "ERR_X", Severity: document.SeverityError, Pointer: "/a\x1b[2J", Message: "bad\nline", File: "a\r.yaml", Line: 2,
-	}})
+	})
 
 	if strings.ContainsAny(line, "\x1b\r\n") {
 		t.Errorf("unsafe: %q", line)
