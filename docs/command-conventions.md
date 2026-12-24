@@ -15,7 +15,7 @@ musher <noun> [<noun>] <verb> [name] [--flags]
 | Command | Why it is right |
 | --- | --- |
 | `musher deployment list` | One noun, one verb |
-| `musher deployment release list api` | A release exists only inside a deployment, so it nests |
+| `musher deployment release list --deployment api` | A release exists only inside a deployment, so it nests. Its parent is still a flag |
 | `musher volume list --deployment api` | A volume can be addressed alone, so its deployment is a flag |
 
 | Not this | This | Because |
