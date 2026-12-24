@@ -26,6 +26,7 @@ type API interface {
 	EnvironmentChangeAPI
 	VariableAPI
 	RegistryCredentialAPI
+	CustomDomainAPI
 	EndpointAPI
 	DeploymentAPI
 	LogAPI

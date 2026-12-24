@@ -424,3 +424,29 @@ func rolloutFailed(target *DeploymentTarget, reason string) error {
 
 	return failure
 }
+
+// poll reads something until it is done or the time is over, and returns it as last
+// seen.
+func poll[T any](
+	ctx context.Context, opts WaitOptions, done func(T) bool, read func(context.Context) (T, error),
+) (T, error) {
+	timeout, interval := opts.Timeout, opts.Interval
+	if timeout <= 0 {
+		timeout = DefaultSettleOptions().Timeout
+	}
+
+	if interval <= 0 {
+		interval = watchInterval
+	}
+
+	for deadline := time.Now().Add(timeout); ; {
+		now, err := read(ctx)
+		if err != nil || done(now) || !time.Now().Before(deadline) {
+			return now, err
+		}
+
+		if !wait(ctx, min(interval, time.Until(deadline))) {
+			return now, Failure("Stopped waiting", ctx.Err())
+		}
+	}
+}

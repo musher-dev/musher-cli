@@ -91,6 +91,11 @@ MAPPED = {
     "endpoint list": "list_deployment_endpoints",
     "endpoint get": "get_endpoint",
     "endpoint update": "set_endpoint_access_policy set_endpoint_preview_capture",
+    "custom-domain list": "list_deployment_custom_domains",
+    "custom-domain get": "get_custom_domain",
+    "custom-domain create": "register_custom_domain",
+    "custom-domain verify": "verify_custom_domain",
+    "custom-domain delete": "retire_custom_domain",
 }
 
 # The command is designed and does not call the operation yet.
@@ -99,11 +104,6 @@ COMMANDS = {
     # Run
     "replica exec": "close_debug_session issue_debug_session_credential open_replica_terminal",
     # Configure
-    "custom-domain list": "list_deployment_custom_domains",
-    "custom-domain get": "get_custom_domain",
-    "custom-domain create": "register_custom_domain",
-    "custom-domain verify": "verify_custom_domain",
-    "custom-domain delete": "retire_custom_domain",
     "volume list": "list_deployment_volumes list_volumes",
     "volume get": "get_volume",
     "volume create": "mint_volume_events_ticket register_volume",

@@ -483,6 +483,218 @@
       ]
     },
     {
+      "path": "musher custom-domain",
+      "short": "Manage hostnames of your own for an app",
+      "usage": "musher custom-domain [flags]",
+      "aliases": [],
+      "group": "Configure",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for custom-domain",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher custom-domain create",
+      "short": "Add a hostname of your own to a deployment",
+      "usage": "musher custom-domain create <hostname> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to (default: the project here)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for create",
+          "persistent": false
+        },
+        {
+          "name": "verify-by",
+          "shorthand": "",
+          "type": "string",
+          "default": "txt",
+          "usage": "Kind of DNS record that proves it is yours: txt or cname",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher custom-domain delete",
+      "short": "Take a custom domain off a deployment",
+      "usage": "musher custom-domain delete <hostname> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to (default: the project here)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for delete",
+          "persistent": false
+        },
+        {
+          "name": "reason",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Why, for the audit log",
+          "persistent": false
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "Do not ask for confirmation",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher custom-domain get",
+      "short": "Get a custom domain and the DNS records it needs",
+      "usage": "musher custom-domain get <hostname> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to (default: the project here)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for get",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher custom-domain list",
+      "short": "List a deployment's custom domains",
+      "usage": "musher custom-domain list [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "all",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "List all custom domains",
+          "persistent": false
+        },
+        {
+          "name": "cursor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Go on from where an earlier list stopped",
+          "persistent": false
+        },
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to (default: the project here)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for list",
+          "persistent": false
+        },
+        {
+          "name": "limit",
+          "shorthand": "",
+          "type": "int",
+          "default": "50",
+          "usage": "Maximum number of custom domains to list",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher custom-domain verify",
+      "short": "Check the DNS records of a custom domain",
+      "usage": "musher custom-domain verify <hostname> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to (default: the project here)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for verify",
+          "persistent": false
+        },
+        {
+          "name": "no-wait",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Return as soon as the platform accepts the change",
+          "persistent": false
+        },
+        {
+          "name": "timeout",
+          "shorthand": "",
+          "type": "duration",
+          "default": "15m0s",
+          "usage": "How long to wait for the change",
+          "persistent": false
+        }
+      ]
+    },
+    {
       "path": "musher deploy",
       "short": "Deploy a project, a container image or an app from the catalog",
       "usage": "musher deploy [name] [flags]",

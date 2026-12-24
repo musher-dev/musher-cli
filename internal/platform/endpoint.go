@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/musher-dev/musher-cli/internal/client"
-	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
 // EndpointAPI reads and changes one address of a deployment.
@@ -76,55 +75,31 @@ func (s *Service) endpoints(ctx context.Context, target *DeploymentTarget) ([]cl
 // GetEndpoint finds an endpoint of a deployment by its name, or any of the
 // organization by its ID when target is nil.
 func (s *Service) GetEndpoint(ctx context.Context, target *DeploymentTarget, wanted string) (*EndpointInfo, error) {
-	if target == nil {
-		return s.endpointByID(ctx, wanted)
+	kind := &resource[client.Endpoint]{
+		kind:  "endpoint",
+		in:    target,
+		hint:  "See a deployment's with 'musher endpoint list --deployment <name>'",
+		read:  s.api.GetEndpoint,
+		owner: func(*client.Endpoint) string { return "" },
+		// Its full name, its own, the part of the app, or where it is reached: each
+		// names one in most apps, and more than one match is an error.
+		describe: func(item *client.Endpoint) named {
+			return named{id: item.ID, names: []string{
+				item.Node + "/" + item.Name, item.Name, item.Node, item.PublicURL, endpointInfo(item).URL,
+			}}
+		},
 	}
 
-	endpoints, err := s.endpoints(ctx, target)
+	if target != nil {
+		kind.list = func(ctx context.Context, _, _ string) ([]client.Endpoint, error) { return s.endpoints(ctx, target) }
+	}
+
+	found, err := find(ctx, s, wanted, kind)
 	if err != nil {
 		return nil, err
-	}
-
-	// Its full name, its own, the part of the app, or where it is reached: each
-	// names one in most apps, and more than one match is an error.
-	found, err := lookup("endpoint", wanted, endpoints, func(item *client.Endpoint) named {
-		return named{id: item.ID, names: []string{item.Node + "/" + item.Name, item.Name, item.Node, item.PublicURL, endpointInfo(item).URL}}
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	if found == nil {
-		return nil, &clierrors.CLIError{
-			Message: target.Name() + " has no endpoint named " + wanted,
-			Hint:    "See them with 'musher endpoint list --deployment " + target.Name() + "'",
-			Code:    clierrors.ExitNotFound,
-		}
 	}
 
 	return endpointInfo(found), nil
-}
-
-func (s *Service) endpointByID(ctx context.Context, endpointID string) (*EndpointInfo, error) {
-	organization, err := s.Organization(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	endpoint, err := s.api.GetEndpoint(ctx, organization.ID, endpointID)
-
-	switch {
-	case err == nil:
-		return endpointInfo(endpoint), nil
-	case IsNotFound(err):
-		return nil, &clierrors.CLIError{
-			Message: "No endpoint with the ID " + endpointID + " in the organization " + organization.Label(),
-			Hint:    "See a deployment's with 'musher endpoint list --deployment <name>'",
-			Code:    clierrors.ExitNotFound,
-		}
-	default:
-		return nil, Failure("Could not read the endpoint", err)
-	}
 }
 
 // SetEndpointViewers chooses who may open an endpoint that asks for a sign-in:

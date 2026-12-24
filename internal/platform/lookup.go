@@ -65,31 +65,33 @@ func lookup[T any](kind, wanted string, items []T, describe func(*T) named) (*T,
 	}
 }
 
-// resource is how one kind of thing in an organization is found.
+// resource is how one kind of thing is found.
 type resource[T any] struct {
 	// kind is the word for one, such as variable.
 	kind string
+	// in is the deployment to look in. Nil looks in the whole organization.
+	in *DeploymentTarget
 	// read reads one by its ID.
 	read func(ctx context.Context, orgID, id string) (*T, error)
 	// owner is the ID of the organization it is in, or empty when read asks for one
 	// of the organization only.
 	owner func(*T) string
-	// list reads those that can have the name wanted. Every list is of the whole
-	// organization, so this is where an exact-name filter of the API goes.
+	// list reads those that can have the name wanted. This is the place for an
+	// exact-name filter of the API. Nil is for what only an ID can find.
 	list     func(ctx context.Context, orgID, wanted string) ([]T, error)
 	describe func(*T) named
 	// hint says where to look for what there is.
 	hint string
 }
 
-// find finds one thing of the organization, by its ID or a name.
+// find finds one thing by its ID or a name.
 func find[T any](ctx context.Context, s *Service, wanted string, kind *resource[T]) (*T, error) {
 	organization, err := s.Organization(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	if IsID(wanted) {
+	if kind.in == nil && IsID(wanted) {
 		item, readErr := kind.read(ctx, organization.ID, wanted)
 		if readErr == nil && (kind.owner(item) == "" || kind.owner(item) == organization.ID) {
 			return item, nil
@@ -101,18 +103,24 @@ func find[T any](ctx context.Context, s *Service, wanted string, kind *resource[
 		// It can still be a name that reads like an ID.
 	}
 
-	items, err := kind.list(ctx, organization.ID, wanted)
-	if err != nil {
-		return nil, Failure("Could not look the "+kind.kind+" up", err)
+	if kind.list != nil {
+		items, listErr := kind.list(ctx, organization.ID, wanted)
+		if listErr != nil {
+			return nil, Failure("Could not look the "+kind.kind+" up", listErr)
+		}
+
+		if item, lookupErr := lookup(kind.kind, wanted, items, kind.describe); lookupErr != nil || item != nil {
+			return item, lookupErr
+		}
 	}
 
-	item, err := lookup(kind.kind, wanted, items, kind.describe)
-	if err != nil || item != nil {
-		return item, err
+	where := " in the organization " + organization.Label()
+	if kind.in != nil {
+		where = " in the deployment " + kind.in.Name()
 	}
 
 	return nil, &clierrors.CLIError{
-		Message: "No " + kind.kind + " named " + wanted + " in the organization " + organization.Label(),
+		Message: "No " + kind.kind + " named " + wanted + where,
 		Hint:    kind.hint,
 		Code:    clierrors.ExitNotFound,
 	}
