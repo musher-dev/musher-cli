@@ -157,8 +157,9 @@ value of a secret is never shown, not even to you.`,
 const variableValueHelp = `
 
 Give the value with --value or --value-file, or be asked for it. A secret never
-comes from --value, which your shell would remember. The value is text unless
---type json says that it is a number, true, false, a list or an object.`
+comes from --value, which your shell would remember.
+
+`
 
 func newVariableCreateCmd() *cobra.Command {
 	var (
@@ -173,7 +174,8 @@ func newVariableCreateCmd() *cobra.Command {
 its value is never shown again, which cannot be undone.
 
 With --environment only that environment reads the value. Add one for another with
-'musher variable update'.` + variableValueHelp,
+'musher variable update'.` + variableValueHelp + `The value is text unless --type json says that it is a number, true, false, a list
+or an object.`,
 		Example: `  musher variable create cloud.region --value eu-central
   musher variable create smtp.password --secret
   musher variable create smtp.password --secret --value-file - < password.txt
@@ -242,8 +244,8 @@ With --environment the value is only for that environment, and --clear takes tha
 value away again, so that the environment reads the variable's own.
 
 Deployments keep the value they were made with. The command names the ones to
-refresh, and how.` + strings.Replace(variableValueHelp, "The value is text unless\n--type json",
-			"The value keeps its\ntype, and a secret is text, unless --type json", 1),
+refresh, and how.` + variableValueHelp + `The value keeps its type, and a secret is text, unless --type json says that it is a
+number, true, false, a list or an object.`,
 		Example: `  musher variable update cloud.region --value us-east
   musher variable update cloud.region --value us-east --environment staging
   musher variable update cloud.region --clear --environment staging
