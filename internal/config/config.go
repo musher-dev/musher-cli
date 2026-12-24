@@ -206,26 +206,50 @@ func (c *Config) GetInt(key string) int {
 	return c.v.GetInt(key)
 }
 
-// Set sets a configuration value and persists it.
+// Set sets a configuration value and writes it to the active profile's file. It
+// changes that one key: what came from a default, a flag, the environment or the
+// base configuration is not copied into the file.
 func (c *Config) Set(key string, value any) error {
-	c.v.Set(key, value)
-
-	configDir, err := paths.ConfigRoot()
+	configDir, err := c.dir()
 	if err != nil {
-		return repoerrors.Errorf("resolve config directory: %w", err)
+		return err
 	}
 
 	if err := os.MkdirAll(configDir, 0o700); err != nil {
 		return repoerrors.Errorf("create config directory: %w", err)
 	}
 
-	configFile := filepath.Join(configDir, "config.yaml")
+	file := viper.New()
+	file.SetConfigFile(filepath.Join(configDir, configFileName+"."+configFileType))
 
-	if err := c.v.WriteConfigAs(configFile); err != nil {
+	// A file that cannot be read is left alone: writing would drop what it holds.
+	if err := file.ReadInConfig(); err != nil && !os.IsNotExist(err) {
+		return repoerrors.Errorf("read config file: %w", err)
+	}
+
+	file.Set(key, value)
+
+	if err := file.WriteConfig(); err != nil {
 		return repoerrors.Errorf("write config file: %w", err)
 	}
 
+	c.v.Set(key, value)
+
 	return nil
+}
+
+// dir is the directory of the active profile's config file.
+func (c *Config) dir() (string, error) {
+	if c.ActiveProfileName() != DefaultProfile {
+		return ProfileConfigDir(c.profile)
+	}
+
+	configDir, err := paths.ConfigRoot()
+	if err != nil {
+		return "", repoerrors.Errorf("resolve config directory: %w", err)
+	}
+
+	return configDir, nil
 }
 
 // All returns all configuration as a map.

@@ -125,7 +125,7 @@ func createProfile(_ context.Context, c *call) (profileState, error) {
 		return created, usageFailure("Cannot create a profile named 'default'", "Give the profile another name")
 	}
 
-	if err := config.LoadWithProfile(c.Name).SetForProfile("api.url", config.DefaultAPIURL); err != nil {
+	if err := config.LoadWithProfile(c.Name).Set("api.url", config.DefaultAPIURL); err != nil {
 		return created, clierrors.ConfigFailed("create profile", err)
 	}
 

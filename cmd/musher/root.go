@@ -91,7 +91,7 @@ terminal to open the interactive UI.`,
 			cmd.SetContext(config.WithContext(cmd.Context(), cfg))
 
 			// Checking documents is local work, so it looks for no update either.
-			if cmd.Name() != cmdNameValidate {
+			if !isRootCommand(cmd, cmdNameValidate) {
 				maybeStartAgent(buildinfo.Version)
 			}
 
@@ -147,8 +147,14 @@ terminal to open the interactive UI.`,
 	return rootCmd
 }
 
+// isRootCommand reports whether cmd is `musher <name>`. A noun has verbs of the
+// same names, such as `musher deployment update`.
+func isRootCommand(cmd *cobra.Command, name string) bool {
+	return cmd.HasParent() && !cmd.Parent().HasParent() && cmd.Name() == name
+}
+
 func warnIfRoot(cmd *cobra.Command, out *output.Writer) {
-	if os.Geteuid() == 0 && cmd.Name() != cmdNameUpdate {
+	if os.Geteuid() == 0 && !isRootCommand(cmd, cmdNameUpdate) {
 		out.Warning("Running as root is not recommended. Files created will be owned by root.")
 
 		if env.Get(env.SudoUser) != "" {

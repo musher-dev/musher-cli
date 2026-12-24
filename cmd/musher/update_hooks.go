@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"sync"
 	"time"
 
@@ -92,12 +93,7 @@ func renderUpdateNotice(out *output.Writer, currentVersion string) {
 // an update notice (because they handle their own messaging or produce
 // machine-parseable output).
 func shouldShowUpdateNotice(cmd *cobra.Command) bool {
-	name := cmd.Name()
-
-	switch name {
-	case cmdNameUpdate, "completion", "__complete":
-		return false
-	}
-
-	return true
+	return !slices.ContainsFunc([]string{cmdNameUpdate, "completion", "__complete"}, func(name string) bool {
+		return isRootCommand(cmd, name)
+	})
 }

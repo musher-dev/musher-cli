@@ -47,6 +47,12 @@ stdout '^{"data":\[{"name":"default","active":false},{"name":"staging","active":
 exec $MUSHER_BIN --no-color --no-input --profile staging config get network.ca_cert_file
 stdout '^/tmp/base-ca\.pem$'
 
+# config set changes the profile it is given, and only that key
+exec $MUSHER_BIN --no-color --no-input --profile staging config set deploy.size small
+grep 'size: small' $MUSHER_CONFIG_HOME/profiles/staging/config.yaml
+! grep 'retries' $MUSHER_CONFIG_HOME/profiles/staging/config.yaml
+! grep 'size' $MUSHER_CONFIG_HOME/config.yaml
+
 # deleting asks first, and nobody is there to answer
 ! exec $MUSHER_BIN --no-color --no-input config profile delete staging
 stderr 'Confirmation needed'
