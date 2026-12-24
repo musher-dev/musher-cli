@@ -90,9 +90,9 @@ image pinned by digest.
 - Images default to `linux/amd64`, the platform's host architecture, so builds
   on Apple Silicon still run. Override with `--platform`.
 - Push credentials come from your Docker config (`docker login <registry>`).
-  For a **private** image, add a pull credential for its registry in the Musher
-  Console (Configuration → Registry Credentials); `musher deploy` warns when
-  one is missing.
+  For a **private** image, store a pull credential for its registry with
+  `musher registry-credential create <registry> --username <account>`;
+  `musher deploy` warns when one is missing.
 
 The recipe is the `build` of a component in [`.musher/`](#a-project-in-musher). It
 is used locally and never sent to the platform:

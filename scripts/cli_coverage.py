@@ -82,6 +82,12 @@ MAPPED = {
     "variable create": "create_variable",
     "variable update": "delete_variable_override replace_variable_override update_variable",
     "variable delete": "delete_variable",
+    "registry-credential list": "list_registry_credentials",
+    "registry-credential get": "get_registry_credential",
+    "registry-credential create": "create_registry_credential",
+    "registry-credential update": "update_registry_credential",
+    "registry-credential verify": "verify_registry_credential",
+    "registry-credential delete": "delete_registry_credential",
 }
 
 # The command is designed and does not call the operation yet.
@@ -108,12 +114,6 @@ COMMANDS = {
     "shared-volume create": "register_shared_volume",
     "shared-volume delete": "delete_shared_volume",
     "shared-volume retry": "retry_shared_volume",
-    "registry-credential list": "list_registry_credentials",
-    "registry-credential get": "get_registry_credential",
-    "registry-credential create": "create_registry_credential",
-    "registry-credential update": "update_registry_credential",
-    "registry-credential verify": "verify_registry_credential",
-    "registry-credential delete": "delete_registry_credential",
     # Discover
     "listing list": "list_catalog_listings search_catalog_listings",
     "listing get": "get_catalog_listing get_catalog_listing_by_slug",

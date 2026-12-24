@@ -33,7 +33,7 @@
     {"name": "endpoint", "plural": "endpoints", "status": "planned", "group": "configure", "model": null, "customer": "app URL"},
     {"name": "volume", "plural": "volumes", "status": "planned", "group": "configure", "model": "PersistentVolume", "customer": "disk"},
     {"name": "shared-volume", "plural": "shared-volumes", "status": "planned", "group": "configure", "model": null, "customer": "shared folder"},
-    {"name": "registry-credential", "plural": "registry-credentials", "status": "planned", "group": "configure", "model": "RegistryCredential"},
+    {"name": "registry-credential", "plural": "registry-credentials", "status": "active", "group": "configure", "model": "RegistryCredential"},
     {"name": "listing", "plural": "listings", "status": "planned", "group": "discover", "model": "CatalogListing", "customer": "catalog app"},
     {"name": "blueprint", "plural": "blueprints", "status": "planned", "group": "discover", "model": "Blueprint"},
     {"name": "component", "plural": "components", "status": "planned", "group": "discover", "model": "Component"},

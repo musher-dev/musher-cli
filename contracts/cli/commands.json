@@ -2247,6 +2247,228 @@
       ]
     },
     {
+      "path": "musher registry-credential",
+      "short": "Manage the logins that pull private images",
+      "usage": "musher registry-credential [flags]",
+      "aliases": [],
+      "group": "Configure",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for registry-credential",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher registry-credential create",
+      "short": "Store a login for a registry",
+      "usage": "musher registry-credential create <registry> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for create",
+          "persistent": false
+        },
+        {
+          "name": "name",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Name for people to read (default: the registry)",
+          "persistent": false
+        },
+        {
+          "name": "password-file",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "File to read the password from, or - for standard input",
+          "persistent": false
+        },
+        {
+          "name": "username",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Account to sign in as (required)",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher registry-credential delete",
+      "short": "Delete a registry credential",
+      "usage": "musher registry-credential delete <credential> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for delete",
+          "persistent": false
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "Do not ask for confirmation",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher registry-credential get",
+      "short": "Get a registry credential, without its password",
+      "usage": "musher registry-credential get <credential> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for get",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher registry-credential list",
+      "short": "List registry credentials, without their passwords",
+      "usage": "musher registry-credential list [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "all",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "List all registry credentials",
+          "persistent": false
+        },
+        {
+          "name": "cursor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Go on from where an earlier list stopped",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for list",
+          "persistent": false
+        },
+        {
+          "name": "limit",
+          "shorthand": "",
+          "type": "int",
+          "default": "50",
+          "usage": "Maximum number of registry credentials to list",
+          "persistent": false
+        },
+        {
+          "name": "search",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Only the ones whose registry or name contains this",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher registry-credential update",
+      "short": "Change the password, username or name of a registry credential",
+      "usage": "musher registry-credential update <credential> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for update",
+          "persistent": false
+        },
+        {
+          "name": "name",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "New name for people to read",
+          "persistent": false
+        },
+        {
+          "name": "password",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Ask for a new password",
+          "persistent": false
+        },
+        {
+          "name": "password-file",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "File to read the new password from, or - for standard input",
+          "persistent": false
+        },
+        {
+          "name": "username",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "New account to sign in as",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher registry-credential verify",
+      "short": "Check that a registry accepts its credential",
+      "usage": "musher registry-credential verify <credential> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for verify",
+          "persistent": false
+        }
+      ]
+    },
+    {
       "path": "musher replica",
       "short": "See and restart single copies of an app",
       "usage": "musher replica [flags]",

@@ -419,7 +419,7 @@ func TestDeployRegistryCredentialCheck(t *testing.T) {
 			warned := false
 
 			for _, note := range notes {
-				if strings.Contains(note, warning) || strings.Contains(note, "Registry Credentials") {
+				if strings.Contains(note, warning) || strings.Contains(note, "registry-credential create") {
 					warned = true
 				}
 			}
