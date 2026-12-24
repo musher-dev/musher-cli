@@ -33,7 +33,8 @@ Set MUSHER_UPDATE_DISABLED=1 to disable update checks.`,
 		Example: `  musher update
   musher update --version 1.2.3
   musher update --force`,
-		Args: noArgs,
+		Args:        noArgs,
+		Annotations: calls(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := output.FromContext(cmd.Context())
 			return runUpdate(cmd, out, targetVersion, force)

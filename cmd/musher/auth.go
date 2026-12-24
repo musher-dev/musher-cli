@@ -9,7 +9,7 @@ func newAuthCmd() *cobra.Command {
 		Long: `Manage authentication credentials for the Musher platform.
 
 Log in, log out, and check your current authentication status.`,
-		Args: noArgs,
+		Args: groupArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return cmd.Help()
 		},

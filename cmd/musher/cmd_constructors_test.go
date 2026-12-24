@@ -20,6 +20,14 @@ func TestCommandPaths(t *testing.T) {
 		{"config", "get"},
 		{"config", "set"},
 		{"config", "profile"},
+		{"config", "profile", "get"},
+		{"deploy"},
+		{"deployment"},
+		{"deployment", "list"},
+		{"deployment", "status"},
+		{"deployment", "logs"},
+		{"status"},
+		{"logs"},
 		{"doctor"},
 		{"validate"},
 		{"update"},
@@ -53,7 +61,7 @@ func TestCommandPaths(t *testing.T) {
 func TestRemovedCommandsAreGone(t *testing.T) {
 	t.Parallel()
 
-	removed := []string{"bundle", "hub", "cache", "search", "load", "run", "history"}
+	removed := []string{"bundle", "hub", "cache", "search", "load", "run", "history", "list", "ls"}
 
 	root := newRootCmd()
 

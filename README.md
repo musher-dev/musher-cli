@@ -225,8 +225,8 @@ The Musher platform moved from a bundle registry to a deployment product. This
 CLI is being rebuilt to match. The bundle and hub commands have been removed:
 their backend endpoints were deleted (platform ADR 0062) and returned `404`.
 
-The CLI covers building (`init`, `validate`, `build`), deploying (`deploy`, `list`,
-`status`, `logs`), authentication, configuration, and diagnostics.
+The CLI covers building (`init`, `validate`, `build`), deploying (`deploy`,
+`deployment list`, `status`, `logs`), authentication, configuration, and diagnostics.
 
 ## Core Concepts
 
@@ -241,24 +241,28 @@ The CLI covers building (`init`, `validate`, `build`), deploying (`deploy`, `lis
 
 ## Commands
 
-### Build
+Commands are a noun and then a verb, such as `musher deployment list`. The
+[command conventions](docs/command-conventions.md) say how they are named and how to
+add one.
+
+### Project
 
 | Command | Description |
 |---------|-------------|
 | `musher init [dir]` | Write what a project's `.musher/` lacks, or convert a `musher.yaml` |
 | `musher validate [path...]` | Check a project's `.musher/` documents without a network ([reference](docs/validate.md)) |
 | `musher build [dir]` | Build and push the project's images; stdout is each pushed `repo:tag@sha256:…` |
+| `musher deploy [name]` | Build what the project builds, and deploy it; `--image …` deploys an image that exists, and `--listing …` an app from the catalog |
 
-### Deploy
+### Run
 
 | Command | Description |
 |---------|-------------|
-| `musher deploy [name]` | Build what the project builds, and deploy it; `--image …` deploys an image that exists, and `--listing …` an app from the catalog |
-| `musher list` | List deployments |
-| `musher status [name]` | Show the state of a deployment |
-| `musher logs [name]` | Read a deployment's logs |
+| `musher deployment list` | List deployments |
+| `musher deployment status [name]` | Show the state of a deployment. `musher status` is short for it |
+| `musher deployment logs [name]` | Read a deployment's logs. `musher logs` is short for it |
 
-### Authentication
+### This machine
 
 | Command | Description |
 |---------|-------------|
@@ -267,24 +271,20 @@ The CLI covers building (`init`, `validate`, `build`), deploying (`deploy`, `lis
 | `musher auth login --api-key -` | Store an API key instead. `--no-verify` stores it without a round trip |
 | `musher auth logout` | Clear stored credentials |
 | `musher auth status` | Show the authenticated identity and organization |
-
-### Configuration
-
-| Command | Description |
-|---------|-------------|
 | `musher config list` | List all configuration values |
 | `musher config get <key>` | Read a configuration value |
 | `musher config set <key> <value>` | Write a configuration value |
-| `musher config profile` | Manage configuration profiles |
-
-### Maintenance
-
-| Command | Description |
-|---------|-------------|
+| `musher config profile list` | List configuration profiles |
+| `musher config profile get` | Print the active profile |
+| `musher config profile create <name>` | Create a profile |
+| `musher config profile delete <name>` | Delete a profile |
 | `musher doctor` | Diagnostic checks |
 | `musher update` | Self-update from GitHub Releases |
 | `musher version` | Show version info |
 | `musher completion` | Shell completions |
+
+`musher list` and `musher ls` are now `musher deployment list`, and `musher config
+profile active` is `musher config profile get`. The old names fail and say so.
 
 ### Command list
 

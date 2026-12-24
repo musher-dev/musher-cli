@@ -13,9 +13,10 @@ import (
 
 func newConfigListCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "list",
-		Short: "List all configuration values",
-		Args:  noArgs,
+		Use:         "list",
+		Short:       "List all configuration values",
+		Args:        noArgs,
+		Annotations: calls(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := output.FromContext(cmd.Context())
 			cfg := config.FromContext(cmd.Context())

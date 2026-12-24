@@ -120,6 +120,17 @@ the revisions: a revision written in a project's document is not used.`,
   # Machine-readable, one object on stdout
   musher deploy --json | jq -r '.url'`,
 		Args: cobra.MaximumNArgs(1),
+		Annotations: calls(
+			"list_organizations", "list_environments", "list_compute_profiles", "list_registry_credentials",
+			"validate_component", "list_components", "create_component", "list_component_versions",
+			"get_component_version", "create_component_version", "replace_component_version", "publish_component_version",
+			"list_blueprints", "create_blueprint", "list_blueprint_versions", "get_blueprint_version",
+			"create_blueprint_version", "replace_blueprint_version", "publish_blueprint_version",
+			"get_catalog_listing_by_slug", "get_catalog_listing_cost_estimate", "get_blueprint_version_deploy_form",
+			"get_deployment_by_name", "deploy_blueprint", "clone_deployment_from_listing", "update_deployment",
+			"redeploy_deployment", "get_deployment", "list_deployment_replicas", "list_deployment_endpoints",
+			"list_deployment_activity", "mint_deployment_events_ticket",
+		),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runDeploy(cmd, args, flags)
 		},

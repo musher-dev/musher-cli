@@ -22,8 +22,9 @@ func newAuthStatusCmd() *cobra.Command {
 
 Validates the stored credentials against the API and shows the
 organization the credential is bound to.`,
-		Example: `  musher auth status`,
-		Args:    noArgs,
+		Example:     `  musher auth status`,
+		Args:        noArgs,
+		Annotations: calls("list_organizations"),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := output.FromContext(cmd.Context())
 

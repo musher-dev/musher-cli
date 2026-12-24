@@ -13,7 +13,7 @@ func newConfigCmd() *cobra.Command {
 Configuration is stored in ~/.config/musher/config.yaml (or the
 directory specified by MUSHER_CONFIG_HOME). Values can also be set
 via MUSHER_* environment variables.`,
-		Args: noArgs,
+		Args: groupArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return cmd.Help()
 		},

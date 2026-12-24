@@ -32,7 +32,7 @@ stdout '^https://base\.example\.com$'
 env MUSHER_PROFILE=
 
 # the profile is reported as active and listed
-exec $MUSHER_BIN --no-color --no-input --profile staging config profile active
+exec $MUSHER_BIN --no-color --no-input --profile staging config profile get
 stdout '^staging$'
 
 # 'profile list' marks the active profile on stderr and the rest on stdout

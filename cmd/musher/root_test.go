@@ -242,10 +242,9 @@ func TestRootCmdGroups(t *testing.T) {
 
 	groups := root.Groups()
 	wantGroups := map[string]bool{
-		groupBuild:       false,
-		groupDeploy:      false,
-		groupAuth:        false,
-		groupMaintenance: false,
+		groupProject: false,
+		groupRun:     false,
+		groupMachine: false,
 	}
 
 	if len(groups) != len(wantGroups) {
@@ -272,7 +271,7 @@ func TestRootCmdRegistersAllTopLevelCommands(t *testing.T) {
 		"init":       false,
 		"build":      false,
 		"deploy":     false,
-		"list":       false,
+		"deployment": false,
 		"status":     false,
 		"logs":       false,
 		"auth":       false,

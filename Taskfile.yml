@@ -331,8 +331,9 @@ tasks:
       # The deployment verbs. --help is enough: it proves the command is
       # routable and its flag set parses, without touching the network.
       - ./{{.CONTRACTS_BIN}} deploy --help > /dev/null
-      - ./{{.CONTRACTS_BIN}} list --help > /dev/null
-      - ./{{.CONTRACTS_BIN}} ls --help > /dev/null
+      - ./{{.CONTRACTS_BIN}} deployment list --help > /dev/null
+      - ./{{.CONTRACTS_BIN}} deployment status --help > /dev/null
+      - ./{{.CONTRACTS_BIN}} deployment logs --help > /dev/null
       - ./{{.CONTRACTS_BIN}} status --help > /dev/null
       - ./{{.CONTRACTS_BIN}} logs --help > /dev/null
       - ./{{.CONTRACTS_BIN}} init --help > /dev/null
@@ -395,13 +396,14 @@ tasks:
         done
       # Commands that must NOT come back. The bundle registry was removed from
       # the platform (ADR 0062); reintroducing these would ship dead endpoints.
+      # `list` and `ls` became `deployment list` (decision 0001).
       #
       # Invoked WITHOUT --help on purpose: cobra services --help before it
       # validates the command name, so `musher bundle --help` exits 0 even when
       # no such command exists. Bare `musher bundle` is what actually reports
       # the unknown command.
       - |
-        for removed in bundle hub cache search load run history; do
+        for removed in bundle hub cache search load run history list ls; do
           if ./{{.CONTRACTS_BIN}} "$removed" > /dev/null 2>&1; then
             echo "FAIL: removed command '$removed' is routable again"
             exit 1
@@ -422,13 +424,20 @@ tasks:
       - go test ./cmd/musher -run '^TestCommandListContract$' -count=1 -update-contracts
 
   contracts:check:
-    desc: Fail when contracts/cli/commands.json differs from the command tree or its schema, and prove the contracts bundle builds
+    desc: Fail when contracts/cli/commands.json differs from the command tree or its schema, when a command breaks the naming standard, and prove the contracts bundle builds
     cmds:
-      - go test ./cmd/musher -run '^TestCommandList' -count=1
+      - go test ./cmd/musher -run '^TestCommand(List|Policy)' -count=1
       - |
         tmp=$(mktemp -d)
         trap 'rm -rf "$tmp"' EXIT
         python3 scripts/contracts_bundle.py --version 0.0.0 --tag v0.0.0 --commit "$(git rev-parse HEAD)" --out "$tmp"
+
+  contracts:coverage:
+    desc: Write contracts/cli/coverage.json from a copy of platform-api's public.json (DOCUMENT, RELEASE, COMMIT) and the rules in scripts/cli_coverage.py
+    requires:
+      vars: [DOCUMENT, RELEASE, COMMIT]
+    cmds:
+      - python3 scripts/cli_coverage.py "{{.DOCUMENT}}" --release "{{.RELEASE}}" --commit "{{.COMMIT}}"
 
   contracts:bundle:
     desc: Write dist/contracts/musher-cli-contracts-<TAG>.tar.gz and its .sha256 for the release being cut (VERSION, TAG, COMMIT; CHECKSUMS names the binaries' checksums.txt)

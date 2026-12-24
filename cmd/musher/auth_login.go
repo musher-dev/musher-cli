@@ -56,7 +56,8 @@ login checks and stores that key, unless you give --web or --password.`,
   musher auth login --no-browser
   musher auth login --api-key -
   musher auth login --api-key KEY --no-verify`,
-		Args: noArgs,
+		Args:        noArgs,
+		Annotations: calls("create_session", "list_organizations"),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := output.FromContext(cmd.Context())
 

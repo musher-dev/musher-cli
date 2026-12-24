@@ -22,8 +22,9 @@ Checks performed:
   - Authentication status
   - CLI version
   - Build engine, image store and registry credentials`,
-		Example: `  musher doctor`,
-		Args:    noArgs,
+		Example:     `  musher doctor`,
+		Args:        noArgs,
+		Annotations: calls("list_organizations"),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := output.FromContext(cmd.Context())
 

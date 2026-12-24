@@ -37,30 +37,30 @@ type deploymentReader interface {
 	DeploymentLogs(deploymentID string) (stream.Minter, stream.Opener)
 }
 
-// listPageSize is how many deployments one `musher list` fetches. It is a
+// listPageSize is how many deployments one `musher deployment list` fetches. It is a
 // screenful and then some; --limit raises it.
 const listPageSize = 50
 
 // emptyCell is what a table prints when the platform sent nothing.
 const emptyCell = "-"
 
-func newListCmd() *cobra.Command {
+func newDeploymentListCmd() *cobra.Command {
 	var (
 		limit int
 		all   bool
 	)
 
 	cmd := &cobra.Command{
-		Use:     "list",
-		Aliases: []string{"ls"},
-		Short:   "List deployments",
+		Use:   "list",
+		Short: "List deployments",
 		Long: `List the deployments in the active organization.
 
 The table goes to stdout so it can be piped; use --json for a machine-readable
 array.`,
-		Example: `  musher list
-  musher ls --json | jq -r '.[] | select(.phase != "ACTIVE") | .name'`,
-		Args: noArgs,
+		Example: `  musher deployment list
+  musher deployment list --json | jq -r '.[] | select(.phase != "ACTIVE") | .name'`,
+		Args:        noArgs,
+		Annotations: calls("list_organizations", "list_deployments", "list_environments"),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return runList(cmd, limit, all)
 		},
@@ -72,7 +72,7 @@ array.`,
 	return cmd
 }
 
-// deploymentSummary is one row of `musher list`.
+// deploymentSummary is one row of `musher deployment list`.
 type deploymentSummary struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
