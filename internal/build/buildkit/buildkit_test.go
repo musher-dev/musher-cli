@@ -448,7 +448,7 @@ func TestBuildSourceDate(t *testing.T) {
 	t.Run("an engine that cannot rewrite the layers", func(t *testing.T) {
 		t.Parallel()
 
-		slv, req := &refusingSolver{fakeSolver: fakeSolver{resp: resp}}, testRequest(t)
+		slv, req := &refusingSolver{resp: resp}, testRequest(t)
 		req.SourceDate = time.Unix(1700000000, 0)
 
 		drv := newTestDriver(&fakeSolver{}, Options{})

@@ -161,7 +161,7 @@ func TestAppPushScreenForwardsWindowSize(t *testing.T) {
 	_, _ = app.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
 
 	// Push a new screen — it should immediately receive the current size.
-	pushed := &sizeTrackingScreen{stubScreen: stubScreen{viewContent: "pushed"}}
+	pushed := &sizeTrackingScreen{viewContent: "pushed"}
 	_, _ = app.Update(pushScreenMsg{screen: pushed})
 
 	if pushed.width != 100 {

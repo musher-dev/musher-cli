@@ -69,7 +69,8 @@ func ScratchBuild(ctx context.Context, address, dir string) error {
 	statusCh := make(chan *client.SolveStatus)
 
 	go func() {
-		for range statusCh { //nolint:revive // drain: the canary keeps no progress
+		// Drain: the canary keeps no progress.
+		for range statusCh {
 		}
 	}()
 

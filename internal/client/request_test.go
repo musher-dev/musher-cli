@@ -254,7 +254,7 @@ func TestRequestHeaderMatrix(t *testing.T) {
 				}
 			}
 
-			if got := req.Header.Get("X-Request-Id"); got == "" {
+			if got := req.Header.Get("X-Request-ID"); got == "" {
 				t.Error("X-Request-Id was not generated")
 			}
 
@@ -396,7 +396,7 @@ func TestDoDecodesTypedResponses(t *testing.T) {
 				t.Errorf("method = %q, want DELETE", req.Method)
 			}
 
-			w.Header().Set("X-Request-Id", "req-del")
+			w.Header().Set("X-Request-ID", "req-del")
 			w.WriteHeader(http.StatusNoContent)
 		}))
 		defer srv.Close()
@@ -439,7 +439,7 @@ func TestDoAttachesProblemToStatusError(t *testing.T) {
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/problem+json")
-		w.Header().Set("X-Request-Id", "req-1")
+		w.Header().Set("X-Request-ID", "req-1")
 		w.Header().Set("X-Trace-Id", "trace-1")
 		w.WriteHeader(http.StatusForbidden)
 		_, _ = io.WriteString(w, `{"type":"`+problemType+`entitlement-required",

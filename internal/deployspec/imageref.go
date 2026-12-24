@@ -70,8 +70,8 @@ func ImageTag(ref string) string {
 	}
 
 	name := trimmed[strings.LastIndexByte(trimmed, '/')+1:]
-	if colon := strings.LastIndexByte(name, ':'); colon >= 0 {
-		return name[colon+1:]
+	if _, after, ok := strings.CutLast(name, ":"); ok {
+		return after
 	}
 
 	return ""
