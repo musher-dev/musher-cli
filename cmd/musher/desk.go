@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"text/tabwriter"
@@ -208,13 +207,6 @@ func noSuchDesk(wanted string) error {
 		Hint:    "See what exists with 'musher desk list'",
 		Code:    clierrors.ExitGeneral,
 	}
-}
-
-// isNotFound reports whether the platform answered 404.
-func isNotFound(err error) bool {
-	var statusErr *client.HTTPStatusError
-
-	return errors.As(err, &statusErr) && statusErr.Status == statusNotFound
 }
 
 func listDesks(ctx context.Context, api deskAPI, orgID string, out *output.Writer) error {

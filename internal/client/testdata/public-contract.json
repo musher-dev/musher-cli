@@ -81,6 +81,148 @@
     "withdrawnAt": null
    }
   },
+  "GET /v1/blueprints/{}/versions/{}/deploy-form": {
+   "request": null,
+   "response": {
+    "blueprintId": null,
+    "creatorFacts": null,
+    "fields": {
+     "connectionNeeds": {
+      "capabilities": null,
+      "protocol": null
+     },
+     "connectionPath": null,
+     "control": null,
+     "default": null,
+     "description": null,
+     "editable": null,
+     "enumLabels": null,
+     "kind": null,
+     "label": null,
+     "name": null,
+     "options": {
+      "label": null,
+      "value": null
+     },
+     "order": null,
+     "prominence": null,
+     "required": null,
+     "schema": null,
+     "schemas": null,
+     "sensitive": null
+    },
+    "revision": null
+   }
+  },
+  "GET /v1/catalog/listings/{}/cost-estimate": {
+   "request": null,
+   "response": {
+    "complete": null,
+    "covers": null,
+    "currency": null,
+    "estimatedMonthlyRate": null,
+    "hourlyRate": null,
+    "hoursPerMonth": null,
+    "nodes": {
+     "computeProfile": null,
+     "external": null,
+     "hourlyRate": null,
+     "job": null,
+     "node": null
+    },
+    "rateStatus": null,
+    "replicasAssumed": null
+   }
+  },
+  "GET /v1/catalog/listings:bySlug": {
+   "request": null,
+   "response": {
+    "agentParts": null,
+    "alternatives": {
+     "name": null,
+     "slug": null,
+     "url": null
+    },
+    "audit": {
+     "deprecatedAt": null,
+     "draftedAt": null,
+     "publishedAt": null,
+     "status": null,
+     "supersededBy": null,
+     "unpublishedAt": null
+    },
+    "blueprintId": null,
+    "blueprintVersion": null,
+    "category": null,
+    "componentCount": null,
+    "componentId": null,
+    "componentVersion": null,
+    "createdAt": null,
+    "displayName": null,
+    "effortLevel": null,
+    "faqs": {
+     "answer": null,
+     "question": null
+    },
+    "featuredRank": null,
+    "gettingStarted": null,
+    "hardwareSummary": {
+     "computeTier": null,
+     "requiresGpu": null,
+     "storageKind": null
+    },
+    "homepageURL": null,
+    "icon": {
+     "height": null,
+     "id": null,
+     "largeUrl": null,
+     "thumbnailUrl": null,
+     "url": null,
+     "width": null
+    },
+    "iconFileId": null,
+    "id": null,
+    "isFeatured": null,
+    "itemType": null,
+    "license": null,
+    "lifecycleStage": null,
+    "ogImage": {
+     "height": null,
+     "id": null,
+     "largeUrl": null,
+     "thumbnailUrl": null,
+     "url": null,
+     "width": null
+    },
+    "overview": null,
+    "publisher": {
+     "avatarUrl": null,
+     "displayName": null,
+     "id": null,
+     "isOfficial": null,
+     "slug": null
+    },
+    "publisherId": null,
+    "requiredParameterCount": null,
+    "screenshots": {
+     "caption": null,
+     "fileId": null,
+     "height": null,
+     "largeUrl": null,
+     "sortIndex": null,
+     "thumbnailUrl": null,
+     "url": null,
+     "width": null
+    },
+    "slug": null,
+    "sourceRepositoryURL": null,
+    "summary": null,
+    "supportURL": null,
+    "tags": null,
+    "updatedAt": null,
+    "version": null
+   }
+  },
   "GET /v1/components/{}/versions": {
    "request": null,
    "response": {
@@ -3165,6 +3307,147 @@
     "phase": null,
     "status": null,
     "validationScope": null
+   }
+  },
+  "POST /v1/organizations/{}/deployments:cloneFromListing": {
+   "request": {
+    "connections": null,
+    "environmentId": null,
+    "listingId": null,
+    "name": null,
+    "parameters": null,
+    "replicas": null
+   },
+   "response": {
+    "metadata": {
+     "createdAt": null,
+     "createdBy": null,
+     "createdByApiKeyId": null,
+     "createdByClientAuthorizationId": null,
+     "createdByHostedAgentId": null,
+     "createdByTeammateId": null,
+     "deployedThroughClientName": null,
+     "id": null,
+     "name": null,
+     "organizationId": null,
+     "rowVersion": null,
+     "sourceListingCategory": null,
+     "sourceListingId": null,
+     "sourceListingName": null,
+     "sourceListingSlug": null,
+     "sourceListingVersion": null,
+     "updatedAt": null
+    },
+    "spec": {
+     "blueprintId": null,
+     "blueprintVersion": null,
+     "environmentId": null,
+     "resolutionId": null
+    },
+    "status": {
+     "allowedActions": {
+      "action": null,
+      "isAllowed": null,
+      "reason": null
+     },
+     "becameActiveAt": null,
+     "conditions": {
+      "lastTransitionAt": null,
+      "message": null,
+      "observedGeneration": null,
+      "reason": null,
+      "source": null,
+      "status": null,
+      "type": null
+     },
+     "deletedAt": null,
+     "desiredPhase": null,
+     "desiredReason": null,
+     "desiredSetAt": null,
+     "draftedAt": null,
+     "endpoints": {
+      "endpointName": null,
+      "id": null,
+      "nodeName": null,
+      "publicHostname": null,
+      "publicScheme": null,
+      "publicUrl": null,
+      "servingStatus": null,
+      "servingStatusMessage": null,
+      "servingStatusReason": null
+     },
+     "error": {
+      "code": null,
+      "detail": null,
+      "isRetryable": null,
+      "occurredAt": null,
+      "origin": null,
+      "remediation": null,
+      "title": null
+     },
+     "failedAt": null,
+     "health": null,
+     "phase": null,
+     "progress": {
+      "blockingNode": null,
+      "changedAt": null,
+      "expectedServingBy": null,
+      "isFailed": null,
+      "isLive": null,
+      "message": null,
+      "readyComponents": null,
+      "reason": null,
+      "stage": null,
+      "startOrder": {
+       "completion": null,
+       "waitingNodes": {
+        "node": null,
+        "state": null,
+        "waitingOn": {
+         "condition": null,
+         "node": null
+        }
+       }
+      },
+      "step": null,
+      "stepCount": null,
+      "totalComponents": null
+     },
+     "provisioningRequestedAt": null,
+     "readiness": null,
+     "reason": null,
+     "sources": {
+      "requestedAt": null,
+      "resolutionId": null,
+      "settledAt": null,
+      "state": null
+     },
+     "standing": {
+      "attention": null,
+      "blockingNode": null,
+      "components": {
+       "desired": null,
+       "failed": null,
+       "node": null,
+       "progressing": null,
+       "ready": null,
+       "unready": null
+      },
+      "isFailed": null,
+      "isLive": null,
+      "needsAttention": null,
+      "observedAt": null,
+      "readyComponents": null,
+      "reason": null,
+      "stage": null,
+      "step": null,
+      "stepCount": null,
+      "totalComponents": null,
+      "unhealthyComponents": null,
+      "unhealthyNodes": null
+     },
+     "suspendedAt": null
+    }
    }
   },
   "POST /v1/organizations/{}/deployments:deployBlueprint": {

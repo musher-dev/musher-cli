@@ -253,7 +253,7 @@ The CLI covers building (`init`, `validate`, `build`), deploying (`deploy`, `lis
 
 | Command | Description |
 |---------|-------------|
-| `musher deploy [name]` | Build what the project builds, and deploy it; `--image …` deploys an image that exists |
+| `musher deploy [name]` | Build what the project builds, and deploy it; `--image …` deploys an image that exists, and `--listing …` an app from the catalog |
 | `musher list` | List deployments |
 | `musher status [name]` | Show the state of a deployment |
 | `musher logs [name]` | Read a deployment's logs |

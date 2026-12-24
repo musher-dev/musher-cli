@@ -111,19 +111,6 @@ func notFound() error {
 	return &client.HTTPStatusError{Operation: "desk", Status: statusNotFound}
 }
 
-func wantCode(t *testing.T, err error, code int, message string) {
-	t.Helper()
-
-	var cliErr *clierrors.CLIError
-	if !clierrors.As(err, &cliErr) {
-		t.Fatalf("err = %v, want a CLIError", err)
-	}
-
-	if cliErr.Code != code || !strings.Contains(cliErr.Message, message) {
-		t.Errorf("err = %d %q, want %d and %q", cliErr.Code, cliErr.Message, code, message)
-	}
-}
-
 func TestResolveDeskID(t *testing.T) {
 	t.Parallel()
 
@@ -142,7 +129,7 @@ func TestResolveDeskID(t *testing.T) {
 	}
 
 	_, err := resolveDeskID(t.Context(), byHandle, "org-1", "nowhere")
-	wantCode(t, err, clierrors.ExitGeneral, "No desk with the handle or id nowhere")
+	wantExit(t, err, clierrors.ExitGeneral, "No desk with the handle or id nowhere")
 }
 
 func TestListDesks(t *testing.T) {
@@ -165,7 +152,7 @@ func TestListDesksWithDesksOff(t *testing.T) {
 
 	out, _, _ := testWriter(true, false)
 	err := listDesks(t.Context(), &fakeDesks{err: notFound()}, "org-1", out)
-	wantCode(t, err, clierrors.ExitGeneral, "no desks to show")
+	wantExit(t, err, clierrors.ExitGeneral, "no desks to show")
 }
 
 func TestShowDesk(t *testing.T) {
@@ -261,7 +248,7 @@ func TestStaffDeskReportsAnyOtherFailure(t *testing.T) {
 		Status: 409, Problem: &client.Problem{Type: "https://example.com/errors/immutable-state"},
 	}
 	err := staffDesk(t.Context(), &fakeDesks{err: closed}, "org-1", testDeskID, out)
-	wantCode(t, err, clierrors.ExitConflict, "Could not staff the desk")
+	wantExit(t, err, clierrors.ExitConflict, "Could not staff the desk")
 }
 
 func TestLeaveDesk(t *testing.T) {
@@ -282,7 +269,7 @@ func TestLeaveDesk(t *testing.T) {
 		t.Errorf("stderr = %q", stderr.String())
 	}
 
-	wantCode(t, leaveDesk(t.Context(), &fakeDesks{}, "org-1", testDeskID, out),
+	wantExit(t, leaveDesk(t.Context(), &fakeDesks{}, "org-1", testDeskID, out),
 		clierrors.ExitGeneral, "You do not staff the desk")
 }
 
@@ -307,7 +294,7 @@ func TestTakeWorkAtADeskYouDoNotStaff(t *testing.T) {
 
 	out, _, _ := testWriter(true, false)
 	err := takeWork(t.Context(), &fakeDesks{err: notFound()}, "org-1", testDeskID, client.TakeWorkInput{}, out)
-	wantCode(t, err, clierrors.ExitGeneral, "You do not staff the desk")
+	wantExit(t, err, clierrors.ExitGeneral, "You do not staff the desk")
 }
 
 func TestEndFlags(t *testing.T) {
@@ -333,7 +320,7 @@ func TestEndFlags(t *testing.T) {
 
 			input, err := test.flags.input()
 			if test.wantErrFor != "" {
-				wantCode(t, err, clierrors.ExitUsage, test.wantErrFor)
+				wantExit(t, err, clierrors.ExitUsage, test.wantErrFor)
 
 				return
 			}
@@ -365,7 +352,7 @@ func TestEndWork(t *testing.T) {
 	}
 
 	api.err = notFound()
-	wantCode(t, endWork(t.Context(), api, "org-1", testDeskID, "work-1", input, out),
+	wantExit(t, endWork(t.Context(), api, "org-1", testDeskID, "work-1", input, out),
 		clierrors.ExitGeneral, "You took no work")
 }
 
@@ -410,6 +397,6 @@ func TestDeskCommandsRefuseABadCommandLine(t *testing.T) {
 		{"desk", "work", "end", "support", "work-1"},
 	} {
 		_, _, err := executeCmd(t, args...)
-		wantCode(t, err, clierrors.ExitUsage, "")
+		wantExit(t, err, clierrors.ExitUsage, "")
 	}
 }

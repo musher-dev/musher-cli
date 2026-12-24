@@ -80,7 +80,7 @@ func newDeskWorkTakeCmd() *cobra.Command {
 				{"--title", input.Title}, {"--link", input.WorkLink},
 			} {
 				if strings.TrimSpace(flag.value) == "" {
-					return usageError(flag.name+" is needed to take work", "See 'musher desk work take --help'")
+					return usageFailure(flag.name+" is needed to take work", "See 'musher desk work take --help'")
 				}
 			}
 
@@ -118,7 +118,7 @@ Say --done, or --unfinished with the reason: blocked, handed-back or dropped.`,
   musher desk work end product-engineering 01a2… --unfinished blocked --summary "No access to staging"`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) != 2 {
-				return usageError(
+				return usageFailure(
 					fmt.Sprintf("'%s' needs a desk and a work id", cmd.CommandPath()), "Usage: "+cmd.UseLine())
 			}
 
@@ -147,7 +147,7 @@ Say --done, or --unfinished with the reason: blocked, handed-back or dropped.`,
 // input turns the flags into what the API takes.
 func (f *endFlags) input() (*client.EndWorkInput, error) {
 	if f.done == (f.unfinished != "") {
-		return nil, usageError(
+		return nil, usageFailure(
 			"Say how the work ended: --done, or --unfinished with a reason",
 			"The reasons are blocked, handed-back and dropped")
 	}
@@ -185,16 +185,12 @@ func wireWord(flag, typed string, allowed ...string) (string, error) {
 		words = append(words, plainWord(word))
 	}
 
-	return "", usageError(flag+" does not take "+typed, "Use one of: "+strings.Join(words, ", "))
+	return "", usageFailure(flag+" does not take "+typed, "Use one of: "+strings.Join(words, ", "))
 }
 
 // plainWord is an API word as the command line spells it.
 func plainWord(wire string) string {
 	return strings.ToLower(strings.ReplaceAll(wire, "_", "-"))
-}
-
-func usageError(message, hint string) error {
-	return &clierrors.CLIError{Message: message, Hint: hint, Code: clierrors.ExitUsage}
 }
 
 func listWork(

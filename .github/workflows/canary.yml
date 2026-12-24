@@ -2,10 +2,6 @@ name: Golden Path Canary
 
 on:
   workflow_dispatch:
-  schedule:
-    # Hourly, not every 30 minutes: each run performs real API calls against the
-    # live platform, and a tighter cadence buys no signal for the quota.
-    - cron: "0 * * * *"
 
 permissions:
   contents: read

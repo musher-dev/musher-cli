@@ -468,7 +468,7 @@
     },
     {
       "path": "musher deploy",
-      "short": "Deploy a project or a container image",
+      "short": "Deploy a project, a container image or an app from the catalog",
       "usage": "musher deploy [name] [flags]",
       "aliases": [],
       "group": "Deploy",
@@ -547,6 +547,14 @@
           "persistent": false
         },
         {
+          "name": "listing",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Slug of an app in the catalog to deploy, such as n8n",
+          "persistent": false
+        },
+        {
           "name": "name",
           "shorthand": "",
           "type": "string",
@@ -560,6 +568,14 @@
           "type": "bool",
           "default": "false",
           "usage": "Do not build from a recipe",
+          "persistent": false
+        },
+        {
+          "name": "param",
+          "shorthand": "",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "A value the listing asks for, as NAME=VALUE (repeatable)",
           "persistent": false
         },
         {

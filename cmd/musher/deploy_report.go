@@ -297,11 +297,25 @@ func deployFailure(err error, name string) error {
 // document, a natural key held by something else — onto CLI errors with a
 // hint that names the offending slug. It returns nil for anything else.
 func convergeFailure(err error, name string) error {
+	var takenErr *workflow.NameTakenError
+	if errors.As(err, &takenErr) {
+		return &clierrors.CLIError{
+			Message:   "A deployment named " + strconv.Quote(takenErr.Name) + " exists already",
+			Hint:      "Give this one another name: musher deploy NAME --listing ...",
+			Code:      clierrors.ExitConflict,
+			ErrorCode: "ERR-DEPLOY-NAME-TAKEN",
+		}
+	}
+
 	var specErr *workflow.SpecError
 	if errors.As(err, &specErr) {
 		what, hint := "The deployment is", "Change the flags listed above. What no flag sets needs a project: 'musher init' writes one"
 		if specErr.Project {
 			what, hint = "The project's documents are", "Fix the fields listed above in the files they name and run the command again"
+		}
+
+		if specErr.Document == workflow.DocumentListing {
+			what, hint = "The listing's values are", "Change the values listed above with --param NAME=VALUE. A connection is set up in the Console"
 		}
 
 		return &clierrors.CLIError{

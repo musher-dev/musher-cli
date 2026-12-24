@@ -99,7 +99,11 @@ type DeployInput struct {
 	// Endpoints and Schedule are then not used: the documents say all of that. Image, Size and Env apply to a project with exactly one
 	// component.
 	Project *ProjectInput
-	// Image is the container image to run. Required without a Project.
+	// Listing deploys an app from the catalog. Only Name, Environment,
+	// Organization and Replicas are then used.
+	Listing *ListingInput
+	// Image is the container image to run. Required without a Project or a
+	// Listing.
 	Image        string
 	Environment  string
 	Organization string
@@ -292,6 +296,7 @@ type DeployAPI interface {
 	PublishBlueprintVersion(ctx context.Context, blueprintID string, revision int) (*client.BlueprintVersion, error)
 
 	DeployBlueprint(ctx context.Context, orgID string, input client.DeployBlueprintInput) (*client.Deployment, error)
+	DeployListing(ctx context.Context, orgID string, input client.DeployListingInput) (*client.Deployment, error)
 	UpdateDeployment(
 		ctx context.Context, deploymentID string, input client.DeploymentUpdateInput,
 	) (*client.Deployment, error)
@@ -367,6 +372,10 @@ type deployRun struct {
 
 // execute runs the deploy sequence end to end.
 func (r *deployRun) execute(ctx context.Context, input *DeployInput) (*DeployResult, error) {
+	if input.Listing != nil {
+		return r.executeListing(ctx, input)
+	}
+
 	if input.Project != nil {
 		return r.executeProject(ctx, input)
 	}

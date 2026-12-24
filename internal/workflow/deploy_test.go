@@ -344,6 +344,7 @@ type fakeAPI struct {
 	endpoints [][]client.Endpoint
 	activity  []client.Activity
 	replicas  []client.ReplicaGroup
+	listings  []client.DeployListingInput
 
 	createDeploymentErr error
 	// deployRace makes :deployBlueprint lose a race: the named deployment
