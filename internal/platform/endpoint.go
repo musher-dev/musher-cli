@@ -36,13 +36,9 @@ type EndpointInfo struct {
 
 func endpointInfo(endpoint *client.Endpoint) *EndpointInfo {
 	info := &EndpointInfo{
-		ID: endpoint.ID, Name: endpoint.Node + "/" + endpoint.Name, DeploymentID: endpoint.DeploymentID, URL: endpoint.PublicURL,
+		ID: endpoint.ID, Name: endpoint.Node + "/" + endpoint.Name, DeploymentID: endpoint.DeploymentID, URL: endpoint.URL(),
 		PrivateAddress: endpoint.PrivateAddress, Protocol: endpoint.Protocol, Visibility: endpoint.Visibility, State: endpoint.State,
 		ServingStatus: endpoint.ServingStatus, ServingMessage: endpoint.ServingStatusMessage, Access: endpoint.Access,
-	}
-
-	if info.URL != "" && endpoint.PublicScheme != "" {
-		info.URL = endpoint.PublicScheme + "://" + info.URL
 	}
 
 	return info

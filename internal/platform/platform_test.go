@@ -62,14 +62,17 @@ func (f *fakeAPI) ListDeployments(
 	return &client.Page[client.Deployment]{Data: f.deployments}, f.listErr
 }
 
+// GetDeploymentByName answers as the platform does: without the parts of the status
+// that it works out only for a read by ID.
 func (f *fakeAPI) GetDeploymentByName(context.Context, string, string) (*client.Deployment, error) {
 	if f.readErr != nil {
 		return nil, f.readErr
 	}
 
-	f.reads++
+	lean := *f.states[0]
+	lean.Status = client.DeploymentStatus{Phase: lean.Status.Phase}
 
-	return f.states[min(f.reads, len(f.states))-1], nil
+	return &lean, nil
 }
 
 func (f *fakeAPI) GetDeployment(context.Context, string) (*client.Deployment, error) {
@@ -77,7 +80,9 @@ func (f *fakeAPI) GetDeployment(context.Context, string) (*client.Deployment, er
 		return nil, f.readErr
 	}
 
-	return f.states[0], nil
+	f.reads++
+
+	return f.states[min(f.reads, len(f.states))-1], nil
 }
 
 func (f *fakeAPI) ListEndpoints(context.Context, string, string) ([]client.Endpoint, error) {
@@ -283,6 +288,27 @@ func TestGetDeployment(t *testing.T) {
 
 	_, err = service.GetDeploymentByID(t.Context(), "dep-1")
 	wantCode(t, err, clierrors.ExitPermission)
+}
+
+// A name finds a deployment, and how it does comes from a read by its ID.
+func TestGetDeploymentByNameKnowsHowItDoes(t *testing.T) {
+	t.Parallel()
+
+	failed := seen(platform.PhaseActive, platform.ReadinessNotReady)
+	failed.Status.Health = "DEGRADED"
+	failed.Status.Standing = &client.DeploymentStanding{IsFailed: true}
+
+	service := platform.New(&fakeAPI{organizations: acme(), states: []*client.Deployment{failed}}, platform.Scope{})
+
+	deployment, err := service.GetDeployment(t.Context(), "api")
+	if err != nil {
+		t.Fatalf("GetDeployment() error = %v", err)
+	}
+
+	status := &deployment.Status
+	if status.Health != "DEGRADED" || status.Readiness != platform.ReadinessNotReady || status.Standing == nil || !status.Standing.IsFailed {
+		t.Errorf("status = %+v, want its health, readiness and standing", status)
+	}
 }
 
 func TestDescribeDeployment(t *testing.T) {

@@ -170,7 +170,7 @@ func endpointPayloads(endpoints []client.Endpoint) []endpointPayload {
 	for index := range endpoints {
 		endpoint := &endpoints[index]
 		rows = append(rows, endpointPayload{
-			URL:        endpoint.PublicURL,
+			URL:        endpoint.URL(),
 			Protocol:   endpoint.Protocol,
 			Port:       endpoint.ContainerPort,
 			Visibility: endpoint.Visibility,

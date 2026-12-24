@@ -126,7 +126,12 @@ func (s *Service) GetDeployment(ctx context.Context, wanted string) (*client.Dep
 		// It can still be a name that reads like an ID.
 	}
 
+	// The answer to a name has the phase but not the health, readiness, conditions
+	// or standing. Only the answer to an ID has those.
 	deployment, err := s.api.GetDeploymentByName(ctx, organization.ID, wanted)
+	if err == nil {
+		deployment, err = s.api.GetDeployment(ctx, deployment.Metadata.ID)
+	}
 
 	switch {
 	case err == nil:
@@ -226,11 +231,6 @@ type WatchOptions struct {
 func (s *Service) WatchDeployment(
 	ctx context.Context, deployment *client.Deployment, opts WatchOptions, events Events,
 ) (*client.Deployment, Outcome, error) {
-	organization, err := s.Organization(ctx)
-	if err != nil {
-		return nil, OutcomePending, err
-	}
-
 	settle := DefaultSettleOptions()
 	if opts.Timeout > 0 {
 		settle.Timeout = opts.Timeout
@@ -259,7 +259,7 @@ func (s *Service) WatchDeployment(
 			return deployment, outcome, nil
 		}
 
-		next, err := s.api.GetDeploymentByName(ctx, organization.ID, deployment.Metadata.Name)
+		next, err := s.api.GetDeployment(ctx, deployment.Metadata.ID)
 
 		switch {
 		case err == nil:
