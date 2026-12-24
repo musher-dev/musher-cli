@@ -103,7 +103,7 @@ func TestDeployBuildNarratesOnStderr(t *testing.T) {
 
 	for _, want := range []string{
 		"Building the image", "[1/3] FROM alpine", "Pushing the image: ghcr.io/acme/api:v7@sha256:",
-		"Registry Credentials",
+		"musher registry-credential create ghcr.io",
 	} {
 		if !strings.Contains(stderr.String(), want) {
 			t.Errorf("stderr missing %q:\n%s", want, stderr.String())
@@ -128,7 +128,7 @@ func TestDeployRegistryWarningSuppressedByACredential(t *testing.T) {
 		t.Fatalf("executeDeploy() error = %v", err)
 	}
 
-	if strings.Contains(stderr.String(), "Registry Credentials") {
+	if strings.Contains(stderr.String(), "musher registry-credential create ghcr.io") {
 		t.Errorf("stderr = %q, want no registry warning", stderr.String())
 	}
 }

@@ -243,8 +243,8 @@ This adds `musher deployment restart [name]`.
    | `newActionCmd` | Anything that changes something | The text, and `Confirm` when it destroys |
    | `newRunCmd` | A command that streams | All of its output |
 
-   They count the arguments from `Use`, sign in, page, ask, and print `--json`. A command that only holds others takes
-   `Args: groupArgs` and a `RunE` that prints its help. A new noun at the root goes in its help group in
+   They count the arguments from `Use`, sign in, page, ask, and print `--json`. A command that only holds others
+   is made with `newNounCmd`. `ByID` lets an ID stand in for `--deployment`. A new noun at the root goes in its help group in
    `registerRootCommands`.
 5. **Mark the operation mapped.** Move it from `COMMANDS` to `MAPPED` in the script and run `task contracts:coverage`.
 6. **Update the command list** with `task contracts:generate`, and the tables in the README.

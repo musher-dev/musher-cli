@@ -56,6 +56,9 @@ type commandSpec struct {
 	// --deployment names for a command that is OfDeployment, or else its argument,
 	// which is the project's here when it is not given.
 	OnDeployment bool
+	// ByID marks a command that is both and that also finds what it acts on by its
+	// ID alone. It then asks for no deployment, and c.Target is nil.
+	ByID bool
 	// Rolls marks a command whose change the platform rolls out after it answers. It
 	// adds --no-wait and --timeout, as c.Wait.
 	Rolls bool
@@ -173,7 +176,7 @@ func newCall(
 
 	current.Service = service
 
-	if spec.OnDeployment {
+	if spec.OnDeployment && !current.namesID(spec) {
 		name := current.Name
 		if spec.OfDeployment {
 			name = current.Deployment
@@ -187,6 +190,12 @@ func newCall(
 	return current, nil
 }
 
+// namesID reports whether what to act on is given by its ID, which says more than a
+// deployment does.
+func (c *call) namesID(spec *commandSpec) bool {
+	return spec.ByID && c.Deployment == "" && platform.IsID(c.Name)
+}
+
 // fillIn completes a command line that leaves out what the command acts on. With
 // mustName it refuses to: a person who is not asked must have said what they mean.
 func (c *call) fillIn(spec *commandSpec, mustName bool) error {
@@ -198,7 +207,7 @@ func (c *call) fillIn(spec *commandSpec, mustName bool) error {
 	missing, target := c.Name == "" && otherwise != nil, &c.Name
 	how := "Give its name before --yes"
 
-	if spec.OfDeployment && c.Deployment == "" {
+	if spec.OfDeployment && c.Deployment == "" && !c.namesID(spec) {
 		missing, target, otherwise = true, &c.Deployment, projectDeployment
 		how = "Name the deployment with --deployment"
 	}
@@ -219,6 +228,18 @@ func (c *call) fillIn(spec *commandSpec, mustName bool) error {
 	*target = name
 
 	return nil
+}
+
+// newNounCmd builds a command that only holds others.
+func newNounCmd(use, short, long string, commands ...*cobra.Command) *cobra.Command {
+	cmd := &cobra.Command{
+		Use: use, Short: short, Long: long, Args: groupArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
+	}
+
+	cmd.AddCommand(commands...)
+
+	return cmd
 }
 
 // argumentsOf reads the argument validator from a usage line.

@@ -38,7 +38,7 @@ func (s *Service) ListReplicas(
 func (s *Service) GetReplica(ctx context.Context, replicaID string) (*client.ReplicaRecord, error) {
 	const hint = "See their IDs with 'musher replica list --deployment <name>'"
 
-	if !isID(replicaID) {
+	if !IsID(replicaID) {
 		return nil, &clierrors.CLIError{
 			Message: replicaID + " is not the ID of a replica", Hint: hint, Code: clierrors.ExitUsage,
 		}

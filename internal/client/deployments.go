@@ -735,3 +735,13 @@ func pageQuery(limit int, cursor string) url.Values {
 
 	return query
 }
+
+// searchQuery is pageQuery for a list that can also be searched.
+func searchQuery(search string, limit int, cursor string) url.Values {
+	query := pageQuery(limit, cursor)
+	if search != "" {
+		query.Set("search", search)
+	}
+
+	return query
+}

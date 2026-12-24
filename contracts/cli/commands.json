@@ -483,6 +483,218 @@
       ]
     },
     {
+      "path": "musher custom-domain",
+      "short": "Manage hostnames of your own for an app",
+      "usage": "musher custom-domain [flags]",
+      "aliases": [],
+      "group": "Configure",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for custom-domain",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher custom-domain create",
+      "short": "Add a hostname of your own to a deployment",
+      "usage": "musher custom-domain create <hostname> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to (default: the project here)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for create",
+          "persistent": false
+        },
+        {
+          "name": "verify-by",
+          "shorthand": "",
+          "type": "string",
+          "default": "txt",
+          "usage": "Kind of DNS record that proves it is yours: txt or cname",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher custom-domain delete",
+      "short": "Take a custom domain off a deployment",
+      "usage": "musher custom-domain delete <hostname> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to (default: the project here)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for delete",
+          "persistent": false
+        },
+        {
+          "name": "reason",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Why, for the audit log",
+          "persistent": false
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "Do not ask for confirmation",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher custom-domain get",
+      "short": "Get a custom domain and the DNS records it needs",
+      "usage": "musher custom-domain get <hostname> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to (default: the project here)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for get",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher custom-domain list",
+      "short": "List a deployment's custom domains",
+      "usage": "musher custom-domain list [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "all",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "List all custom domains",
+          "persistent": false
+        },
+        {
+          "name": "cursor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Go on from where an earlier list stopped",
+          "persistent": false
+        },
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to (default: the project here)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for list",
+          "persistent": false
+        },
+        {
+          "name": "limit",
+          "shorthand": "",
+          "type": "int",
+          "default": "50",
+          "usage": "Maximum number of custom domains to list",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher custom-domain verify",
+      "short": "Check the DNS records of a custom domain",
+      "usage": "musher custom-domain verify <hostname> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to (default: the project here)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for verify",
+          "persistent": false
+        },
+        {
+          "name": "no-wait",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Return as soon as the platform accepts the change",
+          "persistent": false
+        },
+        {
+          "name": "timeout",
+          "shorthand": "",
+          "type": "duration",
+          "default": "15m0s",
+          "usage": "How long to wait for the change",
+          "persistent": false
+        }
+      ]
+    },
+    {
       "path": "musher deploy",
       "short": "Deploy a project, a container image or an app from the catalog",
       "usage": "musher deploy [name] [flags]",
@@ -1877,6 +2089,306 @@
       ]
     },
     {
+      "path": "musher endpoint",
+      "short": "See an app's addresses and who may open them",
+      "usage": "musher endpoint [flags]",
+      "aliases": [],
+      "group": "Configure",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for endpoint",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher endpoint get",
+      "short": "Get an endpoint and whether it answers",
+      "usage": "musher endpoint get <endpoint> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to (default: the project here)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for get",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher endpoint list",
+      "short": "List a deployment's endpoints",
+      "usage": "musher endpoint list [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to (default: the project here)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for list",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher endpoint update",
+      "short": "Change who may open an endpoint, or its preview",
+      "usage": "musher endpoint update <endpoint> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "allow",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Who may open it after signing in: managers or members",
+          "persistent": false
+        },
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to (default: the project here)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for update",
+          "persistent": false
+        },
+        {
+          "name": "preview",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Whether Musher may take pictures of its page: on or off",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher environment",
+      "short": "Manage the environments apps are deployed into",
+      "usage": "musher environment [flags]",
+      "aliases": [],
+      "group": "Configure",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for environment",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher environment archive",
+      "short": "Archive an environment for good",
+      "usage": "musher environment archive <environment> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for archive",
+          "persistent": false
+        },
+        {
+          "name": "reason",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Why, for the audit log",
+          "persistent": false
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "Do not ask for confirmation",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher environment create",
+      "short": "Create an environment",
+      "usage": "musher environment create <slug> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "default",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Deploy into this one when none is chosen",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for create",
+          "persistent": false
+        },
+        {
+          "name": "name",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Name for people to read (default: the slug)",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher environment get",
+      "short": "Get an environment",
+      "usage": "musher environment get <environment> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for get",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher environment list",
+      "short": "List environments",
+      "usage": "musher environment list [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "all",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "List all environments",
+          "persistent": false
+        },
+        {
+          "name": "archived",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "List the archived ones too",
+          "persistent": false
+        },
+        {
+          "name": "cursor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Go on from where an earlier list stopped",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for list",
+          "persistent": false
+        },
+        {
+          "name": "limit",
+          "shorthand": "",
+          "type": "int",
+          "default": "50",
+          "usage": "Maximum number of environments to list",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher environment update",
+      "short": "Rename an environment or make it the default",
+      "usage": "musher environment update <environment> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "default",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Deploy into this one when none is chosen",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for update",
+          "persistent": false
+        },
+        {
+          "name": "name",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "New name",
+          "persistent": false
+        }
+      ]
+    },
+    {
       "path": "musher help",
       "short": "Help about any command",
       "usage": "musher help [command] [flags]",
@@ -2059,6 +2571,228 @@
       ]
     },
     {
+      "path": "musher registry-credential",
+      "short": "Manage the logins that pull private images",
+      "usage": "musher registry-credential [flags]",
+      "aliases": [],
+      "group": "Configure",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for registry-credential",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher registry-credential create",
+      "short": "Store a login for a registry",
+      "usage": "musher registry-credential create <registry> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for create",
+          "persistent": false
+        },
+        {
+          "name": "name",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Name for people to read (default: the registry)",
+          "persistent": false
+        },
+        {
+          "name": "password-file",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "File to read the password from, or - for standard input",
+          "persistent": false
+        },
+        {
+          "name": "username",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Account to sign in as (required)",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher registry-credential delete",
+      "short": "Delete a registry credential",
+      "usage": "musher registry-credential delete <credential> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for delete",
+          "persistent": false
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "Do not ask for confirmation",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher registry-credential get",
+      "short": "Get a registry credential, without its password",
+      "usage": "musher registry-credential get <credential> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for get",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher registry-credential list",
+      "short": "List registry credentials, without their passwords",
+      "usage": "musher registry-credential list [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "all",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "List all registry credentials",
+          "persistent": false
+        },
+        {
+          "name": "cursor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Go on from where an earlier list stopped",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for list",
+          "persistent": false
+        },
+        {
+          "name": "limit",
+          "shorthand": "",
+          "type": "int",
+          "default": "50",
+          "usage": "Maximum number of registry credentials to list",
+          "persistent": false
+        },
+        {
+          "name": "search",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Only the ones whose registry or name contains this",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher registry-credential update",
+      "short": "Change the password, username or name of a registry credential",
+      "usage": "musher registry-credential update <credential> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for update",
+          "persistent": false
+        },
+        {
+          "name": "name",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "New name for people to read",
+          "persistent": false
+        },
+        {
+          "name": "password",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Ask for a new password",
+          "persistent": false
+        },
+        {
+          "name": "password-file",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "File to read the new password from, or - for standard input",
+          "persistent": false
+        },
+        {
+          "name": "username",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "New account to sign in as",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher registry-credential verify",
+      "short": "Check that a registry accepts its credential",
+      "usage": "musher registry-credential verify <credential> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for verify",
+          "persistent": false
+        }
+      ]
+    },
+    {
       "path": "musher replica",
       "short": "See and restart single copies of an app",
       "usage": "musher replica [flags]",
@@ -2187,6 +2921,242 @@
       ]
     },
     {
+      "path": "musher shared-volume",
+      "short": "Manage the storage that all replicas share",
+      "usage": "musher shared-volume [flags]",
+      "aliases": [],
+      "group": "Configure",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for shared-volume",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher shared-volume create",
+      "short": "Add a shared volume to a deployment",
+      "usage": "musher shared-volume create <name> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to (default: the project here)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for create",
+          "persistent": false
+        },
+        {
+          "name": "mount-path",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Where the app finds it, such as /data (required)",
+          "persistent": false
+        },
+        {
+          "name": "no-wait",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Return as soon as the platform accepts the change",
+          "persistent": false
+        },
+        {
+          "name": "size",
+          "shorthand": "",
+          "type": "int",
+          "default": "0",
+          "usage": "Size in GiB (required)",
+          "persistent": false
+        },
+        {
+          "name": "timeout",
+          "shorthand": "",
+          "type": "duration",
+          "default": "15m0s",
+          "usage": "How long to wait for the change",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher shared-volume delete",
+      "short": "Delete a shared volume and its data",
+      "usage": "musher shared-volume delete <name> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to, when several have one of this name",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for delete",
+          "persistent": false
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "Do not ask for confirmation",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher shared-volume get",
+      "short": "Get a shared volume, how full it is and why it is not ready",
+      "usage": "musher shared-volume get <name> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to, when several have one of this name",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for get",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher shared-volume list",
+      "short": "List shared volumes",
+      "usage": "musher shared-volume list [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "all",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "List all shared volumes",
+          "persistent": false
+        },
+        {
+          "name": "cursor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Go on from where an earlier list stopped",
+          "persistent": false
+        },
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Only the ones of this deployment",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for list",
+          "persistent": false
+        },
+        {
+          "name": "limit",
+          "shorthand": "",
+          "type": "int",
+          "default": "50",
+          "usage": "Maximum number of shared volumes to list",
+          "persistent": false
+        },
+        {
+          "name": "search",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Only the ones whose name contains this",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher shared-volume retry",
+      "short": "Try a failed shared volume again",
+      "usage": "musher shared-volume retry <name> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to, when several have one of this name",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for retry",
+          "persistent": false
+        },
+        {
+          "name": "no-wait",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Return as soon as the platform accepts the change",
+          "persistent": false
+        },
+        {
+          "name": "timeout",
+          "shorthand": "",
+          "type": "duration",
+          "default": "15m0s",
+          "usage": "How long to wait for the change",
+          "persistent": false
+        }
+      ]
+    },
+    {
       "path": "musher status",
       "short": "Show the state of a deployment",
       "usage": "musher status [name] [flags]",
@@ -2289,6 +3259,274 @@
       ]
     },
     {
+      "path": "musher variable",
+      "short": "Manage the values that deployments share",
+      "usage": "musher variable [flags]",
+      "aliases": [],
+      "group": "Configure",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for variable",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher variable create",
+      "short": "Create a variable",
+      "usage": "musher variable create <path> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "available-in",
+          "shorthand": "",
+          "type": "stringSlice",
+          "default": "[]",
+          "usage": "Environments that may read it (default: all of them)",
+          "persistent": false
+        },
+        {
+          "name": "description",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "What it is for",
+          "persistent": false
+        },
+        {
+          "name": "environment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Only this environment reads the value (default: all of them)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for create",
+          "persistent": false
+        },
+        {
+          "name": "secret",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Never show the value again",
+          "persistent": false
+        },
+        {
+          "name": "type",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "How to read the value: text, or json for a number, true, false, a list or an object",
+          "persistent": false
+        },
+        {
+          "name": "value",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "The value; not for a secret",
+          "persistent": false
+        },
+        {
+          "name": "value-file",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "File to read the value from, or - for standard input",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher variable delete",
+      "short": "Delete a variable and all its values",
+      "usage": "musher variable delete <path> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for delete",
+          "persistent": false
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "Do not ask for confirmation",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher variable get",
+      "short": "Get a variable and its values",
+      "usage": "musher variable get <path> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for get",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher variable list",
+      "short": "List variables, without the value of a secret",
+      "usage": "musher variable list [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "all",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "List all variables",
+          "persistent": false
+        },
+        {
+          "name": "cursor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Go on from where an earlier list stopped",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for list",
+          "persistent": false
+        },
+        {
+          "name": "limit",
+          "shorthand": "",
+          "type": "int",
+          "default": "50",
+          "usage": "Maximum number of variables to list",
+          "persistent": false
+        },
+        {
+          "name": "search",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Only the variables whose path contains this",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher variable update",
+      "short": "Change a variable, and see what needs a refresh",
+      "usage": "musher variable update <path> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "available-in",
+          "shorthand": "",
+          "type": "stringSlice",
+          "default": "[]",
+          "usage": "Environments that may read it, or all",
+          "persistent": false
+        },
+        {
+          "name": "clear",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Take the value away",
+          "persistent": false
+        },
+        {
+          "name": "description",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "What it is for",
+          "persistent": false
+        },
+        {
+          "name": "environment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Change only the value that this environment reads",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for update",
+          "persistent": false
+        },
+        {
+          "name": "secret",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Never show the value again; cannot be undone",
+          "persistent": false
+        },
+        {
+          "name": "type",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "How to read the value: text, or json for a number, true, false, a list or an object",
+          "persistent": false
+        },
+        {
+          "name": "value",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "The value; not for a secret",
+          "persistent": false
+        },
+        {
+          "name": "value-file",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "File to read the value from, or - for standard input",
+          "persistent": false
+        }
+      ]
+    },
+    {
       "path": "musher version",
       "short": "Show version information",
       "usage": "musher version [flags]",
@@ -2302,6 +3540,250 @@
           "type": "bool",
           "default": "false",
           "usage": "help for version",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher volume",
+      "short": "Manage the disks of your apps",
+      "usage": "musher volume [flags]",
+      "aliases": [],
+      "group": "Configure",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for volume",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher volume create",
+      "short": "Add a volume to a deployment",
+      "usage": "musher volume create <name> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to (default: the project here)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for create",
+          "persistent": false
+        },
+        {
+          "name": "mount-path",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Where the app finds it, such as /data (required)",
+          "persistent": false
+        },
+        {
+          "name": "no-wait",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Return as soon as the platform accepts the change",
+          "persistent": false
+        },
+        {
+          "name": "read-only",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "The app can only read it",
+          "persistent": false
+        },
+        {
+          "name": "size",
+          "shorthand": "",
+          "type": "int",
+          "default": "0",
+          "usage": "Size in GiB (required)",
+          "persistent": false
+        },
+        {
+          "name": "timeout",
+          "shorthand": "",
+          "type": "duration",
+          "default": "15m0s",
+          "usage": "How long to wait for the change",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher volume delete",
+      "short": "Delete a volume and its data",
+      "usage": "musher volume delete <name> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to, when several have one of this name",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for delete",
+          "persistent": false
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "Do not ask for confirmation",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher volume get",
+      "short": "Get a volume, how full it is and why it is not ready",
+      "usage": "musher volume get <name> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to, when several have one of this name",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for get",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher volume list",
+      "short": "List volumes",
+      "usage": "musher volume list [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "all",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "List all volumes",
+          "persistent": false
+        },
+        {
+          "name": "cursor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Go on from where an earlier list stopped",
+          "persistent": false
+        },
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Only the ones of this deployment",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for list",
+          "persistent": false
+        },
+        {
+          "name": "limit",
+          "shorthand": "",
+          "type": "int",
+          "default": "50",
+          "usage": "Maximum number of volumes to list",
+          "persistent": false
+        },
+        {
+          "name": "search",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Only the ones whose name contains this",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher volume retry",
+      "short": "Try a failed volume again",
+      "usage": "musher volume retry <name> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "deployment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Deployment it belongs to, when several have one of this name",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for retry",
+          "persistent": false
+        },
+        {
+          "name": "no-wait",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Return as soon as the platform accepts the change",
+          "persistent": false
+        },
+        {
+          "name": "timeout",
+          "shorthand": "",
+          "type": "duration",
+          "default": "15m0s",
+          "usage": "How long to wait for the change",
           "persistent": false
         }
       ]

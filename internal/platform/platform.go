@@ -23,6 +23,13 @@ import (
 type API interface {
 	OrganizationAPI
 	EnvironmentAPI
+	EnvironmentChangeAPI
+	VariableAPI
+	VolumeAPI
+	SharedVolumeAPI
+	RegistryCredentialAPI
+	CustomDomainAPI
+	EndpointAPI
 	DeploymentAPI
 	LogAPI
 	OperateAPI

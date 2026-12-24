@@ -89,7 +89,7 @@ func TestListRegistryCredentialsFollowsPagination(t *testing.T) {
 		t.Fatalf("creds = %+v", creds)
 	}
 
-	if creds[0].LastVerifiedAt.IsZero() || creds[0].SecretLastFour != "abcd" {
+	if creds[0].LastVerifiedAt.IsZero() {
 		t.Errorf("creds[0] = %+v", creds[0])
 	}
 

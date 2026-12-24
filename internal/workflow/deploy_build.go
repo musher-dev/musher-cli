@@ -233,7 +233,7 @@ func (r *deployRun) checkRegistryCredential(ctx context.Context, image string) {
 
 	r.rep.Note(NoteWarn,
 		"%s is not public and this organization has no registry credential for %s; the platform may fail to pull it. "+
-			"Add a registry credential for %s in the Musher Console (Configuration → Registry Credentials)",
+			"Store one with 'musher registry-credential create %s --username <account>'",
 		image, host, host)
 }
 

@@ -203,6 +203,7 @@ func TestRootCmdGroups(t *testing.T) {
 	wantGroups := map[string]bool{
 		groupProject:      false,
 		groupRun:          false,
+		groupConfigure:    false,
 		groupOrganization: false,
 		groupMachine:      false,
 	}

@@ -79,8 +79,8 @@ func (t *DeploymentTarget) CheckAllowed(action, hint string) error {
 	return nil
 }
 
-func (t *DeploymentTarget) refuse(message, hint string) error {
-	return &clierrors.CLIError{Message: message, Hint: hint, Code: clierrors.ExitConflict}
+func (*DeploymentTarget) refuse(message, hint string) error {
+	return refuse(message, hint)
 }
 
 // checkRuns refuses to restart a deployment that does not run. The platform
@@ -585,8 +585,8 @@ func (s *Service) SetIdleStop(
 	return change, nil
 }
 
-// isID reports whether a resource was asked for by its ID.
-func isID(wanted string) bool {
+// IsID reports whether a resource was asked for by its ID.
+func IsID(wanted string) bool {
 	_, err := uuid.Parse(wanted)
 
 	return err == nil
