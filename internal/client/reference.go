@@ -4,20 +4,12 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"net/url"
-	"strconv"
 )
 
 // Stable route templates for reference data and registry credentials.
 const (
 	routeComputeProfiles     = "/v1/reference/compute-profiles"
 	routeRegistryCredentials = "/v1/organizations/{org}/registry-credentials"
-
-	// registryCredentialPageSize is the largest page the route serves.
-	registryCredentialPageSize = 100
-	// maxRegistryCredentialPages bounds pagination so a server that never
-	// stops returning cursors cannot spin the CLI forever.
-	maxRegistryCredentialPages = 50
 )
 
 // ComputeProfileStatusActive marks a profile that can be selected.
@@ -105,37 +97,19 @@ type RegistryCredential struct {
 // ListRegistryCredentials returns every registry credential an organization
 // holds, following pagination.
 func (c *Client) ListRegistryCredentials(ctx context.Context, orgID string) ([]RegistryCredential, error) {
-	var (
-		all    []RegistryCredential
-		cursor string
-	)
-
-	for range maxRegistryCredentialPages {
-		query := url.Values{}
-		query.Set("limit", strconv.Itoa(registryCredentialPageSize))
-
-		if cursor != "" {
-			query.Set("cursor", cursor)
-		}
-
+	all, err := Collect(ctx, 0, "", func(ctx context.Context, limit int, cursor string) (*Page[RegistryCredential], error) {
 		page, _, err := do[Page[RegistryCredential]](ctx, c, request{
 			method: http.MethodGet,
 			path:   []string{"v1", "organizations", orgID, "registry-credentials"},
-			query:  query,
+			query:  pageQuery(limit, cursor),
 			op:     routeRegistryCredentials,
 		})
-		if err != nil {
-			return nil, err
-		}
 
-		all = append(all, page.Data...)
-
-		if !page.Meta.HasMore || page.Meta.NextCursor == "" {
-			break
-		}
-
-		cursor = page.Meta.NextCursor
+		return page, err
+	})
+	if err != nil {
+		return nil, err
 	}
 
-	return all, nil
+	return all.Data, nil
 }

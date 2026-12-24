@@ -3,7 +3,6 @@ package client
 import (
 	"context"
 	"net/http"
-	"net/url"
 )
 
 // routeOrgEnvironments is the stable route template for the environment list.
@@ -11,6 +10,9 @@ const routeOrgEnvironments = "/v1/organizations/{org}/environments"
 
 // EnvironmentStatusActive is the only status a deploy may target.
 const EnvironmentStatusActive = "ACTIVE"
+
+// EnvironmentStatusAll lists archived environments beside the active ones.
+const EnvironmentStatusAll = "ALL"
 
 // Environment is a deployment target within an organization.
 type Environment struct {
@@ -31,10 +33,24 @@ func (e *Environment) Label() string {
 	return e.Slug
 }
 
-// ListEnvironments returns the organization's environments filtered by status.
-// An empty status requests every environment.
+// ListEnvironments returns every environment of the organization with this
+// status. An empty status is the server's default, the active ones.
 func (c *Client) ListEnvironments(ctx context.Context, orgID, status string) ([]Environment, error) {
-	query := url.Values{}
+	all, err := Collect(ctx, 0, "", func(ctx context.Context, limit int, cursor string) (*Page[Environment], error) {
+		return c.ListEnvironmentsPage(ctx, orgID, status, limit, cursor)
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return all.Data, nil
+}
+
+// ListEnvironmentsPage returns one page of an organization's environments.
+func (c *Client) ListEnvironmentsPage(
+	ctx context.Context, orgID, status string, limit int, cursor string,
+) (*Page[Environment], error) {
+	query := pageQuery(limit, cursor)
 	if status != "" {
 		query.Set("status", status)
 	}
@@ -45,9 +61,6 @@ func (c *Client) ListEnvironments(ctx context.Context, orgID, status string) ([]
 		query:  query,
 		op:     routeOrgEnvironments,
 	})
-	if err != nil {
-		return nil, err
-	}
 
-	return page.Data, nil
+	return page, err
 }
