@@ -2,6 +2,7 @@ package script_test
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,8 +17,23 @@ import (
 var (
 	buildOnce    sync.Once
 	buildPath    string
+	buildDir     string
 	errBuildFail error
 )
+
+// TestMain removes the binary that buildCLI made. It is about 75 MB, and /tmp can
+// be memory, so what every run leaves behind adds up.
+func TestMain(m *testing.M) {
+	m.Run() // the test binary exits with its result
+
+	if buildDir == "" {
+		return
+	}
+
+	if err := os.RemoveAll(buildDir); err != nil {
+		fmt.Fprintln(os.Stderr, "remove the test binary:", err)
+	}
+}
 
 func TestCLI(t *testing.T) {
 	t.Parallel()
@@ -87,6 +103,7 @@ func buildCLI() (string, error) {
 			return
 		}
 
+		buildDir = binDir
 		buildPath = filepath.Join(binDir, "musher"+exeSuffix)
 
 		cmd := exec.CommandContext(context.Background(), "go", "build", "-o", buildPath, "./cmd/musher")
