@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Extract what this CLI uses of platform-api's public OpenAPI file.
+"""Cut platform-api's public OpenAPI file down to what this CLI uses of it.
 
-The whole file is 2.7 MB; internal/client/contract_test.go needs only the names
-of the fields its routes take and answer. To move to another platform-api
-release:
+The whole file is 4.5 MB, too much to keep in git for each release. This keeps
+the operations internal/client calls and, of their schemas, what a test can hold
+a Go type to: names, types, null, required and enum. A document that a component
+or blueprint version carries is left out: the specifications describe it.
+
+To move to another platform-api release:
 
   git -C <platform-api> show vX.Y.Z:platform-api/contracts/openapi/public.json > public.json
   python3 scripts/public_contract.py public.json X.Y.Z
@@ -39,6 +42,7 @@ OPERATIONS = [
     "GET /v1/reference/compute-profiles",
     "POST /v1/sessions",
     "POST /v1/sessions/current:refresh",
+    "DELETE /v1/users/me/sessions/{}",
 ]
 for library in LIBRARIES:
     OPERATIONS += [
@@ -53,17 +57,32 @@ for library in LIBRARIES:
     ]
 
 
-def fields(schema: dict, schemas: dict, seen: tuple = ()) -> dict | None:
-    """The schema's fields as a tree; None where there are none to name."""
+REF = "#/components/schemas/"
+# Lists of schemas, one schema, and what is copied as it is.
+MANY, ONE, PLAIN = ("anyOf", "oneOf", "allOf"), ("items", "additionalProperties"), ("type", "enum", "const", "format")
+
+
+def cut(schema: dict | bool, found: set[str]) -> dict | bool:
+    """The schema without its prose and limits. Adds the names it refers to."""
+    if isinstance(schema, bool):
+        return schema
     if "$ref" in schema:
-        name = schema["$ref"].rsplit("/", 1)[-1]
-        return None if name in seen else fields(schemas[name], schemas, (*seen, name))
-    if "items" in schema:
-        return fields(schema["items"], schemas, seen)
-    found = {k: fields(v, schemas, seen) for k, v in schema.get("properties", {}).items()}
-    for part in (*schema.get("allOf", ()), *schema.get("anyOf", ()), *schema.get("oneOf", ())):
-        found.update(fields(part, schemas, seen) or {})
-    return found or None
+        found.add(schema["$ref"].removeprefix(REF))
+        return {"$ref": schema["$ref"]}
+    kept = {key: schema[key] for key in PLAIN if key in schema}
+    if schema.get("required"):
+        kept["required"] = sorted(schema["required"])
+    if "properties" in schema:
+        kept["properties"] = {
+            name: {} if name == "document" else cut(part, found) for name, part in schema["properties"].items()
+        }
+    kept.update({key: [cut(part, found) for part in schema[key]] for key in MANY if key in schema})
+    kept.update({key: cut(schema[key], found) for key in ONE if key in schema})
+    return kept
+
+
+def body(content: dict, found: set[str]) -> dict:
+    return {"content": {"application/json": {"schema": cut(content["application/json"]["schema"], found)}}}
 
 
 def main() -> None:
@@ -71,23 +90,35 @@ def main() -> None:
     spec = json.loads(source)
     schemas = spec["components"]["schemas"]
     paths = {re.sub(r"\{[^}]*\}", "{}", path): item for path, item in spec["paths"].items()}
-    operations = {}
+    found: set[str] = set()
+    kept_paths: dict[str, dict] = {}
     for name in OPERATIONS:
         method, path = name.split(" ")
         operation = paths[path][method.lower()]
-        body = operation.get("requestBody", {}).get("content", {}).get("application/json")
-        answer = next(r for code, r in operation["responses"].items() if code.startswith("2"))
-        operations[name] = {
-            "request": fields(body["schema"], schemas) if body else None,
-            "response": fields(answer["content"]["application/json"]["schema"], schemas),
+        status, answer = next((code, r) for code, r in operation["responses"].items() if code.startswith("2"))
+        kept = {
+            "operationId": operation["operationId"],
+            "parameters": [
+                {"name": p["name"], "in": p["in"], "schema": cut(p["schema"], found)}
+                for p in operation.get("parameters", ())
+                if p["in"] == "query"
+            ],
+            "responses": {status: body(answer["content"], found) if "content" in answer else {}},
         }
-    record = {
+        if "requestBody" in operation:
+            kept["requestBody"] = body(operation["requestBody"]["content"], found)
+        kept_paths.setdefault(path, {})[method.lower()] = kept
+    kept_schemas: dict[str, dict] = {}
+    while missing := sorted(found - kept_schemas.keys()):
+        kept_schemas.update({name: cut(schemas[name], found) for name in missing})
+    contract = {
         "source": "platform-api/contracts/openapi/public.json",
         "version": version,
         "sha256": hashlib.sha256(source).hexdigest(),
-        "operations": operations,
+        "paths": kept_paths,
+        "components": {"schemas": kept_schemas},
     }
-    OUT.write_text(json.dumps(record, indent=1, sort_keys=True) + "\n")
+    OUT.write_text(json.dumps(contract, indent=1, sort_keys=True) + "\n")
 
 
 if __name__ == "__main__":

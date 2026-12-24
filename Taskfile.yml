@@ -433,11 +433,12 @@ tasks:
         python3 scripts/contracts_bundle.py --version 0.0.0 --tag v0.0.0 --commit "$(git rev-parse HEAD)" --out "$tmp"
 
   contracts:coverage:
-    desc: Write contracts/cli/coverage.json from a copy of platform-api's public.json (DOCUMENT, RELEASE, COMMIT) and the rules in scripts/cli_coverage.py
+    desc: Write contracts/cli/coverage.json, and the schemas internal/client is checked against, from a copy of platform-api's public.json (DOCUMENT, RELEASE, COMMIT)
     requires:
       vars: [DOCUMENT, RELEASE, COMMIT]
     cmds:
       - python3 scripts/cli_coverage.py "{{.DOCUMENT}}" --release "{{.RELEASE}}" --commit "{{.COMMIT}}"
+      - python3 scripts/public_contract.py "{{.DOCUMENT}}" "{{.RELEASE}}"
 
   contracts:bundle:
     desc: Write dist/contracts/musher-cli-contracts-<TAG>.tar.gz and its .sha256 for the release being cut (VERSION, TAG, COMMIT; CHECKSUMS names the binaries' checksums.txt)

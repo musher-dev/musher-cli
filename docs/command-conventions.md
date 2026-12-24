@@ -210,6 +210,10 @@ This adds `musher deployment restart <name>`.
    func (s *Service) RestartDeployment(ctx context.Context, name string) (*client.Deployment, error) {
    ```
 
+   A route `internal/client` does not call yet gets its method there, its line in `OPERATIONS` in
+   [`scripts/public_contract.py`](../scripts/public_contract.py) and its types in the table of `contract_test.go`. That
+   test checks each field's name, type and null against the released platform-api.
+
    The result is what `--json` prints, so its fields carry JSON names. A route it calls joins the resource's interface
    there.
 4. **Write the command** in `cmd/musher` with a constructor from `command.go`, and add it to its noun's command:

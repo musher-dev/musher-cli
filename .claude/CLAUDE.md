@@ -151,7 +151,10 @@ from help). docs/runner-mode.md is the reference: its environment, exit codes
   `buildpacks`, `daemon`, `detect`, `registry`; doctor checks. `cnb` runs the
   buildpacks lifecycle on a standalone BuildKit (runner mode); `guest.go` is
   the runner's engine entry point
-- `client/` — HTTP client for the Musher API
+- `client/` — HTTP client for the Musher API. Its types are written by hand;
+  `contract_test.go` holds them to the schemas of a released platform-api, in
+  `testdata/public-contract.json`. A new route joins `OPERATIONS` in
+  `scripts/public_contract.py` and the table in that test
 - `deployspec/` — reads the retired `musher.yaml` for `init`; image reference checks
 - `config/` — Viper-based configuration, profiles, overrides
 - `env/` — Centralized environment-variable access (single source of truth)
