@@ -83,6 +83,25 @@ the project it is from.`,
 			newVersionListCmd(lib), newVersionGetCmd(lib), newVersionPublishCmd(lib), newVersionWithdrawCmd(lib)))
 }
 
+// wrapped breaks a text into lines of the width of the help. A question has it on one.
+func wrapped(text string) string {
+	const width = 84
+
+	var lines []string
+
+	line := ""
+
+	for word := range strings.FieldsSeq(text) {
+		if line != "" && len(line)+1+len(word) > width {
+			lines, line = append(lines, line), ""
+		}
+
+		line = strings.TrimSpace(line + " " + word)
+	}
+
+	return strings.Join(append(lines, line), "\n")
+}
+
 // operation names one of the operations that differ in the kind only, as in
 // delete_%s.
 func (l *library) operation(name string) string {
@@ -474,7 +493,9 @@ func newVersionPublishCmd(lib *library) *cobra.Command {
 		Use:   "publish <version>",
 		Short: "Publish a draft for good",
 		Long: "Publish the draft of a " + kind + `. After that it never changes: a change is a new
-version. ` + lib.published,
+version.
+
+` + wrapped(lib.published),
 		Example:    "  musher " + kind + " version publish 3 --" + kind + " shop",
 		Operations: also(lib.finds, lib.operation("get_%s_version"), lib.operation("publish_%s_version")),
 		Flags:      parent.register,
@@ -517,9 +538,12 @@ func newVersionWithdrawCmd(lib *library) *cobra.Command {
 		Use:   "withdraw <version>",
 		Short: "Take a published version out of use for good",
 		Long: "Withdraw a published version of a " + kind + `, such as one that is broken. This cannot
-be undone. ` + lib.withdrawn + ` The question names what uses it.
+be undone.
 
-From then on, the newest version that is still published is the one in use.`,
+` + wrapped(lib.withdrawn) + `
+
+The question names what uses it. From then on, the newest version that is
+still published is the one in use.`,
 		Example: "  musher " + kind + " version withdraw 3 --" + kind + ` shop --reason "Leaks its connections"`,
 		Operations: also(lib.finds, lib.operation("get_%s_version"), lib.operation("get_%s_version_usage"),
 			lib.operation("withdraw_%s_version")),
