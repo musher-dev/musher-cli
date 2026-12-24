@@ -242,7 +242,8 @@ With --environment the value is only for that environment, and --clear takes tha
 value away again, so that the environment reads the variable's own.
 
 Deployments keep the value they were made with. The command names the ones to
-refresh, and how.` + strings.Replace(variableValueHelp, "The value is text unless", "The value keeps its type, and a\nsecret is text, unless", 1),
+refresh, and how.` + strings.Replace(variableValueHelp, "The value is text unless\n--type json",
+			"The value keeps its\ntype, and a secret is text, unless --type json", 1),
 		Example: `  musher variable update cloud.region --value us-east
   musher variable update cloud.region --value us-east --environment staging
   musher variable update cloud.region --clear --environment staging

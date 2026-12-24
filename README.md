@@ -299,10 +299,10 @@ file, stdin or a hidden prompt, never from a flag, and are never shown.
 | `musher environment update <environment>` | Change its `--name`, or make it the `--default` |
 | `musher environment archive <environment>` | Put an empty one away for good, after asking |
 | `musher variable list` | List variables; a secret says that it is one |
-| `musher variable get <name>` | Show its value in each environment, and what reads it |
-| `musher variable create <name>` | Create one from `--value`, `--value-file` or a prompt; `--secret`, `--environment` |
-| `musher variable update <name>` | Change it, for all environments or one `--environment`, and list the deployments to refresh |
-| `musher variable delete <name>` | Delete it and all its values, after asking |
+| `musher variable get <path>` | Show its value in each environment, and what reads it |
+| `musher variable create <path>` | Create one from `--value`, `--value-file` or a prompt; `--secret`, `--environment` |
+| `musher variable update <path>` | Change it, for all environments or one `--environment`, and list the deployments to refresh |
+| `musher variable delete <path>` | Delete it and all its values, after asking |
 | `musher custom-domain list --deployment <name>` | List a deployment's custom domains. Musher does not check or serve them yet |
 | `musher custom-domain get <hostname> --deployment <name>` | Show one and the DNS records it needs |
 | `musher custom-domain create <hostname> --deployment <name>` | Add one, and print the DNS records to add |
