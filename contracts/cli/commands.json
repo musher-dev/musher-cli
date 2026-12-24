@@ -67,6 +67,14 @@
           "persistent": true
         },
         {
+          "name": "org",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Organization to act in, by name, handle or ID (or set MUSHER_ORG)",
+          "persistent": true
+        },
+        {
           "name": "profile",
           "shorthand": "",
           "type": "string",
@@ -409,6 +417,14 @@
           "default": "false",
           "usage": "help for delete",
           "persistent": false
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "Do not ask for confirmation",
+          "persistent": false
         }
       ]
     },
@@ -691,7 +707,23 @@
           "shorthand": "",
           "type": "bool",
           "default": "false",
-          "usage": "Include deployments in every environment",
+          "usage": "List all deployments",
+          "persistent": false
+        },
+        {
+          "name": "cursor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Go on from where an earlier list stopped",
+          "persistent": false
+        },
+        {
+          "name": "environment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Only the deployments in this environment",
           "persistent": false
         },
         {
@@ -707,7 +739,7 @@
           "shorthand": "",
           "type": "int",
           "default": "50",
-          "usage": "Maximum number of deployments to show",
+          "usage": "Maximum number of deployments to list",
           "persistent": false
         }
       ]
@@ -891,11 +923,35 @@
       "runnable": true,
       "flags": [
         {
+          "name": "all",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "List all desks",
+          "persistent": false
+        },
+        {
+          "name": "cursor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Go on from where an earlier list stopped",
+          "persistent": false
+        },
+        {
           "name": "help",
           "shorthand": "h",
           "type": "bool",
           "default": "false",
           "usage": "help for list",
+          "persistent": false
+        },
+        {
+          "name": "limit",
+          "shorthand": "",
+          "type": "int",
+          "default": "50",
+          "usage": "Maximum number of desks to list",
           "persistent": false
         }
       ]
@@ -949,7 +1005,7 @@
           "shorthand": "",
           "type": "string",
           "default": "",
-          "usage": "Desk the work is at, by handle or id (required)",
+          "usage": "Desk the work is at, by handle, name or id (required)",
           "persistent": false
         },
         {
@@ -1003,11 +1059,27 @@
       "runnable": true,
       "flags": [
         {
+          "name": "all",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "List all records of work",
+          "persistent": false
+        },
+        {
+          "name": "cursor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Go on from where an earlier list stopped",
+          "persistent": false
+        },
+        {
           "name": "desk",
           "shorthand": "",
           "type": "string",
           "default": "",
-          "usage": "Desk the work is at, by handle or id (required)",
+          "usage": "Desk the work is at, by handle, name or id (required)",
           "persistent": false
         },
         {
@@ -1022,8 +1094,8 @@
           "name": "limit",
           "shorthand": "",
           "type": "int",
-          "default": "20",
-          "usage": "Maximum number of records to show, up to 100",
+          "default": "50",
+          "usage": "Maximum number of records of work to list",
           "persistent": false
         },
         {
@@ -1049,7 +1121,7 @@
           "shorthand": "",
           "type": "string",
           "default": "",
-          "usage": "Desk the work is at, by handle or id (required)",
+          "usage": "Desk the work is at, by handle, name or id (required)",
           "persistent": false
         },
         {

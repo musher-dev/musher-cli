@@ -435,7 +435,7 @@ func TestProblemExitCode(t *testing.T) {
 		{"bad-gateway", "bad-gateway", 502, repoerrors.ExitNetwork},
 		{"service-unavailable", "service-unavailable", 503, repoerrors.ExitNetwork},
 		{"cors", "cors", 400, repoerrors.ExitNetwork},
-		{"not-found", "not-found", 404, repoerrors.ExitGeneral},
+		{"not-found", "not-found", 404, repoerrors.ExitNotFound},
 		{"internal-error", "internal-error", 500, repoerrors.ExitGeneral},
 	}
 
@@ -469,6 +469,7 @@ func TestProblemExitCodeStatusFallback(t *testing.T) {
 		{"504", http.StatusGatewayTimeout, repoerrors.ExitTimeout},
 		{"502", http.StatusBadGateway, repoerrors.ExitNetwork},
 		{"503", http.StatusServiceUnavailable, repoerrors.ExitNetwork},
+		{"404", http.StatusNotFound, repoerrors.ExitNotFound},
 		{"500", http.StatusInternalServerError, repoerrors.ExitGeneral},
 		{"418", http.StatusTeapot, repoerrors.ExitGeneral},
 	}

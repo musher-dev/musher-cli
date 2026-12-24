@@ -34,7 +34,10 @@ const (
 	ExitInvalidSpec  = 11 // 400/422: the request or spec failed validation
 	ExitEntitlement  = 12 // 403 + entitlement-required: the plan does not include this
 	ExitRateLimited  = 13 // 429 after retries were exhausted
+	ExitNotFound     = 14 // what the command names does not exist, or this credential cannot see it
+	ExitConfirmation = 15 // a change that destroys something was not confirmed
 	ExitUsage        = 64
+	ExitInterrupted  = 130 // stopped with Ctrl-C
 )
 
 // Exit codes of `musher runner` (runner mode, inside an isolation guest). The
@@ -62,11 +65,33 @@ const (
 // cmd/ combines the two — it takes the code from the problem and builds the
 // CLIError with it.
 
+// codeNames is the stable code of an error that has none of its own, by exit
+// code. Like the exit codes, a name never changes once it has shipped.
+var codeNames = map[int]string{
+	ExitAuth:         "ERR-AUTH",
+	ExitNetwork:      "ERR-NETWORK",
+	ExitConfig:       "ERR-CONFIG",
+	ExitTimeout:      "ERR-TIMEOUT",
+	ExitExecution:    "ERR-EXECUTION",
+	ExitDeployFailed: "ERR-DEPLOY-FAILED",
+	ExitPermission:   "ERR-PERMISSION",
+	ExitConflict:     "ERR-CONFLICT",
+	ExitInvalidSpec:  "ERR-INVALID-SPEC",
+	ExitEntitlement:  "ERR-ENTITLEMENT",
+	ExitRateLimited:  "ERR-RATE-LIMITED",
+	ExitNotFound:     "ERR-NOT-FOUND",
+	ExitConfirmation: "ERR-CONFIRMATION-NEEDED",
+	ExitUsage:        "ERR-USAGE",
+	ExitInterrupted:  "ERR-INTERRUPTED",
+}
+
 // CLIError represents a user-facing CLI error with actionable guidance.
 type CLIError struct {
-	Message   string
-	Hint      string
-	Cause     error
+	Message string
+	Hint    string
+	Cause   error
+	// Details are the single findings behind the message, one line each.
+	Details   []string
 	Code      int
 	ErrorCode string
 	RequestID string
@@ -85,6 +110,20 @@ func (e *CLIError) Error() string {
 // Unwrap returns the underlying cause.
 func (e *CLIError) Unwrap() error {
 	return e.Cause
+}
+
+// StableCode is what a script can compare: the error's own code, or else the one
+// its exit code stands for.
+func (e *CLIError) StableCode() string {
+	if e.ErrorCode != "" {
+		return e.ErrorCode
+	}
+
+	if name, ok := codeNames[e.Code]; ok {
+		return name
+	}
+
+	return "ERR-GENERAL"
 }
 
 // New creates a new CLIError.

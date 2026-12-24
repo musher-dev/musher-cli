@@ -1,7 +1,9 @@
 package client
 
 import (
+	"bytes"
 	"context"
+	"io"
 	"math"
 	"math/rand/v2"
 	"net/http"
@@ -110,16 +112,42 @@ func isRetryableStatus(status int) bool {
 	return ok
 }
 
-// isRetryableMethod reports whether re-sending the request is safe. GET and
-// HEAD are safe by definition; anything else needs an explicit opt-in, because
-// a blind POST retry could create a duplicate resource. Callers converge on
-// natural keys instead of leaning on Idempotency-Key.
-func isRetryableMethod(method string, idempotent bool) bool {
+// slugIdempotencyInProgress is the conflict a write gets while the attempt before
+// it, with the same Idempotency-Key, is still running. Asked again later, the
+// server gives that attempt's answer.
+const slugIdempotencyInProgress = "idempotency-in-progress"
+
+// isRetryableResponse reports whether asking again can change the answer. It
+// leaves the body as it was, for the caller to read.
+func isRetryableResponse(resp *http.Response) bool {
+	if resp.StatusCode != http.StatusConflict {
+		return isRetryableStatus(resp.StatusCode)
+	}
+
+	head, err := io.ReadAll(io.LimitReader(resp.Body, maxProblemBody))
+	resp.Body = struct {
+		io.Reader
+		io.Closer
+	}{io.MultiReader(bytes.NewReader(head), resp.Body), resp.Body}
+
+	if err != nil {
+		return false
+	}
+
+	peeked := *resp
+	peeked.Body = io.NopCloser(bytes.NewReader(head))
+
+	return decodeProblem(&peeked).Slug() == slugIdempotencyInProgress
+}
+
+// isWrite reports whether a method changes something, and so needs an
+// Idempotency-Key before it is safe to send again.
+func isWrite(method string) bool {
 	switch strings.ToUpper(method) {
 	case http.MethodGet, http.MethodHead:
-		return true
+		return false
 	default:
-		return idempotent
+		return true
 	}
 }
 

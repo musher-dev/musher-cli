@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
@@ -137,6 +136,17 @@ type Organization struct {
 	Handle string `json:"handle,omitempty"`
 }
 
+// Label returns the friendliest name the organization carries.
+func (o *Organization) Label() string {
+	for _, name := range []string{o.Name, o.Handle} {
+		if name != "" {
+			return name
+		}
+	}
+
+	return o.ID
+}
+
 // PageMeta is the cursor-pagination envelope shared by every list endpoint.
 type PageMeta struct {
 	HasMore    bool   `json:"hasMore"`
@@ -237,12 +247,16 @@ const orgsRoute = "/v1/organizations"
 // the single bound organization. The former /v1/publisher/me and /v1/runner/me
 // endpoints were removed from the platform and now 404.
 func (c *Client) ListOrganizations(ctx context.Context) ([]Organization, error) {
-	page, _, err := c.ListOrganizationsPage(ctx, 0, "")
+	all, err := Collect(ctx, 0, "", func(ctx context.Context, limit int, cursor string) (*Page[Organization], error) {
+		page, _, err := c.ListOrganizationsPage(ctx, limit, cursor)
+
+		return page, err
+	})
 	if err != nil {
 		return nil, err
 	}
 
-	return page.Data, nil
+	return all.Data, nil
 }
 
 // ListOrganizationsPage returns one page of organizations plus response
@@ -253,19 +267,10 @@ func (c *Client) ListOrganizationsPage(
 	limit int,
 	cursor string,
 ) (*Page[Organization], *ResponseMeta, error) {
-	query := url.Values{}
-	if limit > 0 {
-		query.Set("limit", strconv.Itoa(limit))
-	}
-
-	if cursor != "" {
-		query.Set("cursor", cursor)
-	}
-
 	return do[Page[Organization]](ctx, c, request{
 		method: http.MethodGet,
 		path:   []string{"v1", "organizations"},
-		query:  query,
+		query:  pageQuery(limit, cursor),
 		op:     orgsRoute,
 	})
 }

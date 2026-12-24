@@ -45,6 +45,8 @@ func TestExecuteDeployRendersLocatedSpecDiagnostics(t *testing.T) {
 		t.Fatalf("error = %v, want ExitInvalidSpec", err)
 	}
 
+	handleError(out, err)
+
 	if !strings.Contains(stderr.String(),
 		"--port: must be at most 65535 [ERR_INVALID_VALUE]") {
 		t.Errorf("stderr = %q, want the located diagnostic", stderr.String())

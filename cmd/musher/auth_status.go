@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"time"
@@ -15,22 +16,20 @@ import (
 )
 
 func newAuthStatusCmd() *cobra.Command {
-	return &cobra.Command{
+	return newGetCmd(&getSpec[*authStatusResult]{
 		Use:   "status",
 		Short: "Show current authentication status",
 		Long: `Display the authenticated identity and credential source.
 
 Validates the stored credentials against the API and shows the
 organization the credential is bound to.`,
-		Example:     `  musher auth status`,
-		Args:        noArgs,
-		Annotations: calls("list_organizations"),
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			out := output.FromContext(cmd.Context())
-
-			return runAuthStatus(cmd, out)
-		},
-	}
+		Example:    `  musher auth status`,
+		Operations: []string{"list_organizations"},
+		// It signs in itself, to say which credential it used.
+		Local: true,
+		Fetch: readAuthStatus,
+		Text:  renderAuthStatus,
+	})
 }
 
 type authStatusResult struct {
@@ -102,46 +101,45 @@ func describeSession(status *authStatusSession) string {
 	return state
 }
 
-func runAuthStatus(cmd *cobra.Command, out *output.Writer) error {
-	source, c, err := newAPIClientFromContext(cmd.Context())
+func readAuthStatus(ctx context.Context, c *call) (*authStatusResult, error) {
+	source, api, err := newAPIClientFromContext(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	cfg := config.FromContext(cmd.Context())
+	cfg := config.FromContext(ctx)
 
-	spin := out.Spinner("Checking credentials")
+	spin := c.Out.Spinner("Checking credentials")
 	spin.Start()
 
-	orgs, err := c.ListOrganizations(cmd.Context())
+	orgs, err := api.ListOrganizations(ctx)
 	if err != nil {
 		// Forbidden means the credential is genuinely valid but lacks
 		// organizations:read. Reporting that as invalid would be wrong.
 		if errors.Is(err, client.ErrForbidden) {
 			spin.StopWithWarning("Authenticated, but cannot read organizations")
 
-			return reportAuthStatus(out, cfg, source, nil,
-				"The credential lacks the 'organizations:read' permission")
+			return newAuthStatus(cfg, source, nil,
+				"The credential lacks the 'organizations:read' permission"), nil
 		}
 
 		spin.StopWithFailure("Authentication failed")
 
-		return clierrors.CredentialsInvalid(err)
+		return nil, clierrors.CredentialsInvalid(err)
 	}
 
 	spin.StopWithSuccess(fmt.Sprintf("Authenticated (via %s)", source))
 
-	return reportAuthStatus(out, cfg, source, orgs, "")
+	return newAuthStatus(cfg, source, orgs, ""), nil
 }
 
-func reportAuthStatus(
-	out *output.Writer,
+func newAuthStatus(
 	cfg *config.Config,
 	source auth.CredentialSource,
 	orgs []client.Organization,
 	warning string,
-) error {
-	result := authStatusResult{
+) *authStatusResult {
+	result := &authStatusResult{
 		Authenticated: true,
 		Source:        string(source),
 		APIURL:        cfg.APIURL(),
@@ -163,11 +161,10 @@ func reportAuthStatus(
 		result.Organization = &result.Organizations[0]
 	}
 
-	if out.JSON {
-		//nolint:wrapcheck // PrintJSON is an internal helper, wrapping adds noise
-		return out.PrintJSON(result)
-	}
+	return result
+}
 
+func renderAuthStatus(out *output.Writer, result *authStatusResult) {
 	out.Muted("API:     %s", result.APIURL)
 	out.Muted("Profile: %s", result.Profile)
 	out.Muted("Source:  %s", result.Source)
@@ -176,29 +173,27 @@ func reportAuthStatus(
 		out.Muted("Session: %s", describeSession(result.Session))
 	}
 
-	if warning != "" {
-		out.Warning("%s", warning)
+	if result.Warning != "" {
+		out.Warning("%s", result.Warning)
 		out.Muted("Set the organization explicitly with --org or MUSHER_ORG.")
 
-		return nil
+		return
 	}
 
-	if len(orgs) == 0 {
+	if len(result.Organizations) == 0 {
 		out.Muted("No organizations are visible to this credential")
 
-		return nil
+		return
 	}
 
 	out.Println()
 	out.Print("Organizations:\n")
 
-	for _, org := range orgs {
+	for _, org := range result.Organizations {
 		if org.Handle != "" {
 			out.Print("  %s (%s)\n", org.Name, org.Handle)
 		} else {
 			out.Print("  %s\n", org.Name)
 		}
 	}
-
-	return nil
 }

@@ -137,7 +137,7 @@ replaced. Everything else goes to stderr.`,
 
   # Only mark the repository as a project
   musher init --bare --name catalog`,
-		Args:        cobra.MaximumNArgs(1),
+		Args:        argumentsOf("[dir]"),
 		Annotations: calls("list_compute_profiles"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runInit(cmd, args, flags)

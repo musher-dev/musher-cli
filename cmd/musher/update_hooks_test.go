@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/spf13/cobra"
@@ -24,11 +25,18 @@ func TestShouldShowUpdateNotice(t *testing.T) {
 		{"update suppressed", "update", false},
 		{"completion suppressed", "completion", false},
 		{"__complete suppressed", "__complete", false},
+		{"a noun's update shows notice", "deployment update", true},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cmd := &cobra.Command{Use: tt.cmdName}
+			cmd := &cobra.Command{Use: "musher"}
+			for name := range strings.FieldsSeq(tt.cmdName) {
+				child := &cobra.Command{Use: name}
+				cmd.AddCommand(child)
+				cmd = child
+			}
+
 			if got := shouldShowUpdateNotice(cmd); got != tt.want {
 				t.Errorf("shouldShowUpdateNotice(%q) = %v, want %v", tt.cmdName, got, tt.want)
 			}

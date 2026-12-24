@@ -1,47 +1,41 @@
 package main
 
 import (
-	"encoding/json"
+	"context"
+	"fmt"
 	"maps"
-	"sort"
+	"slices"
 
 	"github.com/spf13/cobra"
 
+	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
-	"github.com/musher-dev/musher-cli/internal/output"
+	"github.com/musher-dev/musher-cli/internal/platform"
 )
 
 func newConfigListCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:         "list",
-		Short:       "List all configuration values",
-		Args:        noArgs,
-		Annotations: calls(),
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			out := output.FromContext(cmd.Context())
-			cfg := config.FromContext(cmd.Context())
-			settings := cfg.All()
-
-			if out.JSON {
-				return json.NewEncoder(out.Out).Encode(settings)
-			}
-
-			flat := flattenMap("", settings)
-
-			keys := make([]string, 0, len(flat))
-			for key := range flat {
-				keys = append(keys, key)
-			}
-
-			sort.Strings(keys)
-
-			for _, key := range keys {
-				out.Print("%s = %v\n", key, flat[key])
-			}
-
-			return nil
+	return newListCmd(&listSpec[configValue]{
+		Use:     "list",
+		Short:   "List all configuration values",
+		Example: `  musher config list`,
+		Local:   true,
+		Things:  "settings",
+		Empty:   "Nothing is configured.",
+		Columns: []column[configValue]{
+			{Title: "KEY", Value: func(s *configValue) string { return s.Key }},
+			{Title: "VALUE", Value: func(s *configValue) string { return fmt.Sprint(s.Value) }},
 		},
-	}
+		Fetch: func(ctx context.Context, _ *call, _ platform.PageInput) (*client.Page[configValue], error) {
+			settings := flattenMap("", config.FromContext(ctx).All())
+			list := &client.Page[configValue]{Data: make([]configValue, 0, len(settings))}
+
+			for _, key := range slices.Sorted(maps.Keys(settings)) {
+				list.Data = append(list.Data, configValue{Key: key, Value: settings[key]})
+			}
+
+			return list, nil
+		},
+	})
 }
 
 // flattenMap flattens a nested map into dot-separated keys.

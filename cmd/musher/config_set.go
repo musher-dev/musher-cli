@@ -1,7 +1,7 @@
 package main
 
 import (
-	"fmt"
+	"context"
 	"strconv"
 
 	"github.com/spf13/cobra"
@@ -12,50 +12,39 @@ import (
 )
 
 func newConfigSetCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:   "set <key> <value>",
-		Short: "Set a configuration value",
-		Args: func(cmd *cobra.Command, args []string) error {
-			if len(args) != 2 {
-				return &clierrors.CLIError{
-					Message: fmt.Sprintf("'%s' requires exactly two arguments: <key> <value>", cmd.CommandPath()),
-					Hint:    fmt.Sprintf("Usage: %s\nRun '%s --help' for details", cmd.UseLine(), cmd.CommandPath()),
-					Code:    clierrors.ExitUsage,
-				}
-			}
-
-			return nil
+	return newActionCmd(&actionSpec[configValue]{
+		Use:     "set <key> <value>",
+		Short:   "Set a configuration value",
+		Example: `  musher config set context.organization acme`,
+		Local:   true,
+		Run:     setConfig,
+		Text: func(out *output.Writer, setting configValue) {
+			out.Success("Set %s = %v", setting.Key, setting.Value)
 		},
-		Annotations: calls(),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			out := output.FromContext(cmd.Context())
-			cfg := config.FromContext(cmd.Context())
+	})
+}
 
-			key := args[0]
-			value := args[1]
+func setConfig(ctx context.Context, c *call) (configValue, error) {
+	setting := configValue{Key: c.Args[0], Value: c.Args[1]}
 
-			// A retired key is not a typo, and writing it would give the user a
-			// config entry this version silently ignores. Refuse it and say why.
-			if reason, retired := config.RetiredKeyReason(key); retired {
-				return &clierrors.CLIError{
-					Message: "Configuration key " + strconv.Quote(key) + " is no longer used",
-					Hint:    reason + ". Remove it from your config; setting it would have no effect.",
-					Code:    clierrors.ExitConfig,
-				}
-			}
-
-			if !config.IsKnownKey(key) {
-				out.Warning("Unknown configuration key %q — this may be a typo", key)
-				out.Info("Run 'musher config list' to see known keys")
-			}
-
-			if err := cfg.Set(key, value); err != nil {
-				return clierrors.ConfigFailed("save configuration", err)
-			}
-
-			out.Success("Set %s = %s", key, value)
-
-			return nil
-		},
+	// A retired key is not a typo, and writing it would give the user a
+	// config entry this version silently ignores. Refuse it and say why.
+	if reason, retired := config.RetiredKeyReason(setting.Key); retired {
+		return setting, &clierrors.CLIError{
+			Message: "Configuration key " + strconv.Quote(setting.Key) + " is no longer used",
+			Hint:    reason + ". Remove it from your config; setting it would have no effect.",
+			Code:    clierrors.ExitConfig,
+		}
 	}
+
+	if !config.IsKnownKey(setting.Key) {
+		c.Out.Warning("Unknown configuration key %q — this may be a typo", setting.Key)
+		c.Out.Info("Run 'musher config list' to see known keys")
+	}
+
+	if err := config.FromContext(ctx).Set(setting.Key, setting.Value); err != nil {
+		return setting, clierrors.ConfigFailed("save configuration", err)
+	}
+
+	return setting, nil
 }

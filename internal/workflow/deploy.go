@@ -15,6 +15,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/client/stream"
 	"github.com/musher-dev/musher-cli/internal/deployspec"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/platform"
 )
 
 // Step identifiers reported through [Reporter.Step]. They are stable tokens, so
@@ -134,7 +135,7 @@ type DeployOptions struct {
 	// DEGRADED, or ACTIVE with attention DEGRADED) before it is a failure.
 	DegradedGrace time.Duration
 	// WaitFor selects the success condition.
-	WaitFor WaitTarget
+	WaitFor platform.WaitTarget
 	// Clock is the time source for the watch loop and its backoff. Nil selects
 	// the real clock. It exists so the watch ladder is testable without a test
 	// that actually waits ten seconds.
@@ -197,6 +198,8 @@ type DeployResult struct {
 	Phase        string
 	Health       string
 	Readiness    string
+	// Organization and Environment are where it runs.
+	Organization string
 	Environment  string
 	Image        string
 	Replicas     int
@@ -213,7 +216,7 @@ type DeployResult struct {
 	Components []DeployedComponent
 	Duration   time.Duration
 	Detached   bool
-	Outcome    Outcome
+	Outcome    platform.Outcome
 	Err        *DeployError
 }
 
@@ -261,8 +264,9 @@ func (NopReporter) Note(_, _ string, _ ...any) {}
 // with a fake and so `cmd/` never has to stand up an HTTP server to test a
 // command. *client.Client satisfies it.
 type DeployAPI interface {
-	ListOrganizations(ctx context.Context) ([]client.Organization, error)
-	ListEnvironments(ctx context.Context, orgID, status string) ([]client.Environment, error)
+	platform.OrganizationAPI
+	platform.EnvironmentAPI
+
 	ListComputeProfiles(ctx context.Context) ([]client.ComputeProfile, error)
 	GetDeploymentByName(ctx context.Context, orgID, name string) (*client.Deployment, error)
 
@@ -354,6 +358,7 @@ type deployRun struct {
 
 	started       time.Time
 	orgID         string
+	organization  string
 	plan          *deployPlan
 	profile       string
 	published     map[string]*ensured
@@ -361,7 +366,7 @@ type deployRun struct {
 	unchanged     bool
 	watchedID     string
 	degradedSince time.Time
-	snapshot      DeploymentSnapshot
+	snapshot      platform.DeploymentSnapshot
 	endpoints     []client.Endpoint
 	seenActivity  map[string]struct{}
 
@@ -409,10 +414,11 @@ func (r *deployRun) conclude(
 	result.Phase = deployment.Status.Phase
 	result.Health = deployment.Status.Health
 	result.Readiness = deployment.Status.Readiness
+	result.Organization = r.organization
 	result.Environment = environment.Label()
 	result.Revision = r.revision
 	result.Unchanged = r.unchanged
-	result.Outcome = OutcomePending
+	result.Outcome = platform.OutcomePending
 
 	if r.opts.Detach || !r.opts.Watch {
 		r.rep.Step(StepWatch, StateSkipped, "detached")
@@ -454,21 +460,21 @@ func (r *deployRun) follow(ctx context.Context, result *DeployResult) (*DeployRe
 // finish maps the settled outcome onto a result and an error.
 func (r *deployRun) finish(ctx context.Context, result *DeployResult) (*DeployResult, error) {
 	switch result.Outcome {
-	case OutcomeSucceeded:
+	case platform.OutcomeSucceeded:
 		r.rep.Step(StepWatch, StateDone, "deployment is ready")
 
 		return result, nil
-	case OutcomeFailed:
+	case platform.OutcomeFailed:
 		result.Err = r.explainFailure(ctx, result.DeploymentID)
 
 		r.rep.Step(StepWatch, StateFailed, result.Err.Error())
 
 		return result, result.Err
-	case OutcomeTimedOut:
+	case platform.OutcomeTimedOut:
 		r.rep.Step(StepWatch, StateFailed, "timed out")
 
 		return result, ErrDeployTimedOut
-	case OutcomeAborted:
+	case platform.OutcomeAborted:
 		r.rep.Step(StepWatch, StateFailed, "aborted")
 
 		return result, ErrDeployAborted
@@ -538,9 +544,14 @@ func (r *deployRun) resolve(ctx context.Context, input *DeployInput) (*client.En
 
 	r.profile = profile
 
-	r.rep.Step(StepResolve, StateDone, environment.Label()+", "+profile)
+	r.rep.Step(StepResolve, StateDone, r.where(environment)+", "+profile)
 
 	return environment, nil
+}
+
+// where says in which organization and environment the deployment goes.
+func (r *deployRun) where(environment *client.Environment) string {
+	return r.organization + ", " + environment.Label()
 }
 
 // resolveTarget picks the organization and the environment. The caller
@@ -548,20 +559,21 @@ func (r *deployRun) resolve(ctx context.Context, input *DeployInput) (*client.En
 func (r *deployRun) resolveTarget(ctx context.Context, input *DeployInput) (*client.Environment, error) {
 	r.rep.Step(StepResolve, StateRunning, "resolving organization and environment")
 
-	orgID, err := r.resolveOrg(ctx, input.Organization)
+	organization, err := platform.ResolveOrganization(ctx, r.api, input.Organization)
 	if err != nil {
 		r.rep.Step(StepResolve, StateFailed, err.Error())
 
-		return nil, err
+		return nil, err //nolint:wrapcheck // the use case says what failed
 	}
 
-	r.orgID = orgID
+	r.orgID = organization.ID
+	r.organization = organization.Label()
 
-	environment, err := r.resolveEnvironment(ctx, input.Environment)
+	environment, err := platform.ResolveEnvironment(ctx, r.api, r.orgID, input.Environment)
 	if err != nil {
 		r.rep.Step(StepResolve, StateFailed, err.Error())
 
-		return nil, err
+		return nil, err //nolint:wrapcheck // the use case says what failed
 	}
 
 	return environment, nil
@@ -586,67 +598,6 @@ func (r *deployRun) resolveProfile(ctx context.Context, size string) (string, er
 	}
 
 	return profile, nil
-}
-
-// resolveOrg selects the organization to act in.
-func (r *deployRun) resolveOrg(ctx context.Context, wanted string) (string, error) {
-	orgs, err := r.api.ListOrganizations(ctx)
-	if err != nil {
-		return "", repoerrors.Errorf("list organizations: %w", err)
-	}
-
-	if len(orgs) == 0 {
-		return "", repoerrors.Errorf("this credential can act in no organization")
-	}
-
-	wanted = strings.TrimSpace(wanted)
-	if wanted == "" {
-		return orgs[0].ID, nil
-	}
-
-	for _, org := range orgs {
-		if strings.EqualFold(org.ID, wanted) ||
-			strings.EqualFold(org.Handle, wanted) ||
-			strings.EqualFold(org.Name, wanted) {
-			return org.ID, nil
-		}
-	}
-
-	return "", repoerrors.Errorf("organization %q is not visible to this credential", wanted)
-}
-
-// resolveEnvironment selects the environment to deploy into.
-//
-// With no explicit name the organization's default environment wins.
-func (r *deployRun) resolveEnvironment(ctx context.Context, wanted string) (*client.Environment, error) {
-	environments, err := r.api.ListEnvironments(ctx, r.orgID, client.EnvironmentStatusActive)
-	if err != nil {
-		return nil, repoerrors.Errorf("list environments: %w", err)
-	}
-
-	wanted = strings.TrimSpace(wanted)
-	if wanted != "" {
-		for index := range environments {
-			env := &environments[index]
-			if strings.EqualFold(env.Name, wanted) ||
-				strings.EqualFold(env.Slug, wanted) ||
-				strings.EqualFold(env.ID, wanted) {
-				return env, nil
-			}
-		}
-
-		return nil, repoerrors.Errorf("no active environment named %q", wanted)
-	}
-
-	for index := range environments {
-		env := &environments[index]
-		if env.IsDefault {
-			return env, nil
-		}
-	}
-
-	return nil, repoerrors.Errorf(
-		"the organization has no default environment; pass --environment to choose one")
 }
 
 // submit converges the platform onto the compiled intent:
@@ -1001,8 +952,8 @@ func (realClock) Sleep(ctx context.Context, delay time.Duration) error {
 }
 
 // settleOptions renders the watch tuning as a SettleOptions.
-func (r *deployRun) settleOptions() SettleOptions {
-	opts := DefaultSettleOptions()
+func (r *deployRun) settleOptions() platform.SettleOptions {
+	opts := platform.DefaultSettleOptions()
 	opts.WaitFor = r.opts.WaitFor
 
 	if r.opts.Timeout > 0 {
@@ -1022,7 +973,7 @@ func (r *deployRun) settleOptions() SettleOptions {
 // the verdict: both feed a DeploymentSnapshot into Settle, so a deployment
 // settles identically whichever path observed it. The only difference between
 // them is latency.
-func (r *deployRun) watch(ctx context.Context, deploymentID string) (Outcome, error) {
+func (r *deployRun) watch(ctx context.Context, deploymentID string) (platform.Outcome, error) {
 	watchCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
@@ -1030,7 +981,7 @@ func (r *deployRun) watch(ctx context.Context, deploymentID string) (Outcome, er
 		go r.expire(watchCtx, cancel)
 	}
 
-	outcome := OutcomePending
+	outcome := platform.OutcomePending
 
 	if !r.opts.DisableStream {
 		streamed, err := r.watchStream(watchCtx, deploymentID)
@@ -1044,7 +995,7 @@ func (r *deployRun) watch(ctx context.Context, deploymentID string) (Outcome, er
 	if !outcome.Terminal() {
 		polled, err := r.watchPoll(watchCtx, deploymentID)
 		if err != nil {
-			return OutcomePending, err
+			return platform.OutcomePending, err
 		}
 
 		outcome = polled
@@ -1057,10 +1008,10 @@ func (r *deployRun) watch(ctx context.Context, deploymentID string) (Outcome, er
 	// The watch context ended with no verdict: either the caller interrupted
 	// (which the caller must distinguish) or the budget elapsed.
 	if ctx.Err() != nil {
-		return OutcomePending, repoerrors.Errorf("watch interrupted: %w", ctx.Err())
+		return platform.OutcomePending, repoerrors.Errorf("watch interrupted: %w", ctx.Err())
 	}
 
-	return OutcomeTimedOut, nil
+	return platform.OutcomeTimedOut, nil
 }
 
 // expire cancels the watch once the timeout elapses.
@@ -1084,10 +1035,10 @@ func (r *deployRun) expire(ctx context.Context, cancel context.CancelFunc) {
 // A non-nil error means the stream never became usable; the caller falls back
 // to polling rather than failing, because a blocked event stream is a network
 // policy problem, not a deployment problem.
-func (r *deployRun) watchStream(ctx context.Context, deploymentID string) (Outcome, error) {
+func (r *deployRun) watchStream(ctx context.Context, deploymentID string) (platform.Outcome, error) {
 	minter, opener := r.api.DeploymentEvents(deploymentID)
 	if minter == nil || opener == nil {
-		return OutcomePending, repoerrors.Errorf("no event stream is configured")
+		return platform.OutcomePending, repoerrors.Errorf("no event stream is configured")
 	}
 
 	streamCtx, stop := context.WithCancel(ctx)
@@ -1151,21 +1102,21 @@ func (r *deployRun) watchStream(ctx context.Context, deploymentID string) (Outco
 	}
 
 	if err != nil && !errors.Is(err, errWatchSettled) && ctx.Err() == nil {
-		return OutcomePending, repoerrors.Errorf("follow deployment events: %w", err)
+		return platform.OutcomePending, repoerrors.Errorf("follow deployment events: %w", err)
 	}
 
-	return OutcomePending, nil
+	return platform.OutcomePending, nil
 }
 
 // streamVerdict holds the first terminal outcome the stream's re-reads reach.
 type streamVerdict struct {
 	mu      sync.Mutex
-	outcome Outcome
+	outcome platform.Outcome
 }
 
 // offer records outcome if it is the first terminal one, and reports whether
 // the watch has settled.
-func (v *streamVerdict) offer(outcome Outcome) bool {
+func (v *streamVerdict) offer(outcome platform.Outcome) bool {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 
@@ -1176,7 +1127,7 @@ func (v *streamVerdict) offer(outcome Outcome) bool {
 	return v.outcome.Terminal()
 }
 
-func (v *streamVerdict) get() Outcome {
+func (v *streamVerdict) get() platform.Outcome {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 
@@ -1212,38 +1163,38 @@ func (r *deployRun) handleEvent(event stream.Event) bool {
 //
 // The stream's prompts and its periodic recheck run on different goroutines,
 // so the snapshot they share is written under statusMu.
-func (r *deployRun) readStatus(ctx context.Context, deploymentID string) (Outcome, error) {
+func (r *deployRun) readStatus(ctx context.Context, deploymentID string) (platform.Outcome, error) {
 	deployment, err := r.api.GetDeployment(ctx, deploymentID)
 	if err != nil {
 		if ctx.Err() != nil {
 			// The watch was cut short, not the read: the caller decides whether
 			// that was a detach or an expired budget.
-			return OutcomePending, nil //nolint:nilerr // a canceled watch is not a read failure
+			return platform.OutcomePending, nil //nolint:nilerr // a canceled watch is not a read failure
 		}
 
-		return OutcomePending, repoerrors.Errorf("read deployment: %w", err)
+		return platform.OutcomePending, repoerrors.Errorf("read deployment: %w", err)
 	}
 
 	r.statusMu.Lock()
-	outcome := r.applyStatus(ctx, SnapshotOf(deployment))
+	outcome := r.applyStatus(ctx, platform.SnapshotOf(deployment))
 	r.statusMu.Unlock()
 
 	return outcome, nil
 }
 
 // applyStatus records a snapshot and classifies it.
-func (r *deployRun) applyStatus(ctx context.Context, snap DeploymentSnapshot) Outcome {
+func (r *deployRun) applyStatus(ctx context.Context, snap platform.DeploymentSnapshot) platform.Outcome {
 	now := r.clock.Now()
-	r.degradedSince = TrackDegraded(r.degradedSince, snap, now)
+	r.degradedSince = platform.TrackDegraded(r.degradedSince, snap, now)
 
 	opts := r.settleOptions()
-	if opts.WaitFor == WaitURL && snap.Phase == PhaseActive && snap.Readiness == ReadinessReady {
+	if opts.WaitFor == platform.WaitURL && snap.Phase == platform.PhaseActive && snap.Readiness == platform.ReadinessReady {
 		snap.HasPublicURL = r.resolveURL(ctx, r.watchedID) != ""
 	}
 
 	r.snapshot = snap
 
-	return Settle(snap, r.started, r.degradedSince, now, opts)
+	return platform.Settle(snap, r.started, r.degradedSince, now, opts)
 }
 
 // watchPoll follows the deployment by repeated reads.
@@ -1251,11 +1202,11 @@ func (r *deployRun) applyStatus(ctx context.Context, snap DeploymentSnapshot) Ou
 // It exists because the SSE stream is the first thing a corporate proxy breaks,
 // and a deploy that cannot report progress is barely better than one that
 // failed.
-func (r *deployRun) watchPoll(ctx context.Context, deploymentID string) (Outcome, error) {
+func (r *deployRun) watchPoll(ctx context.Context, deploymentID string) (platform.Outcome, error) {
 	for ctx.Err() == nil {
 		outcome, err := r.pollOnce(ctx, deploymentID)
 		if err != nil {
-			return OutcomePending, err
+			return platform.OutcomePending, err
 		}
 
 		if outcome.Terminal() {
@@ -1265,18 +1216,18 @@ func (r *deployRun) watchPoll(ctx context.Context, deploymentID string) (Outcome
 		if sleepErr := r.clock.Sleep(ctx, pollInterval(r.clock.Now().Sub(r.started))); sleepErr != nil {
 			// The wait only fails when the watch context ended, which is the
 			// caller's business rather than a failure of this loop.
-			return OutcomePending, nil //nolint:nilerr // a canceled wait is not a poll failure
+			return platform.OutcomePending, nil //nolint:nilerr // a canceled wait is not a poll failure
 		}
 	}
 
-	return OutcomePending, nil
+	return platform.OutcomePending, nil
 }
 
 // pollOnce reads the deployment once, reports new activity, and classifies it.
-func (r *deployRun) pollOnce(ctx context.Context, deploymentID string) (Outcome, error) {
+func (r *deployRun) pollOnce(ctx context.Context, deploymentID string) (platform.Outcome, error) {
 	outcome, err := r.readStatus(ctx, deploymentID)
 	if err != nil {
-		return OutcomePending, err
+		return platform.OutcomePending, err
 	}
 
 	r.pollActivity(ctx, deploymentID)
@@ -1361,7 +1312,7 @@ func (r *deployRun) explainFailure(ctx context.Context, deploymentID string) *De
 		// A component that fails while provisioning moves no phase, so there
 		// is no composed error: the standing names the node and the status
 		// reason says what holds it.
-		if title := standingTitle(SnapshotOf(deployment), deployment.Status.Standing); title != "" {
+		if title := standingTitle(platform.SnapshotOf(deployment), deployment.Status.Standing); title != "" {
 			fallback.Title = title
 		}
 
@@ -1384,7 +1335,7 @@ func (r *deployRun) explainFailure(ctx context.Context, deploymentID string) *De
 }
 
 // standingTitle names a failure that moved no phase, or returns "".
-func standingTitle(snap DeploymentSnapshot, standing *client.DeploymentStanding) string {
+func standingTitle(snap platform.DeploymentSnapshot, standing *client.DeploymentStanding) string {
 	if standing == nil {
 		return ""
 	}
@@ -1399,27 +1350,6 @@ func standingTitle(snap DeploymentSnapshot, standing *client.DeploymentStanding)
 	default:
 		return ""
 	}
-}
-
-// SnapshotOf reduces a deployment document to the fields the watcher reasons
-// about. `musher deploy` and `musher status` both read it, so they can never
-// disagree about whether a deployment is done.
-func SnapshotOf(deployment *client.Deployment) DeploymentSnapshot {
-	if deployment == nil {
-		return DeploymentSnapshot{}
-	}
-
-	snap := DeploymentSnapshot{
-		Phase:     deployment.Status.Phase,
-		Readiness: deployment.Status.Readiness,
-		Health:    deployment.Status.Health,
-	}
-
-	if standing := deployment.Status.Standing; standing != nil {
-		snap.Standing = &Standing{IsFailed: standing.IsFailed, Attention: standing.Attention}
-	}
-
-	return snap
 }
 
 // pollInterval returns the poll delay for a watch that has run for elapsed.

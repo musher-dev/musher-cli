@@ -92,7 +92,7 @@ terminal to open the interactive UI.`,
 			cmd.SetContext(config.WithContext(cmd.Context(), cfg))
 
 			// Checking documents is local work, so it looks for no update either.
-			if cmd.Name() != cmdNameValidate {
+			if !isRootCommand(cmd, cmdNameValidate) {
 				maybeStartAgent(buildinfo.Version)
 			}
 
@@ -120,6 +120,7 @@ terminal to open the interactive UI.`,
 	rootCmd.PersistentFlags().StringVar(&flags.logStderr, "log-stderr", "", "Structured logging to stderr: auto, on, off")
 	rootCmd.PersistentFlags().StringVar(&apiURL, "api-url", "", "Override Musher API URL for this command")
 	rootCmd.PersistentFlags().StringVar(&apiKey, "api-key", "", "API key override (prefer MUSHER_API_KEY env var)")
+	rootCmd.PersistentFlags().String("org", "", "Organization to act in, by name, handle or ID (or set MUSHER_ORG)")
 	rootCmd.PersistentFlags().String("profile", "", "Configuration profile (or set MUSHER_PROFILE)")
 
 	_ = rootCmd.PersistentFlags().MarkHidden("log-level")  //nolint:errcheck // MarkHidden cannot fail for registered flags
@@ -147,8 +148,14 @@ terminal to open the interactive UI.`,
 	return rootCmd
 }
 
+// isRootCommand reports whether cmd is `musher <name>`. A noun has verbs of the
+// same names, such as `musher deployment update`.
+func isRootCommand(cmd *cobra.Command, name string) bool {
+	return cmd.HasParent() && !cmd.Parent().HasParent() && cmd.Name() == name
+}
+
 func warnIfRoot(cmd *cobra.Command, out *output.Writer) {
-	if os.Geteuid() == 0 && cmd.Name() != cmdNameUpdate {
+	if os.Geteuid() == 0 && !isRootCommand(cmd, cmdNameUpdate) {
 		out.Warning("Running as root is not recommended. Files created will be owned by root.")
 
 		if env.Get(env.SudoUser) != "" {
@@ -157,7 +164,7 @@ func warnIfRoot(cmd *cobra.Command, out *output.Writer) {
 	}
 }
 
-// buildConfigOverrides validates the --api-url/--api-key/--profile flags and
+// buildConfigOverrides validates the --api-url/--api-key/--profile/--org flags and
 // packages them as explicit config overrides.
 //
 // These used to be applied by mutating the process environment via os.Setenv,
@@ -170,6 +177,10 @@ func buildConfigOverrides(cmd *cobra.Command, apiURL, apiKey string) (config.Ove
 
 	if profileFlag, err := cmd.Flags().GetString("profile"); err == nil {
 		overrides.Profile = config.ResolveProfile(profileFlag)
+	}
+
+	if organization, err := cmd.Flags().GetString("org"); err == nil {
+		overrides.Organization = strings.TrimSpace(organization)
 	}
 
 	if trimmed := strings.TrimSpace(apiURL); trimmed != "" {
@@ -222,19 +233,6 @@ func validateAPIURL(raw string) (string, error) {
 	return validatedURL, nil
 }
 
-// requireOneArg returns a Cobra positional-arg validator that requires exactly one argument.
-func requireOneArg(cmd *cobra.Command, args []string) error {
-	if len(args) != 1 {
-		return &clierrors.CLIError{
-			Message: fmt.Sprintf("'%s' requires exactly one argument", cmd.CommandPath()),
-			Hint:    fmt.Sprintf("Usage: %s\nRun '%s --help' for details", cmd.UseLine(), cmd.CommandPath()),
-			Code:    clierrors.ExitUsage,
-		}
-	}
-
-	return nil
-}
-
 // movedCommands names the new form of commands that were renamed. They are not
 // aliases: the old name fails, and says what to type.
 var movedCommands = map[string]string{
@@ -260,17 +258,4 @@ func groupArgs(cmd *cobra.Command, args []string) error {
 		Hint:    hint,
 		Code:    clierrors.ExitUsage,
 	}
-}
-
-// noArgs returns a Cobra positional-arg validator that rejects any arguments.
-func noArgs(cmd *cobra.Command, args []string) error {
-	if len(args) > 0 {
-		return &clierrors.CLIError{
-			Message: fmt.Sprintf("'%s' accepts no arguments", cmd.CommandPath()),
-			Hint:    fmt.Sprintf("Run '%s --help' for usage", cmd.CommandPath()),
-			Code:    clierrors.ExitUsage,
-		}
-	}
-
-	return nil
 }

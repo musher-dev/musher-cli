@@ -420,3 +420,85 @@ func TestShouldProbeHealthUsageCode(t *testing.T) {
 		t.Error("shouldProbeHealth should be false for ExitUsage")
 	}
 }
+
+// TestJSONErrorIsOneObject pins what a script reads when a command fails.
+func TestJSONErrorIsOneObject(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		err  error
+		want string
+	}{
+		{
+			name: "everything known",
+			err: &clierrors.CLIError{
+				Message: "Not valid", Hint: "Fix it", Cause: errors.New("bad port"), Details: []string{"a: b"},
+				Code: clierrors.ExitInvalidSpec, ErrorCode: "ERR-X", RequestID: "req", TraceID: "trace",
+			},
+			want: `{"error":{"code":"ERR-X","exitCode":11,"message":"Not valid","cause":"bad port",` +
+				`"details":["a: b"],"hint":"Fix it","requestId":"req","traceId":"trace"}}`,
+		},
+		{
+			name: "a code from the exit code",
+			err:  clierrors.New(clierrors.ExitNotFound, "No deployment named api"),
+			want: `{"error":{"code":"ERR-NOT-FOUND","exitCode":14,"message":"No deployment named api"}}`,
+		},
+		{
+			name: "an error of no type",
+			err:  errors.New("boom"),
+			want: `{"error":{"code":"ERR-GENERAL","exitCode":1,"message":"boom"}}`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			out, stdout, stderr := testWriter(false, true)
+			out.Warning("narration is for a person")
+			handleError(out, tt.err)
+
+			if stdout.Len() != 0 || stderr.String() != tt.want+"\n" {
+				t.Errorf("stdout = %q, stderr = %q, want %q", stdout, stderr, tt.want)
+			}
+		})
+	}
+}
+
+func TestWrongCommandLinesExit64(t *testing.T) {
+	for _, line := range []string{
+		"deployment list extra", "deployment list --limit x", "deployment list --limit 5 --all", "deployment list --nope",
+		"deploy a b", "build a b", "init a b", "config get", "config set key", "config profile create", "config profile get x",
+		"completion", "completion tcsh", "completion bash zsh", "status a b", "auth login --web --password", "nope",
+	} {
+		t.Run(line, func(t *testing.T) {
+			t.Setenv("MUSHER_HOME", t.TempDir())
+
+			if code, message := runForExitCode(t, strings.Fields(line)); code != clierrors.ExitUsage {
+				t.Errorf("exit %d (%s), want %d", code, message, clierrors.ExitUsage)
+			}
+		})
+	}
+}
+
+func TestAsksForJSON(t *testing.T) {
+	for _, tt := range []struct {
+		line string
+		env  string
+		want bool
+	}{
+		{line: "list --nope --json", want: true},
+		{line: "list --json=true", want: true},
+		{line: "list --json=false"},
+		{line: "list"},
+		{line: "list -- --json"},
+		{line: "list", env: "1", want: true},
+	} {
+		t.Setenv("MUSHER_JSON", tt.env)
+
+		if got := asksForJSON(strings.Fields(tt.line)); got != tt.want {
+			t.Errorf("asksForJSON(%q) with MUSHER_JSON=%q = %v, want %v", tt.line, tt.env, got, tt.want)
+		}
+	}
+}

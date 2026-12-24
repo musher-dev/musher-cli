@@ -104,6 +104,22 @@ func TestScopePrecedence(t *testing.T) {
 	}
 }
 
+// TestOrganizationFlagOutranksTheEnvironment: --org is read with the config, so
+// that every reader of the scope sees it.
+func TestOrganizationFlagOutranksTheEnvironment(t *testing.T) {
+	t.Setenv("MUSHER_HOME", t.TempDir())
+	t.Setenv("MUSHER_ORG", "globex")
+
+	cfg := LoadWithOverrides(Overrides{Organization: "initech"})
+	if got := cfg.Scope().Organization; got != "initech" {
+		t.Errorf("organization = %q, want the flag's", got)
+	}
+
+	if cfg.Organization() != "" {
+		t.Error("the flag got into the configuration, which is written to disk")
+	}
+}
+
 func TestScopeEmpty(t *testing.T) {
 	if !(Scope{}).Empty() {
 		t.Error("the zero Scope reported itself non-empty")

@@ -35,6 +35,8 @@ func run() (exitCode int) {
 
 	rootCmd := newRootCmdWithOutput(out)
 	if err := rootCmd.Execute(); err != nil {
+		out.JSON = out.JSON || asksForJSON(os.Args[1:])
+
 		return handleError(out, err)
 	}
 

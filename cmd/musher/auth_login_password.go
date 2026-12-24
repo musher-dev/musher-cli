@@ -160,7 +160,7 @@ func promptSessionCredentials(out *output.Writer) (email, password string, err e
 // readEmail reads one line from stdin. internal/prompt has no plain-text
 // reader, and adding one for a single call site is not worth widening its API.
 func readEmail(out *output.Writer) (string, error) {
-	out.Print("Email: ")
+	out.ForPerson().Print("Email: ")
 
 	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
 	if err != nil && strings.TrimSpace(line) == "" {

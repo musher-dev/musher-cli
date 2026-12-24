@@ -118,12 +118,9 @@ func (w *Writer) Println(args ...any) {
 	}
 }
 
-// PrintJSON outputs structured data as JSON.
+// PrintJSON writes one value as JSON, on a line of its own.
 func (w *Writer) PrintJSON(v any) error {
-	enc := json.NewEncoder(w.Out)
-	enc.SetIndent("", "  ")
-
-	if err := enc.Encode(v); err != nil {
+	if err := json.NewEncoder(w.Out).Encode(v); err != nil {
 		return repoerrors.Errorf("encode json output: %w", err)
 	}
 
@@ -168,9 +165,26 @@ func (w *Writer) writeStatus(writer io.Writer, tone *color.Color, prefix, messag
 	}
 }
 
+// narrates reports whether a person is told what goes on. With --json the reader
+// is a program: stdout has the answer, and stderr nothing but an error object.
+func (w *Writer) narrates() bool {
+	return !w.Quiet && !w.JSON
+}
+
+// ForPerson is this writer for a command that has to talk to somebody whatever
+// the output mode, as to ask a question. All of it goes to stderr.
+func (w *Writer) ForPerson() *Writer {
+	asking := *w
+	asking.Out = w.Err
+	asking.Quiet = false
+	asking.JSON = false
+
+	return &asking
+}
+
 // Success writes a success message with a checkmark.
 func (w *Writer) Success(format string, args ...any) {
-	if w.Quiet {
+	if !w.narrates() {
 		return
 	}
 
@@ -186,7 +200,7 @@ func (w *Writer) Failure(format string, args ...any) {
 
 // Warning writes a warning message.
 func (w *Writer) Warning(format string, args ...any) {
-	if w.Quiet {
+	if !w.narrates() {
 		return
 	}
 
@@ -196,7 +210,7 @@ func (w *Writer) Warning(format string, args ...any) {
 
 // Info writes an info message.
 func (w *Writer) Info(format string, args ...any) {
-	if w.Quiet {
+	if !w.narrates() {
 		return
 	}
 
@@ -206,7 +220,7 @@ func (w *Writer) Info(format string, args ...any) {
 
 // Muted writes muted/gray text.
 func (w *Writer) Muted(format string, args ...any) {
-	if w.Quiet {
+	if !w.narrates() {
 		return
 	}
 

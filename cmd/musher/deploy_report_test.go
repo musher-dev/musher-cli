@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
@@ -171,44 +170,6 @@ func TestDeployFailureUsesFallbackCopyWhenTheServerSaysNothing(t *testing.T) {
 
 	if cliErr.Message != "The deployment failed" || cliErr.ErrorCode != "ERR-DEPLOY-UNKNOWN" {
 		t.Errorf("cliErr = %+v", cliErr)
-	}
-}
-
-func TestApiFailureCarriesTheProblemExitCode(t *testing.T) {
-	t.Parallel()
-
-	err := apiFailure("Could not list deployments", &client.HTTPStatusError{
-		Operation: "test",
-		Status:    403,
-		Problem: &client.Problem{
-			Type:   "https://api.musher.dev/errors/entitlement-required",
-			Title:  "Plan does not include this",
-			Status: 403,
-		},
-	})
-
-	var cliErr *clierrors.CLIError
-	if !clierrors.As(err, &cliErr) {
-		t.Fatal("expected a *CLIError")
-	}
-
-	if cliErr.Code != clierrors.ExitEntitlement {
-		t.Errorf("code = %d, want ExitEntitlement (%d)", cliErr.Code, clierrors.ExitEntitlement)
-	}
-
-	if cliErr.ErrorCode != "ERR-API-ENTITLEMENT-REQUIRED" {
-		t.Errorf("error code = %q", cliErr.ErrorCode)
-	}
-}
-
-func TestApiFailureFallsBackForTransportErrors(t *testing.T) {
-	t.Parallel()
-
-	err := apiFailure("Could not reach the API", clierrors.Errorf("dial tcp: refused"))
-
-	var cliErr *clierrors.CLIError
-	if !clierrors.As(err, &cliErr) || cliErr.Code != clierrors.ExitGeneral {
-		t.Fatalf("err = %v, want a general CLIError", err)
 	}
 }
 

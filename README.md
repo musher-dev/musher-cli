@@ -258,7 +258,7 @@ add one.
 
 | Command | Description |
 |---------|-------------|
-| `musher deployment list` | List deployments |
+| `musher deployment list` | List deployments, `--limit` at a time or `--all`, and of one `--environment` |
 | `musher deployment status [name]` | Show the state of a deployment. `musher status` is short for it |
 | `musher deployment logs [name]` | Read a deployment's logs. `musher logs` is short for it |
 
@@ -293,7 +293,7 @@ signed in with.
 | `musher config profile list` | List configuration profiles |
 | `musher config profile get` | Print the active profile |
 | `musher config profile create <name>` | Create a profile |
-| `musher config profile delete <name>` | Delete a profile |
+| `musher config profile delete <name>` | Delete a profile, after asking. `--yes` does not ask |
 | `musher doctor` | Diagnostic checks |
 | `musher update` | Self-update from GitHub Releases |
 | `musher version` | Show version info |
@@ -338,7 +338,8 @@ All paths follow XDG conventions. Override with `MUSHER_CONFIG_HOME`, `MUSHER_DA
 |------|-------------|
 | `--api-url` | Override the API endpoint |
 | `--api-key` | Provide an API key directly (overrides keyring) |
-| `--json` | Output results as JSON |
+| `--org` | Organization to act in, by name, handle or ID (or set `MUSHER_ORG`) |
+| `--json` | Output results as JSON. A list is `{"data": [...], "meta": {...}}`, and an error is an object on stderr ([shapes and exit codes](docs/command-conventions.md#behaviour)) |
 | `--quiet` | Minimal output (for CI) |
 | `--no-color` | Disable colored output |
 | `--no-input` | Disable interactive prompts |

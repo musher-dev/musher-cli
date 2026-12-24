@@ -2,69 +2,138 @@ package main
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
+	"github.com/musher-dev/musher-cli/internal/env"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 )
 
-// handleError formats and displays a CLI error, returning the appropriate exit code.
+// errorPayload is the one object a failed command writes to stderr with --json.
+type errorPayload struct {
+	Error errorObject `json:"error"`
+}
+
+type errorObject struct {
+	// Code is stable: a script can compare it. The other texts may change.
+	Code      string   `json:"code"`
+	ExitCode  int      `json:"exitCode"`
+	Message   string   `json:"message"`
+	Cause     string   `json:"cause,omitempty"`
+	Details   []string `json:"details,omitempty"`
+	Hint      string   `json:"hint,omitempty"`
+	RequestID string   `json:"requestId,omitempty"`
+	TraceID   string   `json:"traceId,omitempty"`
+}
+
+// handleError shows an error and returns the exit code.
 func handleError(out *output.Writer, err error) int {
-	var cliErr *clierrors.CLIError
-	if clierrors.As(err, &cliErr) && cliErr != nil {
-		out.Failure("%s", cliErr.Message)
+	cliErr := asCLIError(err)
 
-		if cliErr.Cause != nil {
-			out.Muted("  Cause: %s", cliErr.Cause)
-		}
-
-		if shouldProbeHealth(cliErr, out) {
-			renderHealthProbe(out, cliErr)
-		} else if cliErr.Hint != "" {
-			out.Info("%s", cliErr.Hint)
-		}
-
-		if cliErr.ErrorCode != "" {
-			out.Muted("Error code: %s", cliErr.ErrorCode)
-		}
-
-		if cliErr.RequestID != "" {
-			out.Muted("Request ID: %s", cliErr.RequestID)
-		}
-
-		if cliErr.TraceID != "" {
-			out.Muted("Trace ID: %s", cliErr.TraceID)
-		}
+	if out.JSON {
+		writeErrorObject(out, cliErr)
 
 		return cliErr.Code
 	}
 
-	errStr := err.Error()
+	for _, detail := range cliErr.Details {
+		out.Failure("  %s", detail)
+	}
 
-	if strings.HasPrefix(errStr, "unknown command") {
-		out.Failure("%s", errStr)
+	out.Failure("%s", cliErr.Message)
 
-		if !strings.Contains(errStr, "--help") {
-			out.Info("Run 'musher --help' for usage")
+	if cliErr.Cause != nil {
+		out.Muted("  Cause: %s", cliErr.Cause)
+	}
+
+	if shouldProbeHealth(cliErr, out) {
+		renderHealthProbe(out, cliErr)
+	} else if cliErr.Hint != "" {
+		out.Info("%s", cliErr.Hint)
+	}
+
+	if cliErr.ErrorCode != "" {
+		out.Muted("Error code: %s", cliErr.ErrorCode)
+	}
+
+	if cliErr.RequestID != "" {
+		out.Muted("Request ID: %s", cliErr.RequestID)
+	}
+
+	if cliErr.TraceID != "" {
+		out.Muted("Trace ID: %s", cliErr.TraceID)
+	}
+
+	return cliErr.Code
+}
+
+// writeErrorObject writes the error as one line of JSON to stderr.
+func writeErrorObject(out *output.Writer, cliErr *clierrors.CLIError) {
+	object := errorObject{
+		Code:      cliErr.StableCode(),
+		ExitCode:  cliErr.Code,
+		Message:   cliErr.Message,
+		Details:   cliErr.Details,
+		Hint:      cliErr.Hint,
+		RequestID: cliErr.RequestID,
+		TraceID:   cliErr.TraceID,
+	}
+
+	if cliErr.Cause != nil {
+		object.Cause = cliErr.Cause.Error()
+	}
+
+	toStderr := *out
+	toStderr.Out = out.Err
+
+	_ = toStderr.PrintJSON(errorPayload{Error: object}) //nolint:errcheck // strings always encode, and there is nowhere left to report to
+}
+
+// cobraUsageErrors are how the errors begin that Cobra returns for a wrong
+// command line without asking anybody. It has no type for them.
+var cobraUsageErrors = []string{
+	"unknown command", "unknown flag", "unknown shorthand flag", "required flag",
+	"if any flags in the group", "at least one of the flags in the group", "invalid argument", "accepts ", "requires at",
+}
+
+// asCLIError returns the error with what a person and a script need to know.
+func asCLIError(err error) *clierrors.CLIError {
+	var cliErr *clierrors.CLIError
+	if clierrors.As(err, &cliErr) && cliErr != nil {
+		return cliErr
+	}
+
+	message := err.Error()
+	isUsage := slices.ContainsFunc(cobraUsageErrors, func(start string) bool { return strings.HasPrefix(message, start) })
+
+	if !isUsage {
+		return clierrors.New(clierrors.ExitGeneral, message)
+	}
+
+	cliErr = clierrors.New(clierrors.ExitUsage, message)
+	if strings.Contains(message, "--help") {
+		return cliErr
+	}
+
+	return cliErr.WithHint("Run 'musher --help' for usage")
+}
+
+// asksForJSON reports whether a command line asks for JSON. A wrong command line
+// fails before its flags are read, and that error too has to be an object.
+func asksForJSON(args []string) bool {
+	for _, arg := range args {
+		switch arg {
+		case "--json", "--json=true", "--json=1":
+			return true
+		case "--":
+			return pickBoolFlagOrEnv(false, env.JSON)
 		}
-
-		return clierrors.ExitUsage
 	}
 
-	if strings.HasPrefix(errStr, "unknown flag") ||
-		strings.HasPrefix(errStr, "unknown shorthand flag") ||
-		strings.Contains(errStr, "required flag") {
-		out.Failure("%s", errStr)
-		out.Info("Run 'musher --help' for usage")
-
-		return clierrors.ExitUsage
-	}
-
-	out.Failure("%s", errStr)
-
-	return clierrors.ExitGeneral
+	return pickBoolFlagOrEnv(false, env.JSON)
 }
 
 // shouldProbeHealth returns true if a health probe should be shown for this error.

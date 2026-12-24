@@ -54,6 +54,10 @@ func runLogout(ctx context.Context, out *output.Writer, cfg *config.Config) erro
 		out.Debug("could not clear the cached deployment context: %v", err)
 	}
 
+	if out.JSON {
+		return writeJSONLine(out, signInStateOf(cfg, false))
+	}
+
 	out.Success("Credentials removed")
 
 	if env.Get(env.APIKey) != "" {

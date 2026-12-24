@@ -1,11 +1,17 @@
 package main
 
 import (
+	"context"
+	"path/filepath"
+	"slices"
+
 	"github.com/spf13/cobra"
 
+	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
+	"github.com/musher-dev/musher-cli/internal/platform"
 )
 
 func newConfigProfileCmd() *cobra.Command {
@@ -35,105 +41,127 @@ Select a profile with --profile <name> or MUSHER_PROFILE=<name>.`,
 	return cmd
 }
 
+// profileState is one configuration profile.
+type profileState struct {
+	Name   string `json:"name"`
+	Active bool   `json:"active"`
+	// Config is its file. A list and the active profile leave it out.
+	Config string `json:"config,omitempty"`
+}
+
 func newConfigProfileListCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:         "list",
-		Short:       "List available profiles",
-		Args:        cobra.NoArgs,
-		Annotations: calls(),
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			out := output.FromContext(cmd.Context())
-
-			profiles, err := config.ListProfiles()
-			if err != nil {
-				return clierrors.Errorf("list profiles: %w", err)
-			}
-
-			active := config.ActiveProfile()
-
-			for _, name := range profiles {
-				if name == active {
-					out.Success("%s (active)", name)
-				} else {
-					out.Print("  %s\n", name)
+	return newListCmd(&listSpec[profileState]{
+		Use:     "list",
+		Short:   "List available profiles",
+		Example: `  musher config profile list`,
+		Local:   true,
+		Things:  "profiles",
+		Empty:   "No profiles yet. Create one with 'musher config profile create'.",
+		Columns: []column[profileState]{
+			{Title: "NAME", Value: func(p *profileState) string { return p.Name }},
+			{Title: "ACTIVE", Value: func(p *profileState) string {
+				if p.Active {
+					return "yes"
 				}
+
+				return ""
+			}},
+		},
+		Fetch: func(ctx context.Context, _ *call, _ platform.PageInput) (*client.Page[profileState], error) {
+			names, err := config.ListProfiles()
+			if err != nil {
+				return nil, clierrors.ConfigFailed("list profiles", err)
 			}
 
-			return nil
+			active := config.FromContext(ctx).ActiveProfileName()
+			list := &client.Page[profileState]{Data: make([]profileState, 0, len(names))}
+
+			for _, name := range names {
+				list.Data = append(list.Data, profileState{Name: name, Active: name == active})
+			}
+
+			return list, nil
 		},
-	}
+	})
 }
 
 func newConfigProfileGetCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:         "get",
-		Short:       "Show the active profile",
-		Args:        cobra.NoArgs,
-		Annotations: calls(),
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			out := output.FromContext(cmd.Context())
-
-			profileFlag, _ := cmd.Flags().GetString("profile") //nolint:errcheck // registered persistent flag
-			active := config.ResolveProfile(profileFlag)
-
-			out.Print("%s\n", active)
-
-			return nil
+	return newGetCmd(&getSpec[profileState]{
+		Use:     "get",
+		Short:   "Show the active profile",
+		Example: `  musher config profile get`,
+		Local:   true,
+		Fetch: func(ctx context.Context, _ *call) (profileState, error) {
+			return profileState{Name: config.FromContext(ctx).ActiveProfileName(), Active: true}, nil
 		},
-	}
+		Text: func(out *output.Writer, profile profileState) { out.Print("%s\n", profile.Name) },
+	})
 }
 
 func newConfigProfileCreateCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:         "create <name>",
-		Short:       "Create a new profile",
-		Args:        cobra.ExactArgs(1),
-		Annotations: calls(),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			out := output.FromContext(cmd.Context())
-			name := args[0]
+	return newActionCmd(&actionSpec[profileState]{
+		Use:     "create <name>",
+		Short:   "Create a new profile",
+		Example: `  musher config profile create staging`,
+		Local:   true,
+		Run:     createProfile,
+		Text: func(out *output.Writer, profile profileState) {
+			out.Success("Created profile: %s", profile.Name)
 
-			if name == config.DefaultProfile {
-				return clierrors.New(clierrors.ExitUsage, "Cannot create a profile named 'default'")
+			if profile.Config != "" {
+				out.Muted("  Config: %s", profile.Config)
 			}
 
-			cfg := config.LoadWithProfile(name)
-			if err := cfg.SetForProfile("api.url", config.DefaultAPIURL); err != nil {
-				return clierrors.Errorf("create profile: %w", err)
-			}
-
-			out.Success("Created profile: %s", name)
-
-			dir, err := config.ProfileConfigDir(name)
-			if err == nil {
-				out.Muted("  Config: %s/config.yaml", dir)
-			}
-
-			out.Info("Activate with: musher --profile %s <command>", name)
-			out.Info("  Or set: export MUSHER_PROFILE=%s", name)
-
-			return nil
+			out.Info("Activate with: musher --profile %s <command>", profile.Name)
+			out.Info("  Or set: export MUSHER_PROFILE=%s", profile.Name)
 		},
+	})
+}
+
+func createProfile(_ context.Context, c *call) (profileState, error) {
+	created := profileState{Name: c.Name}
+
+	if c.Name == config.DefaultProfile {
+		return created, usageFailure("Cannot create a profile named 'default'", "Give the profile another name")
 	}
+
+	if err := config.LoadWithProfile(c.Name).Set("api.url", config.DefaultAPIURL); err != nil {
+		return created, clierrors.ConfigFailed("create profile", err)
+	}
+
+	if dir, err := config.ProfileConfigDir(c.Name); err == nil {
+		created.Config = filepath.Join(dir, "config.yaml")
+	}
+
+	return created, nil
 }
 
 func newConfigProfileDeleteCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:         "delete <name>",
-		Short:       "Delete a profile",
-		Args:        cobra.ExactArgs(1),
-		Annotations: calls(),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			out := output.FromContext(cmd.Context())
-			name := args[0]
-
-			if err := config.DeleteProfile(name); err != nil {
-				return clierrors.Errorf("delete profile: %w", err)
+	return newActionCmd(&actionSpec[profileState]{
+		Use:     "delete <name>",
+		Short:   "Delete a profile",
+		Example: `  musher config profile delete staging`,
+		Local:   true,
+		Confirm: func(name string) confirmation {
+			return confirmation{Question: "Delete the profile " + name + " and its settings?"}
+		},
+		Run: func(_ context.Context, c *call) (profileState, error) {
+			names, err := config.ListProfiles()
+			if err != nil {
+				return profileState{}, clierrors.ConfigFailed("list profiles", err)
 			}
 
-			out.Success("Deleted profile: %s", name)
+			if !slices.Contains(names, c.Name) {
+				return profileState{}, clierrors.New(clierrors.ExitNotFound, "No profile named "+c.Name).
+					WithHint("See what exists with 'musher config profile list'")
+			}
 
-			return nil
+			if err := config.DeleteProfile(c.Name); err != nil {
+				return profileState{}, clierrors.ConfigFailed("delete profile", err)
+			}
+
+			return profileState{Name: c.Name}, nil
 		},
-	}
+		Text: func(out *output.Writer, profile profileState) { out.Success("Deleted profile: %s", profile.Name) },
+	})
 }

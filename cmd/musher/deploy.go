@@ -17,6 +17,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/deployspec"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
+	"github.com/musher-dev/musher-cli/internal/platform"
 	"github.com/musher-dev/musher-cli/internal/project"
 	"github.com/musher-dev/musher-cli/internal/prompt"
 	"github.com/musher-dev/musher-cli/internal/safeio"
@@ -26,16 +27,16 @@ import (
 // exitInterrupted is the conventional shell code for a process killed by
 // SIGINT (128 + 2). It is not in internal/errors because it is not a Musher
 // exit code: it is the shell's.
-const exitInterrupted = 130
+const exitInterrupted = clierrors.ExitInterrupted
 
 // doubleInterruptWindow is how quickly a second Ctrl-C means "stop pretending
 // to be graceful".
 const doubleInterruptWindow = 2 * time.Second
 
 // waitTargets maps the --wait-for vocabulary onto the workflow's target.
-var waitTargets = map[string]workflow.WaitTarget{
-	"ready": workflow.WaitReady,
-	"url":   workflow.WaitURL,
+var waitTargets = map[string]platform.WaitTarget{
+	"ready": platform.WaitReady,
+	"url":   platform.WaitURL,
 }
 
 // deployFlags holds the parsed command line for `musher deploy`.
@@ -119,7 +120,7 @@ the revisions: a revision written in a project's document is not used.`,
 
   # Machine-readable, one object on stdout
   musher deploy --json | jq -r '.url'`,
-		Args: cobra.MaximumNArgs(1),
+		Args: argumentsOf("[name]"),
 		Annotations: calls(
 			"list_organizations", "list_environments", "list_compute_profiles", "list_registry_credentials",
 			"validate_component", "list_components", "create_component", "list_component_versions",
@@ -249,8 +250,6 @@ func executeDeploy(
 	}
 
 	if err != nil {
-		renderSpecDiagnostics(out, err)
-
 		return deployFailure(err, input.Name)
 	}
 
@@ -341,8 +340,8 @@ func newDeployInput(cfg *config.Config) *workflow.DeployInput {
 	return &workflow.DeployInput{
 		Kind:         deployspec.KindService,
 		Replicas:     1,
-		Environment:  cfg.Environment(),
-		Organization: cfg.Organization(),
+		Environment:  cfg.Scope().Environment,
+		Organization: cfg.Scope().Organization,
 		Size:         cfg.DeploySize(),
 	}
 }
@@ -410,8 +409,8 @@ func resolveProjectInput(
 func newProjectInput(source *project.Project, cfg *config.Config) *workflow.DeployInput {
 	return &workflow.DeployInput{
 		Name:         source.Slug,
-		Environment:  cfg.Environment(),
-		Organization: cfg.Organization(),
+		Environment:  cfg.Scope().Environment,
+		Organization: cfg.Scope().Organization,
 		Project: &workflow.ProjectInput{
 			Project:           source,
 			DefaultRepository: cfg.BuildRepository(),
@@ -764,14 +763,14 @@ func (b *buildAwareReporter) Step(id, state, note string) {
 // not drawn: the reporter summarizes the build under its checklist instead of
 // interleaving a BuildKit display with it.
 func deployBuildOptions(flags *deployFlags, cfg *config.Config) *workflow.DeployBuild {
-	platform := strings.TrimSpace(flags.platform)
-	if platform == "" {
-		platform = cfg.BuildPlatform()
+	target := strings.TrimSpace(flags.platform)
+	if target == "" {
+		target = cfg.BuildPlatform()
 	}
 
 	return &workflow.DeployBuild{
 		Engine:   engineFor(build.Options{BuildKitAddress: cfg.BuildKitHost()}),
 		Tag:      strings.TrimSpace(flags.tag),
-		Platform: platform,
+		Platform: target,
 	}
 }

@@ -108,8 +108,8 @@ func buildHomeDeps(ctx context.Context) *tui.HomeDeps {
 		Environment: tui.EnvironmentInfo{
 			APIURL:       cfg.APIURL(),
 			Profile:      cfg.ActiveProfileName(),
-			Organization: cfg.Organization(),
-			Environment:  cfg.Environment(),
+			Organization: cfg.Scope().Organization,
+			Environment:  cfg.Scope().Environment,
 		},
 	}
 

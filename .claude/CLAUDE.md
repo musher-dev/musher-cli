@@ -62,7 +62,8 @@ Key API facts that constrain the design:
   10-second TTL, so every reconnect must re-mint. Heartbeats are bare `: ping`
   *comment* frames every 15s. These routes are `include_in_schema=False`, so they
   cannot be code-generated.
-- **`Idempotency-Key` is accepted** on writes, but deploy does not rely on it:
+- **Every write carries an `Idempotency-Key`**, so the client retries writes as it
+  does reads. Deploy does not rely on it to be run again:
   a key minted per invocation cannot make a re-run idempotent. Idempotency
   comes from natural keys (read-before-write, 409-tolerance, adopting the
   `componentId`/`blueprintId` a `resource-conflict` names).
@@ -129,6 +130,8 @@ from help). docs/runner-mode.md is the reference: its environment, exit codes
 - `root.go` — Root command, persistent flags, command registration
 - `bootstrap.go` — Runtime configuration (logging, output modes)
 - `errors.go` — CLI error rendering and health probes
+- `command.go`, `confirm.go` — The constructors every resource command is made
+  with: `newListCmd`, `newGetCmd`, `newActionCmd`, `newRunCmd`
 - `helpers.go` — Shared helpers (API client construction, credential resolution)
 - `auth.go`, `auth_login.go`, `auth_logout.go`, `auth_status.go`
 - `config.go`, `config_get.go`, `config_list.go`, `config_set.go`, `config_profile.go`
@@ -137,7 +140,8 @@ from help). docs/runner-mode.md is the reference: its environment, exit codes
 - `deploy.go`, `deploy_listing.go`, `deploy_report.go` — deploy
 - `deployment.go`, `list.go`, `status.go`, `logs.go` — `musher deployment`; root `status` and `logs` are the same commands
 - `desk.go`, `desk_work.go` — staff a desk and record its work. The caller is the
-  one who staffs it, so no command names an agent
+  one who staffs it, so no command names an agent. The use cases are in
+  `internal/platform/desk.go`
 - `root_tui.go`, `tui_adapters.go` — TUI launch decision and service adapters
 
 ### Internal Packages — `internal/`
@@ -150,7 +154,10 @@ from help). docs/runner-mode.md is the reference: its environment, exit codes
   `buildpacks`, `daemon`, `detect`, `registry`; doctor checks. `cnb` runs the
   buildpacks lifecycle on a standalone BuildKit (runner mode); `guest.go` is
   the runner's engine entry point
-- `client/` — HTTP client for the Musher API
+- `client/` — HTTP client for the Musher API. Its types are written by hand;
+  `contract_test.go` holds them to the schemas of a released platform-api, in
+  `testdata/public-contract.json`. A new route joins `OPERATIONS` in
+  `scripts/public_contract.py` and the table in that test
 - `deployspec/` — reads the retired `musher.yaml` for `init`; image reference checks
 - `config/` — Viper-based configuration, profiles, overrides
 - `env/` — Centralized environment-variable access (single source of truth)
@@ -163,6 +170,9 @@ from help). docs/runner-mode.md is the reference: its environment, exit codes
 - `validate/` — Input validation utilities
 - `runner/` — Runner mode (inside an isolation guest): fetch-source, build,
   self-test; `runner/api` is generated from the vendored runner.json
+- `platform/` — Use cases of the platform's resources, one file each: lookup,
+  paging, defaults, waiting, what an API failure means. Commands and the TUI
+  call the same methods; it prints nothing and knows no flags
 - `workflow/` — Transport-agnostic use cases: `Deploy` (compile → validate →
   converge → watch), `Build`, scaffolding for `init`, a project's documents
 
@@ -190,6 +200,9 @@ operations. Read docs/command-conventions.md before adding or renaming one;
 data (so `--json | jq` works); every diagnostic, spinner, and progress line goes
 to stderr.
 
+**With `--json`, stderr has nothing but the error object**, so `out.Info` and the
+like are silent. A command that must talk to somebody uses `out.ForPerson()`.
+
 **Error handling** — use `CLIError` from `internal/errors`. Wrap lower-level
 errors with `clierrors.Errorf("context: %w", err)` — `fmt.Errorf` is banned by
 forbidigo.
@@ -198,7 +211,7 @@ forbidigo.
 permission is valid; reporting it as a bad key sends users to rotate a working
 credential.
 
-**Config overrides, not env mutation.** `--api-url`/`--api-key`/`--profile` flow
+**Config overrides, not env mutation.** `--api-url`/`--api-key`/`--profile`/`--org` flow
 through `config.Overrides` into `config.LoadWithOverrides`. The API key is held
 outside viper so `Config.Set` can never persist it to disk.
 
@@ -239,6 +252,7 @@ breaks its typecheck). Docker-backed build tests are behind
   (browser sign-in in `internal/oauth`; access tokens last 10 minutes, so
   requests take a `client.Bearer` that renews them under a file lock)
 - **Exit codes**: 0 ok, 1 general, 2 auth, 3 network, 4 config, 5 timeout,
-  6 execution, 64 usage. 7 is retired and must never be reassigned. Runner
-  mode adds 20 failure reported, 21 fenced, 22 deadline, 23 unreported
+  6 execution, 8 deploy failed, 9 permission, 10 conflict, 11 invalid spec,
+  12 entitlement, 13 rate limited, 14 not found, 15 confirmation needed,
+  64 usage. 7 is retired and must never be reassigned. Runner mode adds 20 failure reported, 21 fenced, 22 deadline, 23 unreported
   (self-test exits 0 whenever it wrote its results).
