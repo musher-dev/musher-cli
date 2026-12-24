@@ -50,44 +50,47 @@ staff look after, and what they must be able to reach. Whoever is signed in is
 the one who staffs it, so an agent works from a desk by running these commands
 under the account it is signed in with.`,
 		Example: `  musher desk list
-  musher desk show product-engineering
+  musher desk get product-engineering
   musher desk staff product-engineering
-  musher desk work take product-engineering \
+  musher desk work take --desk product-engineering \
     --title "Keep filters when switching tabs" --link https://github.com/acme/app/issues/12
   musher desk leave product-engineering`,
+		Args: groupArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 
-	cmd.AddCommand(newDeskListCmd(), newDeskShowCmd(), newDeskStaffCmd(), newDeskLeaveCmd(), newDeskWorkCmd())
+	cmd.AddCommand(newDeskListCmd(), newDeskGetCmd(), newDeskStaffCmd(), newDeskLeaveCmd(), newDeskWorkCmd())
 
 	return cmd
 }
 
 func newDeskListCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:     "list",
-		Aliases: []string{"ls"},
-		Short:   "List the organization's desks",
+		Use:   "list",
+		Short: "List the organization's desks",
 		Example: `  musher desk list
   musher desk list --json | jq -r '.[] | select(.readiness.ready) | .handle'`,
-		Args: noArgs,
+		Args:        noArgs,
+		Annotations: calls("list_organizations", "list_desks"),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return withDesks(cmd, listDesks)
 		},
 	}
 }
 
-func newDeskShowCmd() *cobra.Command {
+func newDeskGetCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "show <desk>",
-		Short: "Show what a desk is for and what its staff do",
+		Use:   "get <desk>",
+		Short: "Get what a desk is for and what its staff do",
 		Long: `Show a desk: its charter, its channels and what its staff must be able to reach.
 
 Name the desk by its handle or its id.`,
-		Example: `  musher desk show product-engineering`,
-		Args:    requireOneArg,
+		Example:     `  musher desk get product-engineering`,
+		Args:        requireOneArg,
+		Annotations: calls("list_organizations", "list_desks", "get_desk"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return withDesks(cmd, func(ctx context.Context, api deskAPI, orgID string, out *output.Writer) error {
-				return showDesk(ctx, api, orgID, args[0], out)
+				return getDesk(ctx, api, orgID, args[0], out)
 			})
 		},
 	}
@@ -102,8 +105,9 @@ func newDeskStaffCmd() *cobra.Command {
 You staff it as the account this CLI is signed in with; check which with
 'musher auth status'. The desk has to be open and ready to staff. Staffing a
 desk you staff already changes nothing.`,
-		Example: `  musher desk staff product-engineering`,
-		Args:    requireOneArg,
+		Example:     `  musher desk staff product-engineering`,
+		Args:        requireOneArg,
+		Annotations: calls("list_organizations", "list_desks", "get_desk", "list_own_desk_staffings", "staff_desk"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return withDesks(cmd, func(ctx context.Context, api deskAPI, orgID string, out *output.Writer) error {
 				return staffDesk(ctx, api, orgID, args[0], out)
@@ -119,8 +123,9 @@ func newDeskLeaveCmd() *cobra.Command {
 		Long: `Stop staffing a desk, so that you take no more work there.
 
 You can still end the work you took. Staff the desk again to take more.`,
-		Example: `  musher desk leave product-engineering`,
-		Args:    requireOneArg,
+		Example:     `  musher desk leave product-engineering`,
+		Args:        requireOneArg,
+		Annotations: calls("list_organizations", "list_desks", "list_own_desk_staffings", "end_staffing"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return withDesks(cmd, func(ctx context.Context, api deskAPI, orgID string, out *output.Writer) error {
 				return leaveDesk(ctx, api, orgID, args[0], out)
@@ -252,7 +257,7 @@ func deskState(phase string, readiness client.DeskReadiness) string {
 	}
 }
 
-func showDesk(ctx context.Context, api deskAPI, orgID, wanted string, out *output.Writer) error {
+func getDesk(ctx context.Context, api deskAPI, orgID, wanted string, out *output.Writer) error {
 	deskID, err := resolveDeskID(ctx, api, orgID, wanted)
 	if err != nil {
 		return err
@@ -381,7 +386,7 @@ func staffDesk(ctx context.Context, api deskAPI, orgID, wanted string, out *outp
 	}
 
 	out.Success("You staff %s", wanted)
-	out.Info("Read what it is for with 'musher desk show %s'", wanted)
+	out.Info("Read what it is for with 'musher desk get %s'", wanted)
 
 	return nil
 }

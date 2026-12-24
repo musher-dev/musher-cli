@@ -34,8 +34,8 @@ func TestReadDeploymentTurnsA404IntoAdvice(t *testing.T) {
 		t.Fatalf("err = %v, want a *CLIError", err)
 	}
 
-	if !strings.Contains(cliErr.Hint, "musher list") {
-		t.Errorf("hint = %q, want a pointer to musher list", cliErr.Hint)
+	if !strings.Contains(cliErr.Hint, "musher deployment list") {
+		t.Errorf("hint = %q, want a pointer to musher deployment list", cliErr.Hint)
 	}
 }
 
@@ -220,7 +220,7 @@ func TestResolveDeploymentName(t *testing.T) {
 func TestStatusCommandShape(t *testing.T) {
 	t.Parallel()
 
-	cmd := newStatusCmd()
+	cmd := newDeploymentStatusCmd()
 
 	if cmd.Name() != "status" {
 		t.Errorf("name = %q", cmd.Name())

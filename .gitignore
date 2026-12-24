@@ -12,7 +12,7 @@ musher-*
 
 # Code coverage
 *.out
-coverage.*
+/coverage.*
 *.coverprofile
 profile.cov
 

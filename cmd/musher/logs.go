@@ -18,7 +18,7 @@ import (
 // defaultLogTail is how many lines a bare `musher logs` shows.
 const defaultLogTail = 100
 
-// logsFlags holds the parsed command line for `musher logs`.
+// logsFlags holds the parsed command line for `musher deployment logs`.
 type logsFlags struct {
 	follow     bool
 	timestamps bool
@@ -28,7 +28,9 @@ type logsFlags struct {
 	tail       int
 }
 
-func newLogsCmd() *cobra.Command {
+// newDeploymentLogsCmd builds `musher deployment logs`, and `musher logs`, which
+// is the same command under a shorter name.
+func newDeploymentLogsCmd() *cobra.Command {
 	flags := &logsFlags{}
 
 	cmd := &cobra.Command{
@@ -37,7 +39,7 @@ func newLogsCmd() *cobra.Command {
 		Long: `Print recent log lines for a deployment, or follow them live.
 
 With no name, the deployment of the project around the current directory is
-used.
+used. 'musher logs' is short for 'musher deployment logs'.
 
 Log lines are the answer, so they go to stdout; everything else goes to
 stderr.`,
@@ -46,6 +48,10 @@ stderr.`,
   musher logs api -n 500 --timestamps
   musher logs api --severity ERROR`,
 		Args: cobra.MaximumNArgs(1),
+		Annotations: calls(
+			"list_organizations", "get_deployment_by_name", "list_deployment_log_entries",
+			"mint_deployment_logs_ticket",
+		),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runLogs(cmd, args, flags)
 		},

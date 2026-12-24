@@ -155,7 +155,7 @@ func TestListDesksWithDesksOff(t *testing.T) {
 	wantExit(t, err, clierrors.ExitGeneral, "no desks to show")
 }
 
-func TestShowDesk(t *testing.T) {
+func TestGetDesk(t *testing.T) {
 	t.Parallel()
 
 	out, stdout, _ := testWriter(true, false)
@@ -175,7 +175,7 @@ func TestShowDesk(t *testing.T) {
 		}},
 	}}
 
-	if err := showDesk(t.Context(), api, "org-1", testDeskID, out); err != nil {
+	if err := getDesk(t.Context(), api, "org-1", testDeskID, out); err != nil {
 		t.Fatal(err)
 	}
 
@@ -421,13 +421,17 @@ func TestDeskCommandsRefuseABadCommandLine(t *testing.T) {
 	t.Setenv("MUSHER_API_URL", "http://127.0.0.1:1")
 
 	for _, args := range [][]string{
-		{"desk", "show"},
+		{"desk", "get"},
 		{"desk", "staff", "one", "two"},
 		{"desk", "leave"},
-		{"desk", "work", "list", "support", "--phase", "someday"},
-		{"desk", "work", "take", "support", "--title", "Keep filters"},
-		{"desk", "work", "end", "support"},
-		{"desk", "work", "end", "support", "work-1"},
+		{"desk", "work", "list"},
+		{"desk", "work", "list", "support"},
+		{"desk", "work", "list", "--desk", "support", "--phase", "someday"},
+		{"desk", "work", "take", "--title", "Keep filters", "--link", "https://example.com/12"},
+		{"desk", "work", "take", "--desk", "support", "--title", "Keep filters"},
+		{"desk", "work", "end", "--desk", "support", "--done"},
+		{"desk", "work", "end", "work-1", "--done"},
+		{"desk", "work", "end", "work-1", "--desk", "support"},
 	} {
 		_, _, err := executeCmd(t, args...)
 		wantExit(t, err, clierrors.ExitUsage, "")

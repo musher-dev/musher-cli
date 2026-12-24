@@ -258,14 +258,14 @@ func TestWriteJSONLineRejectsUnencodableValues(t *testing.T) {
 func TestListCommandShape(t *testing.T) {
 	t.Parallel()
 
-	cmd := newListCmd()
+	cmd := newDeploymentListCmd()
 
 	if cmd.Name() != "list" {
 		t.Errorf("name = %q", cmd.Name())
 	}
 
-	if len(cmd.Aliases) != 1 || cmd.Aliases[0] != "ls" {
-		t.Errorf("aliases = %v, want [ls]", cmd.Aliases)
+	if len(cmd.Aliases) != 0 {
+		t.Errorf("aliases = %v, want none", cmd.Aliases)
 	}
 
 	for _, flag := range []string{"limit", "all"} {
@@ -343,12 +343,14 @@ func TestResolveOrgIDSurfacesAPIFailures(t *testing.T) {
 // with a confusing network error.
 func TestReadCommandsRequireCredentials(t *testing.T) {
 	for _, args := range [][]string{
-		{"list"},
+		{"deployment", "list"},
+		{"deployment", "status", "api"},
+		{"deployment", "logs", "api"},
 		{"status", "api"},
 		{"logs", "api"},
 		{"deploy", "api", "--image", "ghcr.io/acme/api:v1", "--yes"},
 	} {
-		t.Run(args[0], func(t *testing.T) {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			t.Setenv("MUSHER_API_URL", "http://127.0.0.1:1")
 			t.Setenv("MUSHER_API_KEY", "")
 			t.Setenv("MUSHER_CONFIG_HOME", t.TempDir())

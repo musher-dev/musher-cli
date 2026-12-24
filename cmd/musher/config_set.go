@@ -26,6 +26,7 @@ func newConfigSetCmd() *cobra.Command {
 
 			return nil
 		},
+		Annotations: calls(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := output.FromContext(cmd.Context())
 			cfg := config.FromContext(cmd.Context())

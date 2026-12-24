@@ -159,7 +159,7 @@ func TestFollowLogsWithoutAStreamSourceIsNotAHang(t *testing.T) {
 func TestLogsCommandShape(t *testing.T) {
 	t.Parallel()
 
-	cmd := newLogsCmd()
+	cmd := newDeploymentLogsCmd()
 
 	if cmd.Name() != "logs" {
 		t.Errorf("name = %q", cmd.Name())

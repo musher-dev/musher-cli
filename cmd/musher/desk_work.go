@@ -25,6 +25,8 @@ func newDeskWorkCmd() *cobra.Command {
 
 What a record says is what whoever took the work reported. Musher does not
 check it.`,
+		Args: groupArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 
 	cmd.AddCommand(newDeskWorkListCmd(), newDeskWorkTakeCmd(), newDeskWorkEndCmd())
@@ -32,31 +34,56 @@ check it.`,
 	return cmd
 }
 
+// addDeskFlag names the desk whose work a command is about.
+func addDeskFlag(cmd *cobra.Command, desk *string) {
+	cmd.Flags().StringVar(desk, "desk", "", "Desk the work is at, by handle or id (required)")
+}
+
+// requireFlags refuses a `desk work` command line that lacks one of the named
+// flags.
+func requireFlags(cmd *cobra.Command, names ...string) error {
+	for _, name := range names {
+		if strings.TrimSpace(cmd.Flag(name).Value.String()) == "" {
+			return usageFailure(
+				fmt.Sprintf("--%s is needed to %s work", name, cmd.Name()),
+				fmt.Sprintf("See '%s --help'", cmd.CommandPath()))
+		}
+	}
+
+	return nil
+}
+
 func newDeskWorkListCmd() *cobra.Command {
 	var (
+		desk  string
 		phase string
 		limit int
 	)
 
 	cmd := &cobra.Command{
-		Use:     "list <desk>",
-		Aliases: []string{"ls"},
-		Short:   "List a desk's work, in progress first",
-		Example: `  musher desk work list product-engineering
-  musher desk work list product-engineering --phase in-progress --json`,
-		Args: requireOneArg,
-		RunE: func(cmd *cobra.Command, args []string) error {
+		Use:   "list",
+		Short: "List a desk's work, in progress first",
+		Example: `  musher desk work list --desk product-engineering
+  musher desk work list --desk product-engineering --phase in-progress --json`,
+		Args:        noArgs,
+		Annotations: calls("list_organizations", "list_desks", "list_work"),
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := requireFlags(cmd, "desk"); err != nil {
+				return err
+			}
+
 			wire, err := wireWord("--phase", phase, client.WorkInProgress, client.WorkDone, client.WorkUnfinished)
 			if err != nil {
 				return err
 			}
 
 			return withDesks(cmd, func(ctx context.Context, api deskAPI, orgID string, out *output.Writer) error {
-				return listWork(ctx, api, orgID, args[0], wire, limit, out)
+				return listWork(ctx, api, orgID, desk, wire, limit, out)
 			})
 		},
 	}
 
+	addDeskFlag(cmd, &desk)
 	cmd.Flags().StringVar(&phase, "phase", "", "Only work that is in-progress, done or unfinished")
 	cmd.Flags().IntVar(&limit, "limit", workPageSize, "Maximum number of records to show, up to 100")
 
@@ -64,32 +91,33 @@ func newDeskWorkListCmd() *cobra.Command {
 }
 
 func newDeskWorkTakeCmd() *cobra.Command {
-	var input client.TakeWorkInput
+	var (
+		desk  string
+		input client.TakeWorkInput
+	)
 
 	cmd := &cobra.Command{
-		Use:   "take <desk>",
+		Use:   "take",
 		Short: "Take a piece of work at a desk you staff",
 		Long: `Record that you took a piece of work, and print its id on stdout.
 
 --link is where the work lives, such as the issue it answers.`,
-		Example: `  musher desk work take product-engineering \
+		Example: `  musher desk work take --desk product-engineering \
     --title "Keep filters when switching tabs" --link https://github.com/acme/app/issues/12`,
-		Args: requireOneArg,
-		RunE: func(cmd *cobra.Command, args []string) error {
-			for _, flag := range []struct{ name, value string }{
-				{"--title", input.Title}, {"--link", input.WorkLink},
-			} {
-				if strings.TrimSpace(flag.value) == "" {
-					return usageFailure(flag.name+" is needed to take work", "See 'musher desk work take --help'")
-				}
+		Args:        noArgs,
+		Annotations: calls("list_organizations", "list_desks", "take_work"),
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := requireFlags(cmd, "desk", "title", "link"); err != nil {
+				return err
 			}
 
 			return withDesks(cmd, func(ctx context.Context, api deskAPI, orgID string, out *output.Writer) error {
-				return takeWork(ctx, api, orgID, args[0], input, out)
+				return takeWork(ctx, api, orgID, desk, input, out)
 			})
 		},
 	}
 
+	addDeskFlag(cmd, &desk)
 	cmd.Flags().StringVar(&input.Title, "title", "", "What the work is, in one line")
 	cmd.Flags().StringVar(&input.WorkLink, "link", "", "URL of where the work lives")
 
@@ -98,6 +126,7 @@ func newDeskWorkTakeCmd() *cobra.Command {
 
 // endFlags holds the parsed command line for `musher desk work end`.
 type endFlags struct {
+	desk       string
 	done       bool
 	unfinished string
 	summary    string
@@ -108,34 +137,34 @@ func newDeskWorkEndCmd() *cobra.Command {
 	flags := &endFlags{}
 
 	cmd := &cobra.Command{
-		Use:   "end <desk> <work-id>",
+		Use:   "end <work-id>",
 		Short: "Say how a piece of work you took ended",
 		Long: `End a piece of work you took. It cannot be changed afterwards.
 
 Say --done, or --unfinished with the reason: blocked, handed-back or dropped.`,
-		Example: `  musher desk work end product-engineering 01a2… --done \
+		Example: `  musher desk work end 01a2… --desk product-engineering --done \
     --summary "Filters stay when you switch tabs" --result https://github.com/acme/app/pull/14
-  musher desk work end product-engineering 01a2… --unfinished blocked --summary "No access to staging"`,
-		Args: func(cmd *cobra.Command, args []string) error {
-			if len(args) != 2 {
-				return usageFailure(
-					fmt.Sprintf("'%s' needs a desk and a work id", cmd.CommandPath()), "Usage: "+cmd.UseLine())
+  musher desk work end 01a2… --desk product-engineering --unfinished blocked \
+    --summary "No access to staging"`,
+		Args:        requireOneArg,
+		Annotations: calls("list_organizations", "list_desks", "end_work"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := requireFlags(cmd, "desk"); err != nil {
+				return err
 			}
 
-			return nil
-		},
-		RunE: func(cmd *cobra.Command, args []string) error {
 			input, err := flags.input()
 			if err != nil {
 				return err
 			}
 
 			return withDesks(cmd, func(ctx context.Context, api deskAPI, orgID string, out *output.Writer) error {
-				return endWork(ctx, api, orgID, args[0], args[1], input, out)
+				return endWork(ctx, api, orgID, flags.desk, args[0], input, out)
 			})
 		},
 	}
 
+	addDeskFlag(cmd, &flags.desk)
 	cmd.Flags().BoolVar(&flags.done, "done", false, "The work is done")
 	cmd.Flags().StringVar(&flags.unfinished, "unfinished", "", "Why it ended unfinished: blocked, handed-back or dropped")
 	cmd.Flags().StringVar(&flags.summary, "summary", "", "What came of it, up to 2,000 characters")
@@ -299,7 +328,7 @@ func endWork(
 		if isNotFound(err) {
 			return &clierrors.CLIError{
 				Message: "You took no work with the id " + workID + " at " + wanted,
-				Hint:    "See the desk's work with 'musher desk work list " + wanted + "'",
+				Hint:    "See the desk's work with 'musher desk work list --desk " + wanted + "'",
 				Code:    clierrors.ExitGeneral,
 				Cause:   err,
 			}

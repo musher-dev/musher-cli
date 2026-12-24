@@ -19,11 +19,15 @@ environments. The default profile uses ~/.config/musher/config.yaml.
 Named profiles use ~/.config/musher/profiles/<name>/config.yaml.
 
 Select a profile with --profile <name> or MUSHER_PROFILE=<name>.`,
+		Args: groupArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return cmd.Help()
+		},
 	}
 
 	cmd.AddCommand(
 		newConfigProfileListCmd(),
-		newConfigProfileActiveCmd(),
+		newConfigProfileGetCmd(),
 		newConfigProfileCreateCmd(),
 		newConfigProfileDeleteCmd(),
 	)
@@ -33,9 +37,10 @@ Select a profile with --profile <name> or MUSHER_PROFILE=<name>.`,
 
 func newConfigProfileListCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "list",
-		Short: "List available profiles",
-		Args:  cobra.NoArgs,
+		Use:         "list",
+		Short:       "List available profiles",
+		Args:        cobra.NoArgs,
+		Annotations: calls(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := output.FromContext(cmd.Context())
 
@@ -59,11 +64,12 @@ func newConfigProfileListCmd() *cobra.Command {
 	}
 }
 
-func newConfigProfileActiveCmd() *cobra.Command {
+func newConfigProfileGetCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "active",
-		Short: "Show the active profile",
-		Args:  cobra.NoArgs,
+		Use:         "get",
+		Short:       "Show the active profile",
+		Args:        cobra.NoArgs,
+		Annotations: calls(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := output.FromContext(cmd.Context())
 
@@ -79,9 +85,10 @@ func newConfigProfileActiveCmd() *cobra.Command {
 
 func newConfigProfileCreateCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "create <name>",
-		Short: "Create a new profile",
-		Args:  cobra.ExactArgs(1),
+		Use:         "create <name>",
+		Short:       "Create a new profile",
+		Args:        cobra.ExactArgs(1),
+		Annotations: calls(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := output.FromContext(cmd.Context())
 			name := args[0]
@@ -112,9 +119,10 @@ func newConfigProfileCreateCmd() *cobra.Command {
 
 func newConfigProfileDeleteCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "delete <name>",
-		Short: "Delete a profile",
-		Args:  cobra.ExactArgs(1),
+		Use:         "delete <name>",
+		Short:       "Delete a profile",
+		Args:        cobra.ExactArgs(1),
+		Annotations: calls(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := output.FromContext(cmd.Context())
 			name := args[0]

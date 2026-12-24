@@ -3,15 +3,15 @@ exec $MUSHER_BIN --no-color --no-input --help
 stdout 'Deploy and manage containerized applications on the Musher platform'
 
 # the command groups
-stdout 'Build:'
-stdout 'Deploy:'
-stdout 'Authentication:'
-stdout 'Maintenance:'
+stdout 'Project:'
+stdout 'Run:'
+stdout 'This machine:'
 
 # the verbs are listed under them
 stdout 'init        Write a project''s .musher/ directory'
 stdout 'build       Build and push a project''s images'
 stdout 'deploy      Deploy a project, a container image or an app from the catalog'
+stdout 'deployment  See the apps you run'
 stdout 'auth        Manage authentication'
 stdout 'config      Manage Musher configuration'
 stdout 'doctor      Diagnose common issues'
@@ -27,3 +27,11 @@ stdout 'doctor      Diagnose common issues'
 ! exec $MUSHER_BIN --no-color --no-input bundle
 ! exec $MUSHER_BIN --no-color --no-input hub
 ! exec $MUSHER_BIN --no-color --no-input cache
+
+# a renamed command fails, and names what to type now
+! exec $MUSHER_BIN --no-color --no-input list
+stderr 'musher deployment list'
+! exec $MUSHER_BIN --no-color --no-input ls --limit 5
+stderr 'musher deployment list'
+! exec $MUSHER_BIN --no-color --no-input config profile active
+stderr 'musher config profile get'

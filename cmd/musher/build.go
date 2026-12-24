@@ -74,7 +74,8 @@ stderr.`,
 
   # Pass a build argument and a secret from the environment
   musher build --build-arg NODE_ENV=production --secret id=NPM_TOKEN,env=NPM_TOKEN`,
-		Args: cobra.MaximumNArgs(1),
+		Args:        cobra.MaximumNArgs(1),
+		Annotations: calls(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runBuild(cmd, args, flags)
 		},

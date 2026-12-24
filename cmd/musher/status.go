@@ -26,7 +26,7 @@ const statusPollInterval = 3 * time.Second
 // command layer has to recognize to give better advice than "request failed".
 const statusNotFound = 404
 
-// statusFlags holds the parsed command line for `musher status`.
+// statusFlags holds the parsed command line for `musher deployment status`.
 type statusFlags struct {
 	watch      bool
 	replicas   bool
@@ -34,7 +34,9 @@ type statusFlags struct {
 	timeout    time.Duration
 }
 
-func newStatusCmd() *cobra.Command {
+// newDeploymentStatusCmd builds `musher deployment status`, and `musher status`,
+// which is the same command under a shorter name.
+func newDeploymentStatusCmd() *cobra.Command {
 	flags := &statusFlags{}
 
 	cmd := &cobra.Command{
@@ -43,12 +45,16 @@ func newStatusCmd() *cobra.Command {
 		Long: `Show the phase, health, readiness and URL of a deployment.
 
 With no name, the deployment of the project around the current directory is
-used.`,
+used. 'musher status' is short for 'musher deployment status'.`,
 		Example: `  musher status api
   musher status api --watch
   musher status api --replicas --conditions
   musher status api --json | jq -r '.url'`,
 		Args: cobra.MaximumNArgs(1),
+		Annotations: calls(
+			"list_organizations", "get_deployment_by_name", "list_deployment_endpoints",
+			"list_deployment_replicas",
+		),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runStatus(cmd, args, flags)
 		},
@@ -150,7 +156,7 @@ func readDeployment(
 	if errors.As(err, &statusErr) && statusErr.Status == statusNotFound {
 		return nil, &clierrors.CLIError{
 			Message: "No deployment named " + name,
-			Hint:    "See what exists with 'musher list'",
+			Hint:    "See what exists with 'musher deployment list'",
 			Code:    clierrors.ExitGeneral,
 		}
 	}

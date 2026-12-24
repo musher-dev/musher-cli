@@ -134,7 +134,8 @@ from help). docs/runner-mode.md is the reference: its environment, exit codes
 - `config.go`, `config_get.go`, `config_list.go`, `config_set.go`, `config_profile.go`
 - `doctor.go`, `update.go`, `version.go`, `completion.go`
 - `init.go`, `build.go` — recipe detection/writing and local builds
-- `deploy.go`, `deploy_listing.go`, `deploy_report.go`, `list.go`, `status.go`, `logs.go` — deploy and observe
+- `deploy.go`, `deploy_listing.go`, `deploy_report.go` — deploy
+- `deployment.go`, `list.go`, `status.go`, `logs.go` — `musher deployment`; root `status` and `logs` are the same commands
 - `desk.go`, `desk_work.go` — staff a desk and record its work. The caller is the
   one who staffs it, so no command names an agent
 - `root_tui.go`, `tui_adapters.go` — TUI launch decision and service adapters
@@ -177,6 +178,11 @@ from help). docs/runner-mode.md is the reference: its environment, exit codes
 
 ## Stable Code Patterns
 
+**Commands follow the naming standard** — `musher <noun> [<noun>] <verb>`, words
+from `contracts/cli/vocabulary.json`, no aliases, and `calls(...)` naming the API
+operations. Read docs/command-conventions.md before adding or renaming one;
+`command_policy_test.go` enforces it.
+
 **Output via context** — user-facing output goes through
 `output.FromContext(cmd.Context())`.
 
@@ -213,6 +219,7 @@ task dev:install    # Build with version metadata and install to GOBIN
 task check:test     # Run tests only
 task check:contracts # Assert the command tree (incl. that bundle/hub stay gone)
 task contracts:generate # Rewrite contracts/cli/commands.json after changing a command or flag
+task contracts:check # Hold the commands to that list and to the naming standard
 task fmt            # Format code
 ```
 

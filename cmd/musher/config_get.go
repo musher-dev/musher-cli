@@ -12,9 +12,10 @@ import (
 
 func newConfigGetCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "get <key>",
-		Short: "Get a configuration value",
-		Args:  requireOneArg,
+		Use:         "get <key>",
+		Short:       "Get a configuration value",
+		Args:        requireOneArg,
+		Annotations: calls(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := output.FromContext(cmd.Context())
 			cfg := config.FromContext(cmd.Context())

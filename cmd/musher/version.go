@@ -15,11 +15,12 @@ type VersionInfo struct {
 
 func newVersionCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:     "version",
-		Short:   "Show version information",
-		Long:    `Display the musher binary version, git commit, and build date.`,
-		Example: `  musher version`,
-		Args:    noArgs,
+		Use:         "version",
+		Short:       "Show version information",
+		Long:        `Display the musher binary version, git commit, and build date.`,
+		Example:     `  musher version`,
+		Args:        noArgs,
+		Annotations: calls(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := output.FromContext(cmd.Context())
 
