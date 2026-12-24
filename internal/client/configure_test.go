@@ -12,6 +12,44 @@ import (
 // answered drops what a call answered: these tests are about what it asks.
 func answered[T any](_ T, err error) error { return err }
 
+// requestCase is a call and what it asks: the method and the path, and the body or
+// empty for none.
+type requestCase struct {
+	want, body string
+	call       func(context.Context, *client.Client) error
+}
+
+func wantRequests(t *testing.T, cases []requestCase) {
+	t.Helper()
+
+	for _, test := range cases {
+		t.Run(test.want, func(t *testing.T) {
+			t.Parallel()
+
+			api, wire := newWireServer(t, http.StatusOK, `{}`)
+
+			if err := test.call(t.Context(), api); err != nil {
+				t.Fatalf("error = %v", err)
+			}
+
+			sent := wire.last(t)
+			if got := sent.method + " " + sent.requestURI; got != test.want {
+				t.Errorf("request = %q, want %q", got, test.want)
+			}
+
+			if test.body == "" {
+				if sent.body != "" {
+					t.Errorf("body = %q, want none", sent.body)
+				}
+
+				return
+			}
+
+			assertJSONEqual(t, sent.body, test.body)
+		})
+	}
+}
+
 // TestConfigureRequests: each call of what deployments are configured with sends
 // the method, the path and the body the platform documents.
 func TestConfigureRequests(t *testing.T) {
@@ -20,10 +58,7 @@ func TestConfigureRequests(t *testing.T) {
 	empty := []string{}
 	described := "For the cache"
 
-	for _, test := range []struct {
-		want, body string
-		call       func(context.Context, *client.Client) error
-	}{
+	wantRequests(t, []requestCase{
 		{"POST /v1/organizations/o/environments", `{"slug": "staging", "name": "Staging"}`, func(ctx context.Context, c *client.Client) error {
 			return answered(c.CreateEnvironment(ctx, "o", client.CreateEnvironmentInput{Slug: "staging", Name: "Staging"}))
 		}},
@@ -155,32 +190,7 @@ func TestConfigureRequests(t *testing.T) {
 		{"DELETE /v1/organizations/o/registry-credentials/r", "", func(ctx context.Context, c *client.Client) error {
 			return c.DeleteRegistryCredential(ctx, "o", "r")
 		}},
-	} {
-		t.Run(test.want, func(t *testing.T) {
-			t.Parallel()
-
-			api, wire := newWireServer(t, http.StatusOK, `{}`)
-
-			if err := test.call(t.Context(), api); err != nil {
-				t.Fatalf("error = %v", err)
-			}
-
-			sent := wire.last(t)
-			if got := sent.method + " " + sent.requestURI; got != test.want {
-				t.Errorf("request = %q, want %q", got, test.want)
-			}
-
-			if test.body == "" {
-				if sent.body != "" {
-					t.Errorf("body = %q, want none", sent.body)
-				}
-
-				return
-			}
-
-			assertJSONEqual(t, sent.body, test.body)
-		})
-	}
+	})
 }
 
 func TestVariableValues(t *testing.T) {

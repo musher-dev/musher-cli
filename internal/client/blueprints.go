@@ -3,6 +3,8 @@ package client
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"strconv"
 )
 
 // BlueprintDocument is the subset of a blueprint v2 document the CLI writes.
@@ -56,16 +58,7 @@ const (
 )
 
 // Blueprint is one lineage in an organization's blueprint library.
-type Blueprint struct {
-	ID                     string          `json:"id"`
-	OrganizationID         string          `json:"organizationId,omitempty"`
-	Slug                   string          `json:"slug"`
-	VersionCount           int             `json:"versionCount,omitempty"`
-	CurrentVersion         *VersionSummary `json:"currentVersion,omitempty"`
-	LatestPublishedVersion *VersionSummary `json:"latestPublishedVersion,omitempty"`
-	DraftVersion           *VersionSummary `json:"draftVersion,omitempty"`
-	RowVersion             int             `json:"rowVersion,omitempty"`
-}
+type Blueprint = LibraryItem
 
 // BlueprintVersion is one revision of a blueprint.
 type BlueprintVersion struct {
@@ -76,14 +69,34 @@ type BlueprintVersion struct {
 	DocumentSHA256 string                `json:"documentSha256,omitempty"`
 	RowVersion     int                   `json:"rowVersion"`
 	Validation     *SpecValidationResult `json:"validation,omitempty"`
+	StatusReason   string                `json:"statusReason,omitempty"`
+	PublishedAt    APITime               `json:"publishedAt"`
 }
 
-var blueprintLibrary = library{collection: collectionBlueprints}
+// BlueprintUsage is what uses one version of a blueprint.
+type BlueprintUsage struct {
+	Deployments []UsingDeployment `json:"deployments"`
+	Listings    []UsingListing    `json:"listings"`
+}
+
+// UsingDeployment is a deployment that runs a version.
+type UsingDeployment struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Phase string `json:"phase"`
+}
+
+// UsingListing is a listing in the catalog that offers a version.
+type UsingListing struct {
+	ID     string `json:"id"`
+	Slug   string `json:"slug"`
+	Status string `json:"status"`
+}
 
 // ListBlueprintsBySlug returns the blueprint holding slug, as a zero- or
 // one-element list.
 func (c *Client) ListBlueprintsBySlug(ctx context.Context, orgID, slug string) ([]Blueprint, error) {
-	return listBySlug[Blueprint](ctx, c, blueprintLibrary, orgID, slug)
+	return listBySlug[Blueprint](ctx, c, BlueprintLibrary, orgID, slug)
 }
 
 // CreateBlueprint creates a blueprint whose first draft holds doc. A 409
@@ -92,31 +105,31 @@ func (c *Client) ListBlueprintsBySlug(ctx context.Context, orgID, slug string) (
 func (c *Client) CreateBlueprint(
 	ctx context.Context, orgID, slug string, doc any,
 ) (*BlueprintVersion, error) {
-	return createLineage[BlueprintVersion](ctx, c, blueprintLibrary, orgID, slug, doc)
+	return createLineage[BlueprintVersion](ctx, c, BlueprintLibrary, orgID, slug, doc)
 }
 
 // LatestBlueprintRevision returns the blueprint's newest revision, or nil.
 func (c *Client) LatestBlueprintRevision(ctx context.Context, blueprintID string) (*VersionSummary, error) {
-	return latestRevision(ctx, c, blueprintLibrary, blueprintID)
+	return latestRevision(ctx, c, BlueprintLibrary, blueprintID)
 }
 
 // GetBlueprintVersion reads one revision, document included.
 func (c *Client) GetBlueprintVersion(ctx context.Context, blueprintID string, revision int) (*BlueprintVersion, error) {
-	return getVersion[BlueprintVersion](ctx, c, blueprintLibrary, blueprintID, revision)
+	return getVersion[BlueprintVersion](ctx, c, BlueprintLibrary, blueprintID, revision)
 }
 
 // CreateBlueprintVersion opens a new draft holding doc.
 func (c *Client) CreateBlueprintVersion(
 	ctx context.Context, blueprintID string, doc any,
 ) (*BlueprintVersion, error) {
-	return createVersion[BlueprintVersion](ctx, c, blueprintLibrary, blueprintID, doc)
+	return createVersion[BlueprintVersion](ctx, c, BlueprintLibrary, blueprintID, doc)
 }
 
 // ReplaceBlueprintVersion overwrites the open draft at revision.
 func (c *Client) ReplaceBlueprintVersion(
 	ctx context.Context, blueprintID string, revision int, doc any, expected *int,
 ) (*BlueprintVersion, error) {
-	return replaceVersion[BlueprintVersion](ctx, c, blueprintLibrary, blueprintID, revision, doc, expected)
+	return replaceVersion[BlueprintVersion](ctx, c, BlueprintLibrary, blueprintID, revision, doc, expected)
 }
 
 // PublishBlueprintVersion releases the draft at revision via
@@ -125,12 +138,23 @@ func (c *Client) ReplaceBlueprintVersion(
 func (c *Client) PublishBlueprintVersion(
 	ctx context.Context, blueprintID string, revision int,
 ) (*BlueprintVersion, error) {
-	return publishVersion[BlueprintVersion](ctx, c, blueprintLibrary, blueprintID, revision)
+	return publishVersion[BlueprintVersion](ctx, c, BlueprintLibrary, blueprintID, revision)
 }
 
 // ValidateBlueprint judges a blueprint document under scope without storing it.
 func (c *Client) ValidateBlueprint(
 	ctx context.Context, orgID string, doc any, scope string,
 ) (*SpecValidationResult, error) {
-	return validateDocument(ctx, c, blueprintLibrary, orgID, doc, scope)
+	return validateDocument(ctx, c, BlueprintLibrary, orgID, doc, scope)
+}
+
+// GetBlueprintUsage reads what uses one version of a blueprint.
+func (c *Client) GetBlueprintUsage(ctx context.Context, blueprintID string, revision int) (*BlueprintUsage, error) {
+	usage, _, err := do[BlueprintUsage](ctx, c, request{
+		method: http.MethodGet,
+		path:   []string{"v1", collectionBlueprints, blueprintID, "versions", strconv.Itoa(revision), "usage"},
+		op:     BlueprintLibrary.routeVersion() + "/usage",
+	})
+
+	return usage, err
 }

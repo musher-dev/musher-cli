@@ -86,6 +86,9 @@ OPERATIONS = [
     "GET /v1/deployments/{}/replicas",
     "GET /v1/deployments/{}/activity",
     "GET /v1/deployments/{}/log-entries",
+    "GET /v1/catalog/listings",
+    "GET /v1/catalog/listings:search",
+    "GET /v1/catalog/listings/{}",
     "GET /v1/catalog/listings:bySlug",
     "GET /v1/catalog/listings/{}/cost-estimate",
     "GET /v1/blueprints/{}/versions/{}/deploy-form",
@@ -109,11 +112,17 @@ for library in LIBRARIES:
         f"GET /v1/organizations/{{}}/{library}",
         f"POST /v1/organizations/{{}}/{library}",
         f"POST /v1/organizations/{{}}/{library}:validate",
+        f"POST /v1/organizations/{{}}/{library}:cloneFromListing",
+        f"GET /v1/{library}/{{}}",
+        f"PATCH /v1/{library}/{{}}",
+        f"DELETE /v1/{library}/{{}}",
         f"GET /v1/{library}/{{}}/versions",
         f"POST /v1/{library}/{{}}/versions",
         f"GET /v1/{library}/{{}}/versions/{{}}",
         f"PUT /v1/{library}/{{}}/versions/{{}}",
         f"POST /v1/{library}/{{}}/versions/{{}}:publish",
+        f"POST /v1/{library}/{{}}/versions/{{}}:withdraw",
+        f"GET /v1/{library}/{{}}/versions/{{}}/usage",
     ]
 
 

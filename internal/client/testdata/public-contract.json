@@ -243,6 +243,68 @@
     ],
     "type": "string"
    },
+   "BlueprintUsageDeploymentResponse": {
+    "properties": {
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "phase": {
+      "type": "string"
+     },
+     "revision": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "phase",
+     "revision"
+    ],
+    "type": "object"
+   },
+   "BlueprintUsageListingResponse": {
+    "properties": {
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "revision": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "slug": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "revision",
+     "slug",
+     "status"
+    ],
+    "type": "object"
+   },
    "BlueprintVersionListItemResponse": {
     "properties": {
      "blueprintId": {
@@ -608,6 +670,36 @@
     ],
     "type": "object"
    },
+   "BlueprintVersionUsageResponse": {
+    "properties": {
+     "blueprintId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "deployments": {
+      "items": {
+       "$ref": "#/components/schemas/BlueprintUsageDeploymentResponse"
+      },
+      "type": "array"
+     },
+     "listings": {
+      "items": {
+       "$ref": "#/components/schemas/BlueprintUsageListingResponse"
+      },
+      "type": "array"
+     },
+     "revision": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "blueprintId",
+     "deployments",
+     "listings",
+     "revision"
+    ],
+    "type": "object"
+   },
    "CatalogListingAuditResponse": {
     "properties": {
      "deprecatedAt": {
@@ -736,6 +828,24 @@
      "nodes",
      "rateStatus",
      "replicasAssumed"
+    ],
+    "type": "object"
+   },
+   "CatalogListingListResponse": {
+    "properties": {
+     "data": {
+      "items": {
+       "$ref": "#/components/schemas/CatalogListingResponse"
+      },
+      "type": "array"
+     },
+     "meta": {
+      "$ref": "#/components/schemas/PaginationMeta"
+     }
+    },
+    "required": [
+     "data",
+     "meta"
     ],
     "type": "object"
    },
@@ -1081,6 +1191,52 @@
      "tags",
      "updatedAt",
      "version"
+    ],
+    "type": "object"
+   },
+   "CloneBlueprintFromListingRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "listingId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "slug": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "listingId"
+    ],
+    "type": "object"
+   },
+   "CloneComponentFromListingRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "listingId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "slug": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "listingId"
     ],
     "type": "object"
    },
@@ -1744,6 +1900,61 @@
      "updatedAt",
      "validationStatus",
      "withdrawnAt"
+    ],
+    "type": "object"
+   },
+   "ComponentVersionUsageBlueprintResponse": {
+    "properties": {
+     "blueprintId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "revision": {
+      "type": "integer"
+     },
+     "slug": {
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "DRAFT",
+       "PUBLISHED"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "blueprintId",
+     "revision",
+     "slug",
+     "status"
+    ],
+    "type": "object"
+   },
+   "ComponentVersionUsageResponse": {
+    "properties": {
+     "blueprintCount": {
+      "type": "integer"
+     },
+     "blueprints": {
+      "items": {
+       "$ref": "#/components/schemas/ComponentVersionUsageBlueprintResponse"
+      },
+      "type": "array"
+     },
+     "componentId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "revision": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "blueprintCount",
+     "blueprints",
+     "componentId",
+     "revision"
     ],
     "type": "object"
    },
@@ -8412,6 +8623,30 @@
     ],
     "type": "object"
    },
+   "UpdateBlueprintRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "slug": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "slug"
+    ],
+    "type": "object"
+   },
+   "UpdateComponentRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "slug": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "slug"
+    ],
+    "type": "object"
+   },
    "UpdateVariableRequest": {
     "additionalProperties": false,
     "properties": {
@@ -8804,6 +9039,30 @@
     ],
     "type": "object"
    },
+   "WithdrawBlueprintRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "reason": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason"
+    ],
+    "type": "object"
+   },
+   "WithdrawComponentRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "reason": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason"
+    ],
+    "type": "object"
+   },
    "WorkIntakeResponse": {
     "properties": {
      "occurrence": {
@@ -9058,6 +9317,54 @@
   }
  },
  "paths": {
+  "/v1/blueprints/{}": {
+   "delete": {
+    "operationId": "delete_blueprint",
+    "parameters": [],
+    "responses": {
+     "204": {}
+    }
+   },
+   "get": {
+    "operationId": "get_blueprint",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BlueprintResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "operationId": "update_blueprint",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UpdateBlueprintRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BlueprintResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/blueprints/{}/versions": {
    "get": {
     "operationId": "list_blueprint_versions",
@@ -9193,6 +9500,23 @@
     }
    }
   },
+  "/v1/blueprints/{}/versions/{}/usage": {
+   "get": {
+    "operationId": "get_blueprint_version_usage",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BlueprintVersionUsageResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/blueprints/{}/versions/{}:publish": {
    "post": {
     "operationId": "publish_blueprint_version",
@@ -9203,6 +9527,227 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/BlueprintVersionResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/blueprints/{}/versions/{}:withdraw": {
+   "post": {
+    "operationId": "withdraw_blueprint_version",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WithdrawBlueprintRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BlueprintVersionResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/catalog/listings": {
+   "get": {
+    "operationId": "list_catalog_listings",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "cursor",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "category",
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "AGENTS",
+          "AUTOMATION",
+          "COMMUNICATION",
+          "DATABASES",
+          "DEVELOPER_TOOLS",
+          "INFRASTRUCTURE",
+          "MEDIA",
+          "MODELS",
+          "NETWORKING",
+          "OBSERVABILITY",
+          "PRODUCTIVITY",
+          "SECURITY",
+          "STORAGE"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "exclude_category",
+      "schema": {
+       "anyOf": [
+        {
+         "items": {
+          "enum": [
+           "AGENTS",
+           "AUTOMATION",
+           "COMMUNICATION",
+           "DATABASES",
+           "DEVELOPER_TOOLS",
+           "INFRASTRUCTURE",
+           "MEDIA",
+           "MODELS",
+           "NETWORKING",
+           "OBSERVABILITY",
+           "PRODUCTIVITY",
+           "SECURITY",
+           "STORAGE"
+          ],
+          "type": "string"
+         },
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "lifecycle_stage",
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "STABLE",
+          "BETA",
+          "EXPERIMENTAL",
+          "SUNSET"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "item_type",
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "BLUEPRINT",
+          "COMPONENT"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "requires_gpu",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "publisher_id",
+      "schema": {
+       "anyOf": [
+        {
+         "format": "uuid",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "sort",
+      "schema": {
+       "enum": [
+        "RECOMMENDED",
+        "NEWEST"
+       ],
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CatalogListingListResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/catalog/listings/{}": {
+   "get": {
+    "operationId": "get_catalog_listing",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CatalogListingResponse"
         }
        }
       }
@@ -9245,6 +9790,213 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/CatalogListingResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/catalog/listings:search": {
+   "get": {
+    "operationId": "search_catalog_listings",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "q",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "cursor",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "item_type",
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "BLUEPRINT",
+          "COMPONENT"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "category",
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "AGENTS",
+          "AUTOMATION",
+          "COMMUNICATION",
+          "DATABASES",
+          "DEVELOPER_TOOLS",
+          "INFRASTRUCTURE",
+          "MEDIA",
+          "MODELS",
+          "NETWORKING",
+          "OBSERVABILITY",
+          "PRODUCTIVITY",
+          "SECURITY",
+          "STORAGE"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "exclude_category",
+      "schema": {
+       "anyOf": [
+        {
+         "items": {
+          "enum": [
+           "AGENTS",
+           "AUTOMATION",
+           "COMMUNICATION",
+           "DATABASES",
+           "DEVELOPER_TOOLS",
+           "INFRASTRUCTURE",
+           "MEDIA",
+           "MODELS",
+           "NETWORKING",
+           "OBSERVABILITY",
+           "PRODUCTIVITY",
+           "SECURITY",
+           "STORAGE"
+          ],
+          "type": "string"
+         },
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "lifecycle_stage",
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "STABLE",
+          "BETA",
+          "EXPERIMENTAL",
+          "SUNSET"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "requires_gpu",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CatalogListingListResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/components/{}": {
+   "delete": {
+    "operationId": "delete_component",
+    "parameters": [],
+    "responses": {
+     "204": {}
+    }
+   },
+   "get": {
+    "operationId": "get_component",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ComponentResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "operationId": "update_component",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UpdateComponentRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ComponentResponse"
         }
        }
       }
@@ -9370,10 +10122,53 @@
     }
    }
   },
+  "/v1/components/{}/versions/{}/usage": {
+   "get": {
+    "operationId": "get_component_version_usage",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ComponentVersionUsageResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/components/{}/versions/{}:publish": {
    "post": {
     "operationId": "publish_component_version",
     "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ComponentVersionResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/components/{}/versions/{}:withdraw": {
+   "post": {
+    "operationId": "withdraw_component_version",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WithdrawComponentRequest"
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "content": {
@@ -10524,6 +11319,32 @@
     }
    }
   },
+  "/v1/organizations/{}/blueprints:cloneFromListing": {
+   "post": {
+    "operationId": "clone_blueprint_from_listing",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CloneBlueprintFromListingRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BlueprintVersionResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/organizations/{}/blueprints:validate": {
    "post": {
     "operationId": "validate_blueprint",
@@ -10736,6 +11557,32 @@
       "application/json": {
        "schema": {
         "$ref": "#/components/schemas/CreateComponentRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ComponentVersionResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/components:cloneFromListing": {
+   "post": {
+    "operationId": "clone_component_from_listing",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CloneComponentFromListingRequest"
        }
       }
      }
