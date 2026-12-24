@@ -12,6 +12,7 @@ const (
 	DocumentComponent  = "component"
 	DocumentBlueprint  = "blueprint"
 	DocumentDeployment = "deployment"
+	DocumentListing    = "listing"
 )
 
 // generatedLabel marks a pointer that no flag explains.
@@ -58,7 +59,8 @@ func (d *Deferral) String() string {
 // SpecError means the platform judged a document invalid. It is the user's to
 // fix, and nothing was written when it came from the pre-write validation.
 type SpecError struct {
-	// Document is DocumentComponent, DocumentBlueprint or DocumentDeployment.
+	// Document is DocumentComponent, DocumentBlueprint, DocumentDeployment or
+	// DocumentListing.
 	Document    string
 	Diagnostics []Diagnostic
 	Deferred    []Deferral

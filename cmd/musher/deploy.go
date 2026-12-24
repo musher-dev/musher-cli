@@ -41,6 +41,8 @@ var waitTargets = map[string]workflow.WaitTarget{
 // deployFlags holds the parsed command line for `musher deploy`.
 type deployFlags struct {
 	image         string
+	listing       string
+	params        []string
 	name          string
 	repository    string
 	environment   string
@@ -67,8 +69,8 @@ func newDeployCmd() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "deploy [name]",
-		Short: "Deploy a project or a container image",
-		Long: `Deploy a project or a container image to the Musher platform.
+		Short: "Deploy a project, a container image or an app from the catalog",
+		Long: `Deploy a project, a container image or an app from the catalog.
 
 With no --image, the project around the current directory is deployed: the
 documents in the nearest .musher/, looking no further up than the root of the
@@ -79,6 +81,10 @@ names from the project's, so deploying again updates the same app.
 
 'musher init' writes a project, and converts a musher.yaml. With --image, that
 image is deployed as the flags describe it, and no project is read.
+
+With --listing, an app from the catalog is deployed as it is, under its own
+name unless you give one. What it needs from you is asked for on a terminal, or
+given with --param. It is always a new deployment: a name in use is refused.
 
 For a project, --env, --size and --repository apply when it has one component,
 and --port and --kind are in its documents. --env gives a value to the input
@@ -105,6 +111,9 @@ the revisions: a revision written in a project's document is not used.`,
   # Give a project's parameter its secret value
   musher deploy --env API_KEY="$API_KEY"
 
+  # Deploy an app from the catalog
+  musher deploy --listing n8n
+
   # Submit and return immediately
   musher deploy api --image ghcr.io/acme/api:v1.4.2 --detach
 
@@ -125,6 +134,8 @@ func registerDeployFlags(cmd *cobra.Command, flags *deployFlags) {
 	set := cmd.Flags()
 
 	set.StringVar(&flags.image, "image", "", "Container image to run (a digest or version tag is recommended)")
+	set.StringVar(&flags.listing, "listing", "", "Slug of an app in the catalog to deploy, such as n8n")
+	set.StringArrayVar(&flags.params, "param", nil, "A value the listing asks for, as NAME=VALUE (repeatable)")
 	set.StringVar(&flags.name, "name", "", "Deployment name (defaults to the positional argument, or the project)")
 	set.StringVar(&flags.repository, "repository", "", "Image repository to push the built image to (overrides the project)")
 	set.StringVar(&flags.environment, "environment", "", "Environment to deploy into (default: the default STANDARD one)")
@@ -149,6 +160,16 @@ func registerDeployFlags(cmd *cobra.Command, flags *deployFlags) {
 
 // runDeploy is the whole command: resolve intent, confirm, run, report.
 func runDeploy(cmd *cobra.Command, args []string, flags *deployFlags) error {
+	if strings.TrimSpace(flags.listing) != "" {
+		return runDeployListing(cmd, args, flags)
+	}
+
+	if len(flags.params) > 0 {
+		return usageFailure(
+			"--param gives a value to a listing, and there is no --listing",
+			"Give a project's component or an image a variable with --env KEY=VALUE")
+	}
+
 	out := output.FromContext(cmd.Context())
 	cfg := config.FromContext(cmd.Context())
 
@@ -530,6 +551,11 @@ func confirmDeploy(out *output.Writer, input *workflow.DeployInput, yes bool) er
 		out.Muted("  replicas:    %d", input.Replicas)
 	}
 
+	return askToDeploy(prompter)
+}
+
+// askToDeploy asks whether to go on with what was just shown.
+func askToDeploy(prompter *prompt.Prompter) error {
 	confirmed, err := prompter.Confirm("Continue?", true)
 	if err != nil {
 		return clierrors.Wrap(clierrors.ExitGeneral, "Could not read the confirmation", err)

@@ -134,7 +134,7 @@ from help). docs/runner-mode.md is the reference: its environment, exit codes
 - `config.go`, `config_get.go`, `config_list.go`, `config_set.go`, `config_profile.go`
 - `doctor.go`, `update.go`, `version.go`, `completion.go`
 - `init.go`, `build.go` — recipe detection/writing and local builds
-- `deploy.go`, `deploy_report.go`, `list.go`, `status.go`, `logs.go` — deploy and observe
+- `deploy.go`, `deploy_listing.go`, `deploy_report.go`, `list.go`, `status.go`, `logs.go` — deploy and observe
 - `root_tui.go`, `tui_adapters.go` — TUI launch decision and service adapters
 
 ### Internal Packages — `internal/`
