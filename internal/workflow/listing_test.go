@@ -101,8 +101,9 @@ func TestDeployListingNamesTheFlagOfARefusedValue(t *testing.T) {
 		Problem: &client.Problem{
 			Type: "/errors/" + client.SlugResolutionInvalid,
 			Errors: []client.ProblemItem{
-				{Pointer: "/parameters/adminEmail", Code: "PARAMETER_INVALID", Message: "is not an email"},
-				{Pointer: "/connections/llm", Code: "CONNECTION_MISSING", Message: "no connection answers"},
+				{Pointer: "/spec/parameters/adminEmail", Code: "ERR_VALUE_CONSTRAINT", Message: "is not an email"},
+				{Pointer: "/spec/parameters", Code: "ERR_UNKNOWN_PARAMETER", Message: "names no declared parameter"},
+				{Pointer: "/spec/nodes/web/bindings/llm", Code: "ERR_UNBOUND", Message: "no connection answers"},
 			},
 		},
 	}
@@ -115,8 +116,12 @@ func TestDeployListingNamesTheFlagOfARefusedValue(t *testing.T) {
 	}
 
 	lines := strings.Join(specErr.Lines(), "\n")
-	if !strings.Contains(lines, "--param adminEmail: is not an email") ||
-		!strings.Contains(lines, "listing /connections/llm: no connection answers") {
-		t.Errorf("lines = %s", lines)
+	for _, want := range []string{
+		"--param adminEmail: is not an email", "--param: names no declared parameter",
+		"listing /spec/nodes/web/bindings/llm: no connection answers",
+	} {
+		if !strings.Contains(lines, want) {
+			t.Errorf("lines = %s, want %q", lines, want)
+		}
 	}
 }

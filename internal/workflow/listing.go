@@ -30,14 +30,15 @@ func (e *NameTakenError) Error() string {
 }
 
 // listingLocator finds a finding about a submitted value in the flag that
-// gives it.
+// gives it. The platform points into the listing's blueprint, which the user
+// did not write, so anything else is shown as that.
 type listingLocator struct{}
 
 func (listingLocator) lookup(pointer string) (string, bool) {
-	if name, ok := strings.CutPrefix(pointer, "/parameters/"); ok {
-		name, _, _ = strings.Cut(name, "/")
+	if rest, ok := strings.CutPrefix(pointer, "/spec/parameters"); ok {
+		name, _, _ := strings.Cut(strings.TrimPrefix(rest, "/"), "/")
 
-		return "--param " + name, true
+		return strings.TrimSpace("--param " + name), true
 	}
 
 	return strings.TrimSpace("listing " + pointer), true

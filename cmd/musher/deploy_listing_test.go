@@ -124,6 +124,10 @@ func TestListingParametersHaveTheTypesTheFormWants(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if names := unlisted(form, map[string]string{"zeta": "1", "title": "t", "alpha": "2"}); strings.Join(names, " ") != "alpha zeta" {
+		t.Errorf("unlisted() = %v", names)
+	}
+
 	sent, err := json.Marshal(got)
 	if err != nil {
 		t.Fatal(err)

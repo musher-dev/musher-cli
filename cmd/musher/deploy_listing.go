@@ -85,6 +85,12 @@ func runDeployListing(cmd *cobra.Command, args []string, flags *deployFlags) err
 		return err
 	}
 
+	// The platform refuses a name that does not exist without repeating it.
+	if names := unlisted(form, given); len(names) > 0 {
+		out.Warning("%s does not ask for %s. Check the spelling if it is refused.",
+			listing.DisplayName, strings.Join(names, ", "))
+	}
+
 	if err := confirmListing(ctx, out, api, listing, input, flags.yes); err != nil {
 		return err
 	}
@@ -219,6 +225,21 @@ func listingParameters(form *client.DeployForm, given map[string]string, asker v
 	}
 
 	return parameters, nil
+}
+
+// unlisted are the names given that the form does not show, in order.
+func unlisted(form *client.DeployForm, given map[string]string) []string {
+	var names []string
+
+	for name := range given {
+		if !slices.ContainsFunc(form.Fields, func(field client.DeployField) bool { return field.Name == name }) {
+			names = append(names, name)
+		}
+	}
+
+	slices.Sort(names)
+
+	return names
 }
 
 // askFor asks for one value. No answer is an empty one.
