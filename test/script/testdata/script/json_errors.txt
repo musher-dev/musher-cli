@@ -1,0 +1,31 @@
+# With --json, a failure is one object on stderr and nothing on stdout.
+! exec $MUSHER_BIN --json --no-input deployment lits
+! stdout .
+stderr '^{"error":{"code":"ERR-USAGE","exitCode":64,.*}}$'
+
+# A flag that does not parse fails before --json is read
+! exec $MUSHER_BIN deployment list --nope --json
+! stdout .
+stderr '^{"error":{"code":"ERR-USAGE","exitCode":64,.*}}$'
+
+# MUSHER_JSON asks for the same
+env MUSHER_JSON=1
+! exec $MUSHER_BIN config profile delete nowhere
+! stdout .
+stderr '^{"error":{"code":"ERR-CONFIRMATION-NEEDED","exitCode":15,.*}}$'
+
+# deleting a profile that does not exist
+! exec $MUSHER_BIN config profile delete nowhere --yes
+stderr '^{"error":{"code":"ERR-NOT-FOUND","exitCode":14,.*}}$'
+
+# writes answer too
+exec $MUSHER_BIN config set context.organization acme
+stdout '^{"key":"context.organization","value":"acme"}$'
+! stderr .
+
+# an API that cannot be reached: the log line of the request stays off stderr
+env MUSHER_API_KEY=key
+! exec $MUSHER_BIN --api-url http://127.0.0.1:1 deployment list
+! stdout .
+stderr '^{"error":{"code":"ERR-NETWORK","exitCode":3,.*}}$'
+! stderr 'request failed'

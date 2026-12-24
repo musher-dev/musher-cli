@@ -48,7 +48,7 @@ func TestListEnvironmentsOmitsEmptyStatus(t *testing.T) {
 		t.Fatalf("ListEnvironments() error = %v", err)
 	}
 
-	if seen.query != "" {
+	if strings.Contains(seen.query, "status") {
 		t.Errorf("query = %q, want no filter", seen.query)
 	}
 }

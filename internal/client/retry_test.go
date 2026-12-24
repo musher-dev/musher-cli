@@ -3,6 +3,7 @@ package client_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -227,34 +228,16 @@ func TestIsRetryableStatus(t *testing.T) {
 	}
 }
 
-func TestIsRetryableMethod(t *testing.T) {
+func TestIsWrite(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
-		name       string
-		method     string
-		idempotent bool
-		want       bool
-	}{
-		{"GET", http.MethodGet, false, true},
-		{"HEAD", http.MethodHead, false, true},
-		{"lowercase get", "get", false, true},
-		{"POST", http.MethodPost, false, false},
-		{"PUT", http.MethodPut, false, false},
-		{"PATCH", http.MethodPatch, false, false},
-		{"DELETE", http.MethodDelete, false, false},
-		{"idempotent POST", http.MethodPost, true, true},
-		{"idempotent DELETE", http.MethodDelete, true, true},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			if got := client.IsRetryableMethod(tt.method, tt.idempotent); got != tt.want {
-				t.Errorf("IsRetryableMethod(%q, %v) = %v, want %v", tt.method, tt.idempotent, got, tt.want)
-			}
-		})
+	for method, want := range map[string]bool{
+		http.MethodGet: false, http.MethodHead: false, "get": false,
+		http.MethodPost: true, http.MethodPut: true, http.MethodPatch: true, http.MethodDelete: true,
+	} {
+		if got := client.IsWrite(method); got != want {
+			t.Errorf("IsWrite(%q) = %v, want %v", method, got, want)
+		}
 	}
 }
 
@@ -514,7 +497,7 @@ func TestRetryRewindsRequestBody(t *testing.T) {
 	created, _ := retryClient(srv.URL, 4)
 
 	org, err := client.PostJSON(t.Context(), created, []string{"v1", "organizations"},
-		map[string]string{"name": "A"}, true)
+		map[string]string{"name": "A"})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -537,33 +520,42 @@ func TestRetryRewindsRequestBody(t *testing.T) {
 	}
 }
 
-func TestNonIdempotentPostIsNeverRetried(t *testing.T) {
+// TestWriteWaitsForItsOwnFirstAttempt: when an answer is lost the first attempt
+// may still be running, and the platform says so until it can replay the answer.
+func TestWriteWaitsForItsOwnFirstAttempt(t *testing.T) {
 	t.Parallel()
 
-	var calls int
+	const problem = `{"type": "https://api.musher.dev/errors/%s", "status": 409, "detail": "still here"}`
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		calls++
+	var keys []string
 
-		w.WriteHeader(http.StatusServiceUnavailable)
+	answers := []string{"idempotency-in-progress", "idempotency-in-progress", "resource-conflict"}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		slug := answers[len(keys)]
+		keys = append(keys, r.Header.Get("Idempotency-Key"))
+
+		w.Header().Set("Content-Type", "application/problem+json")
+		w.WriteHeader(http.StatusConflict)
+		fmt.Fprintf(w, problem, slug)
 	}))
 	defer srv.Close()
 
 	created, rec := retryClient(srv.URL, 4)
 
-	if _, err := client.PostJSON(t.Context(), created, []string{"v1", "deployments"},
-		map[string]string{"name": "web"}, false); err == nil {
-		t.Fatal("expected an error")
+	_, err := client.PostJSON(t.Context(), created, []string{"v1", "deployments"}, map[string]string{"name": "web"})
+
+	// Any other conflict is an answer, and it still has its text.
+	if prob := client.ProblemOf(err); prob == nil || prob.Slug() != client.SlugResourceConflict || prob.Detail != "still here" {
+		t.Fatalf("error = %v, want the conflict", err)
 	}
 
-	// A duplicated deployment is worse than a failed one; the API does not
-	// honor Idempotency-Key on writes today, so a plain POST must never repeat.
-	if calls != 1 {
-		t.Errorf("server calls = %d, want exactly 1", calls)
+	if len(keys) != 3 || keys[0] == "" || keys[0] != keys[1] || keys[1] != keys[2] {
+		t.Errorf("keys = %q, want one key for all 3 attempts", keys)
 	}
 
-	if slept := rec.recorded(); len(slept) != 0 {
-		t.Errorf("sleeps = %v, want none", slept)
+	if slept := rec.recorded(); len(slept) != 2 {
+		t.Errorf("sleeps = %v, want 2", slept)
 	}
 }
 
@@ -592,19 +584,19 @@ func TestRetryOnTransportError(t *testing.T) {
 		}
 	})
 
-	t.Run("POST does not retry", func(t *testing.T) {
+	t.Run("POST retries with its key", func(t *testing.T) {
 		t.Parallel()
 
 		addr := droppingServerURL(t)
 
 		created, rec := retryClient(addr, 3)
 
-		if _, err := client.PostJSON(t.Context(), created, []string{"v1", "x"}, map[string]string{"a": "b"}, false); err == nil {
+		if _, err := client.PostJSON(t.Context(), created, []string{"v1", "x"}, map[string]string{"a": "b"}); err == nil {
 			t.Fatal("expected a transport error")
 		}
 
-		if slept := rec.recorded(); len(slept) != 0 {
-			t.Errorf("sleeps = %v, want none", slept)
+		if slept := rec.recorded(); len(slept) != 2 {
+			t.Errorf("sleeps = %v, want 2 (3 attempts)", slept)
 		}
 	})
 }

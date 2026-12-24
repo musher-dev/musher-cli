@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -10,79 +11,37 @@ import (
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
-func TestNoArgsAcceptsZeroArgs(t *testing.T) {
-	cmd := &cobra.Command{Use: "test"}
-	if err := noArgs(cmd, nil); err != nil {
-		t.Fatalf("noArgs(nil) error = %v", err)
+// TestArgumentsComeFromTheUsageLine pins that a wrong number of arguments is a
+// usage error everywhere. Cobra's own checks exit 1.
+func TestArgumentsComeFromTheUsageLine(t *testing.T) {
+	tests := []struct {
+		use     string
+		accepts []int
+		wants   string
+	}{
+		{use: "list", accepts: []int{0}, wants: "takes no arguments"},
+		{use: "get <name>", accepts: []int{1}, wants: "takes exactly one argument"},
+		{use: "status [name]", accepts: []int{0, 1}, wants: "takes at most one argument"},
+		{use: "set <key> <value>", accepts: []int{2}, wants: "takes exactly 2 arguments"},
 	}
 
-	if err := noArgs(cmd, []string{}); err != nil {
-		t.Fatalf("noArgs([]) error = %v", err)
-	}
-}
+	for _, tt := range tests {
+		t.Run(tt.use, func(t *testing.T) {
+			cmd := &cobra.Command{Use: tt.use}
 
-func TestNoArgsRejectsArgs(t *testing.T) {
-	cmd := &cobra.Command{Use: "test"}
+			for count := range 4 {
+				err := argumentsOf(tt.use)(cmd, make([]string, count))
+				if slices.Contains(tt.accepts, count) {
+					if err != nil {
+						t.Errorf("%d arguments: %v", count, err)
+					}
 
-	err := noArgs(cmd, []string{"extra"})
-	if err == nil {
-		t.Fatal("expected error for args")
-	}
+					continue
+				}
 
-	var cliErr *clierrors.CLIError
-	if !clierrors.As(err, &cliErr) {
-		t.Fatalf("error is not CLIError: %T", err)
-	}
-
-	if cliErr.Code != clierrors.ExitUsage {
-		t.Errorf("code = %d, want %d", cliErr.Code, clierrors.ExitUsage)
-	}
-
-	if !strings.Contains(cliErr.Message, "accepts no arguments") {
-		t.Errorf("message = %q, want mention of no arguments", cliErr.Message)
-	}
-}
-
-func TestRequireOneArgAcceptsOneArg(t *testing.T) {
-	cmd := &cobra.Command{Use: "test"}
-	if err := requireOneArg(cmd, []string{"arg1"}); err != nil {
-		t.Fatalf("requireOneArg(1 arg) error = %v", err)
-	}
-}
-
-func TestRequireOneArgRejectsZeroArgs(t *testing.T) {
-	cmd := &cobra.Command{Use: "test"}
-
-	err := requireOneArg(cmd, nil)
-	if err == nil {
-		t.Fatal("expected error for no args")
-	}
-
-	var cliErr *clierrors.CLIError
-	if !clierrors.As(err, &cliErr) {
-		t.Fatalf("error is not CLIError: %T", err)
-	}
-
-	if cliErr.Code != clierrors.ExitUsage {
-		t.Errorf("code = %d, want %d", cliErr.Code, clierrors.ExitUsage)
-	}
-}
-
-func TestRequireOneArgRejectsTwoArgs(t *testing.T) {
-	cmd := &cobra.Command{Use: "test"}
-
-	err := requireOneArg(cmd, []string{"a", "b"})
-	if err == nil {
-		t.Fatal("expected error for 2 args")
-	}
-
-	var cliErr *clierrors.CLIError
-	if !clierrors.As(err, &cliErr) {
-		t.Fatalf("error is not CLIError: %T", err)
-	}
-
-	if cliErr.Code != clierrors.ExitUsage {
-		t.Errorf("code = %d, want %d", cliErr.Code, clierrors.ExitUsage)
+				wantExit(t, err, clierrors.ExitUsage, tt.wants)
+			}
+		})
 	}
 }
 
@@ -242,11 +201,10 @@ func TestRootCmdGroups(t *testing.T) {
 
 	groups := root.Groups()
 	wantGroups := map[string]bool{
-		groupBuild:       false,
-		groupDeploy:      false,
-		groupDesk:        false,
-		groupAuth:        false,
-		groupMaintenance: false,
+		groupProject:      false,
+		groupRun:          false,
+		groupOrganization: false,
+		groupMachine:      false,
 	}
 
 	if len(groups) != len(wantGroups) {
@@ -273,7 +231,7 @@ func TestRootCmdRegistersAllTopLevelCommands(t *testing.T) {
 		"init":       false,
 		"build":      false,
 		"deploy":     false,
-		"list":       false,
+		"deployment": false,
 		"status":     false,
 		"logs":       false,
 		"desk":       false,

@@ -23,13 +23,12 @@ func defaultOutput() *output.Writer {
 	return output.Default()
 }
 
-// Command group IDs.
+// Help group IDs, from contracts/cli/vocabulary.json.
 const (
-	groupBuild       = "build"
-	groupDeploy      = "deploy"
-	groupDesk        = "desk"
-	groupAuth        = "auth"
-	groupMaintenance = "maintenance"
+	groupProject      = "project"
+	groupRun          = "run"
+	groupOrganization = "organization"
+	groupMachine      = "machine"
 )
 
 // Command names referenced in multiple locations.
@@ -59,7 +58,7 @@ Run 'musher auth login' to get started. Run 'musher' on its own in a
 terminal to open the interactive UI.`,
 		SilenceUsage:  true,
 		SilenceErrors: true,
-		Args:          noArgs,
+		Args:          groupArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if !launchTUI {
 				return cmd.Help()
@@ -93,7 +92,7 @@ terminal to open the interactive UI.`,
 			cmd.SetContext(config.WithContext(cmd.Context(), cfg))
 
 			// Checking documents is local work, so it looks for no update either.
-			if cmd.Name() != cmdNameValidate {
+			if !isRootCommand(cmd, cmdNameValidate) {
 				maybeStartAgent(buildinfo.Version)
 			}
 
@@ -121,6 +120,7 @@ terminal to open the interactive UI.`,
 	rootCmd.PersistentFlags().StringVar(&flags.logStderr, "log-stderr", "", "Structured logging to stderr: auto, on, off")
 	rootCmd.PersistentFlags().StringVar(&apiURL, "api-url", "", "Override Musher API URL for this command")
 	rootCmd.PersistentFlags().StringVar(&apiKey, "api-key", "", "API key override (prefer MUSHER_API_KEY env var)")
+	rootCmd.PersistentFlags().String("org", "", "Organization to act in, by name, handle or ID (or set MUSHER_ORG)")
 	rootCmd.PersistentFlags().String("profile", "", "Configuration profile (or set MUSHER_PROFILE)")
 
 	_ = rootCmd.PersistentFlags().MarkHidden("log-level")  //nolint:errcheck // MarkHidden cannot fail for registered flags
@@ -130,6 +130,12 @@ terminal to open the interactive UI.`,
 
 	rootCmd.SuggestionsMinimumDistance = 2
 	rootCmd.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
+		// `musher list --limit 5`: the unknown command is the mistake, and its
+		// flag only the first thing to fail.
+		if cmd.HasSubCommands() && cmd.Flags().NArg() > 0 {
+			return groupArgs(cmd, cmd.Flags().Args())
+		}
+
 		return &clierrors.CLIError{
 			Message: err.Error(),
 			Hint:    fmt.Sprintf("Run '%s --help' for available flags", cmd.CommandPath()),
@@ -142,8 +148,14 @@ terminal to open the interactive UI.`,
 	return rootCmd
 }
 
+// isRootCommand reports whether cmd is `musher <name>`. A noun has verbs of the
+// same names, such as `musher deployment update`.
+func isRootCommand(cmd *cobra.Command, name string) bool {
+	return cmd.HasParent() && !cmd.Parent().HasParent() && cmd.Name() == name
+}
+
 func warnIfRoot(cmd *cobra.Command, out *output.Writer) {
-	if os.Geteuid() == 0 && cmd.Name() != cmdNameUpdate {
+	if os.Geteuid() == 0 && !isRootCommand(cmd, cmdNameUpdate) {
 		out.Warning("Running as root is not recommended. Files created will be owned by root.")
 
 		if env.Get(env.SudoUser) != "" {
@@ -152,7 +164,7 @@ func warnIfRoot(cmd *cobra.Command, out *output.Writer) {
 	}
 }
 
-// buildConfigOverrides validates the --api-url/--api-key/--profile flags and
+// buildConfigOverrides validates the --api-url/--api-key/--profile/--org flags and
 // packages them as explicit config overrides.
 //
 // These used to be applied by mutating the process environment via os.Setenv,
@@ -165,6 +177,10 @@ func buildConfigOverrides(cmd *cobra.Command, apiURL, apiKey string) (config.Ove
 
 	if profileFlag, err := cmd.Flags().GetString("profile"); err == nil {
 		overrides.Profile = config.ResolveProfile(profileFlag)
+	}
+
+	if organization, err := cmd.Flags().GetString("org"); err == nil {
+		overrides.Organization = strings.TrimSpace(organization)
 	}
 
 	if trimmed := strings.TrimSpace(apiURL); trimmed != "" {
@@ -185,61 +201,27 @@ func buildConfigOverrides(cmd *cobra.Command, apiURL, apiKey string) (config.Ove
 
 func registerRootCommands(rootCmd *cobra.Command) {
 	rootCmd.AddGroup(
-		&cobra.Group{ID: groupBuild, Title: "Build:"},
-		&cobra.Group{ID: groupDeploy, Title: "Deploy:"},
-		&cobra.Group{ID: groupDesk, Title: "Desks:"},
-		&cobra.Group{ID: groupAuth, Title: "Authentication:"},
-		&cobra.Group{ID: groupMaintenance, Title: "Maintenance:"},
+		&cobra.Group{ID: groupProject, Title: "Project:"},
+		&cobra.Group{ID: groupRun, Title: "Run:"},
+		&cobra.Group{ID: groupOrganization, Title: "Organization:"},
+		&cobra.Group{ID: groupMachine, Title: "This machine:"},
 	)
 
-	// Build group
-	for _, buildCmd := range []*cobra.Command{newInitCmd(), newValidateCmd(), newBuildCmd()} {
-		buildCmd.GroupID = groupBuild
-		rootCmd.AddCommand(buildCmd)
-	}
-
-	// Deploy group
-	for _, deployCmd := range []*cobra.Command{
-		newDeployCmd(), newListCmd(), newStatusCmd(), newLogsCmd(),
-	} {
-		deployCmd.GroupID = groupDeploy
-		rootCmd.AddCommand(deployCmd)
-	}
-
-	// Desk group
-	deskCmd := newDeskCmd()
-	deskCmd.GroupID = groupDesk
-	rootCmd.AddCommand(deskCmd)
-
-	// Auth group
-	authCmd := newAuthCmd()
-	authCmd.GroupID = groupAuth
-	rootCmd.AddCommand(authCmd)
-
-	// Config group
-	configCmd := newConfigCmd()
-	configCmd.GroupID = groupMaintenance
-	rootCmd.AddCommand(configCmd)
-
-	// Maintenance group
-	doctorCmd := newDoctorCmd()
-	doctorCmd.GroupID = groupMaintenance
-	rootCmd.AddCommand(doctorCmd)
-
-	updateCmd := newUpdateCmd()
-	updateCmd.GroupID = groupMaintenance
-	rootCmd.AddCommand(updateCmd)
-
-	versionCmd := newVersionCmd()
-	versionCmd.GroupID = groupMaintenance
-	rootCmd.AddCommand(versionCmd)
+	addToGroup(rootCmd, groupProject, newInitCmd(), newValidateCmd(), newBuildCmd(), newDeployCmd())
+	addToGroup(rootCmd, groupRun, newDeploymentCmd(), newDeploymentStatusCmd(), newDeploymentLogsCmd())
+	addToGroup(rootCmd, groupOrganization, newDeskCmd())
+	addToGroup(rootCmd, groupMachine,
+		newAuthCmd(), newConfigCmd(), newDoctorCmd(), newUpdateCmd(), newVersionCmd(), newCompletionCmd())
 
 	// Runner mode, hidden: the host agent runs it inside an isolation guest.
 	rootCmd.AddCommand(newRunnerCmd())
+}
 
-	completionCmd := newCompletionCmd()
-	completionCmd.GroupID = groupMaintenance
-	rootCmd.AddCommand(completionCmd)
+func addToGroup(rootCmd *cobra.Command, group string, commands ...*cobra.Command) {
+	for _, cmd := range commands {
+		cmd.GroupID = group
+		rootCmd.AddCommand(cmd)
+	}
 }
 
 func validateAPIURL(raw string) (string, error) {
@@ -251,28 +233,29 @@ func validateAPIURL(raw string) (string, error) {
 	return validatedURL, nil
 }
 
-// noArgs returns a Cobra positional-arg validator that rejects any arguments.
-// requireOneArg returns a Cobra positional-arg validator that requires exactly one argument.
-func requireOneArg(cmd *cobra.Command, args []string) error {
-	if len(args) != 1 {
-		return &clierrors.CLIError{
-			Message: fmt.Sprintf("'%s' requires exactly one argument", cmd.CommandPath()),
-			Hint:    fmt.Sprintf("Usage: %s\nRun '%s --help' for details", cmd.UseLine(), cmd.CommandPath()),
-			Code:    clierrors.ExitUsage,
-		}
-	}
-
-	return nil
+// movedCommands names the new form of commands that were renamed. They are not
+// aliases: the old name fails, and says what to type.
+var movedCommands = map[string]string{
+	"musher list":                  "musher deployment list",
+	"musher ls":                    "musher deployment list",
+	"musher config profile active": "musher config profile get",
 }
 
-func noArgs(cmd *cobra.Command, args []string) error {
-	if len(args) > 0 {
-		return &clierrors.CLIError{
-			Message: fmt.Sprintf("'%s' accepts no arguments", cmd.CommandPath()),
-			Hint:    fmt.Sprintf("Run '%s --help' for usage", cmd.CommandPath()),
-			Code:    clierrors.ExitUsage,
-		}
+// groupArgs is the argument validator of a command that only holds others: any
+// argument is a subcommand it does not have.
+func groupArgs(cmd *cobra.Command, args []string) error {
+	if len(args) == 0 {
+		return nil
 	}
 
-	return nil
+	hint := fmt.Sprintf("Run '%s --help' for its commands", cmd.CommandPath())
+	if moved, ok := movedCommands[cmd.CommandPath()+" "+args[0]]; ok {
+		hint = fmt.Sprintf("Use '%s'", moved)
+	}
+
+	return &clierrors.CLIError{
+		Message: fmt.Sprintf("Unknown command '%s' for '%s'", args[0], cmd.CommandPath()),
+		Hint:    hint,
+		Code:    clierrors.ExitUsage,
+	}
 }

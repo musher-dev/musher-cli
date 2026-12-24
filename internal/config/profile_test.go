@@ -143,19 +143,19 @@ func TestDeleteProfile(t *testing.T) {
 	}
 }
 
-func TestSetForProfile(t *testing.T) {
+func TestSetUnderAProfile(t *testing.T) {
 	dir := isolateConfig(t)
 
 	writeConfigFile(t, filepath.Join(dir, profilesDirName, "test"), "")
 
 	cfg := LoadWithProfile("test")
 
-	if err := cfg.SetForProfile("api.url", "https://custom.api.dev"); err != nil {
-		t.Fatalf("SetForProfile: %v", err)
+	if err := cfg.Set("api.url", "https://custom.api.dev"); err != nil {
+		t.Fatalf("Set: %v", err)
 	}
 
 	if got := cfg.GetString("api.url"); got != "https://custom.api.dev" {
-		t.Errorf("GetString after SetForProfile = %q, want %q", got, "https://custom.api.dev")
+		t.Errorf("GetString after Set = %q, want %q", got, "https://custom.api.dev")
 	}
 
 	// The value must land in the profile's file, not the base config.
@@ -169,17 +169,17 @@ func TestSetForProfile(t *testing.T) {
 	}
 
 	if _, err := os.Stat(filepath.Join(dir, "config.yaml")); !os.IsNotExist(err) {
-		t.Error("SetForProfile wrote to the base config file")
+		t.Error("Set wrote to the base config file")
 	}
 }
 
-func TestSetForProfile_DefaultWritesBaseConfig(t *testing.T) {
+func TestSet_DefaultWritesBaseConfig(t *testing.T) {
 	dir := isolateConfig(t)
 
 	cfg := LoadWithProfile(DefaultProfile)
 
-	if err := cfg.SetForProfile("api.url", "https://base.api.dev"); err != nil {
-		t.Fatalf("SetForProfile: %v", err)
+	if err := cfg.Set("api.url", "https://base.api.dev"); err != nil {
+		t.Fatalf("Set: %v", err)
 	}
 
 	data, err := os.ReadFile(filepath.Join(dir, "config.yaml"))
@@ -213,5 +213,49 @@ func TestConfigActiveProfileName(t *testing.T) {
 
 	if got := cfg.ActiveProfileName(); got != DefaultProfile {
 		t.Errorf("ActiveProfileName() = %q, want %q", got, DefaultProfile)
+	}
+}
+
+// TestSetWritesOnlyTheKey: the file is layered over the base configuration, so a
+// copy of everything in effect would pin what the user never set.
+func TestSetWritesOnlyTheKey(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("MUSHER_HOME", root)
+	t.Setenv("MUSHER_API_URL", "https://env.musher.dev")
+
+	cfg := LoadWithOverrides(Overrides{Profile: "staging", APIURL: "https://flag.musher.dev"})
+
+	for _, value := range []string{"acme", "globex"} {
+		if err := cfg.Set("context.organization", value); err != nil {
+			t.Fatalf("Set: %v", err)
+		}
+	}
+
+	if err := cfg.Set("deploy.size", "small"); err != nil {
+		t.Fatalf("Set: %v", err)
+	}
+
+	dir, err := ProfileConfigDir("staging")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	file := filepath.Join(dir, "config.yaml")
+
+	written, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if want := "context:\n    organization: globex\ndeploy:\n    size: small\n"; string(written) != want {
+		t.Errorf("wrote %q, want %q", written, want)
+	}
+
+	if err := os.WriteFile(file, []byte("deploy: ["), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := cfg.Set("deploy.size", "large"); err == nil {
+		t.Error("a file that does not parse was replaced")
 	}
 }

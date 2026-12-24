@@ -21,8 +21,9 @@ func newAuthLogoutCmd() *cobra.Command {
 		Long: `Remove the stored API key and session from the OS keyring and credentials file.
 
 The session is also revoked on the server when it can be reached.`,
-		Example: `  musher auth logout`,
-		Args:    noArgs,
+		Example:     `  musher auth logout`,
+		Args:        noArgs,
+		Annotations: calls("delete_user_session"),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := output.FromContext(cmd.Context())
 			cfg := config.FromContext(cmd.Context())
@@ -51,6 +52,10 @@ func runLogout(ctx context.Context, out *output.Writer, cfg *config.Config) erro
 
 	if err := config.ClearCachedContext(apiURL, profile); err != nil {
 		out.Debug("could not clear the cached deployment context: %v", err)
+	}
+
+	if out.JSON {
+		return writeJSONLine(out, signInStateOf(cfg, false))
 	}
 
 	out.Success("Credentials removed")

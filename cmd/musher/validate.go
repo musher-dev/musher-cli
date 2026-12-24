@@ -51,6 +51,7 @@ config.yaml, 64 when a path names nothing to check.`,
 
   # List the codes of every problem
   musher validate --json | jq -r '.documents[].diagnostics[].code'`,
+		Annotations: calls(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runValidate(output.FromContext(cmd.Context()), args)
 		},

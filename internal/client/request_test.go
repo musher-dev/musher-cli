@@ -175,7 +175,6 @@ func TestRequestHeaderMatrix(t *testing.T) {
 		name          string
 		method        string
 		body          any
-		idempotent    bool
 		auth          bool
 		wantCT        string
 		wantAuth      string
@@ -191,25 +190,22 @@ func TestRequestHeaderMatrix(t *testing.T) {
 			wantAcceptSet: true,
 		},
 		{
-			name:          "POST with a body sets content type and GetBody",
+			name:          "POST with a body sets content type, GetBody and an idempotency key",
 			method:        http.MethodPost,
 			body:          map[string]string{"name": "web"},
-			auth:          true,
-			wantCT:        "application/json",
-			wantAuth:      "Bearer secret",
-			wantGetBody:   true,
-			wantAcceptSet: true,
-		},
-		{
-			name:          "idempotent request carries an idempotency key",
-			method:        http.MethodPost,
-			body:          map[string]string{"name": "web"},
-			idempotent:    true,
 			auth:          true,
 			wantCT:        "application/json",
 			wantAuth:      "Bearer secret",
 			wantIdemKey:   true,
 			wantGetBody:   true,
+			wantAcceptSet: true,
+		},
+		{
+			name:          "a write without a body carries an idempotency key too",
+			method:        http.MethodDelete,
+			auth:          true,
+			wantAuth:      "Bearer secret",
+			wantIdemKey:   true,
 			wantAcceptSet: true,
 		},
 		{
@@ -227,7 +223,7 @@ func TestRequestHeaderMatrix(t *testing.T) {
 			created := client.New("https://api.musher.dev", "secret")
 
 			req, err := client.NewTestRequest(
-				t.Context(), created, tt.method, []string{"v1", "x"}, tt.body, tt.idempotent, tt.auth)
+				t.Context(), created, tt.method, []string{"v1", "x"}, tt.body, tt.auth)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
@@ -272,7 +268,7 @@ func TestRequestBodyIsMarshaledOnce(t *testing.T) {
 
 	req, err := client.NewTestRequest(
 		t.Context(), created, http.MethodPost, []string{"v1", "x"},
-		map[string]string{"name": "web"}, false, true)
+		map[string]string{"name": "web"}, true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -311,7 +307,7 @@ func TestRequestBodyMarshalFailure(t *testing.T) {
 	created := client.New("https://api.musher.dev", "secret")
 
 	_, err := client.NewTestRequest(
-		t.Context(), created, http.MethodPost, []string{"v1"}, make(chan int), false, true)
+		t.Context(), created, http.MethodPost, []string{"v1"}, make(chan int), true)
 	if err == nil {
 		t.Fatal("expected an error for an unmarshalable body")
 	}
@@ -356,7 +352,7 @@ func TestDoDecodesTypedResponses(t *testing.T) {
 
 		org, err := client.PostJSON(
 			t.Context(), noRetryClient(srv.URL, "key"), []string{"v1", "organizations"},
-			map[string]string{"name": "New"}, false)
+			map[string]string{"name": "New"})
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -401,7 +397,7 @@ func TestDoDecodesTypedResponses(t *testing.T) {
 		}))
 		defer srv.Close()
 
-		meta, err := client.DeleteNoContent(t.Context(), noRetryClient(srv.URL, "key"), []string{"v1", "hosts", "h1"}, true)
+		meta, err := client.DeleteNoContent(t.Context(), noRetryClient(srv.URL, "key"), []string{"v1", "hosts", "h1"})
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -421,7 +417,7 @@ func TestDoDecodesTypedResponses(t *testing.T) {
 		}))
 		defer srv.Close()
 
-		_, err := client.DeleteNoContent(t.Context(), noRetryClient(srv.URL, "key"), []string{"v1", "hosts", "h1"}, true)
+		_, err := client.DeleteNoContent(t.Context(), noRetryClient(srv.URL, "key"), []string{"v1", "hosts", "h1"})
 
 		var statusErr *client.HTTPStatusError
 		if !errors.As(err, &statusErr) {

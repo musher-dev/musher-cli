@@ -2,9 +2,25 @@ package main
 
 import (
 	"os"
+	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/spf13/cobra"
 )
+
+// oneShell accepts exactly one of the shells there is a script for.
+func oneShell(cmd *cobra.Command, args []string) error {
+	if err := countArgs(cmd, args, 1, 1); err != nil {
+		return err
+	}
+
+	if !slices.Contains(cmd.ValidArgs, args[0]) {
+		return usageFailure("There is no completion for "+strconv.Quote(args[0]), "Use one of "+strings.Join(cmd.ValidArgs, ", "))
+	}
+
+	return nil
+}
 
 func newCompletionCmd() *cobra.Command {
 	cmd := &cobra.Command{
@@ -50,7 +66,8 @@ PowerShell:
 `,
 		DisableFlagsInUseLine: true,
 		ValidArgs:             []string{"bash", "zsh", "fish", "powershell"},
-		Args:                  cobra.MatchAll(cobra.ExactArgs(1), cobra.OnlyValidArgs),
+		Args:                  oneShell,
+		Annotations:           calls(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			switch args[0] {
 			case "bash":

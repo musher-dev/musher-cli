@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -11,6 +10,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
+	"github.com/musher-dev/musher-cli/internal/platform"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
 
@@ -145,21 +145,22 @@ type deployErrorPayload struct {
 // answers the question that was asked: null means "no public endpoint", and a
 // missing key would be indistinguishable from an older CLI.
 type deployPayload struct {
-	ID          string              `json:"id"`
-	Name        string              `json:"name"`
-	URL         *string             `json:"url"`
-	Outcome     string              `json:"outcome"`
-	Phase       string              `json:"phase"`
-	Health      string              `json:"health"`
-	Readiness   string              `json:"readiness"`
-	Detached    bool                `json:"detached"`
-	Environment string              `json:"environment"`
-	Image       string              `json:"image"`
-	Replicas    int                 `json:"replicas"`
-	Revision    int                 `json:"revision"`
-	Unchanged   bool                `json:"unchanged"`
-	DurationMS  int64               `json:"durationMs"`
-	Error       *deployErrorPayload `json:"error"`
+	ID           string              `json:"id"`
+	Name         string              `json:"name"`
+	URL          *string             `json:"url"`
+	Outcome      string              `json:"outcome"`
+	Phase        string              `json:"phase"`
+	Health       string              `json:"health"`
+	Readiness    string              `json:"readiness"`
+	Detached     bool                `json:"detached"`
+	Organization string              `json:"organization"`
+	Environment  string              `json:"environment"`
+	Image        string              `json:"image"`
+	Replicas     int                 `json:"replicas"`
+	Revision     int                 `json:"revision"`
+	Unchanged    bool                `json:"unchanged"`
+	DurationMS   int64               `json:"durationMs"`
+	Error        *deployErrorPayload `json:"error"`
 	// Components are the revisions a project's deploy pins. The key is absent
 	// for any other deploy. Image is then the one component's, or empty when
 	// there are several.
@@ -177,19 +178,20 @@ type deployComponentPayload struct {
 // newDeployPayload projects a workflow result onto the JSON contract.
 func newDeployPayload(result *workflow.DeployResult) deployPayload {
 	payload := deployPayload{
-		ID:          result.DeploymentID,
-		Name:        result.Name,
-		Outcome:     result.Outcome.String(),
-		Phase:       result.Phase,
-		Health:      result.Health,
-		Readiness:   result.Readiness,
-		Detached:    result.Detached,
-		Environment: result.Environment,
-		Image:       result.Image,
-		Replicas:    result.Replicas,
-		Revision:    result.Revision,
-		Unchanged:   result.Unchanged,
-		DurationMS:  result.Duration.Milliseconds(),
+		ID:           result.DeploymentID,
+		Name:         result.Name,
+		Outcome:      result.Outcome.String(),
+		Phase:        result.Phase,
+		Health:       result.Health,
+		Readiness:    result.Readiness,
+		Detached:     result.Detached,
+		Organization: result.Organization,
+		Environment:  result.Environment,
+		Image:        result.Image,
+		Replicas:     result.Replicas,
+		Revision:     result.Revision,
+		Unchanged:    result.Unchanged,
+		DurationMS:   result.Duration.Milliseconds(),
 	}
 
 	for i := range result.Components {
@@ -224,14 +226,7 @@ func newDeployPayload(result *workflow.DeployResult) deployPayload {
 // printing "none" would poison every shell pipeline that consumes it.
 func writeDeployAnswer(out *output.Writer, result *workflow.DeployResult) error {
 	if out.JSON {
-		encoded, err := json.Marshal(newDeployPayload(result))
-		if err != nil {
-			return clierrors.Wrap(clierrors.ExitGeneral, "Failed to encode deploy result", err)
-		}
-
-		fmt.Fprintln(out.Out, string(encoded))
-
-		return nil
+		return writeJSONLine(out, newDeployPayload(result))
 	}
 
 	if result.URL != "" {
@@ -289,7 +284,7 @@ func deployFailure(err error, name string) error {
 			ErrorCode: "ERR-DEPLOY-ABORTED",
 		}
 	default:
-		return apiFailure("Deploy failed", err)
+		return platform.Failure("Deploy failed", err) //nolint:wrapcheck // the use case says what failed
 	}
 }
 
@@ -321,6 +316,7 @@ func convergeFailure(err error, name string) error {
 		return &clierrors.CLIError{
 			Message:   what + " not valid for the platform: " + specErr.Error(),
 			Hint:      hint,
+			Details:   specErr.Lines(),
 			Code:      clierrors.ExitInvalidSpec,
 			ErrorCode: "ERR-DEPLOY-SPEC-INVALID",
 		}
@@ -386,19 +382,6 @@ func conflictHint(conflictErr *workflow.ConflictError, name string) string {
 	}
 }
 
-// renderSpecDiagnostics prints every located platform finding on stderr, one
-// "file path: message [CODE]" line each, before the error summary.
-func renderSpecDiagnostics(out *output.Writer, err error) {
-	var specErr *workflow.SpecError
-	if !errors.As(err, &specErr) {
-		return
-	}
-
-	for _, line := range specErr.Lines() {
-		out.Failure("  %s", line)
-	}
-}
-
 // deploymentFailedError renders the platform's own failure account.
 func deploymentFailedError(deployErr *workflow.DeployError, name string) error {
 	cliErr := &clierrors.CLIError{
@@ -425,22 +408,6 @@ func deploymentFailedError(deployErr *workflow.DeployError, name string) error {
 	}
 
 	return cliErr
-}
-
-// apiFailure converts a transport or API error into a CLIError, preserving the
-// exit code the server's problem document implies.
-func apiFailure(message string, err error) error {
-	var statusErr *client.HTTPStatusError
-	if errors.As(err, &statusErr) {
-		cliErr := clierrors.Wrap(statusErr.ExitCode(), message, err)
-		if slug := statusErr.Problem.Slug(); slug != "" {
-			cliErr = cliErr.WithErrorCode("ERR-API-" + strings.ToUpper(slug))
-		}
-
-		return cliErr
-	}
-
-	return clierrors.Wrap(clierrors.ExitGeneral, message, err)
 }
 
 // messageOr returns value, or fallback when value is blank.

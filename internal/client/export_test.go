@@ -30,14 +30,13 @@ func NewTestRequest(
 	method string,
 	segments []string,
 	body any,
-	idempotent, auth bool,
+	auth bool,
 ) (*http.Request, error) {
 	return c.newHTTPRequest(ctx, &request{
-		method:     method,
-		path:       segments,
-		body:       body,
-		idempotent: idempotent,
-		op:         "test",
+		method: method,
+		path:   segments,
+		body:   body,
+		op:     "test",
 	}, auth)
 }
 
@@ -54,25 +53,23 @@ func GetPage(ctx context.Context, c *Client, segments []string, query url.Values
 }
 
 // PostJSON runs a POST through the generic request path.
-func PostJSON(ctx context.Context, c *Client, segments []string, body any, idempotent bool) (*Organization, error) {
+func PostJSON(ctx context.Context, c *Client, segments []string, body any) (*Organization, error) {
 	out, _, err := do[Organization](ctx, c, request{
-		method:     http.MethodPost,
-		path:       segments,
-		body:       body,
-		idempotent: idempotent,
-		op:         "test",
+		method: http.MethodPost,
+		path:   segments,
+		body:   body,
+		op:     "test",
 	})
 
 	return out, err
 }
 
 // DeleteNoContent runs a DELETE through the no-content request path.
-func DeleteNoContent(ctx context.Context, c *Client, segments []string, idempotent bool) (*ResponseMeta, error) {
+func DeleteNoContent(ctx context.Context, c *Client, segments []string) (*ResponseMeta, error) {
 	return doNoContent(ctx, c, request{
-		method:     http.MethodDelete,
-		path:       segments,
-		idempotent: idempotent,
-		op:         "test",
+		method: http.MethodDelete,
+		path:   segments,
+		op:     "test",
 	})
 }
 
@@ -87,10 +84,8 @@ func ParseRetryAfter(header string, now time.Time) time.Duration {
 // IsRetryableStatus exposes the retryable-status set to tests.
 func IsRetryableStatus(status int) bool { return isRetryableStatus(status) }
 
-// IsRetryableMethod exposes the retryable-method rule to tests.
-func IsRetryableMethod(method string, idempotent bool) bool {
-	return isRetryableMethod(method, idempotent)
-}
+// IsWrite exposes the rule for which methods carry an Idempotency-Key.
+func IsWrite(method string) bool { return isWrite(method) }
 
 // SanitizeSnippet exposes snippet sanitization to tests.
 func SanitizeSnippet(body []byte) string { return sanitizeSnippet(body) }

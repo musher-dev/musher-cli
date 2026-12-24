@@ -67,6 +67,14 @@
           "persistent": true
         },
         {
+          "name": "org",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Organization to act in, by name, handle or ID (or set MUSHER_ORG)",
+          "persistent": true
+        },
+        {
           "name": "profile",
           "shorthand": "",
           "type": "string",
@@ -89,7 +97,7 @@
       "short": "Manage authentication for the Musher platform",
       "usage": "musher auth [flags]",
       "aliases": [],
-      "group": "Authentication",
+      "group": "This machine",
       "runnable": true,
       "flags": [
         {
@@ -201,7 +209,7 @@
       "short": "Build and push a project's images",
       "usage": "musher build [dir] [flags]",
       "aliases": [],
-      "group": "Build",
+      "group": "Project",
       "runnable": true,
       "flags": [
         {
@@ -291,7 +299,7 @@
       "short": "Generate shell completion scripts",
       "usage": "musher completion [bash|zsh|fish|powershell]",
       "aliases": [],
-      "group": "Maintenance",
+      "group": "This machine",
       "runnable": true,
       "flags": [
         {
@@ -309,7 +317,7 @@
       "short": "Manage Musher configuration",
       "usage": "musher config [flags]",
       "aliases": [],
-      "group": "Maintenance",
+      "group": "This machine",
       "runnable": true,
       "flags": [
         {
@@ -364,24 +372,6 @@
       "usage": "musher config profile [flags]",
       "aliases": [],
       "group": "",
-      "runnable": false,
-      "flags": [
-        {
-          "name": "help",
-          "shorthand": "h",
-          "type": "bool",
-          "default": "false",
-          "usage": "help for profile",
-          "persistent": false
-        }
-      ]
-    },
-    {
-      "path": "musher config profile active",
-      "short": "Show the active profile",
-      "usage": "musher config profile active [flags]",
-      "aliases": [],
-      "group": "",
       "runnable": true,
       "flags": [
         {
@@ -389,7 +379,7 @@
           "shorthand": "h",
           "type": "bool",
           "default": "false",
-          "usage": "help for active",
+          "usage": "help for profile",
           "persistent": false
         }
       ]
@@ -426,6 +416,32 @@
           "type": "bool",
           "default": "false",
           "usage": "help for delete",
+          "persistent": false
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "Do not ask for confirmation",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher config profile get",
+      "short": "Show the active profile",
+      "usage": "musher config profile get [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for get",
           "persistent": false
         }
       ]
@@ -471,7 +487,7 @@
       "short": "Deploy a project, a container image or an app from the catalog",
       "usage": "musher deploy [name] [flags]",
       "aliases": [],
-      "group": "Deploy",
+      "group": "Project",
       "runnable": true,
       "flags": [
         {
@@ -661,12 +677,196 @@
       ]
     },
     {
+      "path": "musher deployment",
+      "short": "See the apps you run",
+      "usage": "musher deployment [flags]",
+      "aliases": [],
+      "group": "Run",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for deployment",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher deployment list",
+      "short": "List deployments",
+      "usage": "musher deployment list [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "all",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "List all deployments",
+          "persistent": false
+        },
+        {
+          "name": "cursor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Go on from where an earlier list stopped",
+          "persistent": false
+        },
+        {
+          "name": "environment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Only the deployments in this environment",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for list",
+          "persistent": false
+        },
+        {
+          "name": "limit",
+          "shorthand": "",
+          "type": "int",
+          "default": "50",
+          "usage": "Maximum number of deployments to list",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher deployment logs",
+      "short": "Read a deployment's logs",
+      "usage": "musher deployment logs [name] [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "follow",
+          "shorthand": "f",
+          "type": "bool",
+          "default": "false",
+          "usage": "Stream new log lines as they arrive",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for logs",
+          "persistent": false
+        },
+        {
+          "name": "replica",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Show only lines from this replica",
+          "persistent": false
+        },
+        {
+          "name": "severity",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Show only lines at or above this severity",
+          "persistent": false
+        },
+        {
+          "name": "stream",
+          "shorthand": "",
+          "type": "string",
+          "default": "RUNTIME",
+          "usage": "Log stream to read: RUNTIME or BUILD",
+          "persistent": false
+        },
+        {
+          "name": "tail",
+          "shorthand": "n",
+          "type": "int",
+          "default": "100",
+          "usage": "Number of recent lines to show",
+          "persistent": false
+        },
+        {
+          "name": "timestamps",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Prefix each line with its timestamp",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher deployment status",
+      "short": "Show the state of a deployment",
+      "usage": "musher deployment status [name] [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "conditions",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Include the status conditions",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for status",
+          "persistent": false
+        },
+        {
+          "name": "replicas",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Include per-replica detail",
+          "persistent": false
+        },
+        {
+          "name": "timeout",
+          "shorthand": "",
+          "type": "duration",
+          "default": "15m0s",
+          "usage": "How long --watch waits before giving up",
+          "persistent": false
+        },
+        {
+          "name": "watch",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Follow the deployment until it settles",
+          "persistent": false
+        }
+      ]
+    },
+    {
       "path": "musher desk",
       "short": "Staff a desk and do its work",
       "usage": "musher desk [flags]",
       "aliases": [],
-      "group": "Desks",
-      "runnable": false,
+      "group": "Organization",
+      "runnable": true,
       "flags": [
         {
           "name": "help",
@@ -674,6 +874,24 @@
           "type": "bool",
           "default": "false",
           "usage": "help for desk",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher desk get",
+      "short": "Get what a desk is for and what its staff do",
+      "usage": "musher desk get <desk> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for get",
           "persistent": false
         }
       ]
@@ -700,12 +918,26 @@
       "path": "musher desk list",
       "short": "List the organization's desks",
       "usage": "musher desk list [flags]",
-      "aliases": [
-        "ls"
-      ],
+      "aliases": [],
       "group": "",
       "runnable": true,
       "flags": [
+        {
+          "name": "all",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "List all desks",
+          "persistent": false
+        },
+        {
+          "name": "cursor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Go on from where an earlier list stopped",
+          "persistent": false
+        },
         {
           "name": "help",
           "shorthand": "h",
@@ -713,23 +945,13 @@
           "default": "false",
           "usage": "help for list",
           "persistent": false
-        }
-      ]
-    },
-    {
-      "path": "musher desk show",
-      "short": "Show what a desk is for and what its staff do",
-      "usage": "musher desk show <desk> [flags]",
-      "aliases": [],
-      "group": "",
-      "runnable": true,
-      "flags": [
+        },
         {
-          "name": "help",
-          "shorthand": "h",
-          "type": "bool",
-          "default": "false",
-          "usage": "help for show",
+          "name": "limit",
+          "shorthand": "",
+          "type": "int",
+          "default": "50",
+          "usage": "Maximum number of desks to list",
           "persistent": false
         }
       ]
@@ -758,7 +980,7 @@
       "usage": "musher desk work [flags]",
       "aliases": [],
       "group": "",
-      "runnable": false,
+      "runnable": true,
       "flags": [
         {
           "name": "help",
@@ -773,11 +995,19 @@
     {
       "path": "musher desk work end",
       "short": "Say how a piece of work you took ended",
-      "usage": "musher desk work end <desk> <work-id> [flags]",
+      "usage": "musher desk work end <work-id> [flags]",
       "aliases": [],
       "group": "",
       "runnable": true,
       "flags": [
+        {
+          "name": "desk",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Desk the work is at, by handle, name or id (required)",
+          "persistent": false
+        },
         {
           "name": "done",
           "shorthand": "",
@@ -823,13 +1053,35 @@
     {
       "path": "musher desk work list",
       "short": "List a desk's work, in progress first",
-      "usage": "musher desk work list <desk> [flags]",
-      "aliases": [
-        "ls"
-      ],
+      "usage": "musher desk work list [flags]",
+      "aliases": [],
       "group": "",
       "runnable": true,
       "flags": [
+        {
+          "name": "all",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "List all records of work",
+          "persistent": false
+        },
+        {
+          "name": "cursor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Go on from where an earlier list stopped",
+          "persistent": false
+        },
+        {
+          "name": "desk",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Desk the work is at, by handle, name or id (required)",
+          "persistent": false
+        },
         {
           "name": "help",
           "shorthand": "h",
@@ -842,8 +1094,8 @@
           "name": "limit",
           "shorthand": "",
           "type": "int",
-          "default": "20",
-          "usage": "Maximum number of records to show, up to 100",
+          "default": "50",
+          "usage": "Maximum number of records of work to list",
           "persistent": false
         },
         {
@@ -859,11 +1111,19 @@
     {
       "path": "musher desk work take",
       "short": "Take a piece of work at a desk you staff",
-      "usage": "musher desk work take <desk> [flags]",
+      "usage": "musher desk work take [flags]",
       "aliases": [],
       "group": "",
       "runnable": true,
       "flags": [
+        {
+          "name": "desk",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Desk the work is at, by handle, name or id (required)",
+          "persistent": false
+        },
         {
           "name": "help",
           "shorthand": "h",
@@ -895,7 +1155,7 @@
       "short": "Diagnose common issues",
       "usage": "musher doctor [flags]",
       "aliases": [],
-      "group": "Maintenance",
+      "group": "This machine",
       "runnable": true,
       "flags": [
         {
@@ -931,7 +1191,7 @@
       "short": "Write a project's .musher/ directory",
       "usage": "musher init [dir] [flags]",
       "aliases": [],
-      "group": "Build",
+      "group": "Project",
       "runnable": true,
       "flags": [
         {
@@ -1025,47 +1285,11 @@
       ]
     },
     {
-      "path": "musher list",
-      "short": "List deployments",
-      "usage": "musher list [flags]",
-      "aliases": [
-        "ls"
-      ],
-      "group": "Deploy",
-      "runnable": true,
-      "flags": [
-        {
-          "name": "all",
-          "shorthand": "",
-          "type": "bool",
-          "default": "false",
-          "usage": "Include deployments in every environment",
-          "persistent": false
-        },
-        {
-          "name": "help",
-          "shorthand": "h",
-          "type": "bool",
-          "default": "false",
-          "usage": "help for list",
-          "persistent": false
-        },
-        {
-          "name": "limit",
-          "shorthand": "",
-          "type": "int",
-          "default": "50",
-          "usage": "Maximum number of deployments to show",
-          "persistent": false
-        }
-      ]
-    },
-    {
       "path": "musher logs",
       "short": "Read a deployment's logs",
       "usage": "musher logs [name] [flags]",
       "aliases": [],
-      "group": "Deploy",
+      "group": "Run",
       "runnable": true,
       "flags": [
         {
@@ -1131,7 +1355,7 @@
       "short": "Show the state of a deployment",
       "usage": "musher status [name] [flags]",
       "aliases": [],
-      "group": "Deploy",
+      "group": "Run",
       "runnable": true,
       "flags": [
         {
@@ -1181,7 +1405,7 @@
       "short": "Update musher to the latest version",
       "usage": "musher update [flags]",
       "aliases": [],
-      "group": "Maintenance",
+      "group": "This machine",
       "runnable": true,
       "flags": [
         {
@@ -1215,7 +1439,7 @@
       "short": "Check a project's Musher documents without a network",
       "usage": "musher validate [path...] [flags]",
       "aliases": [],
-      "group": "Build",
+      "group": "Project",
       "runnable": true,
       "flags": [
         {
@@ -1233,7 +1457,7 @@
       "short": "Show version information",
       "usage": "musher version [flags]",
       "aliases": [],
-      "group": "Maintenance",
+      "group": "This machine",
       "runnable": true,
       "flags": [
         {

@@ -72,10 +72,10 @@ func field(name, kind string, required bool, valueType any) client.DeployField {
 func TestReadListing(t *testing.T) {
 	t.Parallel()
 
-	missing := &client.HTTPStatusError{Operation: "test", Status: statusNotFound}
+	missing := &client.HTTPStatusError{Operation: "test", Status: 404}
 
 	_, err := readListing(t.Context(), &fakeCatalog{err: missing}, "nowhere")
-	wantExit(t, err, clierrors.ExitGeneral, "no listing nowhere")
+	wantExit(t, err, clierrors.ExitNotFound, "no listing nowhere")
 
 	_, err = readListing(t.Context(), &fakeCatalog{
 		listing: &client.Listing{DisplayName: "Postgres", ItemType: "COMPONENT"},

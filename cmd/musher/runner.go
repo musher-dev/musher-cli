@@ -47,8 +47,8 @@ results, failed checks included.`,
 			return cmd.Help()
 		},
 		Annotations: map[string]string{
-			"musher.dev/effect":     "write",
-			"musher.dev/operations": "registry:push",
+			"musher.dev/effect":  "write",
+			annotationOperations: "registry:push",
 		},
 	}
 

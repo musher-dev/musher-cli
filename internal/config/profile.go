@@ -116,33 +116,6 @@ func (c *Config) ActiveProfileName() string {
 	return c.profile
 }
 
-// SetForProfile persists a value to the profile's config file.
-func (c *Config) SetForProfile(key string, value any) error {
-	if c.profile == "" || c.profile == DefaultProfile {
-		return c.Set(key, value)
-	}
-
-	c.v.Set(key, value)
-
-	profileDir, err := ProfileConfigDir(c.profile)
-	if err != nil {
-		return err
-	}
-
-	if err := os.MkdirAll(profileDir, 0o700); err != nil {
-		return repoerrors.Errorf("create profile directory: %w", err)
-	}
-
-	configFile := filepath.Join(profileDir, "config.yaml")
-
-	// Write only the keys that differ from defaults.
-	if err := c.v.WriteConfigAs(configFile); err != nil {
-		return repoerrors.Errorf("write profile config: %w", err)
-	}
-
-	return nil
-}
-
 // DeleteProfile removes a named profile's configuration directory.
 // Returns an error if attempting to delete the default profile.
 func DeleteProfile(profile string) error {

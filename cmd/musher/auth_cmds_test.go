@@ -30,7 +30,7 @@ func TestRunAuthStatusNoAuth(t *testing.T) {
 	cmd := &cobra.Command{Use: "test"}
 	cmd.SetContext(t.Context())
 
-	err := runAuthStatus(cmd, out)
+	_, err := readAuthStatus(cmd.Context(), &call{Out: out})
 	if err == nil {
 		t.Fatal("expected auth error when no credentials are available")
 	}
@@ -42,7 +42,7 @@ func TestRunLoginEmptyKey(t *testing.T) {
 	out, _, _ := newTestWriter()
 	out.NoInput = true
 
-	err := runLogin(newLoginTestCmd(t), out, "", false)
+	_, err := runLogin(newLoginTestCmd(t), out, "", false)
 	if err == nil {
 		t.Fatal("expected error for empty key in non-interactive mode")
 	}
@@ -54,7 +54,7 @@ func TestRunLoginWhitespaceKey(t *testing.T) {
 	out, _, _ := newTestWriter()
 	out.NoInput = true
 
-	err := runLogin(newLoginTestCmd(t), out, "   ", false)
+	_, err := runLogin(newLoginTestCmd(t), out, "   ", false)
 	if err == nil {
 		t.Fatal("expected error for whitespace-only key")
 	}
@@ -69,7 +69,7 @@ func TestRunLoginRejectsMalformedKey(t *testing.T) {
 	out, _, _ := newTestWriter()
 	out.NoInput = true
 
-	err := runLogin(newLoginTestCmd(t), out, "test-key", false)
+	_, err := runLogin(newLoginTestCmd(t), out, "test-key", false)
 	if err == nil {
 		t.Fatal("expected error for malformed API key")
 	}
@@ -97,7 +97,7 @@ func TestRunLoginAcceptsWellFormedKeyFormat(t *testing.T) {
 	out, _, _ := newTestWriter()
 	out.NoInput = true
 
-	err := runLogin(newLoginTestCmd(t), out, wellFormedKey, false)
+	_, err := runLogin(newLoginTestCmd(t), out, wellFormedKey, false)
 	if err == nil {
 		t.Fatal("expected verification to fail against an unreachable API")
 	}

@@ -161,11 +161,10 @@ func (c *Client) GetDesk(ctx context.Context, orgID, deskID string) (*Desk, erro
 // StaffDesk staffs a desk with the caller.
 func (c *Client) StaffDesk(ctx context.Context, orgID, deskID string) (*Staffing, error) {
 	staffing, _, err := do[Staffing](ctx, c, request{
-		method:     http.MethodPost,
-		path:       []string{"v1", "organizations", orgID, "desks", deskID, "staffings"},
-		body:       staffDeskInput{Trust: TrustPropose},
-		idempotent: true,
-		op:         routeDeskStaffings,
+		method: http.MethodPost,
+		path:   []string{"v1", "organizations", orgID, "desks", deskID, "staffings"},
+		body:   staffDeskInput{Trust: TrustPropose},
+		op:     routeDeskStaffings,
 	})
 
 	return staffing, err
@@ -191,10 +190,9 @@ func (c *Client) ListOwnStaffings(
 // EndStaffing ends a staffing for good.
 func (c *Client) EndStaffing(ctx context.Context, orgID, deskID, staffingID string) (*Staffing, error) {
 	staffing, _, err := do[Staffing](ctx, c, request{
-		method:     http.MethodPost,
-		path:       []string{"v1", "organizations", orgID, "desks", deskID, "staffings", staffingID + ":end"},
-		idempotent: true,
-		op:         routeStaffingEnd,
+		method: http.MethodPost,
+		path:   []string{"v1", "organizations", orgID, "desks", deskID, "staffings", staffingID + ":end"},
+		op:     routeStaffingEnd,
 	})
 
 	return staffing, err
@@ -221,19 +219,14 @@ func (c *Client) ListWork(
 }
 
 // TakeWork records that the caller took a piece of work at a desk they staff.
-//
-// The route requires an Idempotency-Key. One is made per call, so a retry
-// inside the call records the work once and running the command again records
-// it again.
 func (c *Client) TakeWork(
 	ctx context.Context, orgID, deskID string, input TakeWorkInput,
 ) (*WorkRecord, error) {
 	record, _, err := do[WorkRecord](ctx, c, request{
-		method:     http.MethodPost,
-		path:       []string{"v1", "organizations", orgID, "desks", deskID, "work"},
-		body:       input,
-		idempotent: true,
-		op:         routeDeskWork,
+		method: http.MethodPost,
+		path:   []string{"v1", "organizations", orgID, "desks", deskID, "work"},
+		body:   input,
+		op:     routeDeskWork,
 	})
 
 	return record, err
@@ -244,11 +237,10 @@ func (c *Client) EndWork(
 	ctx context.Context, orgID, deskID, workID string, input *EndWorkInput,
 ) (*WorkRecord, error) {
 	record, _, err := do[WorkRecord](ctx, c, request{
-		method:     http.MethodPost,
-		path:       []string{"v1", "organizations", orgID, "desks", deskID, "work", workID + ":end"},
-		body:       input,
-		idempotent: true,
-		op:         routeDeskWorkEnd,
+		method: http.MethodPost,
+		path:   []string{"v1", "organizations", orgID, "desks", deskID, "work", workID + ":end"},
+		body:   input,
+		op:     routeDeskWorkEnd,
 	})
 
 	return record, err

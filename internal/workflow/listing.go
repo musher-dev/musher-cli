@@ -52,7 +52,7 @@ func (r *deployRun) executeListing(ctx context.Context, input *DeployInput) (*De
 		return nil, err
 	}
 
-	r.rep.Step(StepResolve, StateDone, environment.Label())
+	r.rep.Step(StepResolve, StateDone, r.where(environment))
 	r.rep.Step(StepDeploy, StateRunning, "creating the deployment")
 
 	existing, err := r.lookup(ctx, input.Name)

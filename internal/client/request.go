@@ -40,10 +40,6 @@ type request struct {
 	// Content-Type header.
 	body any
 
-	// idempotent marks the call as safe to re-send. It adds an
-	// Idempotency-Key header and, for non-GET methods, enables retries.
-	idempotent bool
-
 	// op is the stable route template used in logs and errors, for example
 	// "/v1/deployments/{id}". It must never contain user data.
 	op string
@@ -139,11 +135,11 @@ func (c *Client) setRequestHeaders(req *http.Request, r *request, hasBody bool) 
 		req.Header.Set("Content-Type", mediaJSON)
 	}
 
-	if r.idempotent {
-		// The write routes accept Idempotency-Key. The deploy workflow still
-		// converges on natural keys (slug, deployment name) rather than on this
-		// header, because a key minted per invocation cannot make a re-run of
-		// the same command idempotent.
+	if isWrite(r.method) {
+		// Every write route replays the answer it gave to a key, so a write can
+		// be sent again. The key is minted here, once for all the attempts. It
+		// cannot make running the same command again idempotent: deploy still
+		// converges on natural keys (slug, deployment name) for that.
 		req.Header.Set("Idempotency-Key", uuid.NewString())
 	}
 
@@ -217,8 +213,6 @@ func (c *Client) roundTrip(ctx context.Context, r *request) (*http.Response, *Re
 
 	attempts := max(c.backoff.MaxAttempts, 1)
 
-	retryable := isRetryableMethod(r.method, r.idempotent)
-
 	for attempt := 1; ; attempt++ {
 		if attempt > 1 {
 			if err := rewindBody(req); err != nil {
@@ -231,9 +225,9 @@ func (c *Client) roundTrip(ctx context.Context, r *request) (*http.Response, *Re
 		resp, sendErr := c.send(req, r.op)
 
 		switch {
-		case sendErr != nil && (!retryable || last):
+		case sendErr != nil && last:
 			return nil, nil, sendErr
-		case sendErr == nil && (!isRetryableStatus(resp.StatusCode) || !retryable || last):
+		case sendErr == nil && (last || !isRetryableResponse(resp)):
 			// The final retryable response is handed back as-is so the caller
 			// still sees the real status and problem document.
 			return resp, responseMeta(resp), nil

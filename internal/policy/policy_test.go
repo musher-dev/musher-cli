@@ -31,6 +31,7 @@ var (
 		moduleRoot + "/internal/config":        true,
 		moduleRoot + "/internal/deployspec":    true,
 		moduleRoot + "/internal/document":      true,
+		moduleRoot + "/internal/platform":      true,
 		moduleRoot + "/internal/project":       true,
 		moduleRoot + "/internal/env":           true,
 		moduleRoot + "/internal/errors":        true,
@@ -325,6 +326,38 @@ func TestPlatformPackagesDoNotImportPresentation(t *testing.T) {
 				t.Errorf("%s imports presentation package %s", pkg.ImportPath, imp)
 			}
 		}
+	}
+}
+
+// TestUseCasesHaveNoFrontEnd keeps internal/platform callable from a command and
+// from a screen alike: it takes no flags, draws nothing and prints nothing.
+func TestUseCasesHaveNoFrontEnd(t *testing.T) {
+	banned := []string{
+		"github.com/spf13/", "charm.land/", "github.com/fatih/color",
+		moduleRoot + "/internal/tui", moduleRoot + "/internal/output", moduleRoot + "/internal/prompt",
+		moduleRoot + "/internal/workflow", "fmt", "os", "log", "text/tabwriter",
+	}
+
+	found := false
+
+	for _, pkg := range loadAllPackages(t) {
+		if !strings.HasPrefix(pkg.ImportPath, moduleRoot+"/internal/platform") || isTestPackage(pkg) {
+			continue
+		}
+
+		found = true
+
+		for _, imp := range pkg.Imports {
+			for _, name := range banned {
+				if imp == name || (strings.HasPrefix(imp, name) && (strings.HasSuffix(name, "/") || strings.HasPrefix(imp, name+"/"))) {
+					t.Errorf("%s imports %s; a use case returns typed results and reports through Events", pkg.ImportPath, imp)
+				}
+			}
+		}
+	}
+
+	if !found {
+		t.Fatal("internal/platform was not found, so nothing was checked")
 	}
 }
 

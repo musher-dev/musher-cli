@@ -46,8 +46,9 @@ func runBrowserLogin(cmd *cobra.Command, out *output.Writer, openBrowser bool) e
 		},
 		Again: func(reason error) {
 			out.Debug("a pasted code was refused: %v", reason)
-			out.Warning("That code was not accepted. Copy the whole code, or open the link again for a new one.")
-			out.Print("Code: ")
+			person := out.ForPerson()
+			person.Warning("That code was not accepted. Copy the whole code, or open the link again for a new one.")
+			person.Print("Code: ")
 		},
 	}
 

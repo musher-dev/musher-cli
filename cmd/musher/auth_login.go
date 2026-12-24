@@ -56,22 +56,32 @@ login checks and stores that key, unless you give --web or --password.`,
   musher auth login --no-browser
   musher auth login --api-key -
   musher auth login --api-key KEY --no-verify`,
-		Args: noArgs,
+		Args:        noArgs,
+		Annotations: calls("create_session", "list_organizations"),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := output.FromContext(cmd.Context())
+			stored := true
+
+			var err error
 
 			switch {
 			case password:
-				return runPasswordLogin(cmd, out)
+				err = runPasswordLogin(cmd, out)
 			case web || noBrowser:
-				return runBrowserLogin(cmd, out, !noBrowser)
+				err = runBrowserLogin(cmd, out, !noBrowser)
 			case apiKeyFlag != "" || noVerify || env.Get(env.APIKey) != "":
-				return runLogin(cmd, out, apiKeyFlag, noVerify)
+				stored, err = runLogin(cmd, out, apiKeyFlag, noVerify)
 			case !prompt.New(out).CanPrompt():
-				return nobodyToSignIn()
+				err = nobodyToSignIn()
 			default:
-				return runBrowserLogin(cmd, out, true)
+				err = runBrowserLogin(cmd, out, true)
 			}
+
+			if err != nil || !out.JSON {
+				return err
+			}
+
+			return writeJSONLine(out, signInStateOf(config.FromContext(cmd.Context()), stored))
 		},
 	}
 
@@ -93,6 +103,26 @@ login checks and stores that key, unless you give --web or --password.`,
 	return cmd
 }
 
+// signInState is what login and logout leave behind, with --json.
+type signInState struct {
+	APIURL  string `json:"apiUrl"`
+	Profile string `json:"profile"`
+	// SignedIn is whether the next command has a credential.
+	SignedIn bool `json:"signedIn"`
+	// Stored is whether this machine holds it. A key can also come from
+	// MUSHER_API_KEY.
+	Stored bool `json:"stored"`
+}
+
+func signInStateOf(cfg *config.Config, stored bool) signInState {
+	return signInState{
+		APIURL:   cfg.APIURL(),
+		Profile:  cfg.ActiveProfileName(),
+		SignedIn: stored || env.Get(env.APIKey) != "",
+		Stored:   stored,
+	}
+}
+
 // nobodyToSignIn refuses to open a browser from a script, where it would wait
 // for somebody who is not there.
 func nobodyToSignIn() *clierrors.CLIError {
@@ -103,15 +133,16 @@ func nobodyToSignIn() *clierrors.CLIError {
 	}
 }
 
-func runLogin(cmd *cobra.Command, out *output.Writer, apiKeyFlag string, noVerify bool) error {
+// runLogin checks and stores an API key, and reports whether it was stored.
+func runLogin(cmd *cobra.Command, out *output.Writer, apiKeyFlag string, noVerify bool) (stored bool, err error) {
 	apiKey, fromEnv, err := resolveLoginKey(out, apiKeyFlag)
 	if err != nil {
-		return err
+		return false, err
 	}
 
 	// Cheap local check before spending a round trip on an obvious typo.
 	if !apiKeyPattern.MatchString(apiKey) {
-		return &clierrors.CLIError{
+		return false, &clierrors.CLIError{
 			Message:   "That does not look like a Musher API key",
 			Hint:      "Keys look like mush_XXXXXXXX.<43 characters>. Create one in the console (https://console.musher.dev) under Settings > API keys",
 			Code:      clierrors.ExitAuth,
@@ -123,13 +154,11 @@ func runLogin(cmd *cobra.Command, out *output.Writer, apiKeyFlag string, noVerif
 
 	if !noVerify {
 		if err := verifyAndReport(cmd, out, cfg, apiKey); err != nil {
-			return err
+			return false, err
 		}
 	}
 
-	storeLoginKey(out, cfg, apiKey, fromEnv)
-
-	return nil
+	return storeLoginKey(out, cfg, apiKey, fromEnv), nil
 }
 
 func resolveLoginKey(out *output.Writer, apiKeyFlag string) (key string, fromEnv bool, err error) {
@@ -228,23 +257,26 @@ func verifyAndReport(cmd *cobra.Command, out *output.Writer, cfg *config.Config,
 
 // storeLoginKey persists the credential, except in CI where the key came from the
 // environment. Writing it to disk there would leak it into any runner that caches
-// the home directory, and the environment already supplies it on every run.
-func storeLoginKey(out *output.Writer, cfg *config.Config, apiKey string, fromEnv bool) {
+// the home directory, and the environment already supplies it on every run. It
+// reports whether the key was stored.
+func storeLoginKey(out *output.Writer, cfg *config.Config, apiKey string, fromEnv bool) bool {
 	if fromEnv && env.Get(env.CI) != "" {
 		out.Info("Using MUSHER_API_KEY from the environment; not persisting it.")
 
-		return
+		return false
 	}
 
 	if err := auth.StoreAPIKey(cfg.APIURL(), cfg.ActiveProfileName(), apiKey); err != nil {
 		out.Warning("Could not store API key: %v", err)
 		out.Info("Set MUSHER_API_KEY environment variable instead")
 
-		return
+		return false
 	}
 
 	// A cached organization belongs to whoever was signed in before.
 	if err := config.ClearCachedContext(cfg.APIURL(), cfg.ActiveProfileName()); err != nil {
 		out.Debug("could not clear the cached deployment context: %v", err)
 	}
+
+	return true
 }

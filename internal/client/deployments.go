@@ -489,17 +489,28 @@ type LogEntry struct {
 	Node      string `json:"node,omitempty"`
 }
 
+// DeploymentFilter keeps only some deployments of a list. Empty keeps all.
+type DeploymentFilter struct {
+	EnvironmentID string
+}
+
 // ListDeployments returns one page of an organization's deployments.
 func (c *Client) ListDeployments(
 	ctx context.Context,
 	orgID string,
+	filter DeploymentFilter,
 	limit int,
 	cursor string,
 ) (*Page[Deployment], error) {
+	query := pageQuery(limit, cursor)
+	if filter.EnvironmentID != "" {
+		query.Set("environment_id", filter.EnvironmentID)
+	}
+
 	page, _, err := do[Page[Deployment]](ctx, c, request{
 		method: http.MethodGet,
 		path:   []string{"v1", "organizations", orgID, "deployments"},
-		query:  pageQuery(limit, cursor),
+		query:  query,
 		op:     routeOrgDeployments,
 	})
 
@@ -656,25 +667,32 @@ func (c *Client) ListActivity(
 	return page, err
 }
 
-// ListLogEntries returns recent log lines for a deployment.
+// ListLogEntries returns the most recent log lines of a deployment, newest
+// first. It reads as many pages as limit needs, and none for a limit of zero.
 func (c *Client) ListLogEntries(
 	ctx context.Context,
 	deploymentID, logStream string,
 	limit int,
 ) (*Page[LogEntry], error) {
-	query := pageQuery(limit, "")
-	if logStream != "" {
-		query.Set("stream", logStream)
+	if limit <= 0 {
+		return &Page[LogEntry]{}, nil
 	}
 
-	page, _, err := do[Page[LogEntry]](ctx, c, request{
-		method: http.MethodGet,
-		path:   []string{"v1", "deployments", deploymentID, "log-entries"},
-		query:  query,
-		op:     routeDeploymentLogs,
-	})
+	return Collect(ctx, limit, "", func(ctx context.Context, size int, cursor string) (*Page[LogEntry], error) {
+		query := pageQuery(size, cursor)
+		if logStream != "" {
+			query.Set("stream", logStream)
+		}
 
-	return page, err
+		page, _, err := do[Page[LogEntry]](ctx, c, request{
+			method: http.MethodGet,
+			path:   []string{"v1", "deployments", deploymentID, "log-entries"},
+			query:  query,
+			op:     routeDeploymentLogs,
+		})
+
+		return page, err
+	})
 }
 
 // DeploymentEvents returns the ticket minter and stream opener for a

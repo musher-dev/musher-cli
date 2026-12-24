@@ -120,23 +120,22 @@ func TestListRegistryCredentialsPropagatesErrors(t *testing.T) {
 	}
 }
 
-func TestListRegistryCredentialsStopsAtThePageBound(t *testing.T) {
+func TestListRegistryCredentialsStopsOnARepeatedCursor(t *testing.T) {
 	t.Parallel()
 
-	// A server that always claims more pages must not spin the CLI forever.
+	// A server that always claims more pages must not spin the CLI forever, and
+	// what it sent must not pass for the whole list.
 	api, wire := newWireServer(t, http.StatusOK,
 		`{"data": [{"id": "rc", "registryHost": "ghcr.io"}], "meta": {"hasMore": true, "nextCursor": "again"}}`)
 
-	creds, err := api.ListRegistryCredentials(t.Context(), "org-1")
-	if err != nil {
-		t.Fatalf("ListRegistryCredentials() error = %v", err)
+	if creds, err := api.ListRegistryCredentials(t.Context(), "org-1"); err == nil {
+		t.Fatalf("ListRegistryCredentials() = %+v, want an error", creds)
 	}
 
 	wire.mu.Lock()
-	requests := len(wire.seen)
-	wire.mu.Unlock()
+	defer wire.mu.Unlock()
 
-	if requests != len(creds) || requests != 50 {
-		t.Errorf("requests = %d, creds = %d; want a walk bounded at 50 pages", requests, len(creds))
+	if len(wire.seen) != 2 {
+		t.Errorf("requests = %d, want a walk that ends at the repeated cursor", len(wire.seen))
 	}
 }

@@ -5,37 +5,84 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
 
-// contractFields is a tree of field names; a leaf is nil.
-type contractFields map[string]contractFields
+// schema is the part of an OpenAPI schema that a Go type can be held to.
+type schema struct {
+	Ref        string             `json:"$ref"`
+	Type       string             `json:"type"`
+	Properties map[string]*schema `json:"properties"`
+	Required   []string           `json:"required"`
+	Items      *schema            `json:"items"`
+	AnyOf      []*schema          `json:"anyOf"`
+	OneOf      []*schema          `json:"oneOf"`
+	AllOf      []*schema          `json:"allOf"`
+	Enum       []string           `json:"enum"`
+}
 
-// TestTypesMatchThePublicContract holds every type this package reads or sends
-// to the fields of a released platform-api. Hand-written fixtures cannot: they
-// go on repeating a field the platform has dropped, and Go decodes a missing
-// field to its zero value without a word.
-//
-// testdata/public-contract.json is written by scripts/public_contract.py.
-func TestTypesMatchThePublicContract(t *testing.T) {
-	t.Parallel()
+type contractBody struct {
+	Content map[string]struct {
+		Schema *schema `json:"schema"`
+	} `json:"content"`
+}
 
-	raw, err := os.ReadFile(filepath.Join("testdata", "public-contract.json"))
+// publicContract is testdata/public-contract.json: the part of a released
+// platform-api's OpenAPI file that this package uses. scripts/public_contract.py
+// writes it.
+type publicContract struct {
+	SHA256 string `json:"sha256"`
+	Paths  map[string]map[string]struct {
+		Parameters []struct {
+			Name   string  `json:"name"`
+			Schema *schema `json:"schema"`
+		} `json:"parameters"`
+		RequestBody *contractBody           `json:"requestBody"`
+		Responses   map[string]contractBody `json:"responses"`
+	} `json:"paths"`
+	Components struct {
+		Schemas map[string]*schema `json:"schemas"`
+	} `json:"components"`
+}
+
+func loadContract(t *testing.T) *publicContract {
+	t.Helper()
+
+	contract := &publicContract{}
+	readJSON(t, filepath.Join("testdata", "public-contract.json"), contract)
+
+	return contract
+}
+
+func readJSON(t *testing.T, path string, into any) {
+	t.Helper()
+
+	raw, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	var contract struct {
-		Operations map[string]struct {
-			Request  contractFields `json:"request"`
-			Response contractFields `json:"response"`
-		} `json:"operations"`
-	}
-
-	if err := json.Unmarshal(raw, &contract); err != nil {
+	if err := json.Unmarshal(raw, into); err != nil {
 		t.Fatal(err)
 	}
+}
+
+const jsonBody = "application/json"
+
+// TestTypesMatchThePublicContract holds every type this package reads or sends to
+// the schemas of a released platform-api: that each field exists, is of the JSON
+// type the Go type decodes, and is null or absent only where that is allowed.
+//
+// The types are written by hand. Generated ones carry every field of the
+// platform, each optional one a pointer, and leave the unions as raw JSON. This
+// check gives what generation would: Go decodes a field that is gone, or null, to
+// its zero value without a word, and hand-written fixtures go on repeating it.
+func TestTypesMatchThePublicContract(t *testing.T) {
+	t.Parallel()
+
+	contract := loadContract(t)
 
 	type operation struct{ request, response any }
 
@@ -64,13 +111,14 @@ func TestTypesMatchThePublicContract(t *testing.T) {
 		"GET /v1/deployments/{}/replicas":                        {response: replicaList{}},
 		"GET /v1/deployments/{}/activity":                        {response: Page[Activity]{}},
 		"GET /v1/deployments/{}/log-entries":                     {response: Page[LogEntry]{}},
-		"GET /v1/reference/compute-profiles":                     {response: computeProfileList{}},
-		"POST /v1/sessions":                                      {sessionCreateBody{}, sessionEnvelope{}},
-		"POST /v1/sessions/current:refresh":                      {sessionRefreshBody{}, sessionEnvelope{}},
 		"GET /v1/catalog/listings:bySlug":                        {response: Listing{}},
 		"GET /v1/catalog/listings/{}/cost-estimate":              {response: ListingCost{}},
 		"GET /v1/blueprints/{}/versions/{}/deploy-form":          {response: DeployForm{}},
 		"POST /v1/organizations/{}/deployments:cloneFromListing": {DeployListingInput{}, Deployment{}},
+		"GET /v1/reference/compute-profiles":                     {response: computeProfileList{}},
+		"POST /v1/sessions":                                      {sessionCreateBody{}, sessionEnvelope{}},
+		"DELETE /v1/users/me/sessions/{}":                        {},
+		"POST /v1/sessions/current:refresh":                      {sessionRefreshBody{}, sessionEnvelope{}},
 	}
 
 	for collection, types := range map[string]struct{ lineage, version any }{
@@ -90,14 +138,26 @@ func TestTypesMatchThePublicContract(t *testing.T) {
 		operations["POST "+versions+"/{}:publish"] = operation{response: types.version}
 	}
 
-	for name := range contract.Operations {
-		if _, ok := operations[name]; !ok {
-			t.Errorf("%s is in the contract file but no type is checked against it", name)
+	served := 0
+
+	for path, methods := range contract.Paths {
+		for method := range methods {
+			served++
+
+			if name := strings.ToUpper(method) + " " + path; !hasKey(operations, name) {
+				t.Errorf("%s is in the contract file but no type is checked against it", name)
+			}
 		}
 	}
 
+	if served != len(operations) {
+		t.Errorf("%d operations are checked, and the contract file has %d", len(operations), served)
+	}
+
 	for name, types := range operations {
-		served, ok := contract.Operations[name]
+		method, path, _ := strings.Cut(name, " ")
+
+		operation, ok := contract.Paths[path][strings.ToLower(method)]
 		if !ok {
 			t.Errorf("%s is not in the contract file", name)
 
@@ -105,11 +165,23 @@ func TestTypesMatchThePublicContract(t *testing.T) {
 		}
 
 		if types.request != nil {
-			checkFields(t, name+" request", reflect.TypeOf(types.request), served.Request)
+			check := typeCheck{t: t, contract: contract, where: name + " request", sending: true}
+			check.value(reflect.TypeOf(types.request), operation.RequestBody.Content[jsonBody].Schema)
 		}
 
-		checkFields(t, name+" response", reflect.TypeOf(types.response), served.Response)
+		for _, response := range operation.Responses {
+			if types.response != nil {
+				check := typeCheck{t: t, contract: contract, where: name + " response"}
+				check.value(reflect.TypeOf(types.response), response.Content[jsonBody].Schema)
+			}
+		}
 	}
+}
+
+func hasKey[V any](items map[string]V, key string) bool {
+	_, ok := items[key]
+
+	return ok
 }
 
 // ownFields are filled in by this program and never sent by the platform.
@@ -118,32 +190,298 @@ var ownFields = map[string]bool{
 	"SpecDeferredObligation.file": true,
 }
 
-// checkFields reports each JSON field of a type that the contract lacks.
-func checkFields(t *testing.T, where string, typ reflect.Type, served contractFields) {
-	t.Helper()
+// zeroIsNone are numbers that count from 1, so that 0 says there is none.
+var zeroIsNone = map[string]bool{
+	"DeploymentSpec.blueprintVersion": true,
+	"Listing.blueprintVersion":        true,
+	"Endpoint.containerPort":          true,
+}
 
-	for typ.Kind() == reflect.Pointer || typ.Kind() == reflect.Slice {
+// typeCheck compares Go types with the schemas of one body.
+type typeCheck struct {
+	t        *testing.T
+	contract *publicContract
+	where    string
+	// sending is true for a request: the platform is the one that decodes.
+	sending bool
+}
+
+// alternatives lists the schemas a value can have, and whether it can be null.
+func (c *typeCheck) alternatives(from *schema) (found []*schema, nullable bool) {
+	if from.Ref != "" {
+		return c.alternatives(c.contract.Components.Schemas[strings.TrimPrefix(from.Ref, "#/components/schemas/")])
+	}
+
+	parts := slices.Concat(from.AnyOf, from.OneOf, from.AllOf)
+	if len(parts) == 0 {
+		if from.Type == "null" {
+			return nil, true
+		}
+
+		return []*schema{from}, false
+	}
+
+	for _, part := range parts {
+		inner, isNull := c.alternatives(part)
+		found = append(found, inner...)
+		nullable = nullable || isNull
+	}
+
+	return found, nullable
+}
+
+// value checks a Go type against the schema of the value it holds.
+func (c *typeCheck) value(typ reflect.Type, from *schema) {
+	c.t.Helper()
+
+	for typ.Kind() == reflect.Pointer {
 		typ = typ.Elem()
 	}
 
-	if typ.Kind() != reflect.Struct {
+	if typ.Kind() == reflect.Interface {
 		return
 	}
 
+	found, _ := c.alternatives(from)
+	fits := jsonTypes(typ)
+
+	for _, part := range found {
+		if part.Type != "" && !slices.Contains(fits, part.Type) {
+			c.t.Errorf("%s: %s cannot hold %s", c.where, typ, part.Type)
+
+			return
+		}
+	}
+
+	switch {
+	case typ.Kind() == reflect.Slice:
+		for _, part := range found {
+			if part.Items != nil {
+				c.value(typ.Elem(), part.Items)
+			}
+		}
+	case typ.Kind() == reflect.Struct && typ != reflect.TypeFor[APITime]():
+		c.fields(typ, found)
+	}
+}
+
+// jsonTypes are the JSON types a Go type decodes.
+func jsonTypes(typ reflect.Type) []string {
+	if typ == reflect.TypeFor[APITime]() {
+		return []string{"string"}
+	}
+
+	switch typ.Kind() {
+	case reflect.String:
+		return []string{"string"}
+	case reflect.Bool:
+		return []string{"boolean"}
+	case reflect.Int, reflect.Int64:
+		return []string{"integer"}
+	case reflect.Float64:
+		return []string{"number", "integer"}
+	case reflect.Slice:
+		return []string{"array"}
+	case reflect.Struct, reflect.Map:
+		return []string{"object"}
+	default:
+		return nil
+	}
+}
+
+// fields checks each JSON field of a struct.
+func (c *typeCheck) fields(typ reflect.Type, found []*schema) {
+	c.t.Helper()
+
+	sent := map[string]bool{}
+
 	for field := range typ.Fields() {
-		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+		name, options, _ := strings.Cut(field.Tag.Get("json"), ",")
+		if name == "" || name == "-" || ownFields[typ.Name()+"."+name] {
+			continue
+		}
+
+		omits := strings.Contains(options, "omit")
+		sent[name] = !omits
+
+		inner, required := property(found, name)
+		if inner == nil {
+			c.t.Errorf("%s: %s reads or sends %q, which the platform does not have", c.where, typ.Name(), name)
+
+			continue
+		}
+
 		// A document is the specifications' to describe, not this contract's.
-		if name == "" || name == "-" || name == "document" || ownFields[typ.Name()+"."+name] {
+		if name == "document" {
 			continue
 		}
 
-		inner, ok := served[name]
-		if !ok {
-			t.Errorf("%s: %s reads or sends %q, which the platform does not have", where, typ.Name(), name)
+		c.null(typ.Name()+"."+name, field.Type, inner, omits, required)
+		c.value(field.Type, inner)
+	}
 
-			continue
+	if !c.sending {
+		return
+	}
+
+	for _, part := range found {
+		for _, name := range part.Required {
+			if !sent[name] {
+				c.t.Errorf("%s: %s does not always send %q, which the platform requires", c.where, typ.Name(), name)
+			}
+		}
+	}
+}
+
+// property finds a field in the schemas an object can have, and whether each of
+// them always has it.
+func property(found []*schema, name string) (inner *schema, required bool) {
+	required = true
+
+	var parts []*schema
+
+	for _, part := range found {
+		if part.Properties[name] != nil {
+			parts = append(parts, part.Properties[name])
 		}
 
-		checkFields(t, where, field.Type, inner)
+		required = required && slices.Contains(part.Required, name)
+	}
+
+	if len(parts) == 0 {
+		return nil, false
+	}
+
+	return &schema{AnyOf: parts}, required
+}
+
+// null checks what a missing value means on the side that decodes.
+func (c *typeCheck) null(name string, typ reflect.Type, inner *schema, omits, required bool) {
+	c.t.Helper()
+
+	_, nullable := c.alternatives(inner)
+
+	switch typ.Kind() {
+	case reflect.Pointer, reflect.Slice, reflect.Map, reflect.Interface:
+		if c.sending && !omits && !nullable {
+			c.t.Errorf("%s: %s can be sent as null, which the platform refuses", c.where, name)
+		}
+	case reflect.Bool, reflect.Int, reflect.Int64, reflect.Float64:
+		// The zero of a text or a list says "none". 0 and false are answers.
+		if !c.sending && (nullable || !required) && !zeroIsNone[name] {
+			c.t.Errorf("%s: %s can be null or absent, which reads as %v; use a pointer", c.where, name, reflect.Zero(typ))
+		}
+	default:
+	}
+}
+
+// TestConstantsMatchThePublicContract: a value the platform does not have is a
+// branch that never runs, or a request that is refused.
+func TestConstantsMatchThePublicContract(t *testing.T) {
+	t.Parallel()
+
+	// By schema, by a schema and its field, or by a route and its query parameter.
+	values := map[string][]string{
+		"CatalogListingResponse.itemType":               {ListingBlueprint},
+		"FormFieldKind":                                 {FieldSubmitted},
+		"CatalogListingCostEstimateResponse.rateStatus": {RatePlaceholder},
+		"EndpointResponse.state":                        {EndpointStatePending, EndpointStateActive, EndpointStateDisabled},
+		"EndpointResponse.visibility":                   {VisibilityPublic, VisibilityPrivate},
+		"DeploymentErrorResponse.origin":                {OriginUser, OriginPlatform, OriginProvider},
+		"DeploymentAllowedActionResponse.action": {
+			strings.ToUpper(ActionRetry), strings.ToUpper(ActionSuspend), strings.ToUpper(ActionResume), strings.ToUpper(ActionCancel),
+		},
+		"RefreshScope":                             {RefreshVariables, RefreshImages, RefreshCompute, RefreshConnections},
+		"ComponentType":                            {ComponentTypeService, ComponentTypeWorker, ComponentTypeJob},
+		"ValidationScope":                          {ScopeParser, ScopeStructural, ScopeDocument, ScopePublication, ScopeDeployment},
+		"SpecDiagnostic.severity":                  {SeverityError, SeverityWarning},
+		"ValidationStatus":                         {ValidationValid, ValidationInvalid, ValidationIncomplete},
+		"ComponentStatus":                          {VersionStatusDraft, VersionStatusPublished, VersionStatusDeprecated, VersionStatusWithdrawn},
+		"EnvironmentResponse.status":               {EnvironmentStatusActive},
+		"/v1/organizations/{}/environments status": {EnvironmentStatusActive, EnvironmentStatusAll},
+		"/v1/deployments/{}/log-entries stream":    {LogStreamRuntime, LogStreamSystem, LogStreamBuild},
+	}
+
+	for name, used := range values {
+		known := ContractValues(t, name)
+
+		for _, value := range used {
+			if !slices.Contains(known, value) {
+				t.Errorf("%s has no %s: it has %v", name, value, known)
+			}
+		}
+	}
+}
+
+// ContractValues are the values a schema, or a field of one, can have.
+func ContractValues(t *testing.T, name string) []string {
+	t.Helper()
+
+	contract := loadContract(t)
+
+	var from *schema
+
+	switch owner, field, isField := strings.Cut(name, "."); {
+	case strings.HasPrefix(name, "/"):
+		path, parameter, _ := strings.Cut(name, " ")
+		from = queryParameter(t, contract, path, parameter)
+	case isField && contract.Components.Schemas[owner] != nil:
+		from = contract.Components.Schemas[owner].Properties[field]
+	default:
+		from = contract.Components.Schemas[owner]
+	}
+
+	if from == nil {
+		t.Fatalf("the contract file has no %s", name)
+	}
+
+	var known []string
+
+	check := typeCheck{t: t, contract: contract}
+	found, _ := check.alternatives(from)
+
+	for _, part := range found {
+		if part.Items != nil {
+			items, _ := check.alternatives(part.Items)
+			for _, item := range items {
+				known = append(known, item.Enum...)
+			}
+		}
+
+		known = append(known, part.Enum...)
+	}
+
+	return known
+}
+
+func queryParameter(t *testing.T, contract *publicContract, path, name string) *schema {
+	t.Helper()
+
+	for _, parameter := range contract.Paths[path]["get"].Parameters {
+		if parameter.Name == name {
+			return parameter.Schema
+		}
+	}
+
+	t.Errorf("%s takes no %s", path, name)
+
+	return nil
+}
+
+// TestContractIsTheCoveredRelease: the types and the list of what the CLI covers
+// are held to one release.
+func TestContractIsTheCoveredRelease(t *testing.T) {
+	t.Parallel()
+
+	var coverage struct {
+		Source struct {
+			SHA256 string `json:"sha256"`
+		} `json:"source"`
+	}
+
+	readJSON(t, filepath.Join("..", "..", "contracts", "cli", "coverage.json"), &coverage)
+
+	if got := loadContract(t).SHA256; got != coverage.Source.SHA256 {
+		t.Errorf("public-contract.json is cut from %s and coverage.json from %s: run both scripts on one file", got, coverage.Source.SHA256)
 	}
 }

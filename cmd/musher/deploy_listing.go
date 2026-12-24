@@ -12,6 +12,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
+	"github.com/musher-dev/musher-cli/internal/platform"
 	"github.com/musher-dev/musher-cli/internal/prompt"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
@@ -74,7 +75,7 @@ func runDeployListing(cmd *cobra.Command, args []string, flags *deployFlags) err
 
 	form, err := api.GetDeployForm(ctx, listing.BlueprintID, listing.BlueprintVersion)
 	if err != nil {
-		return apiFailure("Could not read what "+listing.DisplayName+" asks for", err)
+		return platform.Failure("Could not read what "+listing.DisplayName+" asks for", err) //nolint:wrapcheck // the use case says what failed
 	}
 
 	input := newListingInput(listing, args, flags, cfg)
@@ -105,8 +106,8 @@ func newListingInput(
 ) *workflow.DeployInput {
 	input := &workflow.DeployInput{
 		Name:         listing.Slug,
-		Environment:  cfg.Environment(),
-		Organization: cfg.Organization(),
+		Environment:  cfg.Scope().Environment,
+		Organization: cfg.Scope().Organization,
 		Listing:      &workflow.ListingInput{ID: listing.ID, Name: listing.DisplayName},
 	}
 
@@ -125,15 +126,15 @@ func readListing(ctx context.Context, api catalogReader, slug string) (*client.L
 
 	listing, err := api.GetListingBySlug(ctx, slug)
 	if err != nil {
-		if isNotFound(err) {
+		if platform.IsNotFound(err) {
 			return nil, &clierrors.CLIError{
 				Message: "The catalog has no listing " + slug,
 				Hint:    "Use the last part of the listing's address in the catalog, such as n8n",
-				Code:    clierrors.ExitGeneral,
+				Code:    clierrors.ExitNotFound,
 			}
 		}
 
-		return nil, apiFailure("Could not read the listing "+slug, err)
+		return nil, platform.Failure("Could not read the listing "+slug, err) //nolint:wrapcheck // the use case says what failed
 	}
 
 	if listing.ItemType != client.ListingBlueprint || listing.BlueprintID == "" {
@@ -310,10 +311,6 @@ func takesText(kind any) bool {
 	default:
 		return true
 	}
-}
-
-func usageFailure(message, hint string) error {
-	return &clierrors.CLIError{Message: message, Hint: hint, Code: clierrors.ExitUsage}
 }
 
 // confirmListing says what will run and what it costs, and asks to go on.

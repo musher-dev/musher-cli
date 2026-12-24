@@ -70,7 +70,7 @@ func TestListDeployments(t *testing.T) {
 	api, seen := recordingMock(t, http.StatusOK,
 		`{"data": [`+deploymentJSON+`], "meta": {"hasMore": false}}`)
 
-	page, err := api.ListDeployments(t.Context(), "org-1", 25, "cur")
+	page, err := api.ListDeployments(t.Context(), "org-1", client.DeploymentFilter{EnvironmentID: "env-1"}, 25, "cur")
 	if err != nil {
 		t.Fatalf("ListDeployments() error = %v", err)
 	}
@@ -79,8 +79,9 @@ func TestListDeployments(t *testing.T) {
 		t.Errorf("path = %q", seen.path)
 	}
 
-	if !strings.Contains(seen.query, "limit=25") || !strings.Contains(seen.query, "cursor=cur") {
-		t.Errorf("query = %q, want limit and cursor", seen.query)
+	if !strings.Contains(seen.query, "limit=25") || !strings.Contains(seen.query, "cursor=cur") ||
+		!strings.Contains(seen.query, "environment_id=env-1") {
+		t.Errorf("query = %q, want limit, cursor and environment", seen.query)
 	}
 
 	if len(page.Data) != 1 || page.Data[0].Metadata.ID != "dep-1" {

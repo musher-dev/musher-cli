@@ -38,18 +38,18 @@
           "type": "string"
         },
         "usage": {
-          "description": "The usage line `--help` prints, with its argument placeholders, e.g. `musher status <name> [flags]`.",
+          "description": "The usage line `--help` prints, with its argument placeholders, e.g. `musher deployment status [name] [flags]`.",
           "type": "string",
           "minLength": 1
         },
         "aliases": {
-          "description": "Other names that run the same command in place of its last word, e.g. `ls` for `musher list`.",
+          "description": "Other names that run the same command in place of its last word. Always empty: a command has one name.",
           "type": "array",
           "items": { "type": "string", "minLength": 1 },
           "uniqueItems": true
         },
         "group": {
-          "description": "The heading its parent's help lists it under (Build, Deploy, Authentication, Maintenance); empty when it is listed under Available Commands.",
+          "description": "The heading its parent's help lists it under (Project, Run, This machine); empty when it is listed under Available Commands.",
           "type": "string"
         },
         "runnable": {

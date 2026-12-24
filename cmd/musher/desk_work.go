@@ -4,18 +4,15 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"text/tabwriter"
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/musher-dev/musher-cli/internal/client"
-	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
+	"github.com/musher-dev/musher-cli/internal/platform"
 )
-
-// workPageSize is how much work one `musher desk work list` shows.
-const workPageSize = 20
 
 func newDeskWorkCmd() *cobra.Command {
 	cmd := &cobra.Command{
@@ -25,6 +22,8 @@ func newDeskWorkCmd() *cobra.Command {
 
 What a record says is what whoever took the work reported. Musher does not
 check it.`,
+		Args: groupArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 
 	cmd.AddCommand(newDeskWorkListCmd(), newDeskWorkTakeCmd(), newDeskWorkEndCmd())
@@ -32,72 +31,99 @@ check it.`,
 	return cmd
 }
 
-func newDeskWorkListCmd() *cobra.Command {
-	var (
-		phase string
-		limit int
-	)
+// addDeskFlag names the desk whose work a command is about.
+func addDeskFlag(set *pflag.FlagSet, desk *string) {
+	set.StringVar(desk, "desk", "", "Desk the work is at, by handle, name or id (required)")
+}
 
-	cmd := &cobra.Command{
-		Use:     "list <desk>",
-		Aliases: []string{"ls"},
-		Short:   "List a desk's work, in progress first",
-		Example: `  musher desk work list product-engineering
-  musher desk work list product-engineering --phase in-progress --json`,
-		Args: requireOneArg,
-		RunE: func(cmd *cobra.Command, args []string) error {
-			wire, err := wireWord("--phase", phase, client.WorkInProgress, client.WorkDone, client.WorkUnfinished)
-			if err != nil {
+// needFlag refuses a blank value of a flag that verb cannot do without.
+func needFlag(name, value, verb string) error {
+	if strings.TrimSpace(value) != "" {
+		return nil
+	}
+
+	return usageFailure("--"+name+" is needed to "+verb+" work", "See 'musher desk work "+verb+" --help'")
+}
+
+func newDeskWorkListCmd() *cobra.Command {
+	var desk, phase, wire string
+
+	return newListCmd(&listSpec[client.WorkRecord]{
+		Use:   "list",
+		Short: "List a desk's work, in progress first",
+		Example: `  musher desk work list --desk product-engineering
+  musher desk work list --desk product-engineering --phase in-progress --json`,
+		Operations: []string{"list_organizations", "list_desks", "list_work"},
+		Flags: func(set *pflag.FlagSet) {
+			addDeskFlag(set, &desk)
+			set.StringVar(&phase, "phase", "", "Only work that is in-progress, done or unfinished")
+		},
+		Check: func() error {
+			if err := needFlag("desk", desk, "list"); err != nil {
 				return err
 			}
 
-			return withDesks(cmd, func(ctx context.Context, api deskAPI, orgID string, out *output.Writer) error {
-				return listWork(ctx, api, orgID, args[0], wire, limit, out)
-			})
+			word, err := wireWord("--phase", phase, client.WorkInProgress, client.WorkDone, client.WorkUnfinished)
+			wire = word
+
+			return err
 		},
-	}
-
-	cmd.Flags().StringVar(&phase, "phase", "", "Only work that is in-progress, done or unfinished")
-	cmd.Flags().IntVar(&limit, "limit", workPageSize, "Maximum number of records to show, up to 100")
-
-	return cmd
+		Things: "records of work",
+		Empty:  "No work to show.",
+		Columns: []column[client.WorkRecord]{
+			{Title: "ID", Value: func(r *client.WorkRecord) string { return r.ID }},
+			{Title: "STATE", Value: workState},
+			{Title: "TAKEN", Value: func(r *client.WorkRecord) string { return relativeAge(r.TakenAt.Time, time.Now()) }},
+			{Title: "TITLE", Value: func(r *client.WorkRecord) string { return r.Title }},
+		},
+		Fetch: func(ctx context.Context, c *call, page platform.PageInput) (*client.Page[client.WorkRecord], error) {
+			return c.ListWork(ctx, platform.ListWorkInput{PageInput: page, Desk: desk, Phase: wire})
+		},
+	})
 }
 
 func newDeskWorkTakeCmd() *cobra.Command {
-	var input client.TakeWorkInput
+	var (
+		desk  string
+		input client.TakeWorkInput
+	)
 
-	cmd := &cobra.Command{
-		Use:   "take <desk>",
+	return newActionCmd(&actionSpec[*client.WorkRecord]{
+		Use:   "take",
 		Short: "Take a piece of work at a desk you staff",
 		Long: `Record that you took a piece of work, and print its id on stdout.
 
 --link is where the work lives, such as the issue it answers.`,
-		Example: `  musher desk work take product-engineering \
+		Example: `  musher desk work take --desk product-engineering \
     --title "Keep filters when switching tabs" --link https://github.com/acme/app/issues/12`,
-		Args: requireOneArg,
-		RunE: func(cmd *cobra.Command, args []string) error {
+		Operations: []string{"list_organizations", "list_desks", "take_work"},
+		Flags: func(set *pflag.FlagSet) {
+			addDeskFlag(set, &desk)
+			set.StringVar(&input.Title, "title", "", "What the work is, in one line")
+			set.StringVar(&input.WorkLink, "link", "", "URL of where the work lives")
+		},
+		Check: func() error {
 			for _, flag := range []struct{ name, value string }{
-				{"--title", input.Title}, {"--link", input.WorkLink},
+				{"desk", desk}, {"title", input.Title}, {"link", input.WorkLink},
 			} {
-				if strings.TrimSpace(flag.value) == "" {
-					return usageFailure(flag.name+" is needed to take work", "See 'musher desk work take --help'")
+				if err := needFlag(flag.name, flag.value, "take"); err != nil {
+					return err
 				}
 			}
 
-			return withDesks(cmd, func(ctx context.Context, api deskAPI, orgID string, out *output.Writer) error {
-				return takeWork(ctx, api, orgID, args[0], input, out)
-			})
+			return nil
 		},
-	}
-
-	cmd.Flags().StringVar(&input.Title, "title", "", "What the work is, in one line")
-	cmd.Flags().StringVar(&input.WorkLink, "link", "", "URL of where the work lives")
-
-	return cmd
+		Run: func(ctx context.Context, c *call) (*client.WorkRecord, error) { return c.TakeWork(ctx, desk, input) },
+		Text: func(out *output.Writer, record *client.WorkRecord) {
+			out.Success("Took %s", record.Title)
+			fmt.Fprintln(out.Out, record.ID)
+		},
+	})
 }
 
 // endFlags holds the parsed command line for `musher desk work end`.
 type endFlags struct {
+	desk       string
 	done       bool
 	unfinished string
 	summary    string
@@ -105,43 +131,45 @@ type endFlags struct {
 }
 
 func newDeskWorkEndCmd() *cobra.Command {
+	var input *client.EndWorkInput
+
 	flags := &endFlags{}
 
-	cmd := &cobra.Command{
-		Use:   "end <desk> <work-id>",
+	return newActionCmd(&actionSpec[*client.WorkRecord]{
+		Use:   "end <work-id>",
 		Short: "Say how a piece of work you took ended",
 		Long: `End a piece of work you took. It cannot be changed afterwards.
 
 Say --done, or --unfinished with the reason: blocked, handed-back or dropped.`,
-		Example: `  musher desk work end product-engineering 01a2… --done \
+		Example: `  musher desk work end 01a2… --desk product-engineering --done \
     --summary "Filters stay when you switch tabs" --result https://github.com/acme/app/pull/14
-  musher desk work end product-engineering 01a2… --unfinished blocked --summary "No access to staging"`,
-		Args: func(cmd *cobra.Command, args []string) error {
-			if len(args) != 2 {
-				return usageFailure(
-					fmt.Sprintf("'%s' needs a desk and a work id", cmd.CommandPath()), "Usage: "+cmd.UseLine())
-			}
-
-			return nil
+  musher desk work end 01a2… --desk product-engineering --unfinished blocked \
+    --summary "No access to staging"`,
+		Operations: []string{"list_organizations", "list_desks", "end_work"},
+		Flags: func(set *pflag.FlagSet) {
+			addDeskFlag(set, &flags.desk)
+			set.BoolVar(&flags.done, "done", false, "The work is done")
+			set.StringVar(&flags.unfinished, "unfinished", "", "Why it ended unfinished: blocked, handed-back or dropped")
+			set.StringVar(&flags.summary, "summary", "", "What came of it, up to 2,000 characters")
+			set.StringArrayVar(&flags.links, "result", nil, "URL of something the work produced; repeat for more, up to ten")
 		},
-		RunE: func(cmd *cobra.Command, args []string) error {
-			input, err := flags.input()
-			if err != nil {
+		Check: func() error {
+			if err := needFlag("desk", flags.desk, "end"); err != nil {
 				return err
 			}
 
-			return withDesks(cmd, func(ctx context.Context, api deskAPI, orgID string, out *output.Writer) error {
-				return endWork(ctx, api, orgID, args[0], args[1], input, out)
-			})
+			parsed, err := flags.input()
+			input = parsed
+
+			return err
 		},
-	}
-
-	cmd.Flags().BoolVar(&flags.done, "done", false, "The work is done")
-	cmd.Flags().StringVar(&flags.unfinished, "unfinished", "", "Why it ended unfinished: blocked, handed-back or dropped")
-	cmd.Flags().StringVar(&flags.summary, "summary", "", "What came of it, up to 2,000 characters")
-	cmd.Flags().StringArrayVar(&flags.links, "result", nil, "URL of something the work produced; repeat for more, up to ten")
-
-	return cmd
+		Run: func(ctx context.Context, c *call) (*client.WorkRecord, error) {
+			return c.EndWork(ctx, flags.desk, c.Name, input)
+		},
+		Text: func(out *output.Writer, record *client.WorkRecord) {
+			out.Success("Ended %s: %s", record.Title, workState(record))
+		},
+	})
 }
 
 // input turns the flags into what the API takes.
@@ -193,56 +221,6 @@ func plainWord(wire string) string {
 	return strings.ToLower(strings.ReplaceAll(wire, "_", "-"))
 }
 
-func listWork(
-	ctx context.Context, api deskAPI, orgID, wanted, phase string, limit int, out *output.Writer,
-) error {
-	deskID, err := resolveDeskID(ctx, api, orgID, wanted)
-	if err != nil {
-		return err
-	}
-
-	page, err := api.ListWork(ctx, orgID, deskID, phase, limit, "")
-	if err != nil {
-		if isNotFound(err) {
-			return noSuchDesk(wanted)
-		}
-
-		return apiFailure("Could not list the desk's work", err)
-	}
-
-	if out.JSON {
-		return writeJSONLine(out, page.Data)
-	}
-
-	if len(page.Data) == 0 {
-		out.Muted("No work to show.")
-
-		return nil
-	}
-
-	renderWorkTable(out, page.Data, time.Now())
-
-	if page.Meta.HasMore {
-		out.Muted("There is more. Raise --limit to see it.")
-	}
-
-	return nil
-}
-
-func renderWorkTable(out *output.Writer, records []client.WorkRecord, now time.Time) {
-	writer := tabwriter.NewWriter(out.Out, 0, 0, 2, ' ', 0)
-
-	fmt.Fprintln(writer, "ID\tSTATE\tTAKEN\tTITLE")
-
-	for index := range records {
-		record := &records[index]
-		fmt.Fprintf(writer, "%s\t%s\t%s\t%s\n",
-			record.ID, workState(record), relativeAge(record.TakenAt.Time, now), record.Title)
-	}
-
-	_ = writer.Flush() //nolint:errcheck // a failed stdout flush is reported by the shell, not by us
-}
-
 // workState says where a piece of work stands, with the reason if it ended
 // unfinished.
 func workState(record *client.WorkRecord) string {
@@ -252,67 +230,4 @@ func workState(record *client.WorkRecord) string {
 	}
 
 	return state + ", " + strings.ReplaceAll(plainWord(record.UnfinishedReason), "-", " ")
-}
-
-func takeWork(
-	ctx context.Context, api deskAPI, orgID, wanted string, input client.TakeWorkInput, out *output.Writer,
-) error {
-	deskID, err := resolveDeskID(ctx, api, orgID, wanted)
-	if err != nil {
-		return err
-	}
-
-	record, err := api.TakeWork(ctx, orgID, deskID, input)
-	if err != nil {
-		if isNotFound(err) {
-			return &clierrors.CLIError{
-				Message: "You do not staff the desk " + wanted,
-				Hint:    "Staff it with 'musher desk staff " + wanted + "'",
-				Code:    clierrors.ExitGeneral,
-				Cause:   err,
-			}
-		}
-
-		return apiFailure("Could not take the work", err)
-	}
-
-	if out.JSON {
-		return writeJSONLine(out, record)
-	}
-
-	out.Success("Took %s", record.Title)
-	fmt.Fprintln(out.Out, record.ID)
-
-	return nil
-}
-
-func endWork(
-	ctx context.Context, api deskAPI, orgID, wanted, workID string, input *client.EndWorkInput, out *output.Writer,
-) error {
-	deskID, err := resolveDeskID(ctx, api, orgID, wanted)
-	if err != nil {
-		return err
-	}
-
-	record, err := api.EndWork(ctx, orgID, deskID, workID, input)
-	if err != nil {
-		if isNotFound(err) {
-			return &clierrors.CLIError{
-				Message: "You took no work with the id " + workID + " at " + wanted,
-				Hint:    "See the desk's work with 'musher desk work list " + wanted + "'",
-				Code:    clierrors.ExitGeneral,
-				Cause:   err,
-			}
-		}
-
-		return apiFailure("Could not end the work", err)
-	}
-
-	if out.JSON {
-		return writeJSONLine(out, record)
-	}
-
-	out.Success("Ended %s: %s", record.Title, workState(record))
-
-	return nil
 }

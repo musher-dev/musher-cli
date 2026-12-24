@@ -30,7 +30,8 @@ func (s Scope) Empty() bool {
 	return s.Organization == "" && s.Environment == ""
 }
 
-// Scope returns the configured deployment scope.
+// Scope returns the organization and environment to act in: --org, then the
+// environment variables, then the configuration.
 //
 // MUSHER_ORG and MUSHER_ENV layer over the config file. They are read here
 // rather than through viper's AutomaticEnv because viper would bind
@@ -50,7 +51,7 @@ func (c *Config) Scope() Scope {
 		scope.Environment = envName
 	}
 
-	return scope
+	return scope.Override(Scope{Organization: c.organization})
 }
 
 // Override layers command-line values over the resolved scope, completing the

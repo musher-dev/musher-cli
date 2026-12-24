@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -74,7 +73,8 @@ stderr.`,
 
   # Pass a build argument and a secret from the environment
   musher build --build-arg NODE_ENV=production --secret id=NPM_TOKEN,env=NPM_TOKEN`,
-		Args: cobra.MaximumNArgs(1),
+		Args:        argumentsOf("[dir]"),
+		Annotations: calls(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runBuild(cmd, args, flags)
 		},
@@ -233,7 +233,7 @@ func writeBuildAnswer(out *output.Writer, component string, result *build.Result
 		return nil
 	}
 
-	encoded, err := json.Marshal(buildPayload{
+	return writeJSONLine(out, buildPayload{
 		Component:    component,
 		Ref:          result.Ref,
 		Repository:   result.Repository,
@@ -243,13 +243,6 @@ func writeBuildAnswer(out *output.Writer, component string, result *build.Result
 		RecipeDigest: result.RecipeDigest,
 		DurationMS:   result.Duration.Milliseconds(),
 	})
-	if err != nil {
-		return clierrors.Wrap(clierrors.ExitGeneral, "Failed to encode build result", err)
-	}
-
-	fmt.Fprintln(out.Out, string(encoded))
-
-	return nil
 }
 
 // buildFailure maps a workflow build error onto the CLI's error contract. It

@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/musher-dev/musher-cli/contracts/cli/vocabulary.schema.json",
+  "title": "musher CLI vocabulary",
+  "description": "contracts/cli/vocabulary.json: the closed lists of words a musher command may be made of. docs/command-conventions.md is the standard; cmd/musher/command_policy_test.go enforces it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$comment", "schemaVersion", "helpGroups", "deferredGroups", "nouns", "standardVerbs", "domainVerbs", "views", "rootShortcuts", "toolCommands", "hiddenCommands", "bannedVerbs", "bannedNouns"],
+  "properties": {
+    "$comment": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "helpGroups": {
+      "description": "The headings of `musher --help`, in the order it prints them. A heading with no command is not printed.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title"],
+        "properties": { "id": { "$ref": "#/$defs/word" }, "title": { "$ref": "#/$defs/text" } }
+      }
+    },
+    "deferredGroups": {
+      "description": "Areas of the API whose commands are not designed yet. coverage.json files their operations here.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "description"],
+        "properties": { "id": { "$ref": "#/$defs/word" }, "description": { "$ref": "#/$defs/text" } }
+      }
+    },
+    "nouns": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "plural", "status", "group", "model"],
+        "properties": {
+          "name": { "description": "The singular word a command uses.", "$ref": "#/$defs/word" },
+          "plural": { "description": "The form a command must not use.", "$ref": "#/$defs/word" },
+          "status": { "description": "active: a command uses it. planned: registered before one does.", "enum": ["active", "planned"] },
+          "group": { "description": "The help group it is listed under.", "$ref": "#/$defs/word" },
+          "parents": {
+            "description": "The nouns it nests under. Left out for a noun that stands at the root.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "$ref": "#/$defs/word" }
+          },
+          "model": { "description": "The Pelorus word for it; null when Pelorus has none.", "type": ["string", "null"], "minLength": 1 },
+          "customer": { "description": "What a customer calls it, for help text, where that differs.", "$ref": "#/$defs/text" },
+          "machine": { "description": "True for a noun that lives on this machine and is not an API resource.", "const": true },
+          "note": { "$ref": "#/$defs/text" }
+        }
+      }
+    },
+    "standardVerbs": {
+      "description": "One verb per meaning. Any noun may use them.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "meaning", "insteadOf"],
+        "properties": {
+          "name": { "$ref": "#/$defs/word" },
+          "meaning": { "$ref": "#/$defs/text" },
+          "insteadOf": { "description": "Words the API or other tools use for the same meaning.", "type": "array", "items": { "$ref": "#/$defs/word" } }
+        }
+      }
+    },
+    "domainVerbs": {
+      "description": "Verbs no standard verb can replace, each only on the nouns it names.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "nouns", "reason"],
+        "properties": {
+          "name": { "$ref": "#/$defs/word" },
+          "nouns": { "$ref": "#/$defs/nounPaths" },
+          "reason": { "description": "Why no standard verb fits.", "$ref": "#/$defs/text" },
+          "opposite": { "description": "The verb that undoes it.", "$ref": "#/$defs/word" },
+          "arguments": { "description": "How many positional arguments it takes, when more than one.", "type": "integer", "minimum": 2 }
+        }
+      }
+    },
+    "views": {
+      "description": "The only nouns a command may end in.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "nouns", "meaning"],
+        "properties": {
+          "name": { "$ref": "#/$defs/word" },
+          "nouns": { "$ref": "#/$defs/nounPaths" },
+          "meaning": { "$ref": "#/$defs/text" }
+        }
+      }
+    },
+    "rootShortcuts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "group", "reason"],
+        "properties": {
+          "name": { "$ref": "#/$defs/word" },
+          "group": { "$ref": "#/$defs/word" },
+          "runs": { "description": "The full command it is another way to type.", "$ref": "#/$defs/path" },
+          "reason": { "$ref": "#/$defs/text" }
+        }
+      }
+    },
+    "toolCommands": {
+      "description": "Root commands that act on this machine or the project here.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "group", "reason"],
+        "properties": {
+          "name": { "$ref": "#/$defs/word" },
+          "group": { "description": "Empty for a command that is under no heading.", "type": "string" },
+          "reason": { "$ref": "#/$defs/text" }
+        }
+      }
+    },
+    "hiddenCommands": {
+      "description": "The only root commands that may be hidden. The standard does not apply to them.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "reason"],
+        "properties": { "name": { "$ref": "#/$defs/word" }, "reason": { "$ref": "#/$defs/text" } }
+      }
+    },
+    "bannedVerbs": { "$ref": "#/$defs/banned" },
+    "bannedNouns": { "$ref": "#/$defs/banned" }
+  },
+  "$defs": {
+    "word": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
+    "path": { "type": "string", "pattern": "^[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*$" },
+    "text": { "type": "string", "minLength": 1 },
+    "nounPaths": {
+      "description": "The nouns it may follow, a nested one with its parent: `deployment credential`.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/path" }
+    },
+    "banned": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "use"],
+        "properties": {
+          "name": { "$ref": "#/$defs/word" },
+          "use": { "description": "What to say instead.", "$ref": "#/$defs/text" },
+          "reason": { "$ref": "#/$defs/text" }
+        }
+      }
+    }
+  }
+}

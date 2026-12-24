@@ -30,6 +30,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	"github.com/musher-dev/musher-cli/internal/env"
+	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/paths"
 	"github.com/musher-dev/musher-cli/internal/safeio"
 	"github.com/musher-dev/musher-cli/internal/update"
@@ -51,10 +52,10 @@ const osWindows = "windows"
 
 // Result holds the outcome of a single check.
 type Result struct {
-	Name    string
-	Status  Status
-	Message string
-	Detail  string // Optional additional detail
+	Name    string `json:"name"`
+	Status  Status `json:"status"`
+	Message string `json:"message"`
+	Detail  string `json:"detail,omitempty"` // Optional additional detail
 }
 
 // Check is a diagnostic check function.
@@ -583,6 +584,20 @@ func RenderResults(results []Result, printFn, successFn, warningFn, failureFn, m
 		if r.Detail != "" {
 			mutedFn("    %s", r.Detail)
 		}
+	}
+}
+
+// MarshalText names the status in JSON.
+func (s Status) MarshalText() ([]byte, error) {
+	switch s {
+	case StatusPass:
+		return []byte("PASS"), nil
+	case StatusWarn:
+		return []byte("WARN"), nil
+	case StatusFail:
+		return []byte("FAIL"), nil
+	default:
+		return nil, clierrors.Errorf("unknown check status %d", int(s))
 	}
 }
 
