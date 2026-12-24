@@ -284,5 +284,5 @@ func projectDeployment(out *output.Writer) (string, error) {
 		return name, err
 	}
 
-	return "", usageFailure("No deployment name", "Pass a name, or run this from a project")
+	return "", usageFailure("No deployment name", "Name the deployment, or run this from a project")
 }

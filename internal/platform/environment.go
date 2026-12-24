@@ -62,7 +62,7 @@ func ResolveEnvironment(ctx context.Context, api EnvironmentAPI, orgID, wanted s
 	return nil, &clierrors.CLIError{
 		Message: "No active environment named " + wanted,
 		Hint:    "The organization has: " + strings.Join(names, ", "),
-		Code:    clierrors.ExitGeneral,
+		Code:    clierrors.ExitNotFound,
 	}
 }
 

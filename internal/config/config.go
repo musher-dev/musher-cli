@@ -104,6 +104,8 @@ type Overrides struct {
 	APIURL  string
 	APIKey  string
 	Profile string
+	// Organization is from --org.
+	Organization string
 }
 
 // Config holds the Musher configuration.
@@ -111,6 +113,7 @@ type Config struct {
 	v              *viper.Viper
 	profile        string // Active profile name ("" for default).
 	apiKeyOverride string // From --api-key; never persisted.
+	organization   string // From --org; never persisted.
 }
 
 // APIKeyOverride returns the API key supplied via --api-key, or "" if unset.
@@ -150,7 +153,7 @@ func LoadWithOverrides(opts Overrides) *Config {
 		}
 	}
 
-	cfg := &Config{v: v, apiKeyOverride: opts.APIKey}
+	cfg := &Config{v: v, apiKeyOverride: opts.APIKey, organization: opts.Organization}
 
 	if profile := strings.TrimSpace(opts.Profile); profile != "" && profile != DefaultProfile {
 		cfg.mergeProfile(profile)

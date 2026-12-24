@@ -65,6 +65,6 @@ func ResolveOrganization(ctx context.Context, api OrganizationAPI, wanted string
 	return nil, &clierrors.CLIError{
 		Message: "Organization " + wanted + " is not visible to this credential",
 		Hint:    "List what the credential can see with 'musher auth status'",
-		Code:    clierrors.ExitConfig,
+		Code:    clierrors.ExitNotFound,
 	}
 }

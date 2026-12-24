@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+
 	"github.com/spf13/cobra"
 
 	"github.com/musher-dev/musher-cli/internal/config"
@@ -8,8 +10,18 @@ import (
 	"github.com/musher-dev/musher-cli/internal/output"
 )
 
+// doctorReport is what `musher doctor` found.
+type doctorReport struct {
+	Checks   []doctor.Result `json:"checks"`
+	Passed   int             `json:"passed"`
+	Failed   int             `json:"failed"`
+	Warnings int             `json:"warnings"`
+	// RetiredKeys are settings in config.yaml that nothing reads any more.
+	RetiredKeys []string `json:"retiredKeys"`
+}
+
 func newDoctorCmd() *cobra.Command {
-	return &cobra.Command{
+	return newGetCmd(&getSpec[*doctorReport]{
 		Use:   "doctor",
 		Short: "Diagnose common issues",
 		Long: `Run diagnostic checks to identify configuration and connectivity issues.
@@ -22,49 +34,48 @@ Checks performed:
   - Authentication status
   - CLI version
   - Build engine, image store and registry credentials`,
-		Example:     `  musher doctor`,
-		Args:        noArgs,
-		Annotations: calls("list_organizations"),
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			out := output.FromContext(cmd.Context())
-
-			out.Println("Musher Doctor")
-			out.Println("=============")
-			out.Println()
-
-			runner := doctor.New()
-			results := runner.Run(cmd.Context())
-
-			doctor.RenderResults(results, out.Print, out.Success, out.Warning, out.Failure, out.Muted)
-
-			reportRetiredConfigKeys(cmd, out)
-
-			passed, failed, warnings := doctor.Summary(results)
-
-			out.Println()
-			out.Print("%d passed", passed)
-
-			if failed > 0 {
-				out.Print(", %d failed", failed)
+		Example:    `  musher doctor`,
+		Operations: []string{"list_organizations"},
+		// It says what is wrong with signing in, and so cannot depend on it.
+		Local: true,
+		Fetch: func(ctx context.Context, _ *call) (*doctorReport, error) {
+			report := &doctorReport{
+				Checks:      doctor.New().Run(ctx),
+				RetiredKeys: append([]string{}, config.FromContext(ctx).UnrecognizedKeys()...),
 			}
+			report.Passed, report.Failed, report.Warnings = doctor.Summary(report.Checks)
 
-			if warnings > 0 {
-				out.Print(", %d warning(s)", warnings)
-			}
-
-			out.Println()
-
-			return nil
+			return report, nil
 		},
+		Text: renderDoctorReport,
+	})
+}
+
+func renderDoctorReport(out *output.Writer, report *doctorReport) {
+	out.Println("Musher Doctor")
+	out.Println("=============")
+	out.Println()
+
+	doctor.RenderResults(report.Checks, out.Print, out.Success, out.Warning, out.Failure, out.Muted)
+	reportRetiredConfigKeys(out, report.RetiredKeys)
+
+	out.Println()
+	out.Print("%d passed", report.Passed)
+
+	if report.Failed > 0 {
+		out.Print(", %d failed", report.Failed)
 	}
+
+	if report.Warnings > 0 {
+		out.Print(", %d warning(s)", report.Warnings)
+	}
+
+	out.Println()
 }
 
 // reportRetiredConfigKeys tells the user when config.yaml still holds keys this
 // version no longer reads, so their removal is explained rather than silent.
-func reportRetiredConfigKeys(cmd *cobra.Command, out *output.Writer) {
-	cfg := config.FromContext(cmd.Context())
-
-	stale := cfg.UnrecognizedKeys()
+func reportRetiredConfigKeys(out *output.Writer, stale []string) {
 	if len(stale) == 0 {
 		return
 	}

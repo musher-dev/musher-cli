@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"context"
 	"errors"
 	"strings"
 
@@ -31,7 +32,21 @@ func Failure(message string, err error) error {
 		return cliErr
 	}
 
-	return clierrors.Wrap(clierrors.ExitGeneral, message, err)
+	return clierrors.Wrap(transportCode(err), message, err)
+}
+
+// transportCode is the exit code of a request that got no answer.
+func transportCode(err error) int {
+	var requestErr *client.RequestError
+
+	switch {
+	case !errors.As(err, &requestErr), errors.Is(err, context.Canceled):
+		return clierrors.ExitGeneral
+	case errors.Is(err, context.DeadlineExceeded):
+		return clierrors.ExitTimeout
+	default:
+		return clierrors.ExitNetwork
+	}
 }
 
 // IsNotFound reports whether the platform answered 404.

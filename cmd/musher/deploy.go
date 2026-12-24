@@ -27,7 +27,7 @@ import (
 // exitInterrupted is the conventional shell code for a process killed by
 // SIGINT (128 + 2). It is not in internal/errors because it is not a Musher
 // exit code: it is the shell's.
-const exitInterrupted = 130
+const exitInterrupted = clierrors.ExitInterrupted
 
 // doubleInterruptWindow is how quickly a second Ctrl-C means "stop pretending
 // to be graceful".
@@ -120,7 +120,7 @@ the revisions: a revision written in a project's document is not used.`,
 
   # Machine-readable, one object on stdout
   musher deploy --json | jq -r '.url'`,
-		Args: cobra.MaximumNArgs(1),
+		Args: argumentsOf("[name]"),
 		Annotations: calls(
 			"list_organizations", "list_environments", "list_compute_profiles", "list_registry_credentials",
 			"validate_component", "list_components", "create_component", "list_component_versions",
@@ -250,8 +250,6 @@ func executeDeploy(
 	}
 
 	if err != nil {
-		renderSpecDiagnostics(out, err)
-
 		return deployFailure(err, input.Name)
 	}
 
@@ -342,8 +340,8 @@ func newDeployInput(cfg *config.Config) *workflow.DeployInput {
 	return &workflow.DeployInput{
 		Kind:         deployspec.KindService,
 		Replicas:     1,
-		Environment:  cfg.Environment(),
-		Organization: cfg.Organization(),
+		Environment:  cfg.Scope().Environment,
+		Organization: cfg.Scope().Organization,
 		Size:         cfg.DeploySize(),
 	}
 }
@@ -411,8 +409,8 @@ func resolveProjectInput(
 func newProjectInput(source *project.Project, cfg *config.Config) *workflow.DeployInput {
 	return &workflow.DeployInput{
 		Name:         source.Slug,
-		Environment:  cfg.Environment(),
-		Organization: cfg.Organization(),
+		Environment:  cfg.Scope().Environment,
+		Organization: cfg.Scope().Organization,
 		Project: &workflow.ProjectInput{
 			Project:           source,
 			DefaultRepository: cfg.BuildRepository(),

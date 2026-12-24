@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"path/filepath"
+	"slices"
 
 	"github.com/spf13/cobra"
 
@@ -145,6 +146,16 @@ func newConfigProfileDeleteCmd() *cobra.Command {
 			return confirmation{Question: "Delete the profile " + name + " and its settings?"}
 		},
 		Run: func(_ context.Context, c *call) (profileState, error) {
+			names, err := config.ListProfiles()
+			if err != nil {
+				return profileState{}, clierrors.ConfigFailed("list profiles", err)
+			}
+
+			if !slices.Contains(names, c.Name) {
+				return profileState{}, clierrors.New(clierrors.ExitNotFound, "No profile named "+c.Name).
+					WithHint("See what exists with 'musher config profile list'")
+			}
+
 			if err := config.DeleteProfile(c.Name); err != nil {
 				return profileState{}, clierrors.ConfigFailed("delete profile", err)
 			}

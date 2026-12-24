@@ -481,7 +481,7 @@ func TestStatusNameFromAProjectBeingEdited(t *testing.T) {
 	writeTestFile(t, filepath.Join(".musher", "config.yaml"), "a: [")
 
 	_, err := projectDeployment(discardWriter())
-	wantCLIError(t, err, clierrors.ExitUsage, "Pass a name")
+	wantCLIError(t, err, clierrors.ExitUsage, "Name the deployment")
 }
 
 func TestBuildProject(t *testing.T) {

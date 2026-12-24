@@ -10,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/musher-dev/musher-cli/internal/client"
+	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/platform"
@@ -272,5 +273,72 @@ func TestWriteJSONLineRejectsUnencodableValues(t *testing.T) {
 
 	if err := writeJSONLine(out, make(chan int)); err == nil {
 		t.Fatal("expected an encode error")
+	}
+}
+
+// TestDeploymentFlagDefaultsToTheProject checks --deployment, which a command for
+// something inside a deployment takes.
+func TestDeploymentFlagDefaultsToTheProject(t *testing.T) {
+	owner := ""
+	build := func() *cobra.Command {
+		return newGetCmd(&getSpec[widget]{
+			Use: "get <name>", Local: true, OfDeployment: true,
+			Fetch: func(_ context.Context, c *call) (widget, error) {
+				owner = c.Deployment
+
+				return widget{Name: c.Name}, nil
+			},
+			Text: func(*output.Writer, widget) {},
+		})
+	}
+
+	inProject(t, map[string]string{})
+
+	if _, _, err := execute(t, build(), false, "data"); err != nil || owner != "shop" {
+		t.Errorf("deployment = %q, %v, want the project's", owner, err)
+	}
+
+	if _, _, err := execute(t, build(), false, "data", "--deployment", "api"); err != nil || owner != "api" {
+		t.Errorf("deployment = %q, %v, want the flag's", owner, err)
+	}
+
+	t.Chdir(t.TempDir())
+
+	_, _, err := execute(t, build(), false, "data")
+	exitError(t, err, clierrors.ExitUsage)
+}
+
+func TestSignInStateSaysWhetherTheNextCommandWorks(t *testing.T) {
+	t.Setenv("MUSHER_HOME", t.TempDir())
+	t.Setenv("MUSHER_API_KEY", "")
+
+	if state := signInStateOf(config.Load(), false); state.SignedIn || state.Stored || state.Profile != config.DefaultProfile {
+		t.Errorf("state = %+v, want signed out", state)
+	}
+
+	t.Setenv("MUSHER_API_KEY", "key")
+
+	if state := signInStateOf(config.Load(), false); !state.SignedIn || state.Stored {
+		t.Errorf("state = %+v, want signed in by the variable", state)
+	}
+}
+
+func TestDoctorAnswersWithJSON(t *testing.T) {
+	t.Setenv("MUSHER_HOME", t.TempDir())
+	t.Setenv("MUSHER_API_URL", "http://127.0.0.1:1")
+	t.Setenv("MUSHER_API_KEY", "")
+
+	stdout, stderr, err := execute(t, newDoctorCmd(), true)
+	if err != nil || stderr != "" {
+		t.Fatalf("err = %v, stderr = %q", err, stderr)
+	}
+
+	var report struct {
+		Checks []struct{ Name, Status, Message string }
+		Passed int
+		Failed int
+	}
+	if err = json.Unmarshal([]byte(stdout), &report); err != nil || len(report.Checks) == 0 || report.Failed == 0 {
+		t.Errorf("report = %+v, %v, want the checks, with the API unreachable", report, err)
 	}
 }

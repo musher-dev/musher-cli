@@ -3,7 +3,7 @@
 How a `musher` command is named and how it behaves. Read this before you add or change one. The reasons are in
 [decision 0001](decisions/0001-commands-are-a-noun-then-a-verb.md).
 
-A test enforces the naming rules. The behaviour rules marked *not yet* describe where commands are going: write new
+A test enforces the naming rules. The behaviour rule marked *not yet* describes where commands are going: write new
 commands that way, and expect some older ones to differ.
 
 ## The grammar
@@ -105,7 +105,7 @@ $ echo $?
 ## Arguments and flags
 
 - One positional argument at most: the thing acted on, as a name or an ID.
-- Everything else is a flag, its parent included. `--deployment` defaults to the `.musher/` project here (*not yet*).
+- Everything else is a flag, its parent included. `--deployment` defaults to the `.musher/` project here: set `OfDeployment`.
 - When a name matches more than one thing, fail and list the matches. Never take the first.
 - A secret comes from standard input, a file or a prompt. Never take one as a flag's value.
 
@@ -116,13 +116,23 @@ $ echo $?
 | Output | Data goes to stdout and everything else to stderr |
 | `--json` | One item is an object. A list is `{"data": [...], "meta": {"hasMore": true, "nextCursor": "..."}}`. Compact, on one line |
 | Lists | Offer `--limit`, `--all` (every page) and `--cursor`. Say on stderr when a list is cut short; with `--json`, `meta` says it |
-| Errors | Say what failed and the next command to run. With `--json`, write an object with a stable `code` to stderr (*not yet*) |
+| Errors | Say what failed and the next command to run. With `--json`, stderr has [one object](#errors-with---json) and nothing else |
 | Exit codes | See [Exit codes](#exit-codes) |
-| Wrong arguments | Exit 64 (*not yet* on every command: Cobra's own argument checks exit 1). An unknown subcommand never prints help and exits 0 |
+| Wrong arguments | Exit 64. An unknown subcommand never prints help and exits 0 |
 | Following | `--follow` streams lines. `--watch` redraws a state |
 | Waiting | A change that rolls out waits until it is done. Offer `--no-wait` and `--timeout` (*not yet*). Read the end from the deployment, never from the 202 |
 | Destroying | Ask on a terminal. Without one, refuse with exit 15 unless `--yes` is given. Deleting a deployment or volume asks for its name |
-| Context | `--org` and `--environment`, then variables, the project and the config (*not yet*). A change prints the organization and environment it used |
+| Context | `--org`, then `MUSHER_ORG`, then the config, and with none the first organization of the credential. A command that creates in an environment takes `--environment`, then `MUSHER_ENV`, then the config, then the default one. A list shows every environment unless `--environment` is given. A change prints the organization and environment it used |
+
+### Errors with `--json`
+
+```json
+{"error":{"code":"ERR-NOT-FOUND","exitCode":14,"message":"No deployment named api","hint":"See what exists with 'musher deployment list'"}}
+```
+
+`code` is stable, and so is `exitCode`. The other texts are for a person and may change. `cause`, `details` (a list),
+`requestId` and `traceId` are there when they are known. An error with no code of its own has the one of its exit code.
+`deployment logs --json` and `build --json` write an object on each line, for each log line and each image.
 
 ### Exit codes
 
@@ -143,9 +153,10 @@ A code, once shipped, never changes its meaning. They are defined in `internal/e
 | 11 | The request or document is not valid |
 | 12 | The plan does not include it |
 | 13 | Rate limited |
-| 14 | Not found (*not yet* used) |
+| 14 | Not found, or not visible to the credential |
 | 15 | Confirmation needed |
 | 64 | Wrong command line |
+| 130 | Interrupted |
 
 7 is retired. 20 to 23 belong to [runner mode](runner-mode.md).
 

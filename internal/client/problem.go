@@ -324,7 +324,9 @@ func exitCodeForSlug(slug string) (int, bool) {
 		return repoerrors.ExitAuth, true
 	case "bad-gateway", "service-unavailable", "cors":
 		return repoerrors.ExitNetwork, true
-	case "not-found", "internal-error":
+	case "not-found":
+		return repoerrors.ExitNotFound, true
+	case "internal-error":
 		return repoerrors.ExitGeneral, true
 	default:
 		return 0, false
@@ -339,6 +341,8 @@ func exitCodeForStatus(status int) int {
 		return repoerrors.ExitPermission
 	case http.StatusBadRequest, http.StatusUnprocessableEntity:
 		return repoerrors.ExitInvalidSpec
+	case http.StatusNotFound:
+		return repoerrors.ExitNotFound
 	case http.StatusConflict:
 		return repoerrors.ExitConflict
 	case http.StatusTooManyRequests:

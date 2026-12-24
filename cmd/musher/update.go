@@ -29,6 +29,9 @@ func newUpdateCmd() *cobra.Command {
 Downloads the new binary, verifies its checksum, and replaces the current
 executable. If the binary is not writable, sudo is requested automatically.
 
+With --json, musher only says whether there is an update, unless --version names
+the one to install.
+
 Set MUSHER_UPDATE_DISABLED=1 to disable update checks.`,
 		Example: `  musher update
   musher update --version 1.2.3
@@ -49,6 +52,11 @@ Set MUSHER_UPDATE_DISABLED=1 to disable update checks.`,
 
 func runUpdate(cmd *cobra.Command, out *output.Writer, targetVersion string, force bool) error {
 	ctx := cmd.Context()
+
+	if out.JSON && (update.IsDisabled() || (buildinfo.Version == versionDev && targetVersion == "")) {
+		// Nothing was looked up, so there is no latest version to name.
+		return writeJSONLine(out, &update.Info{CurrentVersion: buildinfo.Version})
+	}
 
 	if update.IsDisabled() {
 		out.Warning("Updates are disabled (MUSHER_UPDATE_DISABLED is set)")
@@ -110,11 +118,7 @@ func updateToLatest(ctx context.Context, out *output.Writer, updater *update.Upd
 	}
 
 	if out.JSON {
-		if jsonErr := out.PrintJSON(info); jsonErr != nil {
-			return clierrors.Errorf("print update info: %w", jsonErr)
-		}
-
-		return nil
+		return writeJSONLine(out, info)
 	}
 
 	if !info.UpdateAvailable && !force {
@@ -210,9 +214,11 @@ func updateToVersion(ctx context.Context, out *output.Writer, updater *update.Up
 		return cliErr
 	}
 
-	if spin != nil {
-		spin.StopWithSuccess("Installed v" + release.Version())
+	if out.JSON {
+		return writeJSONLine(out, &update.Info{CurrentVersion: release.Version(), LatestVersion: release.Version()})
 	}
+
+	spin.StopWithSuccess("Installed v" + release.Version())
 
 	return nil
 }

@@ -106,8 +106,8 @@ func newListingInput(
 ) *workflow.DeployInput {
 	input := &workflow.DeployInput{
 		Name:         listing.Slug,
-		Environment:  cfg.Environment(),
-		Organization: cfg.Organization(),
+		Environment:  cfg.Scope().Environment,
+		Organization: cfg.Scope().Organization,
 		Listing:      &workflow.ListingInput{ID: listing.ID, Name: listing.DisplayName},
 	}
 
@@ -130,7 +130,7 @@ func readListing(ctx context.Context, api catalogReader, slug string) (*client.L
 			return nil, &clierrors.CLIError{
 				Message: "The catalog has no listing " + slug,
 				Hint:    "Use the last part of the listing's address in the catalog, such as n8n",
-				Code:    clierrors.ExitGeneral,
+				Code:    clierrors.ExitNotFound,
 			}
 		}
 

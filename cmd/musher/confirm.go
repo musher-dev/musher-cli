@@ -28,11 +28,7 @@ type confirmPrompter interface {
 // command says: stdout has the answer, and a question nobody sees looks like a
 // command that hangs.
 func newConfirmPrompter(out *output.Writer) confirmPrompter {
-	asking := *out
-	asking.Out = out.Err
-	asking.Quiet = false
-
-	return prompt.New(&asking)
+	return prompt.New(out.ForPerson())
 }
 
 // confirm asks the question, and fails unless the answer is yes. Without a

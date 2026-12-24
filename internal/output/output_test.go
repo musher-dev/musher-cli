@@ -140,8 +140,8 @@ func TestPrintJSON(t *testing.T) {
 		want    string
 		wantErr bool
 	}{
-		{"map", map[string]string{"key": "val"}, "{\n  \"key\": \"val\"\n}\n", false},
-		{"slice", []int{1, 2}, "[\n  1,\n  2\n]\n", false},
+		{"map", map[string]string{"key": "val"}, "{\"key\":\"val\"}\n", false},
+		{"slice", []int{1, 2}, "[1,2]\n", false},
 		{"string", "hello", "\"hello\"\n", false},
 		{"unmarshalable", make(chan int), "", true},
 	}

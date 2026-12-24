@@ -67,6 +67,14 @@
           "persistent": true
         },
         {
+          "name": "org",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Organization to act in, by name, handle or ID (or set MUSHER_ORG)",
+          "persistent": true
+        },
+        {
           "name": "profile",
           "shorthand": "",
           "type": "string",
@@ -708,6 +716,14 @@
           "type": "string",
           "default": "",
           "usage": "Go on from where an earlier list stopped",
+          "persistent": false
+        },
+        {
+          "name": "environment",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Only the deployments in this environment",
           "persistent": false
         },
         {

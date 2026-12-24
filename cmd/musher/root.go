@@ -119,6 +119,7 @@ terminal to open the interactive UI.`,
 	rootCmd.PersistentFlags().StringVar(&flags.logStderr, "log-stderr", "", "Structured logging to stderr: auto, on, off")
 	rootCmd.PersistentFlags().StringVar(&apiURL, "api-url", "", "Override Musher API URL for this command")
 	rootCmd.PersistentFlags().StringVar(&apiKey, "api-key", "", "API key override (prefer MUSHER_API_KEY env var)")
+	rootCmd.PersistentFlags().String("org", "", "Organization to act in, by name, handle or ID (or set MUSHER_ORG)")
 	rootCmd.PersistentFlags().String("profile", "", "Configuration profile (or set MUSHER_PROFILE)")
 
 	_ = rootCmd.PersistentFlags().MarkHidden("log-level")  //nolint:errcheck // MarkHidden cannot fail for registered flags
@@ -156,7 +157,7 @@ func warnIfRoot(cmd *cobra.Command, out *output.Writer) {
 	}
 }
 
-// buildConfigOverrides validates the --api-url/--api-key/--profile flags and
+// buildConfigOverrides validates the --api-url/--api-key/--profile/--org flags and
 // packages them as explicit config overrides.
 //
 // These used to be applied by mutating the process environment via os.Setenv,
@@ -169,6 +170,10 @@ func buildConfigOverrides(cmd *cobra.Command, apiURL, apiKey string) (config.Ove
 
 	if profileFlag, err := cmd.Flags().GetString("profile"); err == nil {
 		overrides.Profile = config.ResolveProfile(profileFlag)
+	}
+
+	if organization, err := cmd.Flags().GetString("org"); err == nil {
+		overrides.Organization = strings.TrimSpace(organization)
 	}
 
 	if trimmed := strings.TrimSpace(apiURL); trimmed != "" {

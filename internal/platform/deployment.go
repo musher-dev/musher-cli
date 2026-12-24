@@ -17,7 +17,7 @@ const readDeploymentFailed = "Could not read the deployment"
 
 // DeploymentAPI reads and acts on deployments.
 type DeploymentAPI interface {
-	ListDeployments(ctx context.Context, orgID string, limit int, cursor string) (*client.Page[client.Deployment], error)
+	ListDeployments(ctx context.Context, orgID string, filter client.DeploymentFilter, limit int, cursor string) (*client.Page[client.Deployment], error)
 	GetDeploymentByName(ctx context.Context, orgID, name string) (*client.Deployment, error)
 	GetDeployment(ctx context.Context, deploymentID string) (*client.Deployment, error)
 	ListEndpoints(ctx context.Context, orgID, deploymentID string) ([]client.Endpoint, error)
@@ -43,6 +43,9 @@ type DeploymentSummary struct {
 // ListDeploymentsInput selects deployments.
 type ListDeploymentsInput struct {
 	PageInput
+	// Environment keeps the deployments of one environment, by name, slug or ID.
+	// The environment of the scope does not: it is where a new deployment goes.
+	Environment string
 }
 
 // ListDeployments lists the organization's deployments, newest first and without
@@ -55,9 +58,20 @@ func (s *Service) ListDeployments(
 		return nil, err
 	}
 
+	filter := client.DeploymentFilter{}
+
+	if input.Environment != "" {
+		environment, resolveErr := ResolveEnvironment(ctx, s.api, organization.ID, input.Environment)
+		if resolveErr != nil {
+			return nil, resolveErr
+		}
+
+		filter.EnvironmentID = environment.ID
+	}
+
 	page, err := client.Collect(ctx, input.Limit, input.Cursor,
 		func(ctx context.Context, limit int, cursor string) (*client.Page[client.Deployment], error) {
-			return s.api.ListDeployments(ctx, organization.ID, limit, cursor)
+			return s.api.ListDeployments(ctx, organization.ID, filter, limit, cursor)
 		})
 	if err != nil {
 		return nil, Failure("Could not list deployments", err)
@@ -109,7 +123,7 @@ func (s *Service) GetDeployment(ctx context.Context, name string) (*client.Deplo
 		return nil, &clierrors.CLIError{
 			Message: "No deployment named " + name,
 			Hint:    "See what exists with 'musher deployment list'",
-			Code:    clierrors.ExitGeneral,
+			Code:    clierrors.ExitNotFound,
 		}
 	default:
 		return nil, Failure(readDeploymentFailed, err)

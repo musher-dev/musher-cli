@@ -47,7 +47,7 @@ func (f *fakeReader) ListEnvironments(context.Context, string, string) ([]client
 }
 
 func (f *fakeReader) ListDeployments(
-	context.Context, string, int, string,
+	context.Context, string, client.DeploymentFilter, int, string,
 ) (*client.Page[client.Deployment], error) {
 	if f.listErr != nil {
 		return nil, f.listErr

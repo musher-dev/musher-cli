@@ -28,6 +28,7 @@ type fakeAPI struct {
 	envErr        error
 	deployments   []client.Deployment
 	listErr       error
+	filter        client.DeploymentFilter
 	// states is served one entry per read by name, the last one again and again.
 	states     []*client.Deployment
 	readErr    error
@@ -53,7 +54,11 @@ func (f *fakeAPI) ListEnvironments(context.Context, string, string) ([]client.En
 	return f.environments, f.envErr
 }
 
-func (f *fakeAPI) ListDeployments(context.Context, string, int, string) (*client.Page[client.Deployment], error) {
+func (f *fakeAPI) ListDeployments(
+	_ context.Context, _ string, filter client.DeploymentFilter, _ int, _ string,
+) (*client.Page[client.Deployment], error) {
+	f.filter = filter
+
 	return &client.Page[client.Deployment]{Data: f.deployments}, f.listErr
 }
 
@@ -163,7 +168,7 @@ func TestResolveOrganization(t *testing.T) {
 	}
 
 	_, err := platform.ResolveOrganization(t.Context(), api, "missing")
-	wantCode(t, err, clierrors.ExitConfig)
+	wantCode(t, err, clierrors.ExitNotFound)
 }
 
 func TestResolveOrganizationFailures(t *testing.T) {
@@ -212,7 +217,7 @@ func TestEnvironment(t *testing.T) {
 	}
 
 	_, err := platform.ResolveEnvironment(t.Context(), &fakeAPI{environments: environments}, "org-1", "missing")
-	if cliErr := wantCode(t, err, clierrors.ExitGeneral); !strings.Contains(cliErr.Hint, "Preview, Production") {
+	if cliErr := wantCode(t, err, clierrors.ExitNotFound); !strings.Contains(cliErr.Hint, "Preview, Production") {
 		t.Errorf("hint = %q, want what there is", cliErr.Hint)
 	}
 
@@ -268,7 +273,7 @@ func TestGetDeployment(t *testing.T) {
 	service := platform.New(api, platform.Scope{})
 
 	_, err := service.GetDeployment(t.Context(), "api")
-	if cliErr := wantCode(t, err, clierrors.ExitGeneral); !strings.Contains(cliErr.Hint, "musher deployment list") {
+	if cliErr := wantCode(t, err, clierrors.ExitNotFound); !strings.Contains(cliErr.Hint, "musher deployment list") {
 		t.Errorf("hint = %q, want a pointer to musher deployment list", cliErr.Hint)
 	}
 
@@ -473,5 +478,37 @@ func TestFailure(t *testing.T) {
 		t.Errorf("err = %v, want an error that already says what failed kept as it is", again)
 	}
 
-	wantCode(t, platform.Failure("Could not reach the API", clierrors.Errorf("dial tcp: refused")), clierrors.ExitGeneral)
+	wantCode(t, platform.Failure("Could not decode", clierrors.Errorf("unexpected end")), clierrors.ExitGeneral)
+
+	for cause, code := range map[error]int{
+		errors.New("dial tcp: refused"): clierrors.ExitNetwork,
+		context.DeadlineExceeded:        clierrors.ExitTimeout,
+		context.Canceled:                clierrors.ExitGeneral,
+	} {
+		wantCode(t, platform.Failure("Could not list", &client.RequestError{Operation: "http request", Cause: cause}), code)
+	}
+}
+
+func TestListDeploymentsOfOneEnvironment(t *testing.T) {
+	t.Parallel()
+
+	api := &fakeAPI{
+		organizations: []client.Organization{{ID: "org-1"}},
+		environments:  []client.Environment{{ID: "env-1", Slug: "staging"}},
+	}
+
+	// The environment of the scope is where a deployment goes, and hides nothing.
+	service := platform.New(api, platform.Scope{Environment: "staging"})
+
+	if _, err := service.ListDeployments(t.Context(), platform.ListDeploymentsInput{}); err != nil || api.filter.EnvironmentID != "" {
+		t.Errorf("filter = %+v, %v, want none", api.filter, err)
+	}
+
+	_, err := service.ListDeployments(t.Context(), platform.ListDeploymentsInput{Environment: "staging"})
+	if err != nil || api.filter.EnvironmentID != "env-1" {
+		t.Errorf("filter = %+v, %v, want the environment's ID", api.filter, err)
+	}
+
+	_, err = service.ListDeployments(t.Context(), platform.ListDeploymentsInput{Environment: "nowhere"})
+	wantCode(t, err, clierrors.ExitNotFound)
 }

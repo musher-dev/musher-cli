@@ -227,7 +227,7 @@ func platformService(ctx context.Context) (*platform.Service, error) {
 
 // scopeOf is the organization and environment asked for.
 func scopeOf(cfg *config.Config) platform.Scope {
-	return platform.Scope{Organization: cfg.Organization(), Environment: cfg.Environment()}
+	return platform.Scope(cfg.Scope())
 }
 
 // configForPublicClient returns the API URL from config (no auth needed).

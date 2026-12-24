@@ -136,6 +136,17 @@ type Organization struct {
 	Handle string `json:"handle,omitempty"`
 }
 
+// Label returns the friendliest name the organization carries.
+func (o *Organization) Label() string {
+	for _, name := range []string{o.Name, o.Handle} {
+		if name != "" {
+			return name
+		}
+	}
+
+	return o.ID
+}
+
 // PageMeta is the cursor-pagination envelope shared by every list endpoint.
 type PageMeta struct {
 	HasMore    bool   `json:"hasMore"`

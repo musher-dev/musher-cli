@@ -125,7 +125,7 @@ func (r *deployRun) resolveProject(
 		return nil, err
 	}
 
-	note := environment.Label()
+	note := r.where(environment)
 
 	if len(plan.unsized()) > 0 {
 		r.profile, err = r.resolveProfile(ctx, input.Project.DefaultSize)

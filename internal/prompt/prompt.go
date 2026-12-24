@@ -23,8 +23,13 @@ type Prompter struct {
 	reader *bufio.Reader
 }
 
-// New creates a new Prompter.
+// New creates a new Prompter. It asks on stdout, or on stderr with --json, when
+// stdout has only the answer.
 func New(out *output.Writer) *Prompter {
+	if out.JSON {
+		out = out.ForPerson()
+	}
+
 	return &Prompter{
 		out:    out,
 		reader: bufio.NewReader(os.Stdin),

@@ -49,11 +49,18 @@ func configureRootRuntime(cmd *cobra.Command, out *output.Writer, flags *rootFla
 	// would draw over it.
 	launchTUI := cmd == cmd.Root() && shouldLaunchTUI(gatherTUIConditions(out, flags.noTUI))
 
+	// With --json stderr has one object, the error. Logs still go to the file, and
+	// --log-stderr on asks for them here too.
+	stderrLogs := pickFlagOrEnv(flags.logStderr, env.LogStderr, "")
+	if stderrLogs == "" && out.JSON {
+		stderrLogs = "off"
+	}
+
 	logCfg := observability.Config{
 		Level:          pickFlagOrEnv(flags.logLevel, env.LogLevel, "info"),
 		Format:         pickFlagOrEnv(flags.logFormat, env.LogFormat, "json"),
 		LogFile:        pickFlagOrEnv(flags.logFile, env.LogFile, ""),
-		StderrMode:     tuiStderrMode(pickFlagOrEnv(flags.logStderr, env.LogStderr, "auto"), launchTUI),
+		StderrMode:     tuiStderrMode(stderrLogs, launchTUI),
 		InteractiveTTY: launchTUI,
 		SessionID:      uuid.NewString(),
 		CommandPath:    cmd.CommandPath(),

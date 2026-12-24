@@ -198,6 +198,8 @@ type DeployResult struct {
 	Phase        string
 	Health       string
 	Readiness    string
+	// Organization and Environment are where it runs.
+	Organization string
 	Environment  string
 	Image        string
 	Replicas     int
@@ -356,6 +358,7 @@ type deployRun struct {
 
 	started       time.Time
 	orgID         string
+	organization  string
 	plan          *deployPlan
 	profile       string
 	published     map[string]*ensured
@@ -411,6 +414,7 @@ func (r *deployRun) conclude(
 	result.Phase = deployment.Status.Phase
 	result.Health = deployment.Status.Health
 	result.Readiness = deployment.Status.Readiness
+	result.Organization = r.organization
 	result.Environment = environment.Label()
 	result.Revision = r.revision
 	result.Unchanged = r.unchanged
@@ -540,9 +544,14 @@ func (r *deployRun) resolve(ctx context.Context, input *DeployInput) (*client.En
 
 	r.profile = profile
 
-	r.rep.Step(StepResolve, StateDone, environment.Label()+", "+profile)
+	r.rep.Step(StepResolve, StateDone, r.where(environment)+", "+profile)
 
 	return environment, nil
+}
+
+// where says in which organization and environment the deployment goes.
+func (r *deployRun) where(environment *client.Environment) string {
+	return r.organization + ", " + environment.Label()
 }
 
 // resolveTarget picks the organization and the environment. The caller
@@ -558,6 +567,7 @@ func (r *deployRun) resolveTarget(ctx context.Context, input *DeployInput) (*cli
 	}
 
 	r.orgID = organization.ID
+	r.organization = organization.Label()
 
 	environment, err := platform.ResolveEnvironment(ctx, r.api, r.orgID, input.Environment)
 	if err != nil {

@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -50,6 +49,9 @@ type commandSpec struct {
 	Check func() error
 	// Default names what the command acts on when no argument does.
 	Default func(*output.Writer) (string, error)
+	// OfDeployment marks a command for something that belongs to a deployment. It
+	// adds --deployment, which is the project's here when it is not given.
+	OfDeployment bool
 	// Local marks a command that uses no Service, so nobody has to be signed in.
 	Local bool
 }
@@ -62,12 +64,17 @@ type call struct {
 	Out *output.Writer
 	// Name is what the command acts on: its first argument, or the default.
 	Name string
+	// Deployment is the name of the deployment the thing belongs to, for a command
+	// that is OfDeployment.
+	Deployment string
 	// Args are all of its arguments.
 	Args []string
 }
 
 // newRunCmd builds a command that writes its own output.
 func newRunCmd(spec *commandSpec, run func(ctx context.Context, c *call) error) *cobra.Command {
+	deployment := ""
+
 	cmd := &cobra.Command{
 		Use:         spec.Use,
 		Short:       spec.Short,
@@ -78,7 +85,7 @@ func newRunCmd(spec *commandSpec, run func(ctx context.Context, c *call) error) 
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 
-			current, err := newCall(ctx, spec, args)
+			current, err := newCall(ctx, spec, args, deployment)
 			if err != nil {
 				return err
 			}
@@ -91,13 +98,17 @@ func newRunCmd(spec *commandSpec, run func(ctx context.Context, c *call) error) 
 		spec.Flags(cmd.Flags())
 	}
 
+	if spec.OfDeployment {
+		cmd.Flags().StringVar(&deployment, "deployment", "", "Deployment it belongs to (default: the project here)")
+	}
+
 	return cmd
 }
 
 // newCall checks the command line and signs in, in that order: a typo is worth
 // saying before "not authenticated" is.
-func newCall(ctx context.Context, spec *commandSpec, args []string) (*call, error) {
-	current := &call{Out: output.FromContext(ctx), Args: args}
+func newCall(ctx context.Context, spec *commandSpec, args []string, deployment string) (*call, error) {
+	current := &call{Out: output.FromContext(ctx), Args: args, Deployment: strings.TrimSpace(deployment)}
 
 	if spec.Check != nil {
 		if err := spec.Check(); err != nil {
@@ -116,6 +127,15 @@ func newCall(ctx context.Context, spec *commandSpec, args []string) (*call, erro
 		}
 
 		current.Name = name
+	}
+
+	if current.Deployment == "" && spec.OfDeployment {
+		name, err := projectDeployment(current.Out)
+		if err != nil {
+			return nil, err
+		}
+
+		current.Deployment = name
 	}
 
 	if spec.Local {
@@ -188,6 +208,10 @@ func newListCmd[T any](spec *listSpec[T]) *cobra.Command {
 		items, err := spec.Fetch(ctx, c, page)
 		if err != nil {
 			return err
+		}
+
+		if items.Data == nil {
+			items.Data = []T{} // [] and not null
 		}
 
 		if c.Out.JSON {
@@ -318,12 +342,9 @@ func answer[T any](out *output.Writer, item T, text func(*output.Writer, T)) err
 
 // writeJSONLine writes one compact JSON value to stdout, and nothing else.
 func writeJSONLine(out *output.Writer, value any) error {
-	encoded, err := json.Marshal(value)
-	if err != nil {
+	if err := out.PrintJSON(value); err != nil {
 		return clierrors.Wrap(clierrors.ExitGeneral, "Failed to encode the result", err)
 	}
-
-	fmt.Fprintln(out.Out, string(encoded))
 
 	return nil
 }

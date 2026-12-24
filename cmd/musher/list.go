@@ -6,12 +6,15 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/platform"
 )
 
 func newDeploymentListCmd() *cobra.Command {
+	environment := ""
+
 	return newListCmd(&listSpec[platform.DeploymentSummary]{
 		Use:   "list",
 		Short: "List deployments",
@@ -20,10 +23,14 @@ func newDeploymentListCmd() *cobra.Command {
 The table goes to stdout so it can be piped. With --json the answer is an object:
 the deployments are in data, and meta says whether there are more.`,
 		Example: `  musher deployment list
+  musher deployment list --environment staging
   musher deployment list --all --json | jq -r '.data[] | select(.phase != "ACTIVE") | .name'`,
 		Operations: []string{"list_organizations", "list_deployments", "list_environments"},
-		Things:     "deployments",
-		Empty:      "No deployments yet. Create one with 'musher deploy'.",
+		Flags: func(set *pflag.FlagSet) {
+			set.StringVar(&environment, "environment", "", "Only the deployments in this environment")
+		},
+		Things: "deployments",
+		Empty:  "No deployments yet. Create one with 'musher deploy'.",
 		Columns: []column[platform.DeploymentSummary]{
 			{Title: "NAME", Value: func(d *platform.DeploymentSummary) string { return d.Name }},
 			{Title: "PHASE", Value: func(d *platform.DeploymentSummary) string { return d.Phase }},
@@ -33,7 +40,7 @@ the deployments are in data, and meta says whether there are more.`,
 			{Title: "AGE", Value: func(d *platform.DeploymentSummary) string { return relativeAge(d.CreatedAt, time.Now()) }},
 		},
 		Fetch: func(ctx context.Context, c *call, page platform.PageInput) (*client.Page[platform.DeploymentSummary], error) {
-			return c.ListDeployments(ctx, platform.ListDeploymentsInput{PageInput: page})
+			return c.ListDeployments(ctx, platform.ListDeploymentsInput{PageInput: page, Environment: environment})
 		},
 	})
 }
