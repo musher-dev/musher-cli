@@ -285,6 +285,10 @@ func renderDesk(out *output.Writer, desk *client.Desk) {
 		fmt.Fprintln(out.Out, desk.Purpose)
 	}
 
+	if len(desk.Readiness.Missing) > 0 {
+		fmt.Fprintf(out.Out, "Not ready to staff: %s.\n", strings.Join(deskGaps(desk.Readiness.Missing), ", and "))
+	}
+
 	if desk.Charter.Mission != "" {
 		fmt.Fprintf(out.Out, "\nWhy it matters\n  %s\n", indentLines(desk.Charter.Mission))
 	}
@@ -365,6 +369,10 @@ func staffDesk(ctx context.Context, api deskAPI, orgID, wanted string, out *outp
 			return alreadyStaffed(ctx, api, orgID, deskID, wanted, out)
 		}
 
+		if client.ProblemOf(err).Slug() == client.SlugDeskNotReady {
+			return notReady(ctx, api, orgID, deskID, wanted, err)
+		}
+
 		return apiFailure("Could not staff the desk", err)
 	}
 
@@ -376,6 +384,50 @@ func staffDesk(ctx context.Context, api deskAPI, orgID, wanted string, out *outp
 	out.Info("Read what it is for with 'musher desk show %s'", wanted)
 
 	return nil
+}
+
+// notReady says what a desk lacks before anyone can staff it, and where to give
+// it. Confirming what staff can reach is a person's to do, in the Console.
+func notReady(ctx context.Context, api deskAPI, orgID, deskID, wanted string, cause error) error {
+	failure := &clierrors.CLIError{
+		Message: "The desk " + wanted + " is not ready to staff",
+		Hint:    "Finish setting it up in the Console, under Desks",
+		Code:    clierrors.ExitConflict,
+		Cause:   cause,
+	}
+
+	desk, err := api.GetDesk(ctx, orgID, deskID)
+	if err != nil || len(desk.Readiness.Missing) == 0 {
+		return failure
+	}
+
+	failure.Message += ": " + strings.Join(deskGaps(desk.Readiness.Missing), ", and ")
+	failure.Cause = nil
+
+	if desk.ConsoleURL != "" {
+		failure.Hint = "Finish setting it up at " + desk.ConsoleURL
+	}
+
+	return failure
+}
+
+// deskGaps says in plain words what a desk lacks. One this CLI does not know is
+// said as the platform names it.
+func deskGaps(missing []string) []string {
+	gaps := make([]string, len(missing))
+
+	for index, gap := range missing {
+		switch gap {
+		case "MISSION":
+			gaps[index] = "it does not say why the work matters"
+		case "ACCESS_REQUIREMENTS":
+			gaps[index] = "a person has yet to confirm what its staff must be able to reach"
+		default:
+			gaps[index] = "it lacks " + strings.ToLower(strings.ReplaceAll(gap, "_", " "))
+		}
+	}
+
+	return gaps
 }
 
 // alreadyStaffed answers a second staffing with the one that stands.

@@ -251,6 +251,39 @@ func TestStaffDeskReportsAnyOtherFailure(t *testing.T) {
 	wantExit(t, err, clierrors.ExitConflict, "Could not staff the desk")
 }
 
+// unreadyDesk refuses to be staffed, and says what it lacks when it is read.
+type unreadyDesk struct{ fakeDesks }
+
+func (*unreadyDesk) StaffDesk(context.Context, string, string) (*client.Staffing, error) {
+	return nil, &client.HTTPStatusError{
+		Status: 409, Problem: &client.Problem{Type: "/errors/desk-not-ready"},
+	}
+}
+
+func TestStaffDeskSaysWhatADeskLacks(t *testing.T) {
+	t.Parallel()
+
+	out, _, _ := testWriter(true, false)
+	api := &unreadyDesk{fakeDesks{desk: &client.Desk{
+		ConsoleURL: "https://example.com/desks/1",
+		Readiness:  client.DeskReadiness{Missing: []string{"MISSION", "ACCESS_REQUIREMENTS", "NEW_THING"}},
+	}}}
+
+	err := staffDesk(t.Context(), api, "org-1", testDeskID, out)
+	wantExit(t, err, clierrors.ExitConflict,
+		"it does not say why the work matters, and a person has yet to confirm what its staff must be able to reach, "+
+			"and it lacks new thing")
+
+	var cliErr *clierrors.CLIError
+	if !clierrors.As(err, &cliErr) || !strings.Contains(cliErr.Hint, "https://example.com/desks/1") {
+		t.Errorf("err = %+v, want the desk's own page in the hint", cliErr)
+	}
+
+	// It still refuses plainly when the desk cannot be read.
+	unread := &unreadyDesk{fakeDesks{err: notFound()}}
+	wantExit(t, staffDesk(t.Context(), unread, "org-1", testDeskID, out), clierrors.ExitConflict, "is not ready to staff")
+}
+
 func TestLeaveDesk(t *testing.T) {
 	t.Parallel()
 
