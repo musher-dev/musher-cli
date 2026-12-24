@@ -72,7 +72,7 @@ func (c *Client) resolveURL(r *request) (string, error) {
 		escaped = append(escaped, url.PathEscape(segment))
 	}
 
-	resolved := c.base.JoinPath(escaped...)
+	resolved := c.base.JoinPath(escaped...) //nolint:gosec // G125: every segment went through url.PathEscape above
 	if len(r.query) > 0 {
 		resolved.RawQuery = r.query.Encode()
 	}
@@ -126,8 +126,8 @@ func (c *Client) newHTTPRequest(ctx context.Context, r *request, auth bool) (*ht
 
 // setRequestHeaders applies correlation and negotiation headers.
 func (c *Client) setRequestHeaders(req *http.Request, r *request, hasBody bool) {
-	if req.Header.Get("X-Request-Id") == "" {
-		req.Header.Set("X-Request-Id", uuid.NewString())
+	if req.Header.Get("X-Request-ID") == "" {
+		req.Header.Set("X-Request-ID", uuid.NewString())
 	}
 
 	spanCtx := trace.SpanContextFromContext(req.Context())
@@ -255,7 +255,7 @@ func (c *Client) waitBeforeRetry(ctx context.Context, r *request, req *http.Requ
 	if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) <= delay {
 		return &RequestError{
 			Operation: r.op,
-			RequestID: strings.TrimSpace(req.Header.Get("X-Request-Id")),
+			RequestID: strings.TrimSpace(req.Header.Get("X-Request-ID")),
 			Cause: repoerrors.Errorf(
 				"retry backoff of %s exceeds the remaining timeout: %w", delay, context.DeadlineExceeded),
 		}
@@ -269,7 +269,7 @@ func (c *Client) waitBeforeRetry(ctx context.Context, r *request, req *http.Requ
 	if err := sleep(ctx, delay); err != nil {
 		return &RequestError{
 			Operation: r.op,
-			RequestID: strings.TrimSpace(req.Header.Get("X-Request-Id")),
+			RequestID: strings.TrimSpace(req.Header.Get("X-Request-ID")),
 			Cause:     err,
 		}
 	}
@@ -324,14 +324,14 @@ func responseMeta(resp *http.Response) *ResponseMeta {
 	}
 
 	return &ResponseMeta{
-		RequestID: strings.TrimSpace(resp.Header.Get("X-Request-Id")),
+		RequestID: strings.TrimSpace(resp.Header.Get("X-Request-ID")),
 		TraceID:   responseTraceID(resp),
 	}
 }
 
 // send performs one HTTP attempt with structured logging around it.
 func (c *Client) send(req *http.Request, route string) (*http.Response, error) {
-	requestID := strings.TrimSpace(req.Header.Get("X-Request-Id"))
+	requestID := strings.TrimSpace(req.Header.Get("X-Request-ID"))
 	logger := observability.FromContext(req.Context()).With(
 		slog.String("component", "client"),
 		slog.String("http.request.method", req.Method),

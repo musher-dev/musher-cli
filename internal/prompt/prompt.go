@@ -138,7 +138,8 @@ func (p *Prompter) Lines() (lines <-chan string, stop func()) {
 		close(stopped)
 
 		if source.Cancel() {
-			for range typed { //nolint:revive // wait until nothing reads the terminal
+			// Wait until nothing reads the terminal.
+			for range typed {
 			}
 		}
 

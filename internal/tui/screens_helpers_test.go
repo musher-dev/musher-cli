@@ -53,7 +53,7 @@ func expand(msg tea.Msg) ([]tea.Cmd, bool) {
 
 	cmds := make([]tea.Cmd, 0, value.Len())
 	for idx := range value.Len() {
-		if cmd, ok := value.Index(idx).Interface().(tea.Cmd); ok && cmd != nil {
+		if cmd, ok := reflect.TypeAssert[tea.Cmd](value.Index(idx)); ok && cmd != nil {
 			cmds = append(cmds, cmd)
 		}
 	}

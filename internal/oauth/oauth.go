@@ -152,10 +152,8 @@ func discover(ctx context.Context, httpClient *http.Client, apiURL string) (*dis
 	}
 
 	return &discovered{
-		Server: Server{
-			Issuer: issuer, Resource: resource.Resource,
-			TokenEndpoint: server.Token, RevocationEndpoint: server.Revocation,
-		},
+		Issuer: issuer, Resource: resource.Resource,
+		TokenEndpoint: server.Token, RevocationEndpoint: server.Revocation,
 		authorizationEndpoint: server.Authorization,
 		codePage:              resource.CodePage,
 	}, nil

@@ -230,7 +230,7 @@ func TestListOrganizationsPage(t *testing.T) {
 
 		c := mockClient("key", func(_ *http.Request) (*http.Response, error) {
 			resp := testutil.JSONResponse(http.StatusOK, `{"data": [{"id":"org-1","name":"Acme"}], "meta": {}}`)
-			resp.Header.Set("X-Request-Id", "req-abc")
+			resp.Header.Set("X-Request-ID", "req-abc")
 			resp.Header.Set("X-Trace-Id", "trace-xyz")
 
 			return resp, nil
@@ -279,7 +279,7 @@ func TestListOrganizationsPage(t *testing.T) {
 
 		c := mockClient("bad", func(_ *http.Request) (*http.Response, error) {
 			resp := testutil.JSONResponse(http.StatusUnauthorized, `{}`)
-			resp.Header.Set("X-Request-Id", "req-fail")
+			resp.Header.Set("X-Request-ID", "req-fail")
 
 			return resp, nil
 		})
@@ -333,7 +333,7 @@ func TestRequestHeaders(t *testing.T) {
 			t.Errorf("User-Agent = %q, want musher/ prefix", ua)
 		}
 
-		if got.Get("X-Request-Id") == "" {
+		if got.Get("X-Request-ID") == "" {
 			t.Error("X-Request-Id was not generated")
 		}
 	})

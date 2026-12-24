@@ -218,7 +218,7 @@ func (r *route) Open(ctx context.Context, ticket, cursor string, query url.Value
 	if cursor != "" {
 		// Canonical Go spelling of Last-Event-ID; HTTP header names are
 		// case-insensitive on the wire.
-		req.Header.Set("Last-Event-Id", cursor)
+		req.Header.Set("Last-Event-ID", cursor)
 	}
 
 	// Deliberately no Authorization header: the stream routes reject it and

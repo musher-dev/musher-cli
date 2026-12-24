@@ -141,8 +141,8 @@ func CheckRegistryCredentials(repository string, probes Probes) CheckResult {
 
 func isLocalHost(host string) bool {
 	hostname := host
-	if idx := strings.LastIndex(host, ":"); idx >= 0 {
-		hostname = host[:idx]
+	if before, _, ok := strings.CutLast(host, ":"); ok {
+		hostname = before
 	}
 
 	return hostname == "localhost" || strings.HasPrefix(hostname, "127.")
