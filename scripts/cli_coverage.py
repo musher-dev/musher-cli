@@ -46,6 +46,13 @@ MAPPED = {
     "deployment list": "list_deployments",
     "deployment logs": "list_deployment_log_entries mint_deployment_logs_ticket",
     "deployment status": "get_deployment_by_name",
+    "desk list": "list_desks",
+    "desk get": "get_desk",
+    "desk staff": "staff_desk",
+    "desk leave": "end_staffing list_own_desk_staffings",
+    "desk work list": "list_work",
+    "desk work take": "take_work",
+    "desk work end": "end_work",
 }
 
 # The command is designed and does not call the operation yet.
@@ -168,16 +175,10 @@ COMMANDS = {
     "api-key revoke": "revoke_api_key",
     "audit-log list": "list_audit_logs",
     "audit-log get": "get_audit_log",
-    "desk list": "list_desks",
-    "desk get": "get_desk read_held_desk",
+    "desk get": "read_held_desk",
     "desk create": "open_desk",
     "desk update": "change_desk_channels change_desk_charter change_desk_details",
-    "desk staff": "staff_desk",
-    "desk leave": "end_staffing list_own_desk_staffings",
-    "desk work list": "list_work",
     "desk work get": "get_work",
-    "desk work take": "take_work",
-    "desk work end": "end_work",
     # Billing
     "balance get": "get_organization_balance get_organization_balance_history",
     "usage get": "get_organization_spend_summary get_organization_usage_breakdown get_organization_usage_summary",

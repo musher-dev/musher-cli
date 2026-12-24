@@ -1270,6 +1270,144 @@
     }
    }
   },
+  "GET /v1/organizations/{}/desk-staffings/mine": {
+   "request": null,
+   "response": {
+    "data": {
+     "agentId": null,
+     "deskId": null,
+     "doneThrough": null,
+     "endedAt": null,
+     "endedBecause": null,
+     "endedBy": null,
+     "holder": {
+      "id": null,
+      "kind": null
+     },
+     "id": null,
+     "phase": null,
+     "staffedAt": null,
+     "staffedBy": null,
+     "trust": null
+    },
+    "meta": {
+     "hasMore": null,
+     "nextCursor": null
+    }
+   }
+  },
+  "GET /v1/organizations/{}/desks": {
+   "request": null,
+   "response": {
+    "data": {
+     "handle": null,
+     "id": null,
+     "name": null,
+     "phase": null,
+     "purpose": null,
+     "readiness": {
+      "missing": null,
+      "ready": null
+     },
+     "sponsorId": null
+    },
+    "meta": {
+     "hasMore": null,
+     "nextCursor": null
+    }
+   }
+  },
+  "GET /v1/organizations/{}/desks/{}": {
+   "request": null,
+   "response": {
+    "accessRequirements": {
+     "asksFirst": null,
+     "ceiling": null,
+     "needs": null,
+     "reason": null,
+     "resource": null,
+     "system": null
+    },
+    "accessRequirementsConfirmation": {
+     "confirmedAt": null,
+     "confirmedBy": null
+    },
+    "channels": {
+     "link": null,
+     "name": null,
+     "system": null,
+     "usedFor": null
+    },
+    "charter": {
+     "doesNotOwn": null,
+     "mission": null,
+     "never": null,
+     "owns": null,
+     "priorities": null,
+     "stopsAndAsks": null,
+     "successCriteria": null
+    },
+    "closedAt": null,
+    "closedBy": null,
+    "consoleUrl": null,
+    "handle": null,
+    "id": null,
+    "kindsOfWork": {
+     "intake": {
+      "occurrence": null,
+      "onlyWhen": null,
+      "system": null
+     },
+     "name": null,
+     "result": {
+      "deliverable": null,
+      "doneWhen": null
+     },
+     "workKey": null
+    },
+    "name": null,
+    "openedAt": null,
+    "openedBy": null,
+    "organizationId": null,
+    "phase": null,
+    "purpose": null,
+    "readiness": {
+     "missing": null,
+     "ready": null
+    },
+    "reportsTo": null,
+    "revision": null,
+    "sponsorId": null
+   }
+  },
+  "GET /v1/organizations/{}/desks/{}/work": {
+   "request": null,
+   "response": {
+    "data": {
+     "agentId": null,
+     "deskId": null,
+     "endedAt": null,
+     "holder": {
+      "id": null,
+      "kind": null
+     },
+     "id": null,
+     "kindOfWorkName": null,
+     "phase": null,
+     "resultLinks": null,
+     "summary": null,
+     "takenAt": null,
+     "title": null,
+     "unfinishedReason": null,
+     "workKey": null,
+     "workLink": null
+    },
+    "meta": {
+     "hasMore": null,
+     "nextCursor": null
+    }
+   }
+  },
   "GET /v1/organizations/{}/environments": {
    "request": null,
    "response": {
@@ -3454,6 +3592,103 @@
     }
    }
   },
+  "POST /v1/organizations/{}/desks/{}/staffings": {
+   "request": {
+    "agentId": null,
+    "doneThrough": null,
+    "trust": null
+   },
+   "response": {
+    "agentId": null,
+    "deskId": null,
+    "doneThrough": null,
+    "endedAt": null,
+    "endedBecause": null,
+    "endedBy": null,
+    "holder": {
+     "id": null,
+     "kind": null
+    },
+    "id": null,
+    "phase": null,
+    "staffedAt": null,
+    "staffedBy": null,
+    "trust": null
+   }
+  },
+  "POST /v1/organizations/{}/desks/{}/staffings/{}:end": {
+   "request": null,
+   "response": {
+    "agentId": null,
+    "deskId": null,
+    "doneThrough": null,
+    "endedAt": null,
+    "endedBecause": null,
+    "endedBy": null,
+    "holder": {
+     "id": null,
+     "kind": null
+    },
+    "id": null,
+    "phase": null,
+    "staffedAt": null,
+    "staffedBy": null,
+    "trust": null
+   }
+  },
+  "POST /v1/organizations/{}/desks/{}/work": {
+   "request": {
+    "title": null,
+    "workKey": null,
+    "workLink": null
+   },
+   "response": {
+    "agentId": null,
+    "deskId": null,
+    "endedAt": null,
+    "holder": {
+     "id": null,
+     "kind": null
+    },
+    "id": null,
+    "kindOfWorkName": null,
+    "phase": null,
+    "resultLinks": null,
+    "summary": null,
+    "takenAt": null,
+    "title": null,
+    "unfinishedReason": null,
+    "workKey": null,
+    "workLink": null
+   }
+  },
+  "POST /v1/organizations/{}/desks/{}/work/{}:end": {
+   "request": {
+    "endsAs": null,
+    "resultLinks": null,
+    "summary": null,
+    "unfinishedReason": null
+   },
+   "response": {
+    "agentId": null,
+    "deskId": null,
+    "endedAt": null,
+    "holder": {
+     "id": null,
+     "kind": null
+    },
+    "id": null,
+    "kindOfWorkName": null,
+    "phase": null,
+    "resultLinks": null,
+    "summary": null,
+    "takenAt": null,
+    "title": null,
+    "unfinishedReason": null,
+    "workKey": null,
+    "workLink": null
+   }
+  },
   "POST /v1/sessions": {
    "request": {
     "email": null,
@@ -4009,7 +4244,7 @@
    }
   }
  },
- "sha256": "edd33ef5a94d51c15e63168b38bce08b542971326176b8dfa6e43223974df96f",
+ "sha256": "54de3fc58d44b80ed03d3760c87e4ba46987988dc4d673bfe70c9b0896ad8d35",
  "source": "platform-api/contracts/openapi/public.json",
- "version": "44.47.1"
+ "version": "45.0.0"
 }

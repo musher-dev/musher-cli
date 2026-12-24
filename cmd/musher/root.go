@@ -25,9 +25,10 @@ func defaultOutput() *output.Writer {
 
 // Help group IDs, from contracts/cli/vocabulary.json.
 const (
-	groupProject = "project"
-	groupRun     = "run"
-	groupMachine = "machine"
+	groupProject      = "project"
+	groupRun          = "run"
+	groupOrganization = "organization"
+	groupMachine      = "machine"
 )
 
 // Command names referenced in multiple locations.
@@ -191,11 +192,13 @@ func registerRootCommands(rootCmd *cobra.Command) {
 	rootCmd.AddGroup(
 		&cobra.Group{ID: groupProject, Title: "Project:"},
 		&cobra.Group{ID: groupRun, Title: "Run:"},
+		&cobra.Group{ID: groupOrganization, Title: "Organization:"},
 		&cobra.Group{ID: groupMachine, Title: "This machine:"},
 	)
 
 	addToGroup(rootCmd, groupProject, newInitCmd(), newValidateCmd(), newBuildCmd(), newDeployCmd())
 	addToGroup(rootCmd, groupRun, newDeploymentCmd(), newDeploymentStatusCmd(), newDeploymentLogsCmd())
+	addToGroup(rootCmd, groupOrganization, newDeskCmd())
 	addToGroup(rootCmd, groupMachine,
 		newAuthCmd(), newConfigCmd(), newDoctorCmd(), newUpdateCmd(), newVersionCmd(), newCompletionCmd())
 

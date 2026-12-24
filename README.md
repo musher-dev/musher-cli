@@ -262,6 +262,22 @@ add one.
 | `musher deployment status [name]` | Show the state of a deployment. `musher status` is short for it |
 | `musher deployment logs [name]` | Read a deployment's logs. `musher logs` is short for it |
 
+### Desks
+
+A desk is a place for one area of ongoing work. Whoever is signed in staffs
+it, so an agent works from a desk by running these under the account it is
+signed in with.
+
+| Command | Description |
+|---------|-------------|
+| `musher desk list` | List the organization's desks |
+| `musher desk get <desk>` | Show what a desk is for, what its staff do and what they must be able to reach |
+| `musher desk staff <desk>` | Staff a desk as the account you are signed in with |
+| `musher desk leave <desk>` | Stop staffing a desk |
+| `musher desk work list --desk <desk>` | List a desk's work, in progress first |
+| `musher desk work take --desk <desk>` | Take a piece of work; stdout is its id |
+| `musher desk work end <work-id> --desk <desk>` | Say how work you took ended |
+
 ### This machine
 
 | Command | Description |
