@@ -140,6 +140,9 @@ func TestTypesMatchThePublicContract(t *testing.T) {
 	}
 
 	maps.Copy(operations, map[string]operation{
+		"GET /v1/catalog/listings":                                 {response: Page[Listing]{}},
+		"GET /v1/catalog/listings:search":                          {response: Page[Listing]{}},
+		"GET /v1/catalog/listings/{}":                              {response: Listing{}},
 		"POST /v1/organizations/{}/environments":                   {CreateEnvironmentInput{}, Environment{}},
 		"GET /v1/environments/{}":                                  {response: Environment{}},
 		"PATCH /v1/environments/{}":                                {renameEnvironmentInput{}, Environment{}},
@@ -182,14 +185,19 @@ func TestTypesMatchThePublicContract(t *testing.T) {
 		operations["POST "+one+":retry"] = operation{}
 	}
 
-	for collection, types := range map[string]struct{ lineage, version any }{
-		"components": {Page[Component]{}, ComponentVersion{}},
-		"blueprints": {Page[Blueprint]{}, BlueprintVersion{}},
+	for collection, types := range map[string]struct{ version, usage any }{
+		"components": {ComponentVersion{}, ComponentUsage{}},
+		"blueprints": {BlueprintVersion{}, BlueprintUsage{}},
 	} {
 		inLibrary := "/v1/organizations/{}/" + collection
-		versions := "/v1/" + collection + "/{}/versions"
+		one := "/v1/" + collection + "/{}"
+		versions := one + "/versions"
 
-		operations["GET "+inLibrary] = operation{response: types.lineage}
+		operations["GET "+inLibrary] = operation{response: Page[LibraryItem]{}}
+		operations["POST "+inLibrary+":cloneFromListing"] = operation{cloneListingRequest{}, types.version}
+		operations["GET "+one] = operation{response: LibraryItem{}}
+		operations["PATCH "+one] = operation{renameLibraryItemRequest{}, LibraryItem{}}
+		operations["DELETE "+one] = operation{}
 		operations["POST "+inLibrary] = operation{createLineageRequest{}, types.version}
 		operations["POST "+inLibrary+":validate"] = operation{validateRequest{}, SpecValidationResult{}}
 		operations["GET "+versions] = operation{response: Page[VersionSummary]{}}
@@ -197,6 +205,8 @@ func TestTypesMatchThePublicContract(t *testing.T) {
 		operations["GET "+versions+"/{}"] = operation{response: types.version}
 		operations["PUT "+versions+"/{}"] = operation{replaceVersionRequest{}, types.version}
 		operations["POST "+versions+"/{}:publish"] = operation{response: types.version}
+		operations["POST "+versions+"/{}:withdraw"] = operation{request: requiredReasonInput{}}
+		operations["GET "+versions+"/{}/usage"] = operation{response: types.usage}
 	}
 
 	served := 0
@@ -443,7 +453,9 @@ func TestConstantsMatchThePublicContract(t *testing.T) {
 
 	// By schema, by a schema and its field, or by a route and its query parameter.
 	values := map[string][]string{
-		"CatalogListingResponse.itemType":               {ListingBlueprint},
+		"CatalogListingResponse.itemType":               {ListingBlueprint, ListingComponent},
+		"CatalogListingResponse.category":               ListingCategories,
+		"ManagedBy":                                     {ManagedByConsole},
 		"FormFieldKind":                                 {FieldSubmitted},
 		"CatalogListingCostEstimateResponse.rateStatus": {RatePlaceholder},
 		"EndpointResponse.state":                        {EndpointStatePending, EndpointStateActive, EndpointStateDisabled},

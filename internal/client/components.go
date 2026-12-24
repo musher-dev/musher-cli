@@ -3,6 +3,8 @@ package client
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"strconv"
 )
 
 // Component types accepted in a component document's spec.type.
@@ -108,16 +110,7 @@ type ComponentInputTarget struct {
 
 // Component is one lineage in an organization's library: its identity and
 // its named revisions.
-type Component struct {
-	ID                     string          `json:"id"`
-	OrganizationID         string          `json:"organizationId,omitempty"`
-	Slug                   string          `json:"slug"`
-	VersionCount           int             `json:"versionCount,omitempty"`
-	CurrentVersion         *VersionSummary `json:"currentVersion,omitempty"`
-	LatestPublishedVersion *VersionSummary `json:"latestPublishedVersion,omitempty"`
-	DraftVersion           *VersionSummary `json:"draftVersion,omitempty"`
-	RowVersion             int             `json:"rowVersion,omitempty"`
-}
+type Component = LibraryItem
 
 // ComponentVersion is one revision of a component.
 type ComponentVersion struct {
@@ -131,14 +124,27 @@ type ComponentVersion struct {
 	RowVersion            int                   `json:"rowVersion"`
 	Validation            *SpecValidationResult `json:"validation,omitempty"`
 	PublicationValidation *SpecValidationResult `json:"publicationValidation,omitempty"`
+	StatusReason          string                `json:"statusReason,omitempty"`
+	PublishedAt           APITime               `json:"publishedAt"`
 }
 
-var componentLibrary = library{collection: collectionComponents}
+// ComponentUsage is what uses one version of a component.
+type ComponentUsage struct {
+	Blueprints []UsingBlueprint `json:"blueprints"`
+}
+
+// UsingBlueprint is a version of a blueprint that has a version of a component in it.
+type UsingBlueprint struct {
+	BlueprintID string `json:"blueprintId"`
+	Slug        string `json:"slug"`
+	Revision    int    `json:"revision"`
+	Status      string `json:"status"`
+}
 
 // ListComponentsBySlug returns the component holding slug, as a zero- or
 // one-element list. This is the natural-key read that makes deploy convergent.
 func (c *Client) ListComponentsBySlug(ctx context.Context, orgID, slug string) ([]Component, error) {
-	return listBySlug[Component](ctx, c, componentLibrary, orgID, slug)
+	return listBySlug[Component](ctx, c, ComponentLibrary, orgID, slug)
 }
 
 // CreateComponent creates a component whose first draft holds doc.
@@ -152,17 +158,23 @@ func (c *Client) ListComponentsBySlug(ctx context.Context, orgID, slug string) (
 func (c *Client) CreateComponent(
 	ctx context.Context, orgID, slug string, doc any,
 ) (*ComponentVersion, error) {
-	return createLineage[ComponentVersion](ctx, c, componentLibrary, orgID, slug, doc)
+	return createLineage[ComponentVersion](ctx, c, ComponentLibrary, orgID, slug, doc)
+}
+
+// CloneComponent copies the component of a listing into the library, as a draft. When
+// slug is taken, the copy becomes the next draft of the one that has it.
+func (c *Client) CloneComponent(ctx context.Context, orgID, listingID, slug string) (*ComponentVersion, error) {
+	return cloneListing[ComponentVersion](ctx, c, ComponentLibrary, orgID, listingID, slug)
 }
 
 // LatestComponentRevision returns the component's newest revision, or nil.
 func (c *Client) LatestComponentRevision(ctx context.Context, componentID string) (*VersionSummary, error) {
-	return latestRevision(ctx, c, componentLibrary, componentID)
+	return latestRevision(ctx, c, ComponentLibrary, componentID)
 }
 
 // GetComponentVersion reads one revision, document included.
 func (c *Client) GetComponentVersion(ctx context.Context, componentID string, revision int) (*ComponentVersion, error) {
-	return getVersion[ComponentVersion](ctx, c, componentLibrary, componentID, revision)
+	return getVersion[ComponentVersion](ctx, c, ComponentLibrary, componentID, revision)
 }
 
 // CreateComponentVersion opens a new draft holding doc. A 409
@@ -170,7 +182,7 @@ func (c *Client) GetComponentVersion(ctx context.Context, componentID string, re
 func (c *Client) CreateComponentVersion(
 	ctx context.Context, componentID string, doc any,
 ) (*ComponentVersion, error) {
-	return createVersion[ComponentVersion](ctx, c, componentLibrary, componentID, doc)
+	return createVersion[ComponentVersion](ctx, c, ComponentLibrary, componentID, doc)
 }
 
 // ReplaceComponentVersion overwrites the open draft at revision. A non-nil
@@ -179,7 +191,7 @@ func (c *Client) CreateComponentVersion(
 func (c *Client) ReplaceComponentVersion(
 	ctx context.Context, componentID string, revision int, doc any, expected *int,
 ) (*ComponentVersion, error) {
-	return replaceVersion[ComponentVersion](ctx, c, componentLibrary, componentID, revision, doc, expected)
+	return replaceVersion[ComponentVersion](ctx, c, ComponentLibrary, componentID, revision, doc, expected)
 }
 
 // PublishComponentVersion releases the draft at revision via
@@ -191,7 +203,7 @@ func (c *Client) ReplaceComponentVersion(
 func (c *Client) PublishComponentVersion(
 	ctx context.Context, componentID string, revision int,
 ) (*ComponentVersion, error) {
-	return publishVersion[ComponentVersion](ctx, c, componentLibrary, componentID, revision)
+	return publishVersion[ComponentVersion](ctx, c, ComponentLibrary, componentID, revision)
 }
 
 // ValidateComponent judges a component document under scope without storing
@@ -199,5 +211,16 @@ func (c *Client) PublishComponentVersion(
 func (c *Client) ValidateComponent(
 	ctx context.Context, orgID string, doc any, scope string,
 ) (*SpecValidationResult, error) {
-	return validateDocument(ctx, c, componentLibrary, orgID, doc, scope)
+	return validateDocument(ctx, c, ComponentLibrary, orgID, doc, scope)
+}
+
+// GetComponentUsage reads what uses one version of a component.
+func (c *Client) GetComponentUsage(ctx context.Context, componentID string, revision int) (*ComponentUsage, error) {
+	usage, _, err := do[ComponentUsage](ctx, c, request{
+		method: http.MethodGet,
+		path:   []string{"v1", collectionComponents, componentID, "versions", strconv.Itoa(revision), "usage"},
+		op:     ComponentLibrary.routeVersion() + "/usage",
+	})
+
+	return usage, err
 }

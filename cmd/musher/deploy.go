@@ -41,9 +41,12 @@ var waitTargets = map[string]platform.WaitTarget{
 
 // deployFlags holds the parsed command line for `musher deploy`.
 type deployFlags struct {
+	paramFlags
+
 	image         string
 	listing       string
-	params        []string
+	blueprint     string
+	revision      int
 	name          string
 	repository    string
 	environment   string
@@ -70,8 +73,8 @@ func newDeployCmd() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "deploy [name]",
-		Short: "Deploy a project, a container image or an app from the catalog",
-		Long: `Deploy a project, a container image or an app from the catalog.
+		Short: "Deploy a project, an image, a catalog app or a blueprint",
+		Long: `Deploy a project, a container image, an app from the catalog or a blueprint.
 
 With no --image, the project around the current directory is deployed: the
 documents in the nearest .musher/, looking no further up than the root of the
@@ -83,9 +86,15 @@ names from the project's, so deploying again updates the same app.
 'musher init' writes a project, and converts a musher.yaml. With --image, that
 image is deployed as the flags describe it, and no project is read.
 
-With --listing, an app from the catalog is deployed as it is, under its own
-name unless you give one. What it needs from you is asked for on a terminal, or
-given with --param. It is always a new deployment: a name in use is refused.
+With --listing, an app from the catalog is deployed as it is. 'musher listing list'
+finds one, and 'musher listing get' says what it needs and costs. With --blueprint,
+it is one of your organization's own: its newest published version, or --revision.
+
+Both deploy under their own name unless you give one, and always make a new
+deployment: a name in use is refused, and 'musher deployment update' changes the one
+there is. What they need from you is asked for on a terminal, or given with --param,
+and a secret with --param-file. A model or a database connection cannot be given
+here: the app uses the one set up for the organization, and is refused without it.
 
 For a project, --env, --size and --repository apply when it has one component,
 and --port and --kind are in its documents. --env gives a value to the input
@@ -114,6 +123,10 @@ the revisions: a revision written in a project's document is not used.`,
 
   # Deploy an app from the catalog
   musher deploy --listing n8n
+  musher deploy --listing n8n --param-file adminPassword=./password.txt
+
+  # Deploy your organization's own blueprint
+  musher deploy shop-staging --blueprint shop --environment staging
 
   # Submit and return immediately
   musher deploy api --image ghcr.io/acme/api:v1.4.2 --detach
@@ -127,7 +140,7 @@ the revisions: a revision written in a project's document is not used.`,
 			"get_component_version", "create_component_version", "replace_component_version", "publish_component_version",
 			"list_blueprints", "create_blueprint", "list_blueprint_versions", "get_blueprint_version",
 			"create_blueprint_version", "replace_blueprint_version", "publish_blueprint_version",
-			"get_catalog_listing_by_slug", "get_catalog_listing_cost_estimate", "get_blueprint_version_deploy_form",
+			"get_blueprint", "get_catalog_listing", "get_catalog_listing_by_slug", "get_catalog_listing_cost_estimate", "get_blueprint_version_deploy_form",
 			"get_deployment_by_name", "deploy_blueprint", "clone_deployment_from_listing", "update_deployment",
 			"redeploy_deployment", "get_deployment", "list_deployment_replicas", "list_deployment_endpoints",
 			"list_deployment_activity", "mint_deployment_events_ticket",
@@ -146,8 +159,10 @@ func registerDeployFlags(cmd *cobra.Command, flags *deployFlags) {
 	set := cmd.Flags()
 
 	set.StringVar(&flags.image, "image", "", "Container image to run (a digest or version tag is recommended)")
-	set.StringVar(&flags.listing, "listing", "", "Slug of an app in the catalog to deploy, such as n8n")
-	set.StringArrayVar(&flags.params, "param", nil, "A value the listing asks for, as NAME=VALUE (repeatable)")
+	set.StringVar(&flags.listing, "listing", "", "App in the catalog to deploy, such as n8n")
+	set.StringVar(&flags.blueprint, "blueprint", "", "Blueprint of the organization to deploy")
+	set.IntVar(&flags.revision, "revision", 0, "Version of the blueprint (default: the newest that is published)")
+	flags.register(set)
 	set.StringVar(&flags.name, "name", "", "Deployment name (defaults to the positional argument, or the project)")
 	set.StringVar(&flags.repository, "repository", "", "Image repository to push the built image to (overrides the project)")
 	set.StringVar(&flags.environment, "environment", "", "Environment to deploy into (default: the default STANDARD one)")
@@ -172,14 +187,14 @@ func registerDeployFlags(cmd *cobra.Command, flags *deployFlags) {
 
 // runDeploy is the whole command: resolve intent, confirm, run, report.
 func runDeploy(cmd *cobra.Command, args []string, flags *deployFlags) error {
-	if strings.TrimSpace(flags.listing) != "" {
-		return runDeployListing(cmd, args, flags)
+	flags.listing, flags.blueprint = strings.TrimSpace(flags.listing), strings.TrimSpace(flags.blueprint)
+
+	if err := flags.checkSource(cmd); err != nil {
+		return err
 	}
 
-	if len(flags.params) > 0 {
-		return usageFailure(
-			"--param gives a value to a listing, and there is no --listing",
-			"Give a project's component or an image a variable with --env KEY=VALUE")
+	if flags.listing != "" || flags.blueprint != "" {
+		return runDeployApp(cmd, args, flags)
 	}
 
 	out := output.FromContext(cmd.Context())

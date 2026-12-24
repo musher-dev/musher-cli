@@ -295,8 +295,9 @@ func convergeFailure(err error, name string) error {
 	var takenErr *workflow.NameTakenError
 	if errors.As(err, &takenErr) {
 		return &clierrors.CLIError{
-			Message:   "A deployment named " + strconv.Quote(takenErr.Name) + " exists already",
-			Hint:      "Give this one another name: musher deploy NAME --listing ...",
+			Message: "A deployment named " + strconv.Quote(takenErr.Name) + " exists already",
+			Hint: "Give this one another name, as in 'musher deploy NAME ...', or change the one there is with 'musher deployment update " +
+				takenErr.Name + "'",
 			Code:      clierrors.ExitConflict,
 			ErrorCode: "ERR-DEPLOY-NAME-TAKEN",
 		}
@@ -309,8 +310,9 @@ func convergeFailure(err error, name string) error {
 			what, hint = "The project's documents are", "Fix the fields listed above in the files they name and run the command again"
 		}
 
-		if specErr.Document == workflow.DocumentListing {
-			what, hint = "The listing's values are", "Change the values listed above with --param NAME=VALUE. A connection is set up in the Console"
+		if specErr.Document == workflow.DocumentValues {
+			what, hint = "The values the app was given are", "Change the values listed above with --param NAME=VALUE, or --param-file for a secret. "+
+				"A connection is set up in the Console"
 		}
 
 		return &clierrors.CLIError{

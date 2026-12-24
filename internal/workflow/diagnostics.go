@@ -12,7 +12,8 @@ const (
 	DocumentComponent  = "component"
 	DocumentBlueprint  = "blueprint"
 	DocumentDeployment = "deployment"
-	DocumentListing    = "listing"
+	// DocumentValues is what is given to an app that is deployed as it is.
+	DocumentValues = "values"
 )
 
 // generatedLabel marks a pointer that no flag explains.
@@ -60,7 +61,7 @@ func (d *Deferral) String() string {
 // fix, and nothing was written when it came from the pre-write validation.
 type SpecError struct {
 	// Document is DocumentComponent, DocumentBlueprint, DocumentDeployment or
-	// DocumentListing.
+	// DocumentValues.
 	Document    string
 	Diagnostics []Diagnostic
 	Deferred    []Deferral

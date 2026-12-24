@@ -36,8 +36,8 @@ func (f *fakeAPI) DeployListing(
 func listingInput() workflow.DeployInput {
 	return workflow.DeployInput{
 		Name: "n8n",
-		Listing: &workflow.ListingInput{
-			ID: "listing-1", Name: "n8n", Parameters: map[string]any{"adminEmail": "a@example.com"},
+		App: &workflow.AppInput{
+			ListingID: "listing-1", Name: "n8n", Parameters: map[string]any{"adminEmail": "a@example.com"},
 		},
 	}
 }
@@ -112,17 +112,43 @@ func TestDeployListingNamesTheFlagOfARefusedValue(t *testing.T) {
 	_, err := workflow.Deploy(t.Context(), api, nil, listingInput(), pollOptions(newFakeClock()))
 
 	var specErr *workflow.SpecError
-	if !errors.As(err, &specErr) || specErr.Document != workflow.DocumentListing {
+	if !errors.As(err, &specErr) || specErr.Document != workflow.DocumentValues {
 		t.Fatalf("err = %v, want a SpecError about the listing", err)
 	}
 
 	lines := strings.Join(specErr.Lines(), "\n")
 	for _, want := range []string{
 		"--param adminEmail: is not an email", "--param: names no declared parameter",
-		"listing /spec/nodes/web/bindings/llm: no connection answers",
+		"blueprint /spec/nodes/web/bindings/llm: no connection answers",
 	} {
 		if !strings.Contains(lines, want) {
 			t.Errorf("lines = %s, want %q", lines, want)
 		}
+	}
+}
+
+func TestDeployBlueprintCreatesFromTheOrganizationsOwn(t *testing.T) {
+	t.Parallel()
+
+	api := baseAPI()
+	api.states = []*client.Deployment{deployment(platform.PhaseActive, platform.ReadinessReady)}
+	api.endpoints = [][]client.Endpoint{liveEndpoints()}
+
+	input := workflow.DeployInput{Name: "shop-2", App: &workflow.AppInput{
+		BlueprintID: "bp-1", Revision: 4, Name: "shop", Parameters: map[string]any{"size": 2},
+	}}
+
+	if _, err := workflow.Deploy(t.Context(), api, nil, input, pollOptions(newFakeClock())); err != nil {
+		t.Fatalf("Deploy() error = %v", err)
+	}
+
+	if len(api.listings) != 0 || len(api.deployedInputs) != 1 {
+		t.Fatalf("listings = %+v, blueprints = %+v", api.listings, api.deployedInputs)
+	}
+
+	sent := api.deployedInputs[0]
+	if sent.BlueprintID != "bp-1" || sent.Revision != 4 || sent.Name != "shop-2" || sent.EnvironmentID != "env-prod" ||
+		sent.Parameters["size"] != 2 {
+		t.Errorf("sent = %+v", sent)
 	}
 }

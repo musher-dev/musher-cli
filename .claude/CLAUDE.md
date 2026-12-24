@@ -137,7 +137,12 @@ from help). docs/runner-mode.md is the reference: its environment, exit codes
 - `config.go`, `config_get.go`, `config_list.go`, `config_set.go`, `config_profile.go`
 - `doctor.go`, `update.go`, `version.go`, `completion.go`
 - `init.go`, `build.go` — recipe detection/writing and local builds
-- `deploy.go`, `deploy_listing.go`, `deploy_report.go` — deploy
+- `deploy.go`, `deploy_app.go` (`--listing` and `--blueprint`), `deploy_report.go` —
+  deploy. `parameter.go` has the `--param` and `--param-file` that `deployment update`
+  takes too
+- `listing.go`, `library.go` — the catalog, and an organization's blueprints and
+  components, which share one implementation. The use cases are in
+  `internal/platform/catalog.go`, `library.go` and `parameter.go`
 - `deployment.go`, `list.go`, `status.go`, `logs.go` — `musher deployment`; root `status` and `logs` are the same commands
 - `deployment_operate.go`, `deployment_update.go`, `deployment_read.go`,
   `deployment_credential.go`, `replica.go` — operate what runs. The use cases are in

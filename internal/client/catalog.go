@@ -9,8 +9,10 @@ import (
 
 // Stable route templates for deploying an app from the catalog.
 const (
-	routeListingBySlug = "/v1/catalog/listings:bySlug"
-	routeListingCost   = "/v1/catalog/listings/{listing}/cost-estimate"
+	routeListings      = "/v1/catalog/listings"
+	routeListing       = routeListings + "/{listing}"
+	routeListingBySlug = routeListings + ":bySlug"
+	routeListingCost   = routeListing + "/cost-estimate"
 	routeDeployForm    = "/v1/blueprints/{blueprint}/versions/{revision}/deploy-form"
 	routeDeployListing = "/v1/organizations/{org}/deployments:cloneFromListing"
 )
@@ -18,6 +20,8 @@ const (
 const (
 	// ListingBlueprint is the item type of a listing that deploys as an app.
 	ListingBlueprint = "BLUEPRINT"
+	// ListingComponent is the item type of a listing that is a part to build with.
+	ListingComponent = "COMPONENT"
 
 	// FieldSubmitted is the kind of a deploy form field that takes a value;
 	// any other kind chooses a connection.
@@ -27,6 +31,12 @@ const (
 	RatePlaceholder = "PLACEHOLDER"
 )
 
+// ListingCategories are the categories of the catalog.
+var ListingCategories = []string{
+	"AGENTS", "AUTOMATION", "COMMUNICATION", "DATABASES", "DEVELOPER_TOOLS", "INFRASTRUCTURE", "MEDIA",
+	"MODELS", "NETWORKING", "OBSERVABILITY", "PRODUCTIVITY", "SECURITY", "STORAGE",
+}
+
 // Listing is an app or component in the catalog. A component's has no
 // blueprint.
 type Listing struct {
@@ -35,8 +45,34 @@ type Listing struct {
 	DisplayName      string `json:"displayName"`
 	Summary          string `json:"summary"`
 	ItemType         string `json:"itemType"`
+	Category         string `json:"category"`
+	LifecycleStage   string `json:"lifecycleStage"`
+	License          string `json:"license"`
+	HomepageURL      string `json:"homepageURL"`
 	BlueprintID      string `json:"blueprintId"`
 	BlueprintVersion int    `json:"blueprintVersion"`
+	// RequiredParameterCount is how many values it cannot be deployed without.
+	RequiredParameterCount *int `json:"requiredParameterCount"`
+	// Hardware is nil for a component.
+	Hardware  *ListingHardware  `json:"hardwareSummary"`
+	Publisher *ListingPublisher `json:"publisher"`
+}
+
+// ListingHardware is what an app needs to run on.
+type ListingHardware struct {
+	RequiresGPU bool `json:"requiresGpu"`
+}
+
+// ListingPublisher is who put a listing into the catalog.
+type ListingPublisher struct {
+	DisplayName string `json:"displayName"`
+}
+
+// ListingFilter selects listings. Search looks in their names and summaries.
+type ListingFilter struct {
+	Search   string
+	ItemType string
+	Category string
 }
 
 // ListingCost is what running one replica of each part of a listing costs.
@@ -72,6 +108,16 @@ type DeployField struct {
 	Sensitive   bool           `json:"sensitive"`
 	Required    bool           `json:"required"`
 	Schema      map[string]any `json:"schema"`
+	// Default is what it is when it is not given.
+	Default any `json:"default,omitempty"`
+	// Options are the values to choose from, when there are such.
+	Options []DeployOption `json:"options,omitempty"`
+}
+
+// DeployOption is one value a field offers.
+type DeployOption struct {
+	Label string `json:"label"`
+	Value any    `json:"value"`
 }
 
 // DeployListingInput is the body of deployments:cloneFromListing.
@@ -81,6 +127,45 @@ type DeployListingInput struct {
 	EnvironmentID string         `json:"environmentId,omitempty"`
 	Replicas      int            `json:"replicas,omitempty"`
 	Parameters    map[string]any `json:"parameters,omitempty"`
+}
+
+// ListListings lists one page of the catalog, those Musher recommends first. Those
+// that match a search have no order.
+func (c *Client) ListListings(ctx context.Context, filter ListingFilter, limit int, cursor string) (*Page[Listing], error) {
+	path, route, query := "listings", routeListings, pageQuery(limit, cursor)
+	if filter.Search != "" {
+		path, route = path+":search", route+":search"
+
+		query.Set("q", filter.Search)
+	}
+
+	if filter.ItemType != "" {
+		query.Set("item_type", filter.ItemType)
+	}
+
+	if filter.Category != "" {
+		query.Set("category", filter.Category)
+	}
+
+	page, _, err := do[Page[Listing]](ctx, c, request{
+		method: http.MethodGet,
+		path:   []string{"v1", "catalog", path},
+		query:  query,
+		op:     route,
+	})
+
+	return page, err
+}
+
+// GetListing reads a listing by its ID.
+func (c *Client) GetListing(ctx context.Context, listingID string) (*Listing, error) {
+	listing, _, err := do[Listing](ctx, c, request{
+		method: http.MethodGet,
+		path:   []string{"v1", "catalog", "listings", listingID},
+		op:     routeListing,
+	})
+
+	return listing, err
 }
 
 // GetListingBySlug reads the published listing with this slug.

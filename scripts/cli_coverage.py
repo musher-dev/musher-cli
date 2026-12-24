@@ -106,6 +106,26 @@ MAPPED = {
     "shared-volume create": "register_shared_volume",
     "shared-volume delete": "delete_shared_volume",
     "shared-volume retry": "retry_shared_volume",
+    "listing list": "list_catalog_listings search_catalog_listings",
+    "listing get": "get_catalog_listing get_catalog_listing_by_slug",
+    "blueprint list": "list_blueprints",
+    "blueprint get": "get_blueprint",
+    "blueprint create": "clone_blueprint_from_listing create_blueprint",
+    "blueprint update": "update_blueprint",
+    "blueprint delete": "delete_blueprint",
+    "blueprint version list": "list_blueprint_versions",
+    "blueprint version get": "get_blueprint_version get_blueprint_version_usage",
+    "blueprint version publish": "publish_blueprint_version",
+    "blueprint version withdraw": "withdraw_blueprint_version",
+    "component list": "list_components",
+    "component get": "get_component",
+    "component create": "clone_component_from_listing create_component",
+    "component update": "update_component",
+    "component delete": "delete_component",
+    "component version list": "list_component_versions",
+    "component version get": "get_component_version get_component_version_usage",
+    "component version publish": "publish_component_version",
+    "component version withdraw": "withdraw_component_version",
 }
 
 # The command is designed and does not call the operation yet.
@@ -114,17 +134,6 @@ COMMANDS = {
     # Run
     "replica exec": "close_debug_session issue_debug_session_credential open_replica_terminal",
     # Discover
-    "listing list": "list_catalog_listings search_catalog_listings",
-    "listing get": "get_catalog_listing get_catalog_listing_by_slug",
-    "blueprint list": "list_blueprints list_curated_blueprints",
-    "blueprint get": "get_blueprint",
-    "blueprint create": "clone_blueprint_from_listing create_blueprint",
-    "blueprint update": "update_blueprint",
-    "blueprint delete": "delete_blueprint",
-    "blueprint version list": "list_blueprint_versions",
-    "blueprint version get": """
-        get_blueprint_version get_blueprint_version_document list_blueprint_version_item_components
-    """,
     "blueprint version create": "create_blueprint_version",
     "blueprint version update": """
         attach_blueprint_version_component detach_blueprint_version_component remove_blueprint_version_binding
@@ -134,20 +143,9 @@ COMMANDS = {
         set_blueprint_version_volume_allocation
     """,
     "blueprint version delete": "delete_blueprint_version",
-    "blueprint version publish": "publish_blueprint_version",
-    "blueprint version withdraw": "withdraw_blueprint_version",
-    "component list": "list_components list_curated_components",
-    "component get": "get_component",
-    "component create": "clone_component_from_listing create_component",
-    "component update": "update_component",
-    "component delete": "delete_component",
-    "component version list": "list_component_versions",
-    "component version get": "get_component_version get_component_version_document",
     "component version create": "create_component_version",
     "component version update": "replace_component_version",
     "component version delete": "delete_component_version",
-    "component version publish": "publish_component_version",
-    "component version withdraw": "withdraw_component_version",
     # Organization
     "organization list": "list_organizations",
     "organization get": "get_organization",
@@ -202,8 +200,9 @@ OPERATION_GROUPS = {
     "codebase": "deploy_codebase get_deployment_sources",
     "configure": "detach_volume force_detach_volume",
     "discover": """
-        deprecate_component_version get_blueprint_summary get_blueprint_version_usage get_catalog_listing_summary
-        get_component_summary get_component_version_usage transfer_blueprint_management transfer_component_management
+        deprecate_component_version get_blueprint_summary get_blueprint_version_document get_catalog_listing_summary
+        get_component_summary get_component_version_document list_blueprint_version_item_components
+        list_curated_blueprints list_curated_components transfer_blueprint_management transfer_component_management
         validate_blueprint
     """,
     "organization": """
