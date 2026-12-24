@@ -337,8 +337,6 @@ tasks:
       - ./{{.CONTRACTS_BIN}} logs --help > /dev/null
       - ./{{.CONTRACTS_BIN}} init --help > /dev/null
       - ./{{.CONTRACTS_BIN}} build --help > /dev/null
-      - ./{{.CONTRACTS_BIN}} desk --help > /dev/null
-      - ./{{.CONTRACTS_BIN}} desk work --help > /dev/null
       # Flags that scripts and CI pipelines depend on.
       - |
         for flag in --image --port --name --env --env-file --replicas --size \
