@@ -14,6 +14,8 @@ import (
 type named struct {
 	id    string
 	names []string
+	// where tells two of the same name apart, such as the deployment they are of.
+	where string
 }
 
 // lookup finds the one item that wanted names, or returns nil. Every name that is
@@ -54,7 +56,13 @@ func lookup[T any](kind, wanted string, items []T, describe func(*T) named) (*T,
 	lines := make([]string, 0, len(matches))
 	for _, match := range matches {
 		known := describe(match)
-		lines = append(lines, "  "+known.id+"  "+strings.Join(slices.Compact(known.names), ", "))
+
+		line := "  " + known.id + "  " + strings.Join(slices.Compact(known.names), ", ")
+		if known.where != "" {
+			line += "  of " + known.where
+		}
+
+		lines = append(lines, line)
 	}
 
 	return nil, &clierrors.CLIError{

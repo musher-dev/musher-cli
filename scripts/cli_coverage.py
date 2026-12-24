@@ -80,7 +80,7 @@ MAPPED = {
     "variable list": "list_variables",
     "variable get": "get_variable",
     "variable create": "create_variable",
-    "variable update": "delete_variable_override replace_variable_override update_variable",
+    "variable update": "get_deployment_resolution delete_variable_override replace_variable_override update_variable",
     "variable delete": "delete_variable",
     "registry-credential list": "list_registry_credentials",
     "registry-credential get": "get_registry_credential",
@@ -96,17 +96,9 @@ MAPPED = {
     "custom-domain create": "register_custom_domain",
     "custom-domain verify": "verify_custom_domain",
     "custom-domain delete": "retire_custom_domain",
-}
-
-# The command is designed and does not call the operation yet.
-COMMANDS = {
-    "auth status": "get_current_user",
-    # Run
-    "replica exec": "close_debug_session issue_debug_session_credential open_replica_terminal",
-    # Configure
     "volume list": "list_deployment_volumes list_volumes",
     "volume get": "get_volume",
-    "volume create": "mint_volume_events_ticket register_volume",
+    "volume create": "register_volume",
     "volume delete": "delete_volume",
     "volume retry": "retry_volume",
     "shared-volume list": "list_deployment_shared_volumes list_shared_volumes",
@@ -114,6 +106,13 @@ COMMANDS = {
     "shared-volume create": "register_shared_volume",
     "shared-volume delete": "delete_shared_volume",
     "shared-volume retry": "retry_shared_volume",
+}
+
+# The command is designed and does not call the operation yet.
+COMMANDS = {
+    "auth status": "get_current_user",
+    # Run
+    "replica exec": "close_debug_session issue_debug_session_credential open_replica_terminal",
     # Discover
     "listing list": "list_catalog_listings search_catalog_listings",
     "listing get": "get_catalog_listing get_catalog_listing_by_slug",
@@ -197,7 +196,7 @@ COMMANDS = {
 OPERATION_GROUPS = {
     "run": """
         create_parameter_request cancel_parameter_request get_parameter_request list_parameter_requests
-        detach_deployment_from_catalog get_deployment_env get_deployment_resolution get_deployment_summary
+        detach_deployment_from_catalog get_deployment_env get_deployment_summary
         list_deployment_job_runs reveal_deployment_env get_debug_session list_replica_debug_sessions
     """,
     "codebase": "deploy_codebase get_deployment_sources",
@@ -254,10 +253,10 @@ RETIRED = "Being retired in favor of /agents. No command will call it."
 NOTES = {
     "check_handle_availability": "Called before the handle is changed, not on its own.",
     "delete_variable_override": "Clears the value one environment has of its own. The variable stays, so it is an update.",
+    "get_deployment_resolution": "Says which deployments run with an older value of the variable.",
     "list_own_desk_staffings": "Finds the staffing that end_staffing ends.",
     "mint_deployment_events_ticket": "Opens the stream that shows a rollout.",
     "mint_deployment_logs_ticket": "Opens the stream --follow reads.",
-    "mint_volume_events_ticket": "Opens the stream that shows the volume being made.",
     "read_held_desk": "The same desk, for someone who staffs it and may not read desks in general.",
 }
 
@@ -315,6 +314,7 @@ EXCLUDED = {
     "Keeps an open Console page up to date. A command reads once, or follows one deployment.": """
         mint_balance_events_ticket mint_events_ticket mint_unread_events_ticket
     """,
+    "Streams how a volume is made. A command reads the volume again until it is done.": "mint_volume_events_ticket",
 }
 
 COMMENT = (

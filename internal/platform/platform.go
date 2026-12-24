@@ -25,6 +25,8 @@ type API interface {
 	EnvironmentAPI
 	EnvironmentChangeAPI
 	VariableAPI
+	VolumeAPI
+	SharedVolumeAPI
 	RegistryCredentialAPI
 	CustomDomainAPI
 	EndpointAPI

@@ -15,6 +15,9 @@ import (
 // its replicas.
 const componentTypeJob = "JOB"
 
+// componentTypeExternal runs nothing: it stands for something outside Musher.
+const componentTypeExternal = "EXTERNAL"
+
 // replicaFailed is the standing of a replica that will not run.
 const replicaFailed = "FAILED"
 
