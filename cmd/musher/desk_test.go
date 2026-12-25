@@ -358,7 +358,7 @@ func TestDeskWorkChecks(t *testing.T) {
 	wantAll(t, stdout, "Keep filters, in progress", "Where it lives: https://example.com/12",
 		"- met: Filters stay\n    id: check-1\n    how it was checked: Tried it")
 
-	api.record.Checks = nil
+	api.record.Checks = []client.WorkCheck{}
 
 	stdout, _, err = runAgainst(t, api, "desk", "work", "get", "work-1", "--desk", "support")
 	if err != nil {

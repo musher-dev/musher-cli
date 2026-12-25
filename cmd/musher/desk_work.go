@@ -106,6 +106,10 @@ func renderWork(out *output.Writer, record *client.WorkRecord) {
 		fmt.Fprintf(out.Out, "  %s: %s\n", link.Label, link.Address)
 	}
 
+	if record.Checks == nil {
+		return
+	}
+
 	if len(record.Checks) == 0 {
 		fmt.Fprintln(out.Out, "\nNo checks yet. It cannot end as done without one.")
 

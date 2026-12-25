@@ -402,6 +402,10 @@ func (s *Service) AddWorkCheck(ctx context.Context, target WorkCheckTarget, sent
 
 	record, err := s.api.AddWorkCheck(ctx, place.orgID, place.id, target.Work, sentence)
 	if err != nil {
+		if s.keepsNoChecks(ctx, place, target.Work, err) {
+			return nil, noChecksYet(err)
+		}
+
 		return nil, workFailure("Could not add the check", place.wanted, target.Work, err)
 	}
 
@@ -442,6 +446,27 @@ func (s *Service) DropWorkCheck(ctx context.Context, target WorkCheckTarget, rea
 	}
 
 	return changedCheck(record, target.Check)
+}
+
+// keepsNoChecks says whether a 404 is because the platform is from before checks:
+// it reads the work, and names no checks on it.
+func (s *Service) keepsNoChecks(ctx context.Context, place deskPlace, workID string, err error) bool {
+	if !IsNotFound(err) {
+		return false
+	}
+
+	record, readErr := s.api.GetWork(ctx, place.orgID, place.id, workID)
+
+	return readErr == nil && record.Checks == nil
+}
+
+func noChecksYet(cause error) error {
+	return &clierrors.CLIError{
+		Message: "This platform does not keep checks on work yet",
+		Hint:    "End the work without them: 'musher desk work end <work-id> --desk <desk> --done'",
+		Code:    clierrors.ExitNotFound,
+		Cause:   cause,
+	}
 }
 
 func changedCheck(record *client.WorkRecord, checkID string) (*client.WorkCheck, error) {

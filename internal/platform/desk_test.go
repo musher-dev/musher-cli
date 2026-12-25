@@ -393,3 +393,12 @@ func TestWorkChecks(t *testing.T) {
 	_, err = service.DropWorkCheck(t.Context(), target, "cut")
 	wantMessage(t, err, clierrors.ExitNotFound, "No check with the id check-1")
 }
+
+func TestAddWorkCheckOnAPlatformFromBeforeChecks(t *testing.T) {
+	t.Parallel()
+
+	api := &fakeDesks{err: notFound(), read: &client.WorkRecord{ID: "work-1"}}
+
+	_, err := desksOf(api).AddWorkCheck(t.Context(), platform.WorkCheckTarget{Desk: testDeskID, Work: "work-1"}, "Tests pass")
+	wantMessage(t, err, clierrors.ExitNotFound, "does not keep checks on work yet")
+}

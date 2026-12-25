@@ -2,7 +2,10 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
+
+	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
 // Stable route templates for the desk operations.
@@ -131,7 +134,8 @@ type WorkCheck struct {
 }
 
 // WorkRecord is one piece of work at a desk, as its staff reported it. TakenAt
-// is zero while nobody has taken it.
+// is zero while nobody has taken it. Checks is nil from a platform that does not
+// keep checks yet.
 type WorkRecord struct {
 	ID               string      `json:"id"`
 	DeskID           string      `json:"deskId"`
@@ -144,6 +148,30 @@ type WorkRecord struct {
 	ResultLinks      []string    `json:"resultLinks"`
 	TakenAt          APITime     `json:"takenAt,omitzero"`
 	EndedAt          APITime     `json:"endedAt,omitzero"`
+}
+
+// UnmarshalJSON also reads the record of a platform from before links and
+// checks, which has one workLink. The CLI ships before that platform is replaced.
+func (r *WorkRecord) UnmarshalJSON(data []byte) error {
+	type plain WorkRecord
+
+	var before struct {
+		WorkLink string `json:"workLink"`
+	}
+
+	if err := json.Unmarshal(data, (*plain)(r)); err != nil {
+		return repoerrors.Errorf("read a work record: %w", err)
+	}
+
+	if err := json.Unmarshal(data, &before); err != nil {
+		return repoerrors.Errorf("read a work record's link: %w", err)
+	}
+
+	if r.Links == nil && before.WorkLink != "" {
+		r.Links = []WorkLink{{Label: "Where the work lives", Address: before.WorkLink}}
+	}
+
+	return nil
 }
 
 // staffDeskInput staffs a desk. It names no agent, which makes the caller the

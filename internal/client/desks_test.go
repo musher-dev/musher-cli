@@ -228,3 +228,18 @@ func TestWorkChecks(t *testing.T) {
 		})
 	}
 }
+
+func TestWorkRecordFromBeforeChecks(t *testing.T) {
+	t.Parallel()
+
+	api, _ := recordingMock(t, http.StatusOK, `{"id": "work-1", "workLink": "https://example.com/12", "phase": "IN_PROGRESS"}`)
+
+	record, err := api.GetWork(t.Context(), "org-1", "desk-1", "work-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(record.Links) != 1 || record.Links[0].Address != "https://example.com/12" || record.Checks != nil {
+		t.Errorf("record = %+v", record)
+	}
+}
