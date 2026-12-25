@@ -14,7 +14,7 @@ import (
 type DeskAPI interface {
 	ListDesks(ctx context.Context, orgID string, limit int, cursor string) (*client.Page[client.DeskSummary], error)
 	GetDesk(ctx context.Context, orgID, deskID string) (*client.Desk, error)
-	StaffDesk(ctx context.Context, orgID, deskID string) (*client.Staffing, error)
+	StaffDesk(ctx context.Context, orgID, deskID, doneThrough string) (*client.Staffing, error)
 	ListOwnStaffings(ctx context.Context, orgID string, limit int, cursor string) (*client.Page[client.Staffing], error)
 	EndStaffing(ctx context.Context, orgID, deskID, staffingID string) (*client.Staffing, error)
 	ListWork(ctx context.Context, orgID, deskID, phase string, limit int, cursor string) (*client.Page[client.WorkRecord], error)
@@ -143,13 +143,13 @@ func (s *Service) GetDesk(ctx context.Context, wanted string) (*client.Desk, err
 
 // StaffDesk staffs a desk as the caller. Staffing one the caller staffs already
 // changes nothing, and answers with the staffing that stands.
-func (s *Service) StaffDesk(ctx context.Context, wanted string) (*DeskStaffing, error) {
+func (s *Service) StaffDesk(ctx context.Context, wanted, doneThrough string) (*DeskStaffing, error) {
 	place, err := s.desk(ctx, wanted)
 	if err != nil {
 		return nil, err
 	}
 
-	staffing, err := s.api.StaffDesk(ctx, place.orgID, place.id)
+	staffing, err := s.api.StaffDesk(ctx, place.orgID, place.id, strings.TrimSpace(doneThrough))
 	if err == nil {
 		return &DeskStaffing{Staffing: staffing, Desk: place.wanted}, nil
 	}

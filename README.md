@@ -367,7 +367,7 @@ signed in with.
 |---------|-------------|
 | `musher desk list` | List the organization's desks |
 | `musher desk get <desk>` | Show what a desk is for, what its staff do and what they must be able to reach |
-| `musher desk staff <desk>` | Staff a desk as the account you are signed in with |
+| `musher desk staff <desk>` | Staff a desk as the account you are signed in with; `--through` says what you do the work through |
 | `musher desk leave <desk>` | Stop staffing a desk |
 | `musher desk work list --desk <desk>` | List a desk's work, in progress first |
 | `musher desk work take --desk <desk>` | Take a piece of work; stdout is its id |

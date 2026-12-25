@@ -2599,6 +2599,14 @@
           "default": "false",
           "usage": "help for staff",
           "persistent": false
+        },
+        {
+          "name": "through",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "What you do the work through, in up to 80 characters",
+          "persistent": false
         }
       ]
     },
