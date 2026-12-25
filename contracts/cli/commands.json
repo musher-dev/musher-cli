@@ -2612,7 +2612,7 @@
     },
     {
       "path": "musher desk work",
-      "short": "List, take and end work at a desk",
+      "short": "List, get, take and end work at a desk",
       "usage": "musher desk work [flags]",
       "aliases": [],
       "group": "",
@@ -2649,7 +2649,7 @@
           "shorthand": "",
           "type": "bool",
           "default": "false",
-          "usage": "The work is done",
+          "usage": "The work is done, with every check met or dropped",
           "persistent": false
         },
         {
@@ -2682,6 +2682,32 @@
           "type": "string",
           "default": "",
           "usage": "Why it ended unfinished: blocked, handed-back or dropped",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher desk work get",
+      "short": "Get a piece of work and its checks",
+      "usage": "musher desk work get <work-id> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "desk",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Desk the work is at, by handle, name or id (required)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for get",
           "persistent": false
         }
       ]
@@ -2739,7 +2765,7 @@
           "shorthand": "",
           "type": "string",
           "default": "",
-          "usage": "Only work that is in-progress, done or unfinished",
+          "usage": "Only work that is shaping, shaped, in-progress, done or unfinished",
           "persistent": false
         }
       ]
@@ -2782,6 +2808,158 @@
           "type": "string",
           "default": "",
           "usage": "What the work is, in one line",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher desk work-check",
+      "short": "Say when a desk's work is done, and that it is",
+      "usage": "musher desk work-check [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for work-check",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher desk work-check add",
+      "short": "Add a check to a piece of work",
+      "usage": "musher desk work-check add [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "desk",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Desk the work is at, by handle, name or id (required)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for add",
+          "persistent": false
+        },
+        {
+          "name": "sentence",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "What must be true, in one sentence (required)",
+          "persistent": false
+        },
+        {
+          "name": "work",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Id of the work the check is on (required)",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher desk work-check drop",
+      "short": "Say why a check no longer applies",
+      "usage": "musher desk work-check drop <check-id> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "because",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Why it no longer applies, in one line (required)",
+          "persistent": false
+        },
+        {
+          "name": "desk",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Desk the work is at, by handle, name or id (required)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for drop",
+          "persistent": false
+        },
+        {
+          "name": "work",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Id of the work the check is on (required)",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher desk work-check meet",
+      "short": "Say a check is met, and how you know",
+      "usage": "musher desk work-check meet <check-id> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "desk",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Desk the work is at, by handle, name or id (required)",
+          "persistent": false
+        },
+        {
+          "name": "evidence",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "URL of where it shows",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for meet",
+          "persistent": false
+        },
+        {
+          "name": "how",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "How you checked it, in one line",
+          "persistent": false
+        },
+        {
+          "name": "work",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Id of the work the check is on (required)",
           "persistent": false
         }
       ]

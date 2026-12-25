@@ -20,6 +20,10 @@ type DeskAPI interface {
 	ListWork(ctx context.Context, orgID, deskID, phase string, limit int, cursor string) (*client.Page[client.WorkRecord], error)
 	TakeWork(ctx context.Context, orgID, deskID string, input client.TakeWorkInput) (*client.WorkRecord, error)
 	EndWork(ctx context.Context, orgID, deskID, workID string, input *client.EndWorkInput) (*client.WorkRecord, error)
+	GetWork(ctx context.Context, orgID, deskID, workID string) (*client.WorkRecord, error)
+	AddWorkCheck(ctx context.Context, orgID, deskID, workID, sentence string) (*client.WorkRecord, error)
+	MeetWorkCheck(ctx context.Context, orgID, deskID, workID, checkID string, input client.MeetWorkCheckInput) (*client.WorkRecord, error)
+	DropWorkCheck(ctx context.Context, orgID, deskID, workID, checkID, reason string) (*client.WorkRecord, error)
 }
 
 // DeskStaffing is the caller's staffing of a desk.
@@ -262,7 +266,7 @@ type ListWorkInput struct {
 	PageInput
 
 	Desk string
-	// Phase is client.WorkInProgress, WorkDone or WorkUnfinished. Empty is any.
+	// Phase is one of the client.Work states. Empty is any.
 	Phase string
 }
 
@@ -326,7 +330,154 @@ func (s *Service) EndWork(
 			Code:    clierrors.ExitNotFound,
 			Cause:   err,
 		}
+	case input.EndsAs == client.WorkDone && client.ProblemOf(err).Slug() == client.SlugResourceConflict:
+		return nil, s.notDone(ctx, place, workID, err)
 	default:
 		return nil, Failure("Could not end the work", err)
+	}
+}
+
+// notDone says why the platform refused to end work as done: a check is open,
+// there is none, or someone else holds it.
+func (s *Service) notDone(ctx context.Context, place deskPlace, workID string, cause error) error {
+	record, err := s.api.GetWork(ctx, place.orgID, place.id, workID)
+	if err != nil {
+		return Failure("Could not end the work", cause)
+	}
+
+	failure := &clierrors.CLIError{Code: clierrors.ExitConflict, Cause: cause}
+	where := " --desk " + place.wanted + " --work " + workID
+
+	if len(record.Checks) == 0 {
+		failure.Message = "The work has no check that says when it is done"
+		failure.Hint = "Add one with 'musher desk work-check add" + where + " --sentence <what must be true>'"
+
+		return failure
+	}
+
+	var open []string
+
+	for index := range record.Checks {
+		if check := &record.Checks[index]; check.Status == client.CheckOpen {
+			open = append(open, check.Sentence+" ("+check.ID+")")
+		}
+	}
+
+	if len(open) == 0 {
+		return Failure("Could not end the work", cause)
+	}
+
+	failure.Message = "The work still has open checks: " + strings.Join(open, "; ")
+	failure.Hint = "Say how each is met with 'musher desk work-check meet <check-id>" + where + " --how <how you checked>'"
+
+	return failure
+}
+
+// GetWork reads a piece of a desk's work, with its checks.
+func (s *Service) GetWork(ctx context.Context, wanted, workID string) (*client.WorkRecord, error) {
+	place, err := s.desk(ctx, wanted)
+	if err != nil {
+		return nil, err
+	}
+
+	record, err := s.api.GetWork(ctx, place.orgID, place.id, workID)
+	if err != nil {
+		return nil, workFailure("Could not read the work", place.wanted, workID, err)
+	}
+
+	return record, nil
+}
+
+// WorkCheckTarget is a check, or the work a new one is for.
+type WorkCheckTarget struct {
+	Desk, Work, Check string
+}
+
+// AddWorkCheck adds a check to work at a desk the caller staffs.
+func (s *Service) AddWorkCheck(ctx context.Context, target WorkCheckTarget, sentence string) (*client.WorkCheck, error) {
+	place, err := s.desk(ctx, target.Desk)
+	if err != nil {
+		return nil, err
+	}
+
+	record, err := s.api.AddWorkCheck(ctx, place.orgID, place.id, target.Work, sentence)
+	if err != nil {
+		return nil, workFailure("Could not add the check", place.wanted, target.Work, err)
+	}
+
+	if len(record.Checks) == 0 {
+		return nil, clierrors.New(clierrors.ExitGeneral, "The platform did not answer with the new check")
+	}
+
+	return &record.Checks[len(record.Checks)-1], nil
+}
+
+// MeetWorkCheck says that a check is met, and how that was seen.
+func (s *Service) MeetWorkCheck(
+	ctx context.Context, target WorkCheckTarget, input client.MeetWorkCheckInput,
+) (*client.WorkCheck, error) {
+	place, err := s.desk(ctx, target.Desk)
+	if err != nil {
+		return nil, err
+	}
+
+	record, err := s.api.MeetWorkCheck(ctx, place.orgID, place.id, target.Work, target.Check, input)
+	if err != nil {
+		return nil, checkFailure("Could not meet the check", place.wanted, target, err)
+	}
+
+	return changedCheck(record, target.Check)
+}
+
+// DropWorkCheck says why a check no longer applies.
+func (s *Service) DropWorkCheck(ctx context.Context, target WorkCheckTarget, reason string) (*client.WorkCheck, error) {
+	place, err := s.desk(ctx, target.Desk)
+	if err != nil {
+		return nil, err
+	}
+
+	record, err := s.api.DropWorkCheck(ctx, place.orgID, place.id, target.Work, target.Check, reason)
+	if err != nil {
+		return nil, checkFailure("Could not drop the check", place.wanted, target, err)
+	}
+
+	return changedCheck(record, target.Check)
+}
+
+func changedCheck(record *client.WorkRecord, checkID string) (*client.WorkCheck, error) {
+	for index := range record.Checks {
+		if strings.EqualFold(record.Checks[index].ID, checkID) {
+			return &record.Checks[index], nil
+		}
+	}
+
+	return nil, clierrors.New(clierrors.ExitGeneral, "The platform did not answer with the check "+checkID)
+}
+
+// workFailure is what an error about one piece of work means. A 404 is the
+// work's, or the desk's when the caller does not staff it.
+func workFailure(message, wanted, workID string, err error) error {
+	if !IsNotFound(err) {
+		return Failure(message, err)
+	}
+
+	return &clierrors.CLIError{
+		Message: "No work with the id " + workID + " at " + wanted + ", or you do not staff that desk",
+		Hint:    "See the desk's work with 'musher desk work list --desk " + wanted + "'",
+		Code:    clierrors.ExitNotFound,
+		Cause:   err,
+	}
+}
+
+func checkFailure(message, wanted string, target WorkCheckTarget, err error) error {
+	if !IsNotFound(err) {
+		return Failure(message, err)
+	}
+
+	return &clierrors.CLIError{
+		Message: "No check with the id " + target.Check + " on that work, or you do not staff " + wanted,
+		Hint:    "See its checks with 'musher desk work get " + target.Work + " --desk " + wanted + "'",
+		Code:    clierrors.ExitNotFound,
+		Cause:   err,
 	}
 }

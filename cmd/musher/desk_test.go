@@ -36,12 +36,14 @@ func runAgainst(t *testing.T, api platform.API, args ...string) (stdout, stderr 
 type fakeDesks struct {
 	platform.API
 
-	desk   client.Desk
-	record client.WorkRecord
-	limit  int
-	phase  string
-	taken  client.TakeWorkInput
-	ended  *client.EndWorkInput
+	desk    client.Desk
+	record  client.WorkRecord
+	limit   int
+	phase   string
+	taken   client.TakeWorkInput
+	ended   *client.EndWorkInput
+	met     client.MeetWorkCheckInput
+	dropped string
 }
 
 func (*fakeDesks) ListOrganizations(context.Context) ([]client.Organization, error) {
@@ -282,7 +284,13 @@ func TestDeskCommandsRefuseABadCommandLine(t *testing.T) {
 		{"desk", "work", "list", "support"},
 		{"desk", "work", "list", "--desk", "support", "--phase", "someday"},
 		{"desk", "work", "take", "--title", "Keep filters", "--link", "https://example.com/12"},
-		{"desk", "work", "take", "--desk", "support", "--title", "Keep filters"},
+		{"desk", "work", "take", "--desk", "support", "--link", "https://example.com/12"},
+		{"desk", "work", "get", "work-1"},
+		{"desk", "work-check", "add", "--desk", "support", "--work", "work-1"},
+		{"desk", "work-check", "add", "--desk", "support", "--sentence", "Tests pass"},
+		{"desk", "work-check", "meet", "check-1", "--desk", "support", "--work", "work-1"},
+		{"desk", "work-check", "meet", "--desk", "support", "--work", "work-1", "--how", "ran"},
+		{"desk", "work-check", "drop", "check-1", "--desk", "support", "--work", "work-1"},
 		{"desk", "work", "list", "--desk", "support", "--limit", "0"},
 		{"desk", "work", "end", "--desk", "support", "--done"},
 		{"desk", "work", "end", "work-1", "--done"},
@@ -291,4 +299,71 @@ func TestDeskCommandsRefuseABadCommandLine(t *testing.T) {
 		_, _, err := executeCmd(t, args...)
 		wantExit(t, err, clierrors.ExitUsage, "")
 	}
+}
+
+func (f *fakeDesks) GetWork(context.Context, string, string, string) (*client.WorkRecord, error) {
+	return &f.record, nil
+}
+
+func (f *fakeDesks) AddWorkCheck(context.Context, string, string, string, string) (*client.WorkRecord, error) {
+	return &f.record, nil
+}
+
+func (f *fakeDesks) MeetWorkCheck(
+	_ context.Context, _, _, _, _ string, input client.MeetWorkCheckInput,
+) (*client.WorkRecord, error) {
+	f.met = input
+
+	return &f.record, nil
+}
+
+func (f *fakeDesks) DropWorkCheck(_ context.Context, _, _, _, _, reason string) (*client.WorkRecord, error) {
+	f.dropped = reason
+
+	return &f.record, nil
+}
+
+func TestDeskWorkChecks(t *testing.T) {
+	api := &fakeDesks{record: client.WorkRecord{
+		ID: "work-1", Title: "Keep filters", Phase: client.WorkInProgress,
+		Links:  []client.WorkLink{{Label: "Where it lives", Address: "https://example.com/12"}},
+		Checks: []client.WorkCheck{{ID: "check-1", Sentence: "Filters stay", Status: client.CheckMet, HowChecked: "Tried it"}},
+	}}
+	at := []string{"--desk", "support", "--work", "work-1"}
+
+	stdout, _, err := runAgainst(t, api, append([]string{"desk", "work-check", "add", "--sentence", "Filters stay"}, at...)...)
+	if err != nil || stdout != "check-1\n" {
+		t.Errorf("stdout = %q, err = %v", stdout, err)
+	}
+
+	_, stderr, err := runAgainst(t, api, append([]string{"desk", "work-check", "meet", "check-1", "--evidence", "https://example.com/14"}, at...)...)
+	if err != nil || api.met.EvidenceLink != "https://example.com/14" {
+		t.Errorf("met = %+v, err = %v", api.met, err)
+	}
+
+	wantAll(t, stderr, "Met the check: Filters stay")
+
+	_, stderr, err = runAgainst(t, api, append([]string{"desk", "work-check", "drop", "check-1", "--because", "Cut"}, at...)...)
+	if err != nil || api.dropped != "Cut" {
+		t.Errorf("dropped = %q, err = %v", api.dropped, err)
+	}
+
+	wantAll(t, stderr, "Dropped the check: Filters stay")
+
+	stdout, _, err = runAgainst(t, api, "desk", "work", "get", "work-1", "--desk", "support")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	wantAll(t, stdout, "Keep filters, in progress", "Where it lives: https://example.com/12",
+		"- met: Filters stay\n    id: check-1\n    how it was checked: Tried it")
+
+	api.record.Checks = nil
+
+	stdout, _, err = runAgainst(t, api, "desk", "work", "get", "work-1", "--desk", "support")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	wantAll(t, stdout, "cannot end as done without one")
 }

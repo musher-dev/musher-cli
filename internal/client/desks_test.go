@@ -8,9 +8,10 @@ import (
 )
 
 const workRecordJSON = `{
-	"id": "work-1", "deskId": "desk-1", "workKey": null, "kindOfWorkName": null, "agentId": null,
+	"id": "work-1", "deskId": "desk-1", "kindOfWorkName": null, "agentId": null,
 	"holder": {"kind": "MEMBER", "id": "user-1"},
-	"title": "Keep filters", "workLink": "https://example.com/12", "phase": "IN_PROGRESS",
+	"title": "Keep filters", "links": [{"label": "Where it lives", "address": "https://example.com/12"}],
+	"checks": [{"id": "check-1", "sentence": "Filters stay", "status": "OPEN", "howChecked": null, "evidenceLink": null, "droppedBecause": null}], "phase": "IN_PROGRESS",
 	"unfinishedReason": null, "summary": null, "resultLinks": [],
 	"takenAt": "2026-12-23T10:00:00Z", "endedAt": null
 }`
@@ -180,5 +181,50 @@ func TestTakeAndEndWork(t *testing.T) {
 
 	if seen.body != `{"endsAs":"UNFINISHED","unfinishedReason":"BLOCKED"}` {
 		t.Errorf("end body = %s", seen.body)
+	}
+}
+
+func TestWorkChecks(t *testing.T) {
+	t.Parallel()
+
+	const work = "/v1/organizations/org-1/desks/desk-1/work/work-1"
+
+	tests := []struct {
+		name, method, path, body string
+		call                     func(*client.Client) (*client.WorkRecord, error)
+	}{
+		{"get", http.MethodGet, work, "", func(api *client.Client) (*client.WorkRecord, error) {
+			return api.GetWork(t.Context(), "org-1", "desk-1", "work-1")
+		}},
+		{"add", http.MethodPost, work + "/checks", `{"sentence":"Filters stay"}`, func(api *client.Client) (*client.WorkRecord, error) {
+			return api.AddWorkCheck(t.Context(), "org-1", "desk-1", "work-1", "Filters stay")
+		}},
+		{"meet", http.MethodPost, work + "/checks/check-1:meet", `{"howChecked":"Tried it"}`, func(api *client.Client) (*client.WorkRecord, error) {
+			return api.MeetWorkCheck(t.Context(), "org-1", "desk-1", "work-1", "check-1", client.MeetWorkCheckInput{HowChecked: "Tried it"})
+		}},
+		{"drop", http.MethodPost, work + "/checks/check-1:drop", `{"reason":"Cut"}`, func(api *client.Client) (*client.WorkRecord, error) {
+			return api.DropWorkCheck(t.Context(), "org-1", "desk-1", "work-1", "check-1", "Cut")
+		}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			api, seen := recordingMock(t, http.StatusOK, workRecordJSON)
+
+			record, err := test.call(api)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if seen.method != test.method || seen.path != test.path || seen.body != test.body {
+				t.Errorf("request = %s %s %s", seen.method, seen.path, seen.body)
+			}
+
+			if len(record.Checks) != 1 || record.Checks[0].Status != client.CheckOpen || len(record.Links) != 1 {
+				t.Errorf("record = %+v", record)
+			}
+		})
 	}
 }

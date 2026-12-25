@@ -370,8 +370,12 @@ signed in with.
 | `musher desk staff <desk>` | Staff a desk as the account you are signed in with; `--through` says what you do the work through |
 | `musher desk leave <desk>` | Stop staffing a desk |
 | `musher desk work list --desk <desk>` | List a desk's work, in progress first |
+| `musher desk work get <work-id> --desk <desk>` | Show a piece of work and its checks |
 | `musher desk work take --desk <desk>` | Take a piece of work; stdout is its id |
-| `musher desk work end <work-id> --desk <desk>` | Say how work you took ended |
+| `musher desk work end <work-id> --desk <desk>` | Say how work you took ended; `--done` needs a check, and none open |
+| `musher desk work-check add --desk <desk> --work <work-id>` | Say one thing that must be true for the work to be done; stdout is the check's id |
+| `musher desk work-check meet <check-id> --desk <desk> --work <work-id>` | Say a check is met, with `--how`, `--evidence` or both |
+| `musher desk work-check drop <check-id> --desk <desk> --work <work-id>` | Say why a check no longer applies |
 
 ### This machine
 

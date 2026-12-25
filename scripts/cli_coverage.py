@@ -72,6 +72,10 @@ MAPPED = {
     "desk work list": "list_work",
     "desk work take": "take_work",
     "desk work end": "end_work",
+    "desk work get": "get_work",
+    "desk work-check add": "add_work_check",
+    "desk work-check meet": "meet_work_check",
+    "desk work-check drop": "drop_work_check",
     "environment list": "list_environments",
     "environment get": "get_environment",
     "environment create": "create_environment",
@@ -173,9 +177,9 @@ COMMANDS = {
     "audit-log list": "list_audit_logs",
     "audit-log get": "get_audit_log",
     "desk get": "read_held_desk",
+    "custom-domain list": "list_custom_domains",
     "desk create": "open_desk",
     "desk update": "change_desk_channels change_desk_charter change_desk_details",
-    "desk work get": "get_work",
     # Billing
     "balance get": "get_organization_balance get_organization_balance_history",
     "usage get": "get_organization_spend_summary get_organization_usage_breakdown get_organization_usage_summary",
@@ -206,8 +210,11 @@ OPERATION_GROUPS = {
         validate_blueprint
     """,
     "organization": """
-        add_kind_of_work change_kind_of_work close_desk confirm_access_requirements create_publication
-        get_agent_staffing list_desk_staffings list_staffings read_staffed_desk remove_kind_of_work
+        clear_work_waiting close_desk confirm_access_requirements create_publication decline_access_request
+        describe_work drop_work list_access_requests mark_access_given mark_work_waiting read_desk_measures
+        reorder_work replace_work_links report_desk_access request_access reword_work_check say_where_work_stands
+        shape_work write_work_down
+        get_agent_staffing list_desk_staffings list_staffings read_staffed_desk
     """,
     "billing": """
         cancel_subscription check_entitlement delete_organization_payment_method get_entitlements
@@ -239,7 +246,7 @@ TAG_GROUPS = {
     "connection": "connections deployment-connections deployment-exports github-connections vendor-accounts",
     "model": """
         ai-models custom-models gateway-models inference-gateways inference-keys inference-requests llm-connections
-        model-provider-accounts model-providers model-routers models
+        model-provider-accounts model-providers model-routers models private-models
     """,
     "organization": "organization-features permissions",
     "reference": "locations",

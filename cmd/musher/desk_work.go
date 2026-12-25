@@ -17,7 +17,7 @@ import (
 func newDeskWorkCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "work",
-		Short: "List, take and end work at a desk",
+		Short: "List, get, take and end work at a desk",
 		Long: `List the work at a desk, take a piece of it, and say how it ended.
 
 What a record says is what whoever took the work reported. Musher does not
@@ -26,7 +26,7 @@ check it.`,
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 
-	cmd.AddCommand(newDeskWorkListCmd(), newDeskWorkTakeCmd(), newDeskWorkEndCmd())
+	cmd.AddCommand(newDeskWorkListCmd(), newDeskWorkGetCmd(), newDeskWorkTakeCmd(), newDeskWorkEndCmd())
 
 	return cmd
 }
@@ -56,14 +56,14 @@ func newDeskWorkListCmd() *cobra.Command {
 		Operations: []string{"list_organizations", "list_desks", "list_work"},
 		Flags: func(set *pflag.FlagSet) {
 			addDeskFlag(set, &desk)
-			set.StringVar(&phase, "phase", "", "Only work that is in-progress, done or unfinished")
+			set.StringVar(&phase, "phase", "", "Only work that is shaping, shaped, in-progress, done or unfinished")
 		},
 		Check: func() error {
 			if err := needFlag("desk", desk, "list"); err != nil {
 				return err
 			}
 
-			word, err := wireWord("--phase", phase, client.WorkInProgress, client.WorkDone, client.WorkUnfinished)
+			word, err := wireWord("--phase", phase, client.WorkShaping, client.WorkShaped, client.WorkInProgress, client.WorkDone, client.WorkUnfinished)
 			wire = word
 
 			return err
@@ -82,6 +82,52 @@ func newDeskWorkListCmd() *cobra.Command {
 	})
 }
 
+func newDeskWorkGetCmd() *cobra.Command {
+	var desk string
+
+	return newGetCmd(&getSpec[*client.WorkRecord]{
+		Use:        "get <work-id>",
+		Short:      "Get a piece of work and its checks",
+		Example:    `  musher desk work get 01a2… --desk product-engineering`,
+		Operations: []string{"list_organizations", "list_desks", "get_work"},
+		Flags:      func(set *pflag.FlagSet) { addDeskFlag(set, &desk) },
+		Check:      func() error { return needFlag("desk", desk, "get") },
+		Fetch: func(ctx context.Context, c *call) (*client.WorkRecord, error) {
+			return c.GetWork(ctx, desk, c.Name)
+		},
+		Text: renderWork,
+	})
+}
+
+func renderWork(out *output.Writer, record *client.WorkRecord) {
+	fmt.Fprintf(out.Out, "%s, %s\n", record.Title, workState(record))
+
+	for _, link := range record.Links {
+		fmt.Fprintf(out.Out, "  %s: %s\n", link.Label, link.Address)
+	}
+
+	if len(record.Checks) == 0 {
+		fmt.Fprintln(out.Out, "\nNo checks yet. It cannot end as done without one.")
+
+		return
+	}
+
+	fmt.Fprintln(out.Out, "\nDone when, as its staff report it")
+
+	for index := range record.Checks {
+		check := &record.Checks[index]
+		fmt.Fprintf(out.Out, "  - %s: %s\n    id: %s\n", plainWord(check.Status), check.Sentence, check.ID)
+
+		for _, line := range []struct{ label, value string }{
+			{"how it was checked", check.HowChecked}, {"see", check.EvidenceLink}, {"dropped because", check.DroppedBecause},
+		} {
+			if line.value != "" {
+				fmt.Fprintf(out.Out, "    %s: %s\n", line.label, line.value)
+			}
+		}
+	}
+}
+
 func newDeskWorkTakeCmd() *cobra.Command {
 	var (
 		desk  string
@@ -93,7 +139,8 @@ func newDeskWorkTakeCmd() *cobra.Command {
 		Short: "Take a piece of work at a desk you staff",
 		Long: `Record that you took a piece of work, and print its id on stdout.
 
---link is where the work lives, such as the issue it answers.`,
+--link is where the work lives, such as the issue it answers. Say when the work
+is done with 'musher desk work-check add'.`,
 		Example: `  musher desk work take --desk product-engineering \
     --title "Keep filters when switching tabs" --link https://github.com/acme/app/issues/12`,
 		Operations: []string{"list_organizations", "list_desks", "take_work"},
@@ -104,7 +151,7 @@ func newDeskWorkTakeCmd() *cobra.Command {
 		},
 		Check: func() error {
 			for _, flag := range []struct{ name, value string }{
-				{"desk", desk}, {"title", input.Title}, {"link", input.WorkLink},
+				{"desk", desk}, {"title", input.Title},
 			} {
 				if err := needFlag(flag.name, flag.value, "take"); err != nil {
 					return err
@@ -140,7 +187,9 @@ func newDeskWorkEndCmd() *cobra.Command {
 		Short: "Say how a piece of work you took ended",
 		Long: `End a piece of work you took. It cannot be changed afterwards.
 
-Say --done, or --unfinished with the reason: blocked, handed-back or dropped.`,
+Say --done, or --unfinished with the reason: blocked, handed-back or dropped.
+
+--done needs at least one check, and none open: see 'musher desk work-check'.`,
 		Example: `  musher desk work end 01a2… --desk product-engineering --done \
     --summary "Filters stay when you switch tabs" --result https://github.com/acme/app/pull/14
   musher desk work end 01a2… --desk product-engineering --unfinished blocked \
@@ -148,7 +197,7 @@ Say --done, or --unfinished with the reason: blocked, handed-back or dropped.`,
 		Operations: []string{"list_organizations", "list_desks", "end_work"},
 		Flags: func(set *pflag.FlagSet) {
 			addDeskFlag(set, &flags.desk)
-			set.BoolVar(&flags.done, "done", false, "The work is done")
+			set.BoolVar(&flags.done, "done", false, "The work is done, with every check met or dropped")
 			set.StringVar(&flags.unfinished, "unfinished", "", "Why it ended unfinished: blocked, handed-back or dropped")
 			set.StringVar(&flags.summary, "summary", "", "What came of it, up to 2,000 characters")
 			set.StringArrayVar(&flags.links, "result", nil, "URL of something the work produced; repeat for more, up to ten")

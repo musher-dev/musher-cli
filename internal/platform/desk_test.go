@@ -25,6 +25,9 @@ type fakeDesks struct {
 	// err fails every route but the lists of desks and of staffings, and staffErr
 	// only the staffing itself.
 	err, staffErr error
+	// read and readErr answer a read of one piece of work.
+	read    *client.WorkRecord
+	readErr error
 
 	asked []string
 	taken client.TakeWorkInput
@@ -291,4 +294,102 @@ func TestDeskWork(t *testing.T) {
 
 	_, err = service.EndWork(t.Context(), testDeskID, "work-1", end)
 	wantMessage(t, err, clierrors.ExitPermission, "Could not end the work")
+}
+
+func (f *fakeDesks) GetWork(context.Context, string, string, string) (*client.WorkRecord, error) {
+	return f.read, f.readErr
+}
+
+func (f *fakeDesks) AddWorkCheck(_ context.Context, _, _, workID, sentence string) (*client.WorkRecord, error) {
+	f.asked = append(f.asked, "add "+workID+" "+sentence)
+
+	return f.record, f.err
+}
+
+func (f *fakeDesks) MeetWorkCheck(
+	_ context.Context, _, _, workID, checkID string, input client.MeetWorkCheckInput,
+) (*client.WorkRecord, error) {
+	f.asked = append(f.asked, "meet "+workID+" "+checkID+" "+input.HowChecked)
+
+	return f.record, f.err
+}
+
+func (f *fakeDesks) DropWorkCheck(_ context.Context, _, _, workID, checkID, reason string) (*client.WorkRecord, error) {
+	f.asked = append(f.asked, "drop "+workID+" "+checkID+" "+reason)
+
+	return f.record, f.err
+}
+
+func TestEndWorkSaysWhatStandsInTheWayOfDone(t *testing.T) {
+	t.Parallel()
+
+	refused := conflict(client.SlugResourceConflict)
+	open := client.WorkCheck{ID: "check-2", Sentence: "Tests pass", Status: client.CheckOpen}
+	met := client.WorkCheck{ID: "check-1", Sentence: "Filters stay", Status: client.CheckMet}
+
+	tests := []struct {
+		name    string
+		api     *fakeDesks
+		endsAs  string
+		message string
+	}{
+		{"none", &fakeDesks{err: refused, read: &client.WorkRecord{}}, client.WorkDone, "has no check"},
+		{
+			"open", &fakeDesks{err: refused, read: &client.WorkRecord{Checks: []client.WorkCheck{met, open}}},
+			client.WorkDone, "open checks: Tests pass (check-2)",
+		},
+		{
+			"held by someone else", &fakeDesks{err: refused, read: &client.WorkRecord{Checks: []client.WorkCheck{met}}},
+			client.WorkDone, "Could not end the work",
+		},
+		{"unreadable", &fakeDesks{err: refused, readErr: notFound()}, client.WorkDone, "Could not end the work"},
+		{"unfinished", &fakeDesks{err: refused}, client.WorkUnfinished, "Could not end the work"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := desksOf(test.api).EndWork(t.Context(), testDeskID, "work-1", &client.EndWorkInput{EndsAs: test.endsAs})
+			wantMessage(t, err, clierrors.ExitConflict, test.message)
+		})
+	}
+}
+
+func TestWorkChecks(t *testing.T) {
+	t.Parallel()
+
+	first, last := client.WorkCheck{ID: "check-1"}, client.WorkCheck{ID: "check-2"}
+	api := &fakeDesks{record: &client.WorkRecord{Checks: []client.WorkCheck{first, last}}}
+	service := desksOf(api)
+	target := platform.WorkCheckTarget{Desk: testDeskID, Work: "work-1", Check: "check-1"}
+
+	added, err := service.AddWorkCheck(t.Context(), target, "Tests pass")
+	if err != nil || added.ID != "check-2" || api.last() != "add work-1 Tests pass" {
+		t.Errorf("AddWorkCheck() = %+v, %v, asked %v", added, err, api.asked)
+	}
+
+	met, err := service.MeetWorkCheck(t.Context(), target, client.MeetWorkCheckInput{HowChecked: "ran"})
+	if err != nil || met.ID != "check-1" || api.last() != "meet work-1 check-1 ran" {
+		t.Errorf("MeetWorkCheck() = %+v, %v, asked %v", met, err, api.asked)
+	}
+
+	dropped, err := service.DropWorkCheck(t.Context(), target, "cut")
+	if err != nil || dropped.ID != "check-1" || api.last() != "drop work-1 check-1 cut" {
+		t.Errorf("DropWorkCheck() = %+v, %v, asked %v", dropped, err, api.asked)
+	}
+
+	api.err, api.readErr = notFound(), notFound()
+
+	_, err = service.AddWorkCheck(t.Context(), target, "Tests pass")
+	wantMessage(t, err, clierrors.ExitNotFound, "No work with the id work-1")
+
+	_, err = service.GetWork(t.Context(), testDeskID, "work-1")
+	wantMessage(t, err, clierrors.ExitNotFound, "No work with the id work-1")
+
+	_, err = service.MeetWorkCheck(t.Context(), target, client.MeetWorkCheckInput{HowChecked: "ran"})
+	wantMessage(t, err, clierrors.ExitNotFound, "No check with the id check-1")
+
+	_, err = service.DropWorkCheck(t.Context(), target, "cut")
+	wantMessage(t, err, clierrors.ExitNotFound, "No check with the id check-1")
 }

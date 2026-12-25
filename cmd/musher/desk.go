@@ -36,7 +36,8 @@ under the account it is signed in with.`,
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 
-	cmd.AddCommand(newDeskListCmd(), newDeskGetCmd(), newDeskStaffCmd(), newDeskLeaveCmd(), newDeskWorkCmd())
+	cmd.AddCommand(newDeskListCmd(), newDeskGetCmd(), newDeskStaffCmd(), newDeskLeaveCmd(), newDeskWorkCmd(),
+		newDeskWorkCheckCmd())
 
 	return cmd
 }
