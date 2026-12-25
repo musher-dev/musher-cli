@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/output"
@@ -76,6 +77,8 @@ Name the desk by its handle, its name or its id.`,
 }
 
 func newDeskStaffCmd() *cobra.Command {
+	var through string
+
 	return newActionCmd(&actionSpec[*platform.DeskStaffing]{
 		Use:   "staff <desk>",
 		Short: "Staff a desk as the account you are signed in with",
@@ -83,15 +86,28 @@ func newDeskStaffCmd() *cobra.Command {
 
 You staff it as the account this CLI is signed in with; check which with
 'musher auth status'. The desk has to be open and ready to staff. Staffing a
-desk you staff already changes nothing.`,
-		Example: `  musher desk staff product-engineering`,
+desk you staff already changes nothing.
+
+--through says what you do the work through, for everyone who sees the desk.
+Musher does not check it. To change it, leave the desk and staff it again.`,
+		Example: `  musher desk staff product-engineering
+  musher desk staff product-engineering --through "Claude Code on a laptop"`,
 		Operations: []string{
 			"list_organizations", "list_desks", "get_desk", "list_own_desk_staffings", "staff_desk",
 		},
-		Run: func(ctx context.Context, c *call) (*platform.DeskStaffing, error) { return c.StaffDesk(ctx, c.Name) },
+		Flags: func(set *pflag.FlagSet) {
+			set.StringVar(&through, "through", "", "What you do the work through, in up to 80 characters")
+		},
+		Run: func(ctx context.Context, c *call) (*platform.DeskStaffing, error) {
+			return c.StaffDesk(ctx, c.Name, through)
+		},
 		Text: func(out *output.Writer, done *platform.DeskStaffing) {
 			if done.Already {
 				out.Success("You staff %s already", done.Desk)
+
+				if wanted := strings.TrimSpace(through); wanted != "" && wanted != done.DoneThrough {
+					out.Info("--through was not changed. To change it, run 'musher desk leave %s', then staff it again", done.Desk)
+				}
 
 				return
 			}

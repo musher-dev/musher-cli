@@ -58,7 +58,7 @@ func (f *fakeDesks) GetDesk(context.Context, string, string) (*client.Desk, erro
 	return &f.desk, nil
 }
 
-func (*fakeDesks) StaffDesk(context.Context, string, string) (*client.Staffing, error) {
+func (*fakeDesks) StaffDesk(context.Context, string, string, string) (*client.Staffing, error) {
 	return nil, &client.HTTPStatusError{Status: 409, Problem: &client.Problem{
 		Type: "https://example.com/errors/" + client.SlugResourceConflict, Status: 409,
 	}}
@@ -166,6 +166,13 @@ func TestDeskStaffAndLeave(t *testing.T) {
 	}
 
 	wantAll(t, stdout, `{"id":"staffing-1","deskId":"`+testDeskID+`"`)
+
+	_, stderr, err = runAgainst(t, &fakeDesks{}, "desk", "staff", "support", "--through", "Claude Code")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	wantAll(t, stderr, "You staff support already", "--through was not changed", "musher desk leave support")
 
 	_, stderr, err = runAgainst(t, &fakeDesks{}, "desk", "leave", "support")
 	if err != nil {

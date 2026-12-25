@@ -70,7 +70,7 @@ func TestStaffDeskNamesNobodyElse(t *testing.T) {
 	api, seen := recordingMock(t, http.StatusCreated,
 		`{"id": "staffing-1", "deskId": "desk-1", "phase": "ACTIVE", "trust": "PROPOSE"}`)
 
-	staffing, err := api.StaffDesk(t.Context(), "org-1", "desk-1")
+	staffing, err := api.StaffDesk(t.Context(), "org-1", "desk-1", "")
 	if err != nil {
 		t.Fatalf("StaffDesk() error = %v", err)
 	}
@@ -85,6 +85,21 @@ func TestStaffDeskNamesNobodyElse(t *testing.T) {
 
 	if staffing.ID != "staffing-1" {
 		t.Errorf("staffing = %+v", staffing)
+	}
+}
+
+func TestStaffDeskSaysWhatItIsDoneThrough(t *testing.T) {
+	t.Parallel()
+
+	api, seen := recordingMock(t, http.StatusCreated, `{"id": "staffing-1", "doneThrough": "Claude Code"}`)
+
+	staffing, err := api.StaffDesk(t.Context(), "org-1", "desk-1", "Claude Code")
+	if err != nil || staffing.DoneThrough != "Claude Code" {
+		t.Fatalf("StaffDesk() = %+v, %v", staffing, err)
+	}
+
+	if seen.body != `{"trust":"PROPOSE","doneThrough":"Claude Code"}` {
+		t.Errorf("body = %s", seen.body)
 	}
 }
 

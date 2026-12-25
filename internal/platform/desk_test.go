@@ -51,13 +51,13 @@ func (f *fakeDesks) GetDesk(_ context.Context, _, deskID string) (*client.Desk, 
 	return f.desk, f.err
 }
 
-func (f *fakeDesks) StaffDesk(_ context.Context, _, deskID string) (*client.Staffing, error) {
+func (f *fakeDesks) StaffDesk(_ context.Context, _, deskID, doneThrough string) (*client.Staffing, error) {
 	f.asked = append(f.asked, "staff "+deskID)
 	if f.staffErr != nil {
 		return nil, f.staffErr
 	}
 
-	return &client.Staffing{ID: "staffing-1", DeskID: deskID}, f.err
+	return &client.Staffing{ID: "staffing-1", DeskID: deskID, DoneThrough: doneThrough}, f.err
 }
 
 func (f *fakeDesks) ListOwnStaffings(_ context.Context, _ string, _ int, cursor string) (*client.Page[client.Staffing], error) {
@@ -194,22 +194,22 @@ func TestStaffDesk(t *testing.T) {
 
 	api := &fakeDesks{desks: twoPages()}
 
-	done, err := desksOf(api).StaffDesk(t.Context(), "product-engineering")
-	if err != nil || done.Already || done.ID != "staffing-1" || api.last() != "staff "+testDeskID {
+	done, err := desksOf(api).StaffDesk(t.Context(), "product-engineering", " Claude Code ")
+	if err != nil || done.Already || done.DoneThrough != "Claude Code" || api.last() != "staff "+testDeskID {
 		t.Errorf("StaffDesk() = %+v, %v, asked %v", done, err, api.asked)
 	}
 
 	again := &fakeDesks{staffErr: conflict(client.SlugResourceConflict), mine: secondPageStaffing()}
 
-	done, err = desksOf(again).StaffDesk(t.Context(), testDeskID)
+	done, err = desksOf(again).StaffDesk(t.Context(), testDeskID, "")
 	if err != nil || !done.Already || done.ID != "staffing-1" {
 		t.Errorf("StaffDesk() twice = %+v, %v, want the staffing that stands", done, err)
 	}
 
-	_, err = desksOf(&fakeDesks{staffErr: conflict(client.SlugImmutableState)}).StaffDesk(t.Context(), testDeskID)
+	_, err = desksOf(&fakeDesks{staffErr: conflict(client.SlugImmutableState)}).StaffDesk(t.Context(), testDeskID, "")
 	wantMessage(t, err, clierrors.ExitConflict, "Could not staff the desk")
 
-	_, err = desksOf(&fakeDesks{staffErr: notFound()}).StaffDesk(t.Context(), testDeskID)
+	_, err = desksOf(&fakeDesks{staffErr: notFound()}).StaffDesk(t.Context(), testDeskID, "")
 	wantMessage(t, err, clierrors.ExitNotFound, "No desk with")
 }
 
@@ -221,7 +221,7 @@ func TestStaffDeskSaysWhatADeskLacks(t *testing.T) {
 		Readiness:  client.DeskReadiness{Missing: []string{"MISSION", "ACCESS_REQUIREMENTS", "NEW_THING"}},
 	}}
 
-	_, err := desksOf(api).StaffDesk(t.Context(), testDeskID)
+	_, err := desksOf(api).StaffDesk(t.Context(), testDeskID, "")
 	cliErr := wantMessage(t, err, clierrors.ExitConflict,
 		"it does not say why the work matters, and a person has yet to confirm what its staff must be able to reach, "+
 			"and it lacks new thing")
@@ -232,7 +232,7 @@ func TestStaffDeskSaysWhatADeskLacks(t *testing.T) {
 
 	// It still refuses plainly when the desk cannot be read.
 	unread := &fakeDesks{staffErr: conflict(client.SlugDeskNotReady), err: notFound()}
-	_, err = desksOf(unread).StaffDesk(t.Context(), testDeskID)
+	_, err = desksOf(unread).StaffDesk(t.Context(), testDeskID, "")
 	wantMessage(t, err, clierrors.ExitConflict, "is not ready to staff")
 }
 

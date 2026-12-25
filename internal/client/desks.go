@@ -96,6 +96,8 @@ type Staffing struct {
 	Phase     string  `json:"phase"`
 	Trust     string  `json:"trust"`
 	StaffedAt APITime `json:"staffedAt"`
+	// DoneThrough is what the work is done through, as whoever staffs it said.
+	DoneThrough string `json:"doneThrough,omitempty"`
 }
 
 // WorkRecord is one piece of work taken at a desk, as whoever took it
@@ -116,7 +118,8 @@ type WorkRecord struct {
 // staffDeskInput staffs a desk. It names no agent, which makes the caller the
 // one who staffs it.
 type staffDeskInput struct {
-	Trust string `json:"trust"`
+	Trust       string `json:"trust"`
+	DoneThrough string `json:"doneThrough,omitempty"`
 }
 
 // TakeWorkInput names a piece of work and where it lives.
@@ -158,12 +161,12 @@ func (c *Client) GetDesk(ctx context.Context, orgID, deskID string) (*Desk, erro
 	return desk, err
 }
 
-// StaffDesk staffs a desk with the caller.
-func (c *Client) StaffDesk(ctx context.Context, orgID, deskID string) (*Staffing, error) {
+// StaffDesk staffs a desk with the caller. doneThrough may be blank.
+func (c *Client) StaffDesk(ctx context.Context, orgID, deskID, doneThrough string) (*Staffing, error) {
 	staffing, _, err := do[Staffing](ctx, c, request{
 		method: http.MethodPost,
 		path:   []string{"v1", "organizations", orgID, "desks", deskID, "staffings"},
-		body:   staffDeskInput{Trust: TrustPropose},
+		body:   staffDeskInput{Trust: TrustPropose, DoneThrough: doneThrough},
 		op:     routeDeskStaffings,
 	})
 
