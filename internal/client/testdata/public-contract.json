@@ -1,8 +1,29 @@
 {
  "components": {
   "schemas": {
+   "AccessLevel": {
+    "enum": [
+     "READ",
+     "READ_AND_CHANGE",
+     "OTHER"
+    ],
+    "type": "string"
+   },
    "AccessRequirementResponse": {
     "properties": {
+     "accessLevel": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AccessLevel"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "asksBeforeChanging": {
+      "type": "boolean"
+     },
      "asksFirst": {
       "items": {
        "type": "string"
@@ -14,6 +35,16 @@
        "type": "string"
       },
       "type": "array"
+     },
+     "levelInWords": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "needs": {
       "items": {
@@ -39,8 +70,11 @@
      }
     },
     "required": [
+     "accessLevel",
+     "asksBeforeChanging",
      "asksFirst",
      "ceiling",
+     "levelInWords",
      "needs",
      "reason",
      "resource",
@@ -62,6 +96,18 @@
     "required": [
      "confirmedAt",
      "confirmedBy"
+    ],
+    "type": "object"
+   },
+   "AddWorkCheckRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "sentence": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sentence"
     ],
     "type": "object"
    },
@@ -4761,6 +4807,80 @@
     },
     "type": "object"
    },
+   "DeskAccessAnswer": {
+    "enum": [
+     "HAS",
+     "LACKS"
+    ],
+    "type": "string"
+   },
+   "DeskAccessLineResponse": {
+    "properties": {
+     "accessLevel": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AccessLevel"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "answer": {
+      "$ref": "#/components/schemas/DeskAccessAnswer"
+     },
+     "levelInWords": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "needs": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "resource": {
+      "type": "string"
+     },
+     "system": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "accessLevel",
+     "answer",
+     "levelInWords",
+     "needs",
+     "resource",
+     "system"
+    ],
+    "type": "object"
+   },
+   "DeskAccessReportResponse": {
+    "properties": {
+     "lines": {
+      "items": {
+       "$ref": "#/components/schemas/DeskAccessLineResponse"
+      },
+      "type": "array"
+     },
+     "reportedAt": {
+      "format": "date-time",
+      "type": "string"
+     }
+    },
+    "required": [
+     "lines",
+     "reportedAt"
+    ],
+    "type": "object"
+   },
    "DeskChannelResponse": {
     "properties": {
      "link": {
@@ -4954,12 +5074,6 @@
       "format": "uuid",
       "type": "string"
      },
-     "kindsOfWork": {
-      "items": {
-       "$ref": "#/components/schemas/KindOfWorkResponse"
-      },
-      "type": "array"
-     },
      "name": {
       "type": "string"
      },
@@ -5012,7 +5126,6 @@
      "consoleUrl",
      "handle",
      "id",
-     "kindsOfWork",
      "name",
      "openedAt",
      "openedBy",
@@ -5089,6 +5202,18 @@
      "name",
      "type",
      "value"
+    ],
+    "type": "object"
+   },
+   "DropWorkCheckRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "reason": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason"
     ],
     "type": "object"
    },
@@ -5979,29 +6104,6 @@
     "type": "object"
    },
    "JsonValue": {},
-   "KindOfWorkResponse": {
-    "properties": {
-     "intake": {
-      "$ref": "#/components/schemas/WorkIntakeResponse"
-     },
-     "name": {
-      "type": "string"
-     },
-     "result": {
-      "$ref": "#/components/schemas/WorkResultResponse"
-     },
-     "workKey": {
-      "type": "string"
-     }
-    },
-    "required": [
-     "intake",
-     "name",
-     "result",
-     "workKey"
-    ],
-    "type": "object"
-   },
    "ListingAlternativeResponse": {
     "properties": {
      "name": {
@@ -6141,6 +6243,32 @@
      "GITHUB"
     ],
     "type": "string"
+   },
+   "MeetWorkCheckRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "evidenceLink": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "howChecked": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object"
    },
    "MetricKind": {
     "enum": [
@@ -8373,6 +8501,16 @@
    },
    "StaffingResponse": {
     "properties": {
+     "accessReport": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/DeskAccessReportResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "agentId": {
       "anyOf": [
        {
@@ -8440,6 +8578,9 @@
      "phase": {
       "$ref": "#/components/schemas/StaffingPhase"
      },
+     "saysItHasEverything": {
+      "type": "boolean"
+     },
      "staffedAt": {
       "format": "date-time",
       "type": "string"
@@ -8453,6 +8594,7 @@
      }
     },
     "required": [
+     "accessReport",
      "agentId",
      "deskId",
      "doneThrough",
@@ -8462,6 +8604,7 @@
      "holder",
      "id",
      "phase",
+     "saysItHasEverything",
      "staffedAt",
      "staffedBy",
      "trust"
@@ -8500,9 +8643,6 @@
     "additionalProperties": false,
     "properties": {
      "title": {
-      "type": "string"
-     },
-     "workKey": {
       "anyOf": [
        {
         "type": "string"
@@ -8513,13 +8653,27 @@
       ]
      },
      "workLink": {
-      "type": "string"
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "workRecordId": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
-    "required": [
-     "title",
-     "workLink"
-    ],
     "type": "object"
    },
    "TlsCertificateResponse": {
@@ -9063,12 +9217,40 @@
     ],
     "type": "object"
    },
-   "WorkIntakeResponse": {
+   "WorkCheckChangeResponse": {
     "properties": {
-     "occurrence": {
+     "changedAt": {
+      "format": "date-time",
       "type": "string"
      },
-     "onlyWhen": {
+     "changedBy": {
+      "$ref": "#/components/schemas/DeskHolderResponse"
+     },
+     "saidBefore": {
+      "type": "string"
+     },
+     "statusBefore": {
+      "$ref": "#/components/schemas/WorkCheckStatus"
+     }
+    },
+    "required": [
+     "changedAt",
+     "changedBy",
+     "saidBefore",
+     "statusBefore"
+    ],
+    "type": "object"
+   },
+   "WorkCheckResponse": {
+    "properties": {
+     "changedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "changedBy": {
+      "$ref": "#/components/schemas/DeskHolderResponse"
+     },
+     "droppedBecause": {
       "anyOf": [
        {
         "type": "string"
@@ -9078,14 +9260,76 @@
        }
       ]
      },
-     "system": {
+     "earlier": {
+      "items": {
+       "$ref": "#/components/schemas/WorkCheckChangeResponse"
+      },
+      "type": "array"
+     },
+     "evidenceLink": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "howChecked": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "sentence": {
+      "type": "string"
+     },
+     "status": {
+      "$ref": "#/components/schemas/WorkCheckStatus"
+     }
+    },
+    "required": [
+     "changedAt",
+     "changedBy",
+     "droppedBecause",
+     "earlier",
+     "evidenceLink",
+     "howChecked",
+     "id",
+     "sentence",
+     "status"
+    ],
+    "type": "object"
+   },
+   "WorkCheckStatus": {
+    "enum": [
+     "OPEN",
+     "MET",
+     "DROPPED"
+    ],
+    "type": "string"
+   },
+   "WorkLinkResponse": {
+    "properties": {
+     "address": {
+      "type": "string"
+     },
+     "label": {
       "type": "string"
      }
     },
     "required": [
-     "occurrence",
-     "onlyWhen",
-     "system"
+     "address",
+     "label"
     ],
     "type": "object"
    },
@@ -9109,6 +9353,8 @@
    },
    "WorkRecordPhase": {
     "enum": [
+     "SHAPING",
+     "SHAPED",
      "IN_PROGRESS",
      "DONE",
      "UNFINISHED"
@@ -9128,6 +9374,12 @@
        }
       ]
      },
+     "checks": {
+      "items": {
+       "$ref": "#/components/schemas/WorkCheckResponse"
+      },
+      "type": "array"
+     },
      "deskId": {
       "format": "uuid",
       "type": "string"
@@ -9144,7 +9396,25 @@
       ]
      },
      "holder": {
-      "$ref": "#/components/schemas/DeskHolderResponse"
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/DeskHolderResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "holderTouchedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "id": {
       "format": "uuid",
@@ -9160,8 +9430,23 @@
        }
       ]
      },
+     "links": {
+      "items": {
+       "$ref": "#/components/schemas/WorkLinkResponse"
+      },
+      "type": "array"
+     },
+     "notes": {
+      "type": "string"
+     },
      "phase": {
       "$ref": "#/components/schemas/WorkRecordPhase"
+     },
+     "place": {
+      "type": "integer"
+     },
+     "placedBy": {
+      "$ref": "#/components/schemas/DeskHolderResponse"
      },
      "resultLinks": {
       "items": {
@@ -9180,8 +9465,15 @@
       ]
      },
      "takenAt": {
-      "format": "date-time",
-      "type": "string"
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "title": {
       "type": "string"
@@ -9196,50 +9488,58 @@
        }
       ]
      },
-     "workKey": {
+     "untouchedForADay": {
+      "type": "boolean"
+     },
+     "waiting": {
       "anyOf": [
        {
-        "type": "string"
+        "$ref": "#/components/schemas/WorkWaitingResponse"
        },
        {
         "type": "null"
        }
       ]
      },
-     "workLink": {
+     "whatWeWant": {
       "type": "string"
+     },
+     "whereItStands": {
+      "type": "string"
+     },
+     "writtenDownAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "writtenDownBy": {
+      "$ref": "#/components/schemas/DeskHolderResponse"
      }
     },
     "required": [
      "agentId",
+     "checks",
      "deskId",
      "endedAt",
      "holder",
+     "holderTouchedAt",
      "id",
      "kindOfWorkName",
+     "links",
+     "notes",
      "phase",
+     "place",
+     "placedBy",
      "resultLinks",
      "summary",
      "takenAt",
      "title",
      "unfinishedReason",
-     "workKey",
-     "workLink"
-    ],
-    "type": "object"
-   },
-   "WorkResultResponse": {
-    "properties": {
-     "deliverable": {
-      "type": "string"
-     },
-     "doneWhen": {
-      "type": "string"
-     }
-    },
-    "required": [
-     "deliverable",
-     "doneWhen"
+     "untouchedForADay",
+     "waiting",
+     "whatWeWant",
+     "whereItStands",
+     "writtenDownAt",
+     "writtenDownBy"
     ],
     "type": "object"
    },
@@ -9247,9 +9547,30 @@
     "enum": [
      "BLOCKED",
      "HANDED_BACK",
-     "DROPPED"
+     "DROPPED",
+     "DESK_CLOSED"
     ],
     "type": "string"
+   },
+   "WorkWaitingResponse": {
+    "properties": {
+     "answerLink": {
+      "type": "string"
+     },
+     "since": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "waitingFor": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "answerLink",
+     "since",
+     "waitingFor"
+    ],
+    "type": "object"
    },
    "WorkloadRuntimeConditionResponse": {
     "properties": {
@@ -9705,6 +10026,20 @@
        "anyOf": [
         {
          "format": "uuid",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "slug",
+      "schema": {
+       "anyOf": [
+        {
          "type": "string"
         },
         {
@@ -11149,6 +11484,20 @@
         }
        ]
       }
+     },
+     {
+      "in": "query",
+      "name": "handle",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
      }
     ],
     "responses": {
@@ -11772,6 +12121,20 @@
      },
      {
       "in": "query",
+      "name": "name",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
       "name": "needs_attention",
       "schema": {
        "anyOf": [
@@ -12102,6 +12465,20 @@
       "schema": {
        "type": "integer"
       }
+     },
+     {
+      "in": "query",
+      "name": "handle",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
      }
     ],
     "responses": {
@@ -12197,20 +12574,6 @@
      },
      {
       "in": "query",
-      "name": "work_key",
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ]
-      }
-     },
-     {
-      "in": "query",
       "name": "cursor",
       "schema": {
        "anyOf": [
@@ -12257,6 +12620,101 @@
     },
     "responses": {
      "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorkRecordResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/desks/{}/work/{}": {
+   "get": {
+    "operationId": "get_work",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorkRecordResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/desks/{}/work/{}/checks": {
+   "post": {
+    "operationId": "add_work_check",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AddWorkCheckRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorkRecordResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/desks/{}/work/{}/checks/{}:drop": {
+   "post": {
+    "operationId": "drop_work_check",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DropWorkCheckRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorkRecordResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/desks/{}/work/{}/checks/{}:meet": {
+   "post": {
+    "operationId": "meet_work_check",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MeetWorkCheckRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
       "content": {
        "application/json": {
         "schema": {
@@ -12399,6 +12857,20 @@
        ],
        "type": "string"
       }
+     },
+     {
+      "in": "query",
+      "name": "slug",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
      }
     ],
     "responses": {
@@ -12466,6 +12938,20 @@
      {
       "in": "query",
       "name": "search",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "registry_host",
       "schema": {
        "anyOf": [
         {
@@ -12618,6 +13104,20 @@
         }
        ]
       }
+     },
+     {
+      "in": "query",
+      "name": "name",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
      }
     ],
     "responses": {
@@ -12640,6 +13140,20 @@
      {
       "in": "query",
       "name": "search",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "path",
       "schema": {
        "anyOf": [
         {
@@ -12819,6 +13333,20 @@
      {
       "in": "query",
       "name": "search",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "name",
       "schema": {
        "anyOf": [
         {
@@ -13145,7 +13673,7 @@
    }
   }
  },
- "sha256": "54de3fc58d44b80ed03d3760c87e4ba46987988dc4d673bfe70c9b0896ad8d35",
+ "sha256": "ca4208272dcf203ec97d889925da332cefd86c53f9d2390202f78a0686d65488",
  "source": "platform-api/contracts/openapi/public.json",
- "version": "45.0.0"
+ "version": "48.3.0"
 }

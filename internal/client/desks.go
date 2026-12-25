@@ -2,7 +2,10 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
+
+	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
 // Stable route templates for the desk operations.
@@ -13,14 +16,27 @@ const (
 	routeStaffingEnd   = "/v1/organizations/{org}/desks/{desk}/staffings/{id}:end"
 	routeOwnStaffings  = "/v1/organizations/{org}/desk-staffings/mine"
 	routeDeskWork      = "/v1/organizations/{org}/desks/{desk}/work"
+	routeDeskWorkOne   = "/v1/organizations/{org}/desks/{desk}/work/{id}"
 	routeDeskWorkEnd   = "/v1/organizations/{org}/desks/{desk}/work/{id}:end"
+	routeWorkChecks    = "/v1/organizations/{org}/desks/{desk}/work/{id}/checks"
+	routeWorkCheckMeet = "/v1/organizations/{org}/desks/{desk}/work/{id}/checks/{check}:meet"
+	routeWorkCheckDrop = "/v1/organizations/{org}/desks/{desk}/work/{id}/checks/{check}:drop"
 )
 
 // The states a work record can be in.
 const (
+	WorkShaping    = "SHAPING"
+	WorkShaped     = "SHAPED"
 	WorkInProgress = "IN_PROGRESS"
 	WorkDone       = "DONE"
 	WorkUnfinished = "UNFINISHED"
+)
+
+// The states a check on work can be in.
+const (
+	CheckOpen    = "OPEN"
+	CheckMet     = "MET"
+	CheckDropped = "DROPPED"
 )
 
 // StaffingActive is the phase of a staffing that has not ended.
@@ -100,19 +116,62 @@ type Staffing struct {
 	DoneThrough string `json:"doneThrough,omitempty"`
 }
 
-// WorkRecord is one piece of work taken at a desk, as whoever took it
-// reported it.
+// WorkLink is where a piece of work, or something about it, lives.
+type WorkLink struct {
+	Label   string `json:"label"`
+	Address string `json:"address"`
+}
+
+// WorkCheck is one sentence that says when a piece of work is done, as the
+// desk's staff report it.
+type WorkCheck struct {
+	ID             string `json:"id"`
+	Sentence       string `json:"sentence"`
+	Status         string `json:"status"`
+	HowChecked     string `json:"howChecked,omitempty"`
+	EvidenceLink   string `json:"evidenceLink,omitempty"`
+	DroppedBecause string `json:"droppedBecause,omitempty"`
+}
+
+// WorkRecord is one piece of work at a desk, as its staff reported it. TakenAt
+// is zero while nobody has taken it. Checks is nil from a platform that does not
+// keep checks yet.
 type WorkRecord struct {
-	ID               string   `json:"id"`
-	DeskID           string   `json:"deskId"`
-	Title            string   `json:"title"`
-	WorkLink         string   `json:"workLink"`
-	Phase            string   `json:"phase"`
-	UnfinishedReason string   `json:"unfinishedReason,omitempty"`
-	Summary          string   `json:"summary,omitempty"`
-	ResultLinks      []string `json:"resultLinks"`
-	TakenAt          APITime  `json:"takenAt"`
-	EndedAt          APITime  `json:"endedAt,omitzero"`
+	ID               string      `json:"id"`
+	DeskID           string      `json:"deskId"`
+	Title            string      `json:"title"`
+	Links            []WorkLink  `json:"links"`
+	Checks           []WorkCheck `json:"checks"`
+	Phase            string      `json:"phase"`
+	UnfinishedReason string      `json:"unfinishedReason,omitempty"`
+	Summary          string      `json:"summary,omitempty"`
+	ResultLinks      []string    `json:"resultLinks"`
+	TakenAt          APITime     `json:"takenAt,omitzero"`
+	EndedAt          APITime     `json:"endedAt,omitzero"`
+}
+
+// UnmarshalJSON also reads the record of a platform from before links and
+// checks, which has one workLink. The CLI ships before that platform is replaced.
+func (r *WorkRecord) UnmarshalJSON(data []byte) error {
+	type plain WorkRecord
+
+	var before struct {
+		WorkLink string `json:"workLink"`
+	}
+
+	if err := json.Unmarshal(data, (*plain)(r)); err != nil {
+		return repoerrors.Errorf("read a work record: %w", err)
+	}
+
+	if err := json.Unmarshal(data, &before); err != nil {
+		return repoerrors.Errorf("read a work record's link: %w", err)
+	}
+
+	if r.Links == nil && before.WorkLink != "" {
+		r.Links = []WorkLink{{Label: "Where the work lives", Address: before.WorkLink}}
+	}
+
+	return nil
 }
 
 // staffDeskInput staffs a desk. It names no agent, which makes the caller the
@@ -125,7 +184,24 @@ type staffDeskInput struct {
 // TakeWorkInput names a piece of work and where it lives.
 type TakeWorkInput struct {
 	Title    string `json:"title"`
-	WorkLink string `json:"workLink"`
+	WorkLink string `json:"workLink,omitempty"`
+}
+
+// addWorkCheckInput says what must be true for the work to be done.
+type addWorkCheckInput struct {
+	Sentence string `json:"sentence"`
+}
+
+// MeetWorkCheckInput says how a check was found to be met. One of the two is
+// needed.
+type MeetWorkCheckInput struct {
+	HowChecked   string `json:"howChecked,omitempty"`
+	EvidenceLink string `json:"evidenceLink,omitempty"`
+}
+
+// dropWorkCheckInput says why a check no longer applies.
+type dropWorkCheckInput struct {
+	Reason string `json:"reason"`
 }
 
 // EndWorkInput says how a piece of work ended.
@@ -244,6 +320,57 @@ func (c *Client) EndWork(
 		path:   []string{"v1", "organizations", orgID, "desks", deskID, "work", workID + ":end"},
 		body:   input,
 		op:     routeDeskWorkEnd,
+	})
+
+	return record, err
+}
+
+// GetWork reads one piece of a desk's work, with its checks.
+func (c *Client) GetWork(ctx context.Context, orgID, deskID, workID string) (*WorkRecord, error) {
+	record, _, err := do[WorkRecord](ctx, c, request{
+		method: http.MethodGet,
+		path:   []string{"v1", "organizations", orgID, "desks", deskID, "work", workID},
+		op:     routeDeskWorkOne,
+	})
+
+	return record, err
+}
+
+// AddWorkCheck adds a check to a piece of work. The answer has it last.
+func (c *Client) AddWorkCheck(ctx context.Context, orgID, deskID, workID, sentence string) (*WorkRecord, error) {
+	record, _, err := do[WorkRecord](ctx, c, request{
+		method: http.MethodPost,
+		path:   []string{"v1", "organizations", orgID, "desks", deskID, "work", workID, "checks"},
+		body:   addWorkCheckInput{Sentence: sentence},
+		op:     routeWorkChecks,
+	})
+
+	return record, err
+}
+
+// MeetWorkCheck says that a check is met.
+func (c *Client) MeetWorkCheck(
+	ctx context.Context, orgID, deskID, workID, checkID string, input MeetWorkCheckInput,
+) (*WorkRecord, error) {
+	record, _, err := do[WorkRecord](ctx, c, request{
+		method: http.MethodPost,
+		path:   []string{"v1", "organizations", orgID, "desks", deskID, "work", workID, "checks", checkID + ":meet"},
+		body:   input,
+		op:     routeWorkCheckMeet,
+	})
+
+	return record, err
+}
+
+// DropWorkCheck says why a check no longer applies.
+func (c *Client) DropWorkCheck(
+	ctx context.Context, orgID, deskID, workID, checkID, reason string,
+) (*WorkRecord, error) {
+	record, _, err := do[WorkRecord](ctx, c, request{
+		method: http.MethodPost,
+		path:   []string{"v1", "organizations", orgID, "desks", deskID, "work", workID, "checks", checkID + ":drop"},
+		body:   dropWorkCheckInput{Reason: reason},
+		op:     routeWorkCheckDrop,
 	})
 
 	return record, err
