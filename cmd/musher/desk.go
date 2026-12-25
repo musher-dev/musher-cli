@@ -185,7 +185,15 @@ func renderDesk(out *output.Writer, desk *client.Desk) {
 
 	for index := range desk.AccessRequirements {
 		need := &desk.AccessRequirements[index]
-		fmt.Fprintf(out.Out, "  - %s, %s: %s\n", need.System, need.Resource, strings.Join(need.Needs, ", "))
+		fmt.Fprintf(out.Out, "  - %s, %s\n", need.System, need.Resource)
+
+		if reason := strings.TrimSpace(need.Reason); reason != "" {
+			fmt.Fprintf(out.Out, "    what staff do there: %s\n", strings.ReplaceAll(reason, "\n", "\n    "))
+		}
+
+		if len(need.Needs) > 0 {
+			fmt.Fprintf(out.Out, "    needs: %s\n", strings.Join(need.Needs, ", "))
+		}
 
 		if len(need.AsksFirst) > 0 {
 			fmt.Fprintf(out.Out, "    asks first: %s\n", strings.Join(need.AsksFirst, ", "))
