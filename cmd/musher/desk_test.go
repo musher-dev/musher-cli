@@ -123,6 +123,9 @@ func TestDeskGet(t *testing.T) {
 		ConsoleURL: "https://example.com/desks/1",
 		AccessRequirements: []client.AccessRequirement{{
 			System: "GitHub", Resource: "acme/app", Needs: []string{"contents:write"}, AsksFirst: []string{"releases"},
+			Reason: "Open pull requests",
+		}, {
+			System: "Help desk", Resource: "Support inbox", Reason: "Read and answer messages",
 		}},
 	}}, "desk", "get", "support")
 	if err != nil {
@@ -133,7 +136,8 @@ func TestDeskGet(t *testing.T) {
 		"Product engineering (product-engineering), ready to staff", "Ship planned changes",
 		"Going well when\n  - Fewer reopened bugs", "Staff never\n  Merge their own work\n  Skip review",
 		"- Slack, #product: Questions", "https://example.com/desks/1",
-		"- GitHub, acme/app: contents:write", "asks first: releases")
+		"- GitHub, acme/app\n    what staff do there: Open pull requests\n    needs: contents:write\n    asks first: releases\n",
+		"- Help desk, Support inbox\n    what staff do there: Read and answer messages\n\nIn the Console")
 }
 
 func TestDeskListIsAnEnvelope(t *testing.T) {
