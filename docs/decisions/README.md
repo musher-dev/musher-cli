@@ -8,3 +8,4 @@ YAML frontmatter, then Context, Decision, Consequences and Enforcement.
 | --- | --- | --- |
 | [0001](0001-commands-are-a-noun-then-a-verb.md) | Commands are a noun, then a verb, from a closed vocabulary | proposed |
 | [0002](0002-agents-change-a-local-worklist-over-mcp.md) | Agents change a local worklist over MCP, and people only read it | proposed |
+| [0003](0003-the-cli-reports-how-an-agent-is-and-never-acts-on-it.md) | The CLI reports how an agent is, and never acts on it | proposed |

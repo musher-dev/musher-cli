@@ -65,6 +65,7 @@ MAPPED = {
     "replica get": "get_replica",
     "replica restart": "restart_replica",
     "replica list": "list_replicas",
+    "agent report": "report_agent_health",
     "desk list": "list_desks",
     "desk get": "get_desk",
     "desk staff": "staff_desk",

@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -24,6 +25,7 @@ var (
 	}
 
 	platformCore = map[string]bool{
+		moduleRoot + "/internal/agenthealth":   true,
 		moduleRoot + "/internal/auth":          true,
 		moduleRoot + "/internal/build":         true,
 		moduleRoot + "/internal/buildinfo":     true,
@@ -676,6 +678,87 @@ func TestRunnerModeReachesNoV1Client(t *testing.T) {
 func TestWorklistReachesNoNetwork(t *testing.T) {
 	assertNeverReaches(t, "the worklist", moduleRoot+"/internal/deskwork", append(runnerModeDenied, "net", "net/http"))
 	assertNeverReaches(t, "the MCP server", moduleRoot+"/internal/mcpserver", append(runnerModeDenied, "net", "net/http"))
+}
+
+// agentHealthUses is all that the health reporter may take from the platform's
+// client: the shape of a report and its words, and nothing that makes a request.
+// Run is given the one call it makes.
+var agentHealthUses = regexp.MustCompile(
+	`^(APITime|HTTPStatusError|BackoffPolicy|Agent[A-Z]\w*|Harness[A-Z]\w*|System[A-Z]\w*|Condition[A-Z]\w*|Reason[A-Z]\w*|` +
+		`WithinUsageLimit|MachineHealthy|ChannelConnected|WorkBackedUp)$`)
+
+// TestAgentHealthReachesNothingElse holds the health reporter to reading how the
+// agent is (docs/decisions/0003): it cannot see the worklist, cannot call the
+// platform, and never opens Claude Code's own files or asks for the host's name.
+func TestAgentHealthReachesNothingElse(t *testing.T) {
+	const dir = "internal/agenthealth"
+
+	assertNeverReaches(t, "the health reporter", moduleRoot+"/"+dir, []string{
+		moduleRoot + "/internal/deskwork",
+		moduleRoot + "/internal/mcpserver",
+		moduleRoot + "/internal/platform",
+		moduleRoot + "/internal/workflow",
+		moduleRoot + "/internal/auth",
+		moduleRoot + "/internal/config",
+		moduleRoot + "/internal/update",
+	})
+
+	for path, file := range parseGoTree(t, dir) {
+		name := filepath.Base(path)
+		if strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+
+		for _, imp := range file.Imports {
+			if imported := strings.Trim(imp.Path.Value, `"`); imported == "net" || strings.HasPrefix(imported, "net/") {
+				t.Errorf("%s imports %s", name, imported)
+			}
+		}
+
+		ast.Inspect(file, func(node ast.Node) bool {
+			switch node := node.(type) {
+			case *ast.SelectorExpr:
+				from, ok := node.X.(*ast.Ident)
+				if ok && from.Name == "client" && !agentHealthUses.MatchString(node.Sel.Name) {
+					t.Errorf("%s uses client.%s", name, node.Sel.Name)
+				}
+
+				if node.Sel.Name == "Hostname" {
+					t.Errorf("%s asks for the host's name", name)
+				}
+			case *ast.BasicLit:
+				for _, private := range []string{".claude", "credentials", ".jsonl", "history"} {
+					if node.Kind == token.STRING && strings.Contains(node.Value, private) {
+						t.Errorf("%s names %s", name, node.Value)
+					}
+				}
+			}
+
+			return true
+		})
+	}
+}
+
+// TestAgentReportCallsOneOperation keeps cmd/musher/agent.go to the one use case
+// that sends a report.
+func TestAgentReportCallsOneOperation(t *testing.T) {
+	file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(repoRoot(t), "cmd", "musher", "agent.go"), nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ast.Inspect(file, func(node ast.Node) bool {
+		call, ok := node.(*ast.SelectorExpr)
+		if !ok {
+			return true
+		}
+
+		if of, isField := call.X.(*ast.SelectorExpr); isField && of.Sel.Name == "service" && call.Sel.Name != "ReportAgentHealth" {
+			t.Errorf("musher agent report calls %s", call.Sel.Name)
+		}
+
+		return true
+	})
 }
 
 // assertNeverReaches walks the import graph from start and the packages below it,

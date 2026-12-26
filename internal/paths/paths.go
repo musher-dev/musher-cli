@@ -169,6 +169,23 @@ func UpdateStateFile() (string, error) {
 	return filepath.Join(root, "update-check.json"), nil
 }
 
+// AgentReporterFile returns the file that keeps the random id this machine's agent
+// health reporter goes by.
+func AgentReporterFile() (string, error) {
+	root, err := stateRoot()
+	if err != nil {
+		return "", err
+	}
+
+	return filepath.Join(root, "agent", "reporter-id"), nil
+}
+
+// AgentConditionsDir returns the directory where other programs of the same user
+// leave what they know about the agent, for the health reporter to pass on.
+func AgentConditionsDir() (string, error) {
+	return RuntimeDir(filepath.Join("agent", "conditions.d"))
+}
+
 // HostIDFromURL parses the API URL and returns a filesystem-safe host identifier.
 // Port is omitted when it is the default for the scheme (443 for https, 80 for http).
 // Non-default ports are separated by underscore: "host_port".

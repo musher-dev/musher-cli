@@ -95,9 +95,10 @@ terminal to open the interactive UI.`,
 			cfg := config.LoadWithOverrides(overrides)
 			cmd.SetContext(config.WithContext(cmd.Context(), cfg))
 
-			// Checking documents and looking at a worklist are local work, so
-			// they look for no update either.
-			if !isRootCommand(cmd, cmdNameValidate) && !isUnder(cmd, cmdNameWork) {
+			// Checking documents and looking at a worklist are local work, and
+			// nobody watches the health reporter, so they look for no update
+			// either.
+			if !isRootCommand(cmd, cmdNameValidate) && !isUnder(cmd, cmdNameWork) && !isAgentReport(cmd) {
 				maybeStartAgent(buildinfo.Version)
 			}
 
@@ -216,7 +217,7 @@ func registerRootCommands(rootCmd *cobra.Command) {
 	)
 
 	addToGroup(rootCmd, groupProject, newInitCmd(), newValidateCmd(), newBuildCmd(), newDeployCmd())
-	addToGroup(rootCmd, groupRun, newDeploymentCmd(), newDeploymentStatusCmd(), newDeploymentLogsCmd(), newReplicaCmd())
+	addToGroup(rootCmd, groupRun, newDeploymentCmd(), newDeploymentStatusCmd(), newDeploymentLogsCmd(), newReplicaCmd(), newAgentCmd())
 	addToGroup(rootCmd, groupConfigure, newEnvironmentCmd(), newVariableCmd(),
 		newCustomDomainCmd(), newEndpointCmd(), newVolumeCmd(), newSharedVolumeCmd(), newRegistryCredentialCmd())
 	addToGroup(rootCmd, groupDiscover, newListingCmd(), newBlueprintCmd(), newComponentCmd())

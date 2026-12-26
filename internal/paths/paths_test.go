@@ -404,6 +404,22 @@ func TestUpdateStateFile(t *testing.T) {
 	}
 }
 
+func TestAgentReporterPaths(t *testing.T) {
+	clearPathEnvVars(t)
+
+	t.Setenv("MUSHER_STATE_HOME", absPath("/state/musher"))
+	t.Setenv("MUSHER_RUNTIME_DIR", absPath("/run/musher"))
+
+	for want, find := range map[string]func() (string, error){
+		filepath.Join(absPath("/state/musher"), "agent", "reporter-id"): AgentReporterFile,
+		filepath.Join(absPath("/run/musher"), "agent", "conditions.d"):  AgentConditionsDir,
+	} {
+		if got, err := find(); got != want || err != nil {
+			t.Errorf("got %q, %v, want %q", got, err, want)
+		}
+	}
+}
+
 func TestBundleCacheDir(t *testing.T) {
 	clearPathEnvVars(t)
 
