@@ -1,8 +1,8 @@
 <div align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/musher-dev/brand/main/dist/logo/svg/musher-logo-lockup-horizontal-dark-transparent.svg" />
-    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/musher-dev/brand/main/dist/logo/svg/musher-logo-lockup-horizontal-light-transparent.svg" />
-    <img alt="Musher CLI" src="https://raw.githubusercontent.com/musher-dev/brand/main/dist/logo/svg/musher-logo-lockup-horizontal-light-transparent.svg" height="80" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://musher.dev/brand-kit/musher-lockup-horizontal-silver.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="https://musher.dev/brand-kit/musher-lockup-horizontal-obsidian.svg" />
+    <img alt="Musher CLI" src="https://musher.dev/brand-kit/musher-lockup-horizontal-obsidian.svg" height="80" />
   </picture>
   <h3>Deploy containers to the Musher platform.</h3>
 
