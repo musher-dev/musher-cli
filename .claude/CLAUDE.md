@@ -11,6 +11,9 @@ opens an interactive TUI over the same use cases.
 deployment intent, and streams progress back.
 **IS NOT**: A control plane. Server-side policy and the deployment state machine
 are the sole authority. The CLI never re-implements them.
+**ALSO**: The keeper of a desk's local worklist (`musher mcp serve`, `musher work`).
+That state is this machine's and its rules are the specification's (desk v2 §13),
+so it is no copy of a platform state machine. See docs/decisions/0002.
 
 ## Platform Context (read this before changing the client)
 
@@ -122,6 +125,22 @@ from help). docs/runner-mode.md is the reference: its environment, exit codes
   layout mode; the runner pushes the layout. No registry credential is ever
   inside the build. No cross-build cache in v1.
 
+## Local Worklist (read this before changing `internal/deskwork`)
+
+docs/desk-work.md is the reference.
+
+- **Every rule is in `deskwork.Service`.** Tools and commands call it and add none.
+  It passes the specification's cases in `internal/deskwork/testdata`: change the
+  specification first, then copy them again.
+- **People read and agents write.** Never add a command that edits a worklist.
+- **No network and no sign-in**, not even through another package (depguard
+  `worklist_isolation`, `internal/policy` TestWorklistReachesNoNetwork).
+- **Under `musher mcp`, stdout is the protocol.** Nothing else may write to it.
+- **Never edit a shipped migration** in `sqlitestore/schema.go`; append one, also
+  when only the item's JSON gains a field.
+- Text of an item may come from a stranger. A view prints it through `oneLine` or
+  `paragraph`, and a tool's answer carries the data notice.
+
 ## Directory Overview
 
 ### CLI Entry — `cmd/musher/`
@@ -154,6 +173,8 @@ from help). docs/runner-mode.md is the reference: its environment, exit codes
 - `desk.go`, `desk_work.go` — staff a desk and record its work. The caller is the
   one who staffs it, so no command names an agent. The use cases are in
   `internal/platform/desk.go`
+- `work.go`, `work_view.go` — `musher work`, the local worklist as people see it.
+  `mcp.go` — `musher mcp serve`, how agents change it
 - `root_tui.go`, `tui_adapters.go` — TUI launch decision and service adapters
 
 ### Internal Packages — `internal/`
@@ -173,6 +194,10 @@ from help). docs/runner-mode.md is the reference: its environment, exit codes
 - `deployspec/` — reads the retired `musher.yaml` for `init`; image reference checks
 - `config/` — Viper-based configuration, profiles, overrides
 - `env/` — Centralized environment-variable access (single source of truth)
+- `deskwork/` — A desk's local worklist: its types, actions and the one `Service`
+  with every rule. `sqlitestore` keeps it, and is the only importer of SQLite
+- `mcpserver/` — The worklist's MCP tools, by role. The only importer of the MCP SDK
+- `markdown/` — What a Markdown text uses: images, HTML, links
 - `errors/` — CLIError with exit codes and hints
 - `observability/` — Structured logging + telemetry
 - `paths/` — XDG-style path resolution

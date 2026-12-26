@@ -377,6 +377,8 @@ signed in with.
 
 | Command | Description |
 |---------|-------------|
+| `musher work list` | See the work agents keep on this machine, desk by desk, what waits for you first; `--watch` keeps it up to date |
+| `musher work get <ref>` | Show a work item and what was done to it |
 | `musher auth login` | Sign in with your browser. Where it cannot come back to this machine, paste the code it shows |
 | `musher auth login --no-browser` | Print the sign-in link instead of opening a browser |
 | `musher auth login --api-key -` | Store an API key instead. `--no-verify` stores it without a round trip |
@@ -396,6 +398,16 @@ signed in with.
 
 `musher list` and `musher ls` are now `musher deployment list`, and `musher config
 profile active` is `musher config profile get`. The old names fail and say so.
+
+### For agents
+
+An agent's MCP client starts this one, and no person types it. It gives the agent
+tools to keep a desk's worklist, a file on this machine that works signed out.
+[docs/desk-work.md](docs/desk-work.md) says how to set it up.
+
+| Command | Description |
+|---------|-------------|
+| `musher mcp serve --desk <desk> --role <role>` | Serve a desk's worklist to one agent session over stdio |
 
 ### Command list
 
