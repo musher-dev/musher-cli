@@ -11,6 +11,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/musher-dev/musher-cli/internal/deskwork"
+	"github.com/musher-dev/musher-cli/internal/output"
 )
 
 // What `musher work` shows a person. An item's text can come from an issue that
@@ -367,15 +368,51 @@ func plainText(text string) string {
 	}, text)
 }
 
-// fitScreen cuts a text that is taller than the screen, whose top would scroll
-// away: what matters most is there.
-func fitScreen(text string, height int) string {
-	const keep = 2 // the line that says so, and the cursor's
+// screen draws a text over the one before it.
+type screen struct {
+	out  *output.Writer
+	size func() (width, height int)
 
-	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
-	if height <= keep || len(lines) < height {
-		return text
+	text          string
+	width, height int
+}
+
+// draw reads the size each time: a person can change it, and then the terminal has
+// moved what was drawn. It writes only when something changed.
+func (s *screen) draw(text string) {
+	width, height := s.size()
+	if text == s.text && width == s.width && height == s.height {
+		return
 	}
 
-	return strings.Join(lines[:height-keep], "\n") + "\n... and more below. See all of it with 'musher work list'\n"
+	s.text, s.width, s.height = text, width, height
+	s.out.Print("%s%s", clearScreen, fitScreen(text, width, height))
+}
+
+// end leaves the cursor below what was drawn, which has no newline at its end.
+func (s *screen) end() {
+	if s.text != "" {
+		s.out.Print("\n")
+	}
+}
+
+// fitScreen cuts a text to a screen, on which the top, where what matters most
+// is, would otherwise scroll away. No line is left to wrap, and there is no
+// newline at the end: it would scroll a full screen by one.
+func fitScreen(text string, width, height int) string {
+	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
+
+	if len(lines) > height {
+		lines = lines[:height]
+
+		if height > 1 {
+			lines[height-1] = "... and more below. See all of it with 'musher work list'"
+		}
+	}
+
+	for i, line := range lines {
+		lines[i] = ansi.Truncate(line, width, "")
+	}
+
+	return strings.Join(lines, "\n")
 }

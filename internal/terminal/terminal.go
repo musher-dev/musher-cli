@@ -19,16 +19,8 @@ type Info struct {
 
 // Detect returns terminal information for the current environment.
 func Detect() *Info {
-	stdoutFD := int(os.Stdout.Fd())
-	isTTY := term.IsTerminal(stdoutFD)
-
-	width, height := 80, 24
-
-	if isTTY {
-		if w, h, err := term.GetSize(stdoutFD); err == nil {
-			width, height = w, h
-		}
-	}
+	isTTY := term.IsTerminal(int(os.Stdout.Fd()))
+	width, height := Size()
 
 	_, noColor := env.Lookup(env.NoColor)
 
@@ -42,6 +34,17 @@ func Detect() *Info {
 		Width:   width,
 		Height:  height,
 	}
+}
+
+// Size is how many columns and rows stdout has now, or 80 and 24 when it does not
+// say.
+func Size() (width, height int) {
+	width, height, err := term.GetSize(int(os.Stdout.Fd()))
+	if err != nil || width <= 0 || height <= 0 {
+		return 80, 24
+	}
+
+	return width, height
 }
 
 // IsTerminal reports whether a stream is a terminal, and so has a person at it.

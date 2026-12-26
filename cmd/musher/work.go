@@ -17,6 +17,7 @@ import (
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/paths"
+	"github.com/musher-dev/musher-cli/internal/terminal"
 )
 
 const (
@@ -148,7 +149,7 @@ func showWorklists(out *output.Writer, lists []deskwork.Listing) error {
 
 	for i := range lists {
 		page.Data[i] = lists[i].Worklist
-		page.Meta.HasMore = page.Meta.HasMore || lists[i].MoreClosed
+		page.Meta.HasMore = page.Meta.HasMore || lists[i].MoreClosed > 0
 	}
 
 	if out.JSON {
@@ -182,7 +183,8 @@ func watchWork(ctx context.Context, out *output.Writer, flags *workListFlags) er
 	tick := time.NewTicker(watchInterval)
 	defer tick.Stop()
 
-	shown := ""
+	view := &screen{out: out, size: terminal.Size}
+	defer view.end()
 
 	for {
 		lists, err := readWorklists(ctx, flags)
@@ -199,11 +201,7 @@ func watchWork(ctx context.Context, out *output.Writer, flags *workListFlags) er
 			text = worklistsText(lists, time.Now())
 		}
 
-		if text = fitScreen(text, out.Terminal().Height); text != shown {
-			out.Print("%s%s", clearScreen, text)
-
-			shown = text
-		}
+		view.draw(text)
 
 		select {
 		case <-ctx.Done():

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"flag"
 	"os"
@@ -9,11 +10,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/deskwork"
 	"github.com/musher-dev/musher-cli/internal/deskwork/sqlitestore"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/paths"
+	"github.com/musher-dev/musher-cli/internal/terminal"
 )
 
 var updateGolden = flag.Bool("update-golden", false, "write the golden files of the work views")
@@ -110,14 +115,68 @@ func TestWorkViews(t *testing.T) {
 func TestFitScreen(t *testing.T) {
 	t.Parallel()
 
-	const text = "1\n2\n3\n4\n5\n"
+	list := sampleWork()
+	list.Items[0].Blocks[0].Note = strings.Repeat("価格 ", 60)
+	text := worklistsText([]deskwork.Listing{{Desk: list.Desk, Items: list.Items}}, workNow)
 
-	if got := fitScreen(text, 10); got != text {
-		t.Errorf("fits = %q", got)
+	for _, size := range [][2]int{{200, 50}, {80, 24}, {80, 8}, {40, 6}, {10, 2}, {1, 1}} {
+		width, height := size[0], size[1]
+		lines := strings.Split(fitScreen(text, width, height), "\n")
+
+		if len(lines) > height {
+			t.Errorf("%dx%d: %d lines", width, height, len(lines))
+		}
+
+		for _, line := range lines {
+			if ansi.StringWidth(line) > width {
+				t.Errorf("%dx%d: %q wraps", width, height, line)
+			}
+		}
+
+		if height >= 6 && !strings.Contains(strings.Join(lines, "\n"), "Needs input") {
+			t.Errorf("%dx%d hides what needs input", width, height)
+		}
 	}
 
-	if got := fitScreen(text, 5); !strings.HasPrefix(got, "1\n2\n3\n... and more") {
+	if got := fitScreen("1\n2\n3\n", 80, 2); !strings.HasPrefix(got, "1\n... and more") {
 		t.Errorf("cut = %q", got)
+	}
+
+	if got := fitScreen("1\n2\n", 80, 2); got != "1\n2" {
+		t.Errorf("fits = %q", got)
+	}
+}
+
+func TestScreenFollowsItsSize(t *testing.T) {
+	t.Parallel()
+
+	var stdout, stderr bytes.Buffer
+
+	height := 5
+	view := &screen{
+		out:  output.NewWriter(&stdout, &stderr, &terminal.Info{}),
+		size: func() (int, int) { return 80, height },
+	}
+
+	drawn := func() string {
+		stdout.Reset()
+		view.draw("1\n2\n3\n")
+
+		return strings.TrimPrefix(stdout.String(), clearScreen)
+	}
+
+	if got := drawn(); got != "1\n2\n3" {
+		t.Errorf("first = %q", got)
+	}
+
+	if got := drawn(); got != "" {
+		t.Errorf("nothing changed, and it drew %q", got)
+	}
+
+	height = 1
+
+	if got := drawn(); got != "1" {
+		t.Errorf("after the resize = %q", got)
 	}
 }
 

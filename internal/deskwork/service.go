@@ -88,8 +88,8 @@ func (s *Service) Desks(ctx context.Context) ([]string, error) {
 type Listing struct {
 	Worklist
 
-	// MoreClosed says that there are closed items the limit left out.
-	MoreClosed bool
+	// MoreClosed is how many closed items the limit left out.
+	MoreClosed int
 }
 
 // List reads a desk's worklist, with at most closed closed items; 0 is all.

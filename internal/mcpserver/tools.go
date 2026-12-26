@@ -20,6 +20,10 @@ const (
 	maxRows       = 200
 	defaultClosed = 20
 	historyEvents = 30
+
+	// maxListBytes is how long the rows of one list may be together. Fifty with
+	// the longest texts would fill an agent's context.
+	maxListBytes = 32 << 10
 )
 
 // tool is one tool, and who has it.
@@ -42,14 +46,14 @@ var (
 var tools = []*tool{
 	newTool("list_work", "List work", everyone, reads,
 		"List the desk's work in order, one short line for each item, with how much is in progress, ready and blocked. "+
-			"Closed work is left out unless asked for. Use get_work for all that one item says.",
+			"Closed work is left out unless asked for, and more and moreClosed say how many items were. Use get_work for all that one item says.",
 		(*session).list),
 	newTool("get_work", "Get a work item", everyone, reads,
 		"Read one work item whole: summary, notes, links, checks and blocks with their ids, and the generation an edit needs.",
 		(*session).get),
 	newTool("add_work", "Add work", everyone, changes,
 		"Add a work item to the backlog. Only a title is required. Give source when the work comes from somewhere, such as "+
-			"a GitHub issue: the same source again returns the item it made, with the source refreshed, and never a second one. "+
+			"a GitHub issue: the same source again returns the item it made, with the source refreshed by a newer reading, and never a second one. "+
 			"An item whose source is URGENT goes to the top.",
 		(*session).addWork),
 	newTool("update_work", "Update a work item", onItem, changes,
@@ -205,6 +209,10 @@ func (s *session) list(ctx context.Context, input *listInput) (any, error) {
 		answer.Next = next.Ref
 	}
 
+	if input.Phase == "" || input.Phase == deskwork.PhaseClosed {
+		answer.MoreClosed = found.MoreClosed
+	}
+
 	for i := range found.Items {
 		item := &found.Items[i]
 
@@ -213,11 +221,14 @@ func (s *session) list(ctx context.Context, input *listInput) (any, error) {
 		}
 
 		switch {
-		case !item.IsOpen() && closed == 0, input.Phase != "" && item.Phase != input.Phase:
-		case len(answer.Items) == limit:
-			answer.More++
+		case input.Phase != "" && item.Phase != input.Phase:
+		case !item.IsOpen() && closed == 0:
+			answer.MoreClosed++
 		default:
-			answer.Items = append(answer.Items, newRow(item, s.Now()))
+			line := newRow(item, s.Now())
+			if err := answer.add(&line, limit); err != nil {
+				return nil, err
+			}
 		}
 	}
 
@@ -226,6 +237,32 @@ func (s *session) list(ctx context.Context, input *listInput) (any, error) {
 	}
 
 	return answer, nil
+}
+
+// add puts a row in the list, or counts it when the list is full.
+func (l *listing) add(line *row, limit int) error {
+	if l.Note != "" || len(l.Items) == limit {
+		l.More++
+
+		return nil
+	}
+
+	encoded, err := json.Marshal(line)
+	if err != nil {
+		return repoerrors.Errorf("write the answer: %w", err)
+	}
+
+	if l.size += len(encoded); l.size > maxListBytes {
+		l.More++
+		l.Note = "The list was cut to keep this answer short, and a higher limit does not help. " +
+			"Ask for one phase, or for an item by its ref with get_work."
+
+		return nil
+	}
+
+	l.Items = append(l.Items, *line)
+
+	return nil
 }
 
 type getInput struct {

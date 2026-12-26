@@ -1299,6 +1299,527 @@
     }
   },
   {
+    "id": "worklist-add-an-older-reading-of-a-source-changes-nothing",
+    "suite": "worklist",
+    "operation": "apply",
+    "requirements": ["DESK-LIST-002", "DESK-LIST-008", "DESK-ITEM-003"],
+    "input": {
+      "worklist": {
+        "desk": "product-engineering",
+        "items": [
+          {
+            "id": "0195f2a0-0000-7000-8000-000000000001",
+            "ref": "w-7k3f",
+            "title": "Fix the export that drops rows",
+            "phase": "BACKLOG",
+            "addedBy": {"name": "dagger", "role": "COORDINATOR"},
+            "addedAt": "2026-03-02T09:01:00Z",
+            "updatedAt": "2026-03-02T09:01:00Z",
+            "generation": 1,
+            "source": {
+              "system": "github",
+              "externalId": "acme/shop#42",
+              "link": "https://github.example/acme/shop/issues/42",
+              "state": "OPEN",
+              "readAt": "2026-03-02T09:05:00Z"
+            }
+          },
+          {
+            "id": "0195f2a0-0000-7000-8000-000000000002",
+            "ref": "w-9m2q",
+            "title": "Answer the billing question",
+            "phase": "READY",
+            "addedBy": {"name": "dagger", "role": "COORDINATOR"},
+            "addedAt": "2026-03-02T09:02:00Z",
+            "updatedAt": "2026-03-02T09:10:00Z",
+            "generation": 2,
+            "summary": "Exports hold every row, so reports add up.",
+            "checks": [{"id": "c1", "sentence": "The export keeps every row.", "state": "OPEN"}],
+            "shapedAt": "2026-03-02T09:10:00Z"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "action": "add",
+          "id": "0195f2a0-0000-7000-8000-000000000009",
+          "ref": "w-2b6c",
+          "title": "Update the price list",
+          "source": {
+            "system": "github",
+            "externalId": "acme/shop#42",
+            "link": "https://github.example/acme/shop/issues/42",
+            "state": "CLOSED",
+            "readAt": "2026-03-02T09:04:00Z",
+            "priority": "URGENT"
+          },
+          "actor": {"name": "github-feeder", "role": "FEEDER"},
+          "at": "2026-03-02T09:30:00Z"
+        }
+      ]
+    },
+    "expect": {
+      "/results": [{"status": "DONE", "ref": "w-7k3f"}],
+      "/worklist": {
+        "desk": "product-engineering",
+        "items": [
+          {
+            "id": "0195f2a0-0000-7000-8000-000000000001",
+            "ref": "w-7k3f",
+            "title": "Fix the export that drops rows",
+            "phase": "BACKLOG",
+            "addedBy": {"name": "dagger", "role": "COORDINATOR"},
+            "addedAt": "2026-03-02T09:01:00Z",
+            "updatedAt": "2026-03-02T09:01:00Z",
+            "generation": 1,
+            "source": {
+              "system": "github",
+              "externalId": "acme/shop#42",
+              "link": "https://github.example/acme/shop/issues/42",
+              "state": "OPEN",
+              "readAt": "2026-03-02T09:05:00Z"
+            }
+          },
+          {
+            "id": "0195f2a0-0000-7000-8000-000000000002",
+            "ref": "w-9m2q",
+            "title": "Answer the billing question",
+            "phase": "READY",
+            "addedBy": {"name": "dagger", "role": "COORDINATOR"},
+            "addedAt": "2026-03-02T09:02:00Z",
+            "updatedAt": "2026-03-02T09:10:00Z",
+            "generation": 2,
+            "summary": "Exports hold every row, so reports add up.",
+            "checks": [{"id": "c1", "sentence": "The export keeps every row.", "state": "OPEN"}],
+            "shapedAt": "2026-03-02T09:10:00Z"
+          }
+        ]
+      },
+      "/changes": []
+    }
+  },
+  {
+    "id": "worklist-add-an-older-reading-does-not-reopen",
+    "suite": "worklist",
+    "operation": "apply",
+    "requirements": ["DESK-LIST-002"],
+    "input": {
+      "worklist": {
+        "desk": "product-engineering",
+        "items": [
+          {
+            "id": "0195f2a0-0000-7000-8000-000000000001",
+            "ref": "w-7k3f",
+            "title": "Fix the export that drops rows",
+            "phase": "BACKLOG",
+            "addedBy": {"name": "dagger", "role": "COORDINATOR"},
+            "addedAt": "2026-03-02T09:01:00Z",
+            "updatedAt": "2026-03-02T09:01:00Z",
+            "generation": 1
+          },
+          {
+            "id": "0195f2a0-0000-7000-8000-000000000003",
+            "ref": "w-4x8r",
+            "title": "Rename the old report",
+            "phase": "CLOSED",
+            "addedBy": {"name": "dagger", "role": "COORDINATOR"},
+            "addedAt": "2026-03-02T09:03:00Z",
+            "updatedAt": "2026-03-02T09:20:00Z",
+            "generation": 5,
+            "summary": "Exports hold every row, so reports add up.",
+            "checks": [
+              {
+                "id": "c1",
+                "sentence": "The export keeps every row.",
+                "state": "MET",
+                "evidence": "Exported 10 000 rows and counted them."
+              }
+            ],
+            "shapedAt": "2026-03-02T09:10:00Z",
+            "holder": {"name": "dagger"},
+            "startedAt": "2026-03-02T09:12:00Z",
+            "outcome": "COMPLETED",
+            "result": "The export writes every row.",
+            "closedAt": "2026-03-02T09:20:00Z",
+            "source": {
+              "system": "github",
+              "externalId": "acme/shop#42",
+              "link": "https://github.example/acme/shop/issues/42",
+              "state": "OPEN",
+              "readAt": "2026-03-02T09:05:00Z"
+            }
+          }
+        ]
+      },
+      "steps": [
+        {
+          "action": "add",
+          "id": "0195f2a0-0000-7000-8000-000000000009",
+          "ref": "w-2b6c",
+          "title": "Update the price list",
+          "source": {
+            "system": "github",
+            "externalId": "acme/shop#42",
+            "link": "https://github.example/acme/shop/issues/42",
+            "state": "OPEN",
+            "readAt": "2026-03-02T09:04:00Z"
+          },
+          "reopen": true,
+          "actor": {"name": "github-feeder", "role": "FEEDER"},
+          "at": "2026-03-02T09:30:00Z"
+        }
+      ]
+    },
+    "expect": {
+      "/results": [{"status": "DONE", "ref": "w-4x8r"}],
+      "/worklist": {
+        "desk": "product-engineering",
+        "items": [
+          {
+            "id": "0195f2a0-0000-7000-8000-000000000001",
+            "ref": "w-7k3f",
+            "title": "Fix the export that drops rows",
+            "phase": "BACKLOG",
+            "addedBy": {"name": "dagger", "role": "COORDINATOR"},
+            "addedAt": "2026-03-02T09:01:00Z",
+            "updatedAt": "2026-03-02T09:01:00Z",
+            "generation": 1
+          },
+          {
+            "id": "0195f2a0-0000-7000-8000-000000000003",
+            "ref": "w-4x8r",
+            "title": "Rename the old report",
+            "phase": "CLOSED",
+            "addedBy": {"name": "dagger", "role": "COORDINATOR"},
+            "addedAt": "2026-03-02T09:03:00Z",
+            "updatedAt": "2026-03-02T09:20:00Z",
+            "generation": 5,
+            "summary": "Exports hold every row, so reports add up.",
+            "checks": [
+              {
+                "id": "c1",
+                "sentence": "The export keeps every row.",
+                "state": "MET",
+                "evidence": "Exported 10 000 rows and counted them."
+              }
+            ],
+            "shapedAt": "2026-03-02T09:10:00Z",
+            "holder": {"name": "dagger"},
+            "startedAt": "2026-03-02T09:12:00Z",
+            "outcome": "COMPLETED",
+            "result": "The export writes every row.",
+            "closedAt": "2026-03-02T09:20:00Z",
+            "source": {
+              "system": "github",
+              "externalId": "acme/shop#42",
+              "link": "https://github.example/acme/shop/issues/42",
+              "state": "OPEN",
+              "readAt": "2026-03-02T09:05:00Z"
+            }
+          }
+        ]
+      },
+      "/changes": []
+    }
+  },
+  {
+    "id": "worklist-add-a-reading-of-the-same-time-with-a-new-state",
+    "suite": "worklist",
+    "operation": "apply",
+    "requirements": ["DESK-LIST-002"],
+    "input": {
+      "worklist": {
+        "desk": "product-engineering",
+        "items": [
+          {
+            "id": "0195f2a0-0000-7000-8000-000000000001",
+            "ref": "w-7k3f",
+            "title": "Fix the export that drops rows",
+            "phase": "BACKLOG",
+            "addedBy": {"name": "dagger", "role": "COORDINATOR"},
+            "addedAt": "2026-03-02T09:01:00Z",
+            "updatedAt": "2026-03-02T09:01:00Z",
+            "generation": 1,
+            "source": {
+              "system": "github",
+              "externalId": "acme/shop#42",
+              "link": "https://github.example/acme/shop/issues/42",
+              "state": "OPEN",
+              "readAt": "2026-03-02T09:05:00Z"
+            }
+          },
+          {
+            "id": "0195f2a0-0000-7000-8000-000000000002",
+            "ref": "w-9m2q",
+            "title": "Answer the billing question",
+            "phase": "READY",
+            "addedBy": {"name": "dagger", "role": "COORDINATOR"},
+            "addedAt": "2026-03-02T09:02:00Z",
+            "updatedAt": "2026-03-02T09:10:00Z",
+            "generation": 2,
+            "summary": "Exports hold every row, so reports add up.",
+            "checks": [{"id": "c1", "sentence": "The export keeps every row.", "state": "OPEN"}],
+            "shapedAt": "2026-03-02T09:10:00Z"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "action": "add",
+          "id": "0195f2a0-0000-7000-8000-000000000009",
+          "ref": "w-2b6c",
+          "title": "Update the price list",
+          "source": {
+            "system": "github",
+            "externalId": "acme/shop#42",
+            "link": "https://github.example/acme/shop/issues/42",
+            "state": "CLOSED",
+            "readAt": "2026-03-02T09:05:00Z"
+          },
+          "actor": {"name": "github-feeder", "role": "FEEDER"},
+          "at": "2026-03-02T09:30:00Z"
+        }
+      ]
+    },
+    "expect": {
+      "/results": [{"status": "DONE", "ref": "w-7k3f"}],
+      "/worklist": {
+        "desk": "product-engineering",
+        "items": [
+          {
+            "id": "0195f2a0-0000-7000-8000-000000000001",
+            "ref": "w-7k3f",
+            "title": "Fix the export that drops rows",
+            "phase": "BACKLOG",
+            "addedBy": {"name": "dagger", "role": "COORDINATOR"},
+            "addedAt": "2026-03-02T09:01:00Z",
+            "updatedAt": "2026-03-02T09:30:00Z",
+            "generation": 2,
+            "source": {
+              "system": "github",
+              "externalId": "acme/shop#42",
+              "link": "https://github.example/acme/shop/issues/42",
+              "state": "CLOSED",
+              "readAt": "2026-03-02T09:05:00Z"
+            }
+          },
+          {
+            "id": "0195f2a0-0000-7000-8000-000000000002",
+            "ref": "w-9m2q",
+            "title": "Answer the billing question",
+            "phase": "READY",
+            "addedBy": {"name": "dagger", "role": "COORDINATOR"},
+            "addedAt": "2026-03-02T09:02:00Z",
+            "updatedAt": "2026-03-02T09:10:00Z",
+            "generation": 2,
+            "summary": "Exports hold every row, so reports add up.",
+            "checks": [{"id": "c1", "sentence": "The export keeps every row.", "state": "OPEN"}],
+            "shapedAt": "2026-03-02T09:10:00Z"
+          }
+        ]
+      },
+      "/changes": [{"ref": "w-7k3f", "actor": {"name": "github-feeder", "role": "FEEDER"}, "at": "2026-03-02T09:30:00Z"}]
+    }
+  },
+  {
+    "id": "worklist-add-a-reading-half-a-second-later",
+    "suite": "worklist",
+    "operation": "apply",
+    "requirements": ["DESK-LIST-002"],
+    "input": {
+      "worklist": {
+        "desk": "product-engineering",
+        "items": [
+          {
+            "id": "0195f2a0-0000-7000-8000-000000000001",
+            "ref": "w-7k3f",
+            "title": "Fix the export that drops rows",
+            "phase": "BACKLOG",
+            "addedBy": {"name": "dagger", "role": "COORDINATOR"},
+            "addedAt": "2026-03-02T09:01:00Z",
+            "updatedAt": "2026-03-02T09:01:00Z",
+            "generation": 1,
+            "source": {
+              "system": "github",
+              "externalId": "acme/shop#42",
+              "link": "https://github.example/acme/shop/issues/42",
+              "state": "OPEN",
+              "readAt": "2026-03-02T09:05:00Z"
+            }
+          },
+          {
+            "id": "0195f2a0-0000-7000-8000-000000000002",
+            "ref": "w-9m2q",
+            "title": "Answer the billing question",
+            "phase": "READY",
+            "addedBy": {"name": "dagger", "role": "COORDINATOR"},
+            "addedAt": "2026-03-02T09:02:00Z",
+            "updatedAt": "2026-03-02T09:10:00Z",
+            "generation": 2,
+            "summary": "Exports hold every row, so reports add up.",
+            "checks": [{"id": "c1", "sentence": "The export keeps every row.", "state": "OPEN"}],
+            "shapedAt": "2026-03-02T09:10:00Z"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "action": "add",
+          "id": "0195f2a0-0000-7000-8000-000000000009",
+          "ref": "w-2b6c",
+          "title": "Update the price list",
+          "source": {
+            "system": "github",
+            "externalId": "acme/shop#42",
+            "link": "https://github.example/acme/shop/issues/42",
+            "state": "CLOSED",
+            "readAt": "2026-03-02T09:05:00.5Z"
+          },
+          "actor": {"name": "github-feeder", "role": "FEEDER"},
+          "at": "2026-03-02T09:30:00Z"
+        }
+      ]
+    },
+    "expect": {
+      "/results": [{"status": "DONE", "ref": "w-7k3f"}],
+      "/worklist": {
+        "desk": "product-engineering",
+        "items": [
+          {
+            "id": "0195f2a0-0000-7000-8000-000000000001",
+            "ref": "w-7k3f",
+            "title": "Fix the export that drops rows",
+            "phase": "BACKLOG",
+            "addedBy": {"name": "dagger", "role": "COORDINATOR"},
+            "addedAt": "2026-03-02T09:01:00Z",
+            "updatedAt": "2026-03-02T09:30:00Z",
+            "generation": 2,
+            "source": {
+              "system": "github",
+              "externalId": "acme/shop#42",
+              "link": "https://github.example/acme/shop/issues/42",
+              "state": "CLOSED",
+              "readAt": "2026-03-02T09:05:00.5Z"
+            }
+          },
+          {
+            "id": "0195f2a0-0000-7000-8000-000000000002",
+            "ref": "w-9m2q",
+            "title": "Answer the billing question",
+            "phase": "READY",
+            "addedBy": {"name": "dagger", "role": "COORDINATOR"},
+            "addedAt": "2026-03-02T09:02:00Z",
+            "updatedAt": "2026-03-02T09:10:00Z",
+            "generation": 2,
+            "summary": "Exports hold every row, so reports add up.",
+            "checks": [{"id": "c1", "sentence": "The export keeps every row.", "state": "OPEN"}],
+            "shapedAt": "2026-03-02T09:10:00Z"
+          }
+        ]
+      },
+      "/changes": [{"ref": "w-7k3f", "actor": {"name": "github-feeder", "role": "FEEDER"}, "at": "2026-03-02T09:30:00Z"}]
+    }
+  },
+  {
+    "id": "worklist-add-a-reading-half-a-second-older-changes-nothing",
+    "suite": "worklist",
+    "operation": "apply",
+    "requirements": ["DESK-LIST-002"],
+    "input": {
+      "worklist": {
+        "desk": "product-engineering",
+        "items": [
+          {
+            "id": "0195f2a0-0000-7000-8000-000000000001",
+            "ref": "w-7k3f",
+            "title": "Fix the export that drops rows",
+            "phase": "BACKLOG",
+            "addedBy": {"name": "dagger", "role": "COORDINATOR"},
+            "addedAt": "2026-03-02T09:01:00Z",
+            "updatedAt": "2026-03-02T09:01:00Z",
+            "generation": 1,
+            "source": {
+              "system": "github",
+              "externalId": "acme/shop#42",
+              "link": "https://github.example/acme/shop/issues/42",
+              "state": "OPEN",
+              "readAt": "2026-03-02T09:05:00.5Z"
+            }
+          },
+          {
+            "id": "0195f2a0-0000-7000-8000-000000000002",
+            "ref": "w-9m2q",
+            "title": "Answer the billing question",
+            "phase": "READY",
+            "addedBy": {"name": "dagger", "role": "COORDINATOR"},
+            "addedAt": "2026-03-02T09:02:00Z",
+            "updatedAt": "2026-03-02T09:10:00Z",
+            "generation": 2,
+            "summary": "Exports hold every row, so reports add up.",
+            "checks": [{"id": "c1", "sentence": "The export keeps every row.", "state": "OPEN"}],
+            "shapedAt": "2026-03-02T09:10:00Z"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "action": "add",
+          "id": "0195f2a0-0000-7000-8000-000000000009",
+          "ref": "w-2b6c",
+          "title": "Update the price list",
+          "source": {
+            "system": "github",
+            "externalId": "acme/shop#42",
+            "link": "https://github.example/acme/shop/issues/42",
+            "state": "CLOSED",
+            "readAt": "2026-03-02T09:05:00Z"
+          },
+          "actor": {"name": "github-feeder", "role": "FEEDER"},
+          "at": "2026-03-02T09:30:00Z"
+        }
+      ]
+    },
+    "expect": {
+      "/results": [{"status": "DONE", "ref": "w-7k3f"}],
+      "/worklist": {
+        "desk": "product-engineering",
+        "items": [
+          {
+            "id": "0195f2a0-0000-7000-8000-000000000001",
+            "ref": "w-7k3f",
+            "title": "Fix the export that drops rows",
+            "phase": "BACKLOG",
+            "addedBy": {"name": "dagger", "role": "COORDINATOR"},
+            "addedAt": "2026-03-02T09:01:00Z",
+            "updatedAt": "2026-03-02T09:01:00Z",
+            "generation": 1,
+            "source": {
+              "system": "github",
+              "externalId": "acme/shop#42",
+              "link": "https://github.example/acme/shop/issues/42",
+              "state": "OPEN",
+              "readAt": "2026-03-02T09:05:00.5Z"
+            }
+          },
+          {
+            "id": "0195f2a0-0000-7000-8000-000000000002",
+            "ref": "w-9m2q",
+            "title": "Answer the billing question",
+            "phase": "READY",
+            "addedBy": {"name": "dagger", "role": "COORDINATOR"},
+            "addedAt": "2026-03-02T09:02:00Z",
+            "updatedAt": "2026-03-02T09:10:00Z",
+            "generation": 2,
+            "summary": "Exports hold every row, so reports add up.",
+            "checks": [{"id": "c1", "sentence": "The export keeps every row.", "state": "OPEN"}],
+            "shapedAt": "2026-03-02T09:10:00Z"
+          }
+        ]
+      },
+      "/changes": []
+    }
+  },
+  {
     "id": "worklist-add-the-same-identifier-from-another-system",
     "suite": "worklist",
     "operation": "apply",

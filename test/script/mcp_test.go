@@ -53,7 +53,8 @@ func TestMCPServe(t *testing.T) {
 	}
 }
 
-func serveOnce(t *testing.T, binary string, end func(t *testing.T, server *exec.Cmd, stdin io.Closer)) {
+// mcpServer is the command of a server that has a home of its own.
+func mcpServer(t *testing.T, binary string) *exec.Cmd {
 	t.Helper()
 
 	home := t.TempDir()
@@ -63,6 +64,44 @@ func serveOnce(t *testing.T, binary string, end func(t *testing.T, server *exec.
 	for _, kind := range []string{"CONFIG", "DATA", "CACHE", "STATE"} {
 		server.Env = append(server.Env, "MUSHER_"+kind+"_HOME="+filepath.Join(home, strings.ToLower(kind)))
 	}
+
+	return server
+}
+
+const mcpRequests = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"add_work","arguments":{"title":"One"}}}
+`
+
+// TestMCPServeAnswersBeforeItEnds closes stdin right after a call, as a shell
+// pipe does.
+func TestMCPServeAnswersBeforeItEnds(t *testing.T) {
+	t.Parallel()
+
+	binary, err := buildCLI()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for range 5 {
+		server := mcpServer(t, binary)
+		server.Stdin = strings.NewReader(mcpRequests)
+
+		stdout, err := server.Output()
+		if err != nil {
+			t.Errorf("exit: %v", err)
+		}
+
+		if !strings.Contains(string(stdout), "BACKLOG") {
+			t.Errorf("the last call got no answer: %q", stdout)
+		}
+	}
+}
+
+func serveOnce(t *testing.T, binary string, end func(t *testing.T, server *exec.Cmd, stdin io.Closer)) {
+	t.Helper()
+
+	server := mcpServer(t, binary)
 
 	stdin, err := server.StdinPipe()
 	if err != nil {
@@ -85,11 +124,7 @@ func serveOnce(t *testing.T, binary string, end func(t *testing.T, server *exec.
 	stuck := time.AfterFunc(time.Minute, func() { _ = server.Process.Kill() })
 	defer stuck.Stop()
 
-	requests := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}
-{"jsonrpc":"2.0","method":"notifications/initialized"}
-{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"add_work","arguments":{"title":"One"}}}
-`
-	if _, err = io.WriteString(stdin, requests); err != nil {
+	if _, err = io.WriteString(stdin, mcpRequests); err != nil {
 		t.Fatal(err)
 	}
 

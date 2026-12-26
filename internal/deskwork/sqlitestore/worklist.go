@@ -73,25 +73,28 @@ func (w *worklist) Open(ctx context.Context) ([]deskwork.Item, error) {
 	return collect(rows, scanItem)
 }
 
-func (w *worklist) Closed(ctx context.Context, limit int) (items []deskwork.Item, more bool, err error) {
-	ask := -1 // no limit, to SQLite
-	if limit > 0 {
-		ask = limit + 1
+func (w *worklist) Closed(ctx context.Context, limit int) (items []deskwork.Item, more int, err error) {
+	ask := limit
+	if limit == 0 {
+		ask = -1 // no limit, to SQLite
+	}
+
+	total := 0
+	if err = w.tx.QueryRowContext(ctx,
+		"SELECT count(*) FROM items WHERE desk = ? AND closed_order IS NOT NULL", w.desk).Scan(&total); err != nil {
+		return nil, 0, repoerrors.Errorf("count the closed work: %w", err)
 	}
 
 	rows, err := w.tx.QueryContext(ctx,
 		`SELECT document FROM items WHERE desk = ? AND closed_order IS NOT NULL
 		ORDER BY closed_order DESC LIMIT ?`, w.desk, ask)
 	if err != nil {
-		return nil, false, repoerrors.Errorf("read the closed work: %w", err)
+		return nil, 0, repoerrors.Errorf("read the closed work: %w", err)
 	}
 
 	items, err = collect(rows, scanItem)
-	if limit > 0 && len(items) > limit {
-		return items[:limit], true, err
-	}
 
-	return items, false, err
+	return items, total - len(items), err
 }
 
 func (w *worklist) Limit(ctx context.Context) (int, error) {

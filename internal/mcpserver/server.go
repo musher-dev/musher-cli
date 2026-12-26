@@ -64,20 +64,32 @@ func New(service *deskwork.Service, options *Options) (*mcp.Server, error) {
 }
 
 // Serve answers one client until it closes its end or ctx ends. Both are how a
-// session is meant to end, so neither is an error.
+// session is meant to end, so neither is an error. When the client closes its
+// end, the calls it made before are answered first, and one that could not be is
+// an error.
 func Serve(ctx context.Context, server *mcp.Server, in io.Reader, out io.Writer) error {
-	err := server.Run(ctx, &mcp.IOTransport{Reader: io.NopCloser(in), Writer: writeCloser{out}})
-	if err == nil || ctx.Err() != nil || errors.Is(err, io.EOF) {
-		return nil //nolint:nilerr // see above
-	}
-
-	return repoerrors.Errorf("serve the worklist: %w", err)
+	return serve(ctx, server, in, out, lastAnswers)
 }
 
-// writeCloser is a writer that outlives the session.
-type writeCloser struct{ io.Writer }
+func serve(ctx context.Context, server *mcp.Server, in io.Reader, out io.Writer, patience time.Duration) error {
+	open := newCalls()
 
-func (writeCloser) Close() error { return nil }
+	err := server.Run(ctx, &mcp.IOTransport{
+		Reader: &input{from: in, calls: open, patience: patience, done: ctx.Done()},
+		Writer: &output{into: out, calls: open},
+	})
+
+	switch left := open.unanswered(); {
+	case ctx.Err() != nil:
+		return nil //nolint:nilerr // see above
+	case left > 0:
+		return repoerrors.Errorf("the client left with %d calls unanswered, and their changes may have been made", left)
+	case err == nil || errors.Is(err, io.EOF):
+		return nil
+	default:
+		return repoerrors.Errorf("serve the worklist: %w", err)
+	}
+}
 
 // instructions tell an agent what the server is for, in the few lines a client
 // keeps in its context.

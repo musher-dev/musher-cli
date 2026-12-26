@@ -125,6 +125,13 @@ func (a *Add) run(ctx context.Context, c *change) error {
 			return err
 		}
 
+		if found && c.allowItem(existing.Ref) != nil && c.caller.Role == RoleWorker {
+			// Another agent's item. The worker learns which, and changes nothing.
+			c.result.Item = existing
+
+			return nil
+		}
+
 		if found {
 			return a.refresh(ctx, c, existing)
 		}
@@ -204,9 +211,18 @@ func (a *Add) mintIDs(ctx context.Context, c *change) error {
 }
 
 // refresh takes over what the source says now, and nothing else of the item. With
-// Reopen it also puts a closed one back, in the same change.
+// Reopen it also puts a closed one back, in the same change. A reading older than
+// the one that is kept changes nothing.
 func (a *Add) refresh(ctx context.Context, c *change, item *Item) error {
 	source := readNow(a.Source, c.now)
+
+	// Two feeders, or one that retries, can deliver out of order.
+	if source.ReadAt.Before(item.Source.ReadAt) {
+		c.result.Item = item
+
+		return nil
+	}
+
 	again := a.Reopen && !item.IsOpen()
 
 	same := *source

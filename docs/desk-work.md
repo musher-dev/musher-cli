@@ -51,7 +51,12 @@ claude mcp add work -- musher mcp serve --desk support --role coordinator
 A role keeps an agent to its part. It is not a security boundary: any program that runs as the same user can open the
 file.
 
-The server ends when its client closes stdin or stops it. Typed in a terminal, it says what it is for and exits with
+`list_work` says how many items it left out: `more` of those asked for, and `moreClosed` besides. A list is cut at about
+32 KB, whatever its `limit`. A source read earlier than the one an item has changes nothing. A worker that adds a source
+another item has gets that item back as it is.
+
+The server ends when its client closes stdin or stops it. Calls it read before stdin closed are answered first. If one
+could not be, it exits with a code other than 0. Typed in a terminal, it says what it is for and exits with
 code 64.
 
 ## When a change is refused

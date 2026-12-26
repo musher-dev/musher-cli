@@ -23,9 +23,9 @@ type Reader interface {
 	ItemBySource(ctx context.Context, system, externalID string) (item *Item, found bool, err error)
 	// Open lists the open items in order.
 	Open(ctx context.Context) ([]Item, error)
-	// Closed lists at most limit closed items, the newest first, and says whether
-	// there are more. A limit of 0 lists them all.
-	Closed(ctx context.Context, limit int) (items []Item, more bool, err error)
+	// Closed lists at most limit closed items, the newest first, and says how many
+	// more there are. A limit of 0 lists them all.
+	Closed(ctx context.Context, limit int) (items []Item, more int, err error)
 	// Limit is how many items the desk means to have in progress, or 0.
 	Limit(ctx context.Context) (int, error)
 	// History lists what was done to an item, the oldest first.

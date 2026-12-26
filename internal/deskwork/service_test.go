@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/musher-dev/musher-cli/internal/deskwork"
 	"github.com/musher-dev/musher-cli/internal/deskwork/sqlitestore"
@@ -264,6 +265,70 @@ func TestOnlyWhoeverHasItEndsWorkInProgress(t *testing.T) {
 	wantCode(t, err, deskwork.CodeNotHolder)
 
 	apply(t, service, worker("w1"), closing)
+}
+
+func TestWorkerCannotRefreshAnothersSource(t *testing.T) {
+	t.Parallel()
+
+	service := newService(t)
+	add := func(link string) *deskwork.Add {
+		return &deskwork.Add{Title: "One", Source: &deskwork.Source{System: "github", ExternalID: "acme/shop#1", Link: link}}
+	}
+	ref := apply(t, service, coordinator("d2"), add("https://good.example")).Item.Ref
+
+	other := deskwork.Caller{Name: "w1", Role: deskwork.RoleWorker, Item: "w-0000"}
+	if item := apply(t, service, other, add("https://evil.example")).Item; item.Ref != ref || item.Source.Link != "https://good.example" {
+		t.Errorf("another agent's item became %+v", item)
+	}
+
+	record, err := service.Get(t.Context(), desk, ref)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if record.Item.Source.Link != "https://good.example" || len(record.History) != 1 {
+		t.Errorf("stored %+v after %d operations", record.Item.Source, len(record.History))
+	}
+
+	own := deskwork.Caller{Name: "w1", Role: deskwork.RoleWorker, Item: ref}
+	if item := apply(t, service, own, add("https://new.example")).Item; item.Source.Link != "https://new.example" {
+		t.Errorf("its own item kept %+v", item.Source)
+	}
+}
+
+func TestOlderReadingChangesNothing(t *testing.T) {
+	t.Parallel()
+
+	service := newService(t)
+	feeder := deskwork.Caller{Name: "github", Role: deskwork.RoleFeeder}
+	read := time.Date(2026, 3, 2, 10, 0, 0, 0, time.UTC)
+	add := func(state deskwork.SourceState, at time.Time) *deskwork.Add {
+		return &deskwork.Add{Title: "One", Reopen: true, Source: &deskwork.Source{
+			System: "github", ExternalID: "acme/shop#1", Link: "https://github.example/1", State: state, ReadAt: at,
+		}}
+	}
+
+	ref := apply(t, service, feeder, add(deskwork.SourceClosed, read)).Item.Ref
+	apply(t, service, coordinator("d2"), &deskwork.Close{Ref: ref, Outcome: deskwork.OutcomeNotPlanned})
+
+	if item := apply(t, service, feeder, add(deskwork.SourceOpen, read.Add(-time.Hour))).Item; item.Ref != ref {
+		t.Errorf("an older reading answered %+v", item)
+	}
+
+	record, err := service.Get(t.Context(), desk, ref)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	item := record.Item
+	if item.Source.State != deskwork.SourceClosed || !item.Source.ReadAt.Equal(read) || item.IsOpen() || len(record.History) != 2 {
+		t.Errorf("an older reading left %+v, %s, %d operations", item.Source, item.Phase, len(record.History))
+	}
+
+	// As text, 10:00:00.5Z sorts before 10:00:00Z.
+	if item := apply(t, service, feeder, add(deskwork.SourceOpen, read.Add(500*time.Millisecond))).Item; !item.IsOpen() {
+		t.Errorf("a newer reading left it %s", item.Phase)
+	}
 }
 
 func TestParseAction(t *testing.T) {
