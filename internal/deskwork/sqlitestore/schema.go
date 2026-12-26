@@ -60,6 +60,9 @@ var migrations = []string{
 		BEGIN SELECT RAISE(ABORT, 'the operation log is only added to'); END;
 	CREATE TRIGGER operations_are_final BEFORE UPDATE ON operations
 		BEGIN SELECT RAISE(ABORT, 'the operation log is only added to'); END;`,
+
+	// An item's source has a title.
+	`SELECT 1`,
 }
 
 // VersionError is a file that a newer musher has written.

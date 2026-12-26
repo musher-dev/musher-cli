@@ -1,6 +1,7 @@
 package sqlitestore
 
 import (
+	"database/sql"
 	"errors"
 	"os"
 	"path/filepath"
@@ -91,6 +92,54 @@ func TestReopenedFileHasTheWork(t *testing.T) {
 
 	if _, err := deskwork.New(again, deskwork.Mint{}).Get(t.Context(), desk, added.Item.Ref); err != nil {
 		t.Error(err)
+	}
+}
+
+// TestFirstVersionKeepsItsWork opens a file as the first version wrote it.
+func TestFirstVersionKeepsItsWork(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "worklists.db")
+	if err := prepare(path); err != nil {
+		t.Fatal(err)
+	}
+
+	old, err := sql.Open("sqlite", dataSource(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const document = `{"id":"0195f2a0-0000-7000-8000-000000000001","ref":"w-7k3f","title":"One","phase":"BACKLOG",` +
+		`"source":{"system":"github","externalId":"acme/shop#1","readAt":"2026-03-02T09:05:00Z"},` +
+		`"addedBy":{"name":"d2","role":"COORDINATOR"},"addedAt":"2026-03-02T09:01:00Z","updatedAt":"2026-03-02T09:01:00Z","generation":1}`
+
+	for _, statement := range []string{
+		migrations[0],
+		"PRAGMA user_version = 1",
+		"INSERT INTO worklists (desk) VALUES ('" + desk + "')",
+		`INSERT INTO items (desk, ref, id, phase, position, source_system, source_external_id, document)
+		VALUES ('` + desk + `', 'w-7k3f', '0195f2a0-0000-7000-8000-000000000001', 'BACKLOG', 'V', 'github', 'acme/shop#1', '` + document + `')`,
+	} {
+		if _, err = old.ExecContext(t.Context(), statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err = old.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	service := deskwork.New(openStore(t, path), deskwork.Mint{})
+
+	result, err := service.Apply(t.Context(), desk, d2, &deskwork.Add{
+		Title: "Two", Source: &deskwork.Source{System: "github", ExternalID: "acme/shop#1", Title: "Theirs"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if item := result.Item; result.Created || item.Ref != "w-7k3f" || item.Title != "One" || item.Source.Title != "Theirs" {
+		t.Errorf("the old item became %+v, created %v", item, result.Created)
 	}
 }
 

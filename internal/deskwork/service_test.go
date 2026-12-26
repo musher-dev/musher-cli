@@ -331,6 +331,96 @@ func TestOlderReadingChangesNothing(t *testing.T) {
 	}
 }
 
+func TestReopenedUrgentWorkGoesToTheTop(t *testing.T) {
+	t.Parallel()
+
+	for _, tt := range []struct {
+		priority deskwork.Priority
+		first    bool
+	}{{deskwork.PriorityUrgent, true}, {deskwork.PriorityHigh, false}} {
+		for _, again := range []string{"add", "reopen"} {
+			service, d2 := newService(t), coordinator("d2")
+			add := &deskwork.Add{Title: "One", Reopen: true, Source: &deskwork.Source{System: "github", ExternalID: "acme/shop#1", Priority: tt.priority}}
+			ref := apply(t, service, d2, add).Item.Ref
+			apply(t, service, d2, &deskwork.Close{Ref: ref, Outcome: deskwork.OutcomeNotPlanned})
+			apply(t, service, d2, &deskwork.Add{Title: "Two"})
+
+			var action deskwork.Action = &deskwork.Reopen{Ref: ref}
+			if again == "add" {
+				action = add
+			}
+
+			if result := apply(t, service, d2, action); !result.Reopened || result.Created {
+				t.Errorf("%s %s: reopened %v, created %v", again, tt.priority, result.Reopened, result.Created)
+			}
+
+			list, err := service.List(t.Context(), desk, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if first := list.Items[0].Ref == ref; first != tt.first {
+				t.Errorf("%s %s: first %v", again, tt.priority, first)
+			}
+		}
+	}
+}
+
+func TestSourceTitleIsNotTheItems(t *testing.T) {
+	t.Parallel()
+
+	service := newService(t)
+	add := func(title string) *deskwork.Item {
+		return apply(t, service, coordinator("d2"), &deskwork.Add{
+			Title: "Ours", Source: &deskwork.Source{System: "github", ExternalID: "acme/shop#1", Title: title},
+		}).Item
+	}
+
+	add("Theirs")
+
+	if item := add("Theirs, renamed"); item.Title != "Ours" || item.Source.Title != "Theirs, renamed" || item.Generation != 2 {
+		t.Errorf("a renamed source left %q, %q, generation %d", item.Title, item.Source.Title, item.Generation)
+	}
+
+	_, err := service.Apply(t.Context(), desk, coordinator("d2"), &deskwork.Add{
+		Title: "Ours", Source: &deskwork.Source{System: "github", ExternalID: "acme/shop#2", Title: strings.Repeat("x", 201)},
+	})
+	wantCode(t, err, deskwork.CodeInvalid)
+}
+
+func TestOnlyAFeederReadsTheWholeSource(t *testing.T) {
+	t.Parallel()
+
+	read := time.Date(2026, 3, 2, 10, 0, 0, 0, time.UTC)
+	later := read.Add(time.Hour)
+	full := deskwork.Source{
+		System: "github", ExternalID: "acme/shop#1", Title: "Outage", Link: "https://github.example/1",
+		Priority: deskwork.PriorityUrgent, State: deskwork.SourceOpen, ReadAt: read,
+	}
+	bare := deskwork.Source{System: full.System, ExternalID: full.ExternalID, ReadAt: later}
+
+	closed, stillFull := bare, full
+	closed.State, stillFull.State, stillFull.ReadAt = deskwork.SourceClosed, deskwork.SourceClosed, later
+
+	for name, tt := range map[string]struct {
+		role          deskwork.Role
+		reading, want deskwork.Source
+		generation    int
+	}{
+		"a feeder":                       {deskwork.RoleFeeder, bare, bare, 2},
+		"a coordinator":                  {deskwork.RoleCoordinator, closed, stillFull, 2},
+		"a coordinator with nothing new": {deskwork.RoleCoordinator, bare, full, 1},
+	} {
+		service, first, reading := newService(t), full, tt.reading
+		apply(t, service, deskwork.Caller{Name: "github", Role: deskwork.RoleFeeder}, &deskwork.Add{Title: "One", Source: &first})
+
+		item := apply(t, service, deskwork.Caller{Name: "x", Role: tt.role}, &deskwork.Add{Title: "One", Source: &reading}).Item
+		if *item.Source != tt.want || item.Generation != tt.generation {
+			t.Errorf("%s left %+v, generation %d", name, *item.Source, item.Generation)
+		}
+	}
+}
+
 func TestParseAction(t *testing.T) {
 	t.Parallel()
 

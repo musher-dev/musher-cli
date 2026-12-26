@@ -22,7 +22,7 @@ import (
 // and .../interfaces/desk-work.schema.json in musher-dev/specifications. Copy them
 // again to move to a newer version, and name the commit. Do not edit them here.
 //
-// Commit: 63d3ef20e02c5ce9b5f3cd7df1a5d0caad7c2589, on its branch feat/desk-work.
+// Commit: 6b6b49fc80611fef5e0386ec2af2aa92b4a72ae5, on its branch feat/desk-work.
 
 type behaviorCase struct {
 	ID        string `json:"id"`

@@ -2,6 +2,7 @@ package deskwork
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"slices"
@@ -153,15 +154,9 @@ func (a *Add) insert(ctx context.Context, c *change) error {
 		AddedBy: c.caller.Actor, AddedAt: c.now, UpdatedAt: c.now, Generation: 1,
 	}
 
-	place := Place{Position: PositionBottom}
-
 	if added.Source != nil {
 		added.Source = readNow(added.Source, c.now)
 		item.Source = added.Source
-
-		if added.Source.Priority == PriorityUrgent {
-			place.Position = PositionTop
-		}
 	}
 
 	added.Checks = slices.Clone(added.Checks)
@@ -172,13 +167,23 @@ func (a *Add) insert(ctx context.Context, c *change) error {
 		}
 	}
 
-	if err := c.Insert(ctx, item, place); err != nil {
+	if err := c.Insert(ctx, item, firstPlace(item.Source)); err != nil {
 		return err
 	}
 
 	c.result.Item, c.result.Created = item, true
 
 	return c.log(ctx, &added, item)
+}
+
+// firstPlace is where an item comes on the list: what is urgent at its source goes
+// before all else.
+func firstPlace(source *Source) Place {
+	if source != nil && source.Priority == PriorityUrgent {
+		return Place{Position: PositionTop}
+	}
+
+	return Place{Position: PositionBottom}
 }
 
 func (a *Add) mintIDs(ctx context.Context, c *change) error {
@@ -210,7 +215,8 @@ func (a *Add) mintIDs(ctx context.Context, c *change) error {
 	return nil
 }
 
-// refresh takes over what the source says now, and nothing else of the item. With
+// refresh takes over what the source says now, and nothing else of the item. What a
+// feeder leaves out is gone from the source, and what others leave out stays. With
 // Reopen it also puts a closed one back, in the same change. A reading older than
 // the one that is kept changes nothing.
 func (a *Add) refresh(ctx context.Context, c *change, item *Item) error {
@@ -221,6 +227,12 @@ func (a *Add) refresh(ctx context.Context, c *change, item *Item) error {
 		c.result.Item = item
 
 		return nil
+	}
+
+	// A feeder has read the whole source. Anybody else tells what they know of it,
+	// such as a person's message about an issue the feeder brought in.
+	if c.caller.Role != RoleFeeder {
+		source = item.Source.with(source)
 	}
 
 	again := a.Reopen && !item.IsOpen()
@@ -247,7 +259,7 @@ func (a *Add) refresh(ctx context.Context, c *change, item *Item) error {
 		return err
 	}
 
-	return c.toBottom(ctx, item)
+	return c.placeReopened(ctx, item)
 }
 
 // readAgain keeps the time of a reading that found nothing new. That is no change
@@ -263,6 +275,23 @@ func (c *change) readAgain(ctx context.Context, item *Item, source *Source) erro
 	item.Source = source
 
 	return c.Save(ctx, item)
+}
+
+// with is the source with the fields that a partial reading gives. One that gives
+// nothing new is no reading of the source, and leaves its time too.
+func (s *Source) with(partial *Source) *Source {
+	merged := *s
+
+	merged.Title = cmp.Or(partial.Title, s.Title)
+	merged.Link = cmp.Or(partial.Link, s.Link)
+	merged.Priority = cmp.Or(partial.Priority, s.Priority)
+	merged.State = cmp.Or(partial.State, s.State)
+
+	if merged != *s {
+		merged.ReadAt = partial.ReadAt
+	}
+
+	return &merged
 }
 
 // readNow gives a source the time it was read.
@@ -797,7 +826,8 @@ func (a *Close) complete(item *Item) error {
 	return nil
 }
 
-// Reopen puts a closed item back at the bottom of BACKLOG, to be shaped again.
+// Reopen puts a closed item back in BACKLOG, to be shaped again: at the top when its
+// source is urgent, and at the bottom otherwise.
 type Reopen struct {
 	Ref string `json:"ref"`
 }
@@ -827,7 +857,7 @@ func (a *Reopen) run(ctx context.Context, c *change) error {
 		return err
 	}
 
-	return c.toBottom(ctx, item)
+	return c.placeReopened(ctx, item)
 }
 
 func (i *Item) reopen() {
@@ -836,9 +866,11 @@ func (i *Item) reopen() {
 	i.Holder, i.Delegate, i.ShapedAt = nil, nil, nil
 }
 
-// toBottom gives an item that was just reopened its place.
-func (c *change) toBottom(ctx context.Context, item *Item) error {
-	_, err := c.Move(ctx, item.Ref, Place{Position: PositionBottom})
+// placeReopened gives an item that was just reopened the place a new one gets.
+func (c *change) placeReopened(ctx context.Context, item *Item) error {
+	c.result.Reopened = true
+
+	_, err := c.Move(ctx, item.Ref, firstPlace(item.Source))
 
 	return err
 }

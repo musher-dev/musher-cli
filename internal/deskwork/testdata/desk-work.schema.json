@@ -624,7 +624,7 @@
           "description": "Where the work opens there."
         },
         "priority": {
-          "description": "The priority the source gives it. Information: it never moves an item already on the list.",
+          "description": "The priority the source gives it. It places an item that is added or reopened, and never moves an open one.",
           "enum": [
             "URGENT",
             "HIGH",
@@ -648,6 +648,13 @@
         "system": {
           "description": "The system the work came from, such as github, on one line of at most 64 characters.",
           "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[^\\s](?:[^\\r\\n]*[^\\s])?$",
+          "type": "string"
+        },
+        "title": {
+          "description": "The title the source gives the work, on one line of at most 200 characters. The item's own title is written apart from it.",
+          "maxLength": 200,
           "minLength": 1,
           "pattern": "^[^\\s](?:[^\\r\\n]*[^\\s])?$",
           "type": "string"

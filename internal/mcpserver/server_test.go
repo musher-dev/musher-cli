@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -344,14 +345,46 @@ func TestFeederRefreshesAndReopens(t *testing.T) {
 
 	ask(t, d2, "close_work", map[string]any{"ref": item, "outcome": "NOT_PLANNED"})
 
-	if again := ask(t, feeder, "add_work", add); again["phase"] != "CLOSED" {
+	if again := ask(t, feeder, "add_work", add); again["phase"] != "CLOSED" || again["reopened"] != nil {
 		t.Errorf("a closed item came back unasked: %v", again)
 	}
 
 	add["reopen"] = true
 
-	if again := ask(t, feeder, "add_work", add); again["phase"] != "BACKLOG" || ref(t, again) != item {
+	if again := ask(t, feeder, "add_work", add); again["phase"] != "BACKLOG" || again["reopened"] != true || ref(t, again) != item {
 		t.Errorf("reopened = %v", again)
+	}
+}
+
+func TestSourceTitleIsShownWhenItDiffers(t *testing.T) {
+	t.Parallel()
+
+	client := connect(t, newService(t), deskwork.Caller{Name: "d2", Role: deskwork.RoleCoordinator})
+
+	for number, theirs := range []string{"Ours", "Theirs"} {
+		added := ref(t, ask(t, client, "add_work", map[string]any{"title": "Ours", "source": map[string]any{
+			"system": "github", "externalId": strconv.Itoa(number), "title": theirs,
+		}}))
+
+		if text, failed := call(t, client, "get_work", map[string]any{"ref": added}); failed || !strings.Contains(text, `"title":"`+theirs+`"`) {
+			t.Errorf("get_work = %s", text)
+		}
+	}
+
+	text, _ := call(t, client, "list_work", nil)
+
+	var list struct {
+		Items []struct {
+			Source map[string]string `json:"source"`
+		} `json:"items"`
+	}
+
+	if err := json.Unmarshal([]byte(text), &list); err != nil || len(list.Items) != 2 {
+		t.Fatalf("%v: %s", err, text)
+	}
+
+	if same, other := list.Items[0].Source["title"], list.Items[1].Source["title"]; same != "" || other != "Theirs" {
+		t.Errorf("list_work has the source titles %q and %q", same, other)
 	}
 }
 

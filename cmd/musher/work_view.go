@@ -281,6 +281,7 @@ func sourceLines(source *deskwork.Source, now time.Time) []string {
 	}
 
 	return []string{
+		oneLine(source.Title),
 		strings.Join(facts, ", ") + ", read " + relativeAge(source.ReadAt, now) + " ago",
 		oneLine(source.Link),
 	}
