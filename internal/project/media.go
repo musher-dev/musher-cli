@@ -3,16 +3,11 @@ package project
 import (
 	"fmt"
 	"os"
-	"regexp"
 	"slices"
 	"strconv"
 
-	"github.com/yuin/goldmark"
-	"github.com/yuin/goldmark/ast"
-	"github.com/yuin/goldmark/text"
-	"github.com/yuin/goldmark/util"
-
 	"github.com/musher-dev/musher-cli/internal/document"
+	"github.com/musher-dev/musher-cli/internal/markdown"
 )
 
 // The size limits of listing v2 §5, in bytes.
@@ -21,11 +16,6 @@ const (
 	maxImageBytes   = 5 << 20
 	maxPreviewBytes = 300 << 10
 )
-
-// mediaPath is listing v2 §5's grammar for a path to an image of the item. The
-// schema holds a field to it.
-var mediaPath = regexp.MustCompile(
-	`^media/(?:[A-Za-z0-9][A-Za-z0-9._-]*/)*[A-Za-z0-9][A-Za-z0-9._-]*\.(?i:png|jpg|jpeg|webp)$`)
 
 // mediaFile is an image a document names.
 type mediaFile struct {
@@ -108,20 +98,20 @@ func (c *check) markdown() []mediaFile {
 			return
 		}
 
-		used := readMarkdown([]byte(field.text()))
-		for _, name := range used.images {
+		used := markdown.Read([]byte(field.text()))
+		for _, name := range used.Images {
 			found = append(found, mediaFile{path: name, pointer: field.pointer, limit: maxImageBytes})
 		}
 
-		if used.html {
+		if used.HTML {
 			c.report(RuleNoRawHTML, "ERR_RAW_HTML", field.pointer, "holds raw HTML, which is not allowed; write it as code to show it")
 		}
 
-		if used.otherScheme {
+		if used.OtherScheme {
 			c.report(RuleLinkScheme, "ERR_DISALLOWED_SCHEME", field.pointer, "has a link that is not https:, http:, mailto: or a # fragment")
 		}
 
-		if used.otherImage {
+		if used.OtherImage {
 			c.report(RuleImageLocal, "ERR_IMAGE_NOT_LOCAL", field.pointer, "shows an image that is not a png, jpg, jpeg or webp file under media/")
 		}
 	}
@@ -139,65 +129,9 @@ func (c *check) markdown() []mediaFile {
 	return found
 }
 
-// markdown is what a CommonMark text has that the rules are about.
-type markdown struct {
-	// images are the media paths of its images, once each.
-	images []string
-	// html, otherScheme and otherImage say that it has something not allowed.
-	html, otherScheme, otherImage bool
-}
-
-var permittedLink = regexp.MustCompile(`^(?:#|(?i:https?|mailto):)`)
-
-func readMarkdown(source []byte) *markdown {
-	found := &markdown{}
-
-	root := goldmark.DefaultParser().Parse(text.NewReader(source))
-
-	//nolint:errcheck // the walk fails only with an error of the function, which returns none
-	_ = ast.Walk(root, func(node ast.Node, entering bool) (ast.WalkStatus, error) {
-		if !entering {
-			return ast.WalkContinue, nil
-		}
-
-		switch node := node.(type) {
-		case *ast.HTMLBlock, *ast.RawHTML:
-			found.html = true
-		case *ast.AutoLink:
-			// One without a scheme is an email address.
-			if node.AutoLinkType == ast.AutoLinkURL {
-				found.link(node.URL(source))
-			}
-		case *ast.Link:
-			found.link(node.Destination)
-		case *ast.Image:
-			found.image(node.Destination)
-		}
-
-		return ast.WalkContinue, nil
-	})
-
-	return found
-}
-
-func (m *markdown) link(destination []byte) {
-	m.otherScheme = m.otherScheme || !permittedLink.Match(util.URLEscape(destination, true))
-}
-
-func (m *markdown) image(destination []byte) {
-	// The parser leaves character references in a destination for a renderer.
-	name := string(util.URLEscape(destination, true))
-
-	switch {
-	case !mediaPath.MatchString(name):
-		m.otherImage = true
-	case !slices.Contains(m.images, name):
-		m.images = append(m.images, name)
-	}
-}
-
 // mediaFile decides whether an image is there, inside the item and small
-// enough. The path is safe to repeat in a message: it has matched mediaPath.
+// enough. The path is safe to repeat in a message: internal/markdown has held it to
+// listing v2 §5's grammar.
 func (c *check) mediaFile(file mediaFile) {
 	target := c.item.resolve(file.path)
 
