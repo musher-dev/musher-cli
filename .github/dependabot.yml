@@ -11,6 +11,10 @@ updates:
     cooldown:
       default-days: 3
     open-pull-requests-limit: 10
+    # modernc.org/sqlite is generated for one version of libc and only works with
+    # that one, so libc moves when sqlite does and never by itself.
+    ignore:
+      - dependency-name: modernc.org/libc
     groups:
       gomod-all:
         patterns: ["*"]

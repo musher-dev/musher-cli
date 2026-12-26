@@ -1,0 +1,27 @@
+# The worklist works signed out and offline, and looking makes nothing.
+
+exec $MUSHER_BIN --no-color --no-input work list
+! stdout .
+stderr 'No worklist on this machine yet'
+exec $MUSHER_BIN --no-color --no-input --json work list
+stdout '^{"data":\[\],"meta":{"hasMore":false}}$'
+! exists $MUSHER_DATA_HOME/work
+
+! exec $MUSHER_BIN --no-color --no-input work get w-7k3f
+stderr 'No work item w-7k3f'
+
+# serving with nobody at the other end makes the list and ends
+stdin empty
+exec $MUSHER_BIN mcp serve --desk support --role coordinator --name d2 --limit 3
+! stdout .
+! stderr .
+exists $MUSHER_DATA_HOME/work/worklists.db
+
+exec $MUSHER_BIN --no-color --no-input work list --desk support
+stdout 'support: 0 in progress of at most 3'
+
+# people read the work and agents change it
+! exec $MUSHER_BIN --no-color --no-input work add
+stderr 'work'
+
+-- empty --

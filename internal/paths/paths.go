@@ -282,6 +282,16 @@ func InstalledBundlesDir() (string, error) {
 	return filepath.Join(root, "installed"), nil
 }
 
+// WorklistFile returns the file that holds this machine's worklists.
+func WorklistFile() (string, error) {
+	root, err := dataRoot()
+	if err != nil {
+		return "", err
+	}
+
+	return filepath.Join(root, "work", "worklists.db"), nil
+}
+
 func isDefaultPort(scheme, port string) bool {
 	return (strings.EqualFold(scheme, "https") && port == "443") ||
 		(strings.EqualFold(scheme, "http") && port == "80")

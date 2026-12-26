@@ -44,6 +44,13 @@ func Detect() *Info {
 	}
 }
 
+// IsTerminal reports whether a stream is a terminal, and so has a person at it.
+func IsTerminal(stream any) bool {
+	file, ok := stream.(*os.File)
+
+	return ok && term.IsTerminal(int(file.Fd()))
+}
+
 // ColorEnabled returns true if colored output should be used.
 func (t *Info) ColorEnabled() bool {
 	if t.ForceFlag {

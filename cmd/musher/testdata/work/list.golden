@@ -1,0 +1,18 @@
+support: 1 in progress of at most 2, 2 ready, 1 in the backlog, 1 blocked
+
+  REF     TITLE                                                         WHO         CHECKS  AGE  IDLE
+Needs input
+  w-9m2q  Answer the billing question                                   -           -       2d   3h    waits for input: Which region? https://chat.example/1
+In progress
+  w-7k3f  Fix the export that drops rows                                d2 > d2-w1  2/3     2d   3h
+    Found the cause. Next: a test.
+Ready
+  w-8n1p  Update the price list                                         -           -       2d   3h
+Backlog
+  w-2b6c  [2Jevil second 価格表を更新する long long long long long lo…  -           -       2d   3h
+Recently closed
+  w-4x8r  Rename the old report                                         -           -       2d   3h    handed off
+
+empty: 0 in progress, 0 ready, 0 in the backlog, 0 blocked
+
+Nothing on the list.

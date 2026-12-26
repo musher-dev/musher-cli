@@ -1,0 +1,280 @@
+package deskwork_test
+
+import (
+	"encoding/json"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/musher-dev/musher-cli/internal/deskwork"
+	"github.com/musher-dev/musher-cli/internal/deskwork/sqlitestore"
+)
+
+const desk = "product-engineering"
+
+// The specification's cases hold every transition and coded refusal. These tests
+// are for what this program adds: what a role may do, what is malformed, what it
+// mints and what one change is.
+
+func newService(t *testing.T) *deskwork.Service {
+	t.Helper()
+
+	store, err := sqlitestore.Open(t.Context(), filepath.Join(t.TempDir(), "worklists.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _ = store.Close() })
+
+	return deskwork.New(store, deskwork.Mint{})
+}
+
+func coordinator(name string) deskwork.Caller {
+	return deskwork.Caller{Name: name, Role: deskwork.RoleCoordinator}
+}
+
+func apply(t *testing.T, service *deskwork.Service, caller deskwork.Caller, actions ...deskwork.Action) *deskwork.Result {
+	t.Helper()
+
+	result, err := service.Apply(t.Context(), desk, caller, actions...)
+	if err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+
+	return result
+}
+
+func wantCode(t *testing.T, err error, want deskwork.Code) {
+	t.Helper()
+
+	if got := deskwork.CodeOf(err); got != want {
+		t.Errorf("err = %v, want code %s", err, want)
+	}
+}
+
+func TestRolesMayDoTheirPartOnly(t *testing.T) {
+	t.Parallel()
+
+	service := newService(t)
+	mine := apply(t, service, coordinator("d2"), &deskwork.Add{Title: "Mine"}).Item.Ref
+	other := apply(t, service, coordinator("d2"), &deskwork.Add{Title: "Another"}).Item.Ref
+
+	worker := deskwork.Caller{Name: "d2-w1", Role: deskwork.RoleWorker, Item: mine}
+	feeder := deskwork.Caller{Name: "github", Role: deskwork.RoleFeeder}
+	standing := "Looking"
+
+	for name, tt := range map[string]struct {
+		caller deskwork.Caller
+		action deskwork.Action
+	}{
+		"worker describes another item": {worker, &deskwork.Describe{Ref: other, Standing: &standing}},
+		"worker blocks another item":    {worker, &deskwork.AddBlock{Ref: other, Reason: deskwork.BlockExternal, Note: "x"}},
+		"worker closes another item":    {worker, &deskwork.Close{Ref: other, Outcome: deskwork.OutcomeNotPlanned}},
+		"worker shapes another item":    {worker, &deskwork.Shape{Ref: other}},
+		"worker takes its item":         {worker, &deskwork.Take{Ref: mine}},
+		"worker returns its item":       {worker, &deskwork.Return{Ref: mine}},
+		"worker reopens its item":       {worker, &deskwork.Reopen{Ref: mine}},
+		"worker moves its item":         {worker, &deskwork.Move{Ref: mine, To: deskwork.PositionTop}},
+		"worker reopens by adding":      {worker, &deskwork.Add{Title: "x", Reopen: true}},
+		"worker sets the limit":         {worker, &deskwork.SetLimit{Limit: 2}},
+		"feeder describes":              {feeder, &deskwork.Describe{Ref: mine, Standing: &standing}},
+		"feeder closes":                 {feeder, &deskwork.Close{Ref: mine, Outcome: deskwork.OutcomeNotPlanned}},
+		"feeder takes the next":         {feeder, &deskwork.Take{Next: true}},
+		"feeder moves":                  {feeder, &deskwork.Move{Ref: mine, To: deskwork.PositionTop}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := service.Apply(t.Context(), desk, tt.caller, tt.action)
+			wantCode(t, err, deskwork.CodeNotAllowed)
+		})
+	}
+
+	apply(t, service, worker, &deskwork.Describe{Ref: mine, Standing: &standing})
+	apply(t, service, worker, &deskwork.Add{Title: "Found on the way"})
+	apply(t, service, feeder, &deskwork.Add{Title: "From an issue"})
+}
+
+func TestMalformedRequestsAreRefused(t *testing.T) {
+	t.Parallel()
+
+	service := newService(t)
+	ref := apply(t, service, coordinator("d2"), &deskwork.Add{Title: "One"}).Item.Ref
+	long := strings.Repeat("é", 1001)
+	source := func(change func(*deskwork.Source)) *deskwork.Add {
+		from := &deskwork.Source{System: "github", ExternalID: "acme/shop#1", Link: "https://github.example/1"}
+		change(from)
+
+		return &deskwork.Add{Title: "x", Source: from}
+	}
+
+	for name, action := range map[string]deskwork.Action{
+		"blank title":         &deskwork.Add{Title: " "},
+		"title of two lines":  &deskwork.Add{Title: "a\nb"},
+		"summary too long":    &deskwork.Add{Title: "x", Summary: long},
+		"not UTF-8":           &deskwork.Add{Title: "x\xff"},
+		"id is no UUIDv7":     &deskwork.Add{Title: "x", ID: "1"},
+		"ref is no ref":       &deskwork.Add{Title: "x", Ref: "7"},
+		"http link":           &deskwork.Add{Title: "x", Links: []deskwork.Link{{Link: "http://docs.example"}}},
+		"image in notes":      &deskwork.Add{Title: "x", Notes: "![a](https://docs.example/a.png)"},
+		"HTML in notes":       &deskwork.Add{Title: "x", Notes: "<script>alert(1)</script>"},
+		"two checks one id":   &deskwork.Add{Title: "x", Checks: []deskwork.NewCheck{{ID: "a", Sentence: "b"}, {ID: "a", Sentence: "c"}}},
+		"check id has space":  &deskwork.AddCheck{Ref: ref, CheckID: "a b", Sentence: "c"},
+		"source has no id":    source(func(s *deskwork.Source) { s.ExternalID = "" }),
+		"unknown priority":    source(func(s *deskwork.Source) { s.Priority = "SOON" }),
+		"unknown reason":      &deskwork.AddBlock{Ref: ref, Reason: "WAITING", Note: "x"},
+		"waits for itself":    &deskwork.AddBlock{Ref: ref, Reason: deskwork.BlockDependency, Note: "x", Item: ref},
+		"take of nothing":     &deskwork.Take{},
+		"take of two":         &deskwork.Take{Ref: ref, Next: true},
+		"move to nowhere":     &deskwork.Move{Ref: ref},
+		"move to two places":  &deskwork.Move{Ref: ref, To: deskwork.PositionTop, After: ref},
+		"move beside itself":  &deskwork.Move{Ref: ref, After: ref},
+		"move to a direction": &deskwork.Move{Ref: ref, To: "up"},
+		"unknown outcome":     &deskwork.Close{Ref: ref, Outcome: "DONE"},
+		"limit of nothing":    &deskwork.SetLimit{},
+		"limit too high":      &deskwork.SetLimit{Limit: deskwork.MaxLimit + 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := service.Apply(t.Context(), desk, coordinator("d2"), action)
+			wantCode(t, err, deskwork.CodeInvalid)
+		})
+	}
+
+	_, err := service.Apply(t.Context(), "Not A Desk", coordinator("d2"), &deskwork.Add{Title: "x"})
+	wantCode(t, err, deskwork.CodeInvalid)
+
+	_, err = service.Apply(t.Context(), desk, deskwork.Caller{Name: "w", Role: deskwork.RoleWorker}, &deskwork.Add{Title: "x"})
+	wantCode(t, err, deskwork.CodeInvalid)
+}
+
+func TestApplyIsAllOrNothing(t *testing.T) {
+	t.Parallel()
+
+	service := newService(t)
+	ref := apply(t, service, coordinator("d2"), &deskwork.Add{Title: "One"}).Item.Ref
+
+	_, err := service.Apply(t.Context(), desk, coordinator("d2"),
+		&deskwork.AddCheck{Ref: ref, Sentence: "It works."}, &deskwork.Shape{Ref: ref})
+	wantCode(t, err, deskwork.CodeNotShaped)
+
+	record, err := service.Get(t.Context(), desk, ref)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(record.Item.Checks) != 0 || record.Item.Generation != 1 || len(record.History) != 1 {
+		t.Errorf("a refused change left %+v and %d operations", record.Item, len(record.History))
+	}
+}
+
+func TestHistoryKeepsWhatWasDone(t *testing.T) {
+	t.Parallel()
+
+	service := newService(t)
+	d2 := coordinator("d2")
+	ref := apply(t, service, d2, &deskwork.Add{
+		Title: "One", Summary: "Why", Checks: []deskwork.NewCheck{{Sentence: "It works."}},
+	}).Item.Ref
+
+	result := apply(t, service, d2, &deskwork.Shape{Ref: ref}, &deskwork.Take{Next: true, Delegate: &deskwork.Party{Name: "w1"}})
+	apply(t, service, d2, &deskwork.Take{Ref: ref}) // holds it already
+
+	if item := result.Item; item.Ref != ref || item.Generation != 3 || item.Delegate.Name != "w1" {
+		t.Errorf("took %+v", item)
+	}
+
+	check := result.Item.Checks[0].ID
+	if !strings.HasPrefix(check, "c-") || !deskwork.IsRef(ref) {
+		t.Errorf("minted check %q and ref %q", check, ref)
+	}
+
+	record, err := service.Get(t.Context(), desk, ref)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var names []string
+	for i := range record.History {
+		names = append(names, record.History[i].Action)
+	}
+
+	if want := []string{"add", "shape", "take"}; !slices.Equal(names, want) {
+		t.Errorf("history = %v, want %v", names, want)
+	}
+
+	// The log can be replayed: it has the ids that were minted.
+	var added deskwork.Add
+	if err := json.Unmarshal(record.History[0].Arguments, &added); err != nil {
+		t.Fatal(err)
+	}
+
+	if added.Ref != ref || added.Checks[0].ID != check || record.History[0].Actor != d2.Actor {
+		t.Errorf("the log has %+v", record.History[0])
+	}
+}
+
+func TestResultSaysWhereTheDeskStands(t *testing.T) {
+	t.Parallel()
+
+	service := newService(t)
+	d2 := coordinator("d2")
+
+	if limit := apply(t, service, d2, &deskwork.SetLimit{Limit: 1}).Limit; limit != 1 {
+		t.Errorf("limit = %d", limit)
+	}
+
+	first := apply(t, service, d2, &deskwork.Add{Title: "One"}).Item.Ref
+	second := apply(t, service, d2, &deskwork.Add{Title: "Two"}).Item.Ref
+
+	if apply(t, service, d2, &deskwork.Take{Ref: first}).OverLimit() {
+		t.Error("one of at most one is over the limit")
+	}
+
+	result := apply(t, service, d2, &deskwork.Take{Ref: second})
+	if !result.OverLimit() || !slices.Equal(result.Holding, []string{first}) {
+		t.Errorf("result = %+v", result)
+	}
+
+	if desks, err := service.Desks(t.Context()); err != nil || !slices.Equal(desks, []string{desk}) {
+		t.Errorf("desks = %v, %v", desks, err)
+	}
+}
+
+func TestOnlyWhoeverHasItEndsWorkInProgress(t *testing.T) {
+	t.Parallel()
+
+	service := newService(t)
+	ref := apply(t, service, coordinator("d2"), &deskwork.Add{Title: "One"}).Item.Ref
+	apply(t, service, coordinator("d2"), &deskwork.Take{Ref: ref, Delegate: &deskwork.Party{Name: "w1"}})
+
+	closing := &deskwork.Close{Ref: ref, Outcome: deskwork.OutcomeNotPlanned}
+	worker := func(name string) deskwork.Caller {
+		return deskwork.Caller{Name: name, Role: deskwork.RoleWorker, Item: ref}
+	}
+
+	for _, action := range []deskwork.Action{closing, &deskwork.Return{Ref: ref}} {
+		_, err := service.Apply(t.Context(), desk, coordinator("d3"), action)
+		wantCode(t, err, deskwork.CodeNotHolder)
+	}
+
+	_, err := service.Apply(t.Context(), desk, worker("w2"), closing)
+	wantCode(t, err, deskwork.CodeNotHolder)
+
+	apply(t, service, worker("w1"), closing)
+}
+
+func TestParseAction(t *testing.T) {
+	t.Parallel()
+
+	if action, err := deskwork.ParseAction("move", []byte(`{"ref":"w-7k3f","to":"top"}`)); err != nil || action.Name() != "move" {
+		t.Errorf("ParseAction() = %v, %v", action, err)
+	}
+
+	for name, arguments := range map[string]string{"delete": `{}`, "move": `{"where":"top"}`} {
+		_, err := deskwork.ParseAction(name, []byte(arguments))
+		wantCode(t, err, deskwork.CodeInvalid)
+	}
+}

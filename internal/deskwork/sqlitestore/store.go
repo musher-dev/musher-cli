@@ -1,0 +1,281 @@
+// Package sqlitestore keeps worklists in one SQLite file, which any number of
+// musher processes on this machine use at once.
+//
+// There is no daemon and no lock of our own. Each change is one transaction that
+// takes SQLite's write lock before it reads (BEGIN IMMEDIATE), so what it read is
+// still true when it writes. A process that is killed halfway leaves a journal,
+// and the next one to open the file rolls it back. The default rollback journal
+// is used and not WAL, which keeps a second file that has to be shared memory.
+package sqlitestore
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"io/fs"
+	"net/url"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+	"time"
+
+	// The driver, in pure Go: the CLI is built without cgo.
+	_ "modernc.org/sqlite"
+
+	"github.com/musher-dev/musher-cli/internal/deskwork"
+	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/safeio"
+)
+
+const (
+	dirMode  = 0o700
+	fileMode = 0o600
+
+	// patience is how long a transaction waits for others to finish. A change
+	// takes milliseconds, so only a machine in trouble gets near it.
+	patience = 15 * time.Second
+)
+
+// Store implements deskwork.Store.
+type Store struct {
+	path string
+	db   *sql.DB
+}
+
+var _ deskwork.Store = (*Store)(nil)
+
+// Open opens the file at path, and makes it when there is none. Only this user
+// can read it.
+func Open(ctx context.Context, path string) (*Store, error) {
+	if err := prepare(path); err != nil {
+		return nil, err
+	}
+
+	return open(ctx, path)
+}
+
+// OpenExisting opens the file at path for somebody who only looks. With no file
+// there is nothing to see: found is false, and none is made.
+func OpenExisting(ctx context.Context, path string) (store *Store, found bool, err error) {
+	if _, statErr := os.Stat(path); statErr != nil {
+		if errors.Is(statErr, fs.ErrNotExist) {
+			return nil, false, nil
+		}
+
+		return nil, false, repoerrors.Errorf("look for the worklist file: %w", statErr)
+	}
+
+	store, err = open(ctx, path)
+
+	return store, err == nil, err
+}
+
+func open(ctx context.Context, path string) (*Store, error) {
+	db, err := sql.Open("sqlite", dataSource(path))
+	if err != nil {
+		return nil, repoerrors.Errorf("open the worklist file: %w", err)
+	}
+
+	// One connection: a process does one thing at a time to its worklist.
+	db.SetMaxOpenConns(1)
+
+	store := &Store{path: path, db: db}
+
+	if err := store.migrate(ctx); err != nil {
+		_ = db.Close() //nolint:errcheck // the migration's error says what is wrong
+
+		return nil, err
+	}
+
+	return store, nil
+}
+
+// dataSource names the file as an SQLite URI, in which a path may hold any
+// character. foreign_keys is off by default for each connection.
+func dataSource(path string) string {
+	location := filepath.ToSlash(path)
+	if !strings.HasPrefix(location, "/") {
+		location = "/" + location // C:/Users/... is file:///C:/Users/...
+	}
+
+	uri := url.URL{Scheme: "file", Path: location, RawQuery: strings.Join([]string{
+		"mode=rw",
+		"_txlock=immediate",
+		"_pragma=busy_timeout(" + strconv.FormatInt(patience.Milliseconds(), 10) + ")",
+		"_pragma=foreign_keys(1)",
+	}, "&")}
+
+	return uri.String()
+}
+
+// prepare makes the directory and an empty file with their modes, before SQLite
+// would make the file with the modes of the umask. SQLite gives its journal the
+// file's mode.
+func prepare(path string) error {
+	dir := filepath.Dir(path)
+
+	if err := safeio.MkdirAll(dir, dirMode); err != nil {
+		return repoerrors.Errorf("make the worklist directory: %w", err)
+	}
+
+	file, err := safeio.OpenFile(path, os.O_CREATE|os.O_RDWR, fileMode)
+	if err != nil {
+		return repoerrors.Errorf("make the worklist file: %w", err)
+	}
+
+	if err := file.Close(); err != nil {
+		return repoerrors.Errorf("make the worklist file: %w", err)
+	}
+
+	if runtime.GOOS == "windows" {
+		return nil // a user's own directories are private there, and modes mean nothing
+	}
+
+	// A directory that was there may be a mount somebody else owns. The file's
+	// own mode is what keeps the work private.
+	_ = os.Chmod(dir, dirMode) //nolint:errcheck,gosec // see above; a directory needs its x bit
+
+	if err := os.Chmod(path, fileMode); err != nil {
+		return repoerrors.Errorf("make the worklist file private: %w", err)
+	}
+
+	return nil
+}
+
+// Close closes the file.
+func (s *Store) Close() error {
+	if err := s.db.Close(); err != nil {
+		return repoerrors.Errorf("close the worklist file: %w", err)
+	}
+
+	return nil
+}
+
+func (s *Store) migrate(ctx context.Context) error {
+	// Looking first keeps readers from queueing for the write lock.
+	version := 0
+
+	if err := s.transact(ctx, true, func(tx *sql.Tx) (err error) {
+		version, err = s.checkVersion(ctx, tx)
+
+		return err
+	}); err != nil || version == len(migrations) {
+		return err
+	}
+
+	return s.transact(ctx, false, func(tx *sql.Tx) error {
+		done, err := s.checkVersion(ctx, tx) // another process may have been first
+		if err != nil {
+			return err
+		}
+
+		for _, migration := range migrations[done:] {
+			if _, err := tx.ExecContext(ctx, migration); err != nil {
+				return repoerrors.Errorf("prepare the worklist file: %w", err)
+			}
+		}
+
+		if _, err := tx.ExecContext(ctx, "PRAGMA user_version = "+strconv.Itoa(len(migrations))); err != nil {
+			return repoerrors.Errorf("prepare the worklist file: %w", err)
+		}
+
+		return nil
+	})
+}
+
+// transact runs work in a transaction. One that only reads does not take the
+// write lock.
+func (s *Store) transact(ctx context.Context, readOnly bool, work func(tx *sql.Tx) error) error {
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: readOnly})
+	if err != nil {
+		return repoerrors.Errorf("open the worklist: %w", err)
+	}
+
+	if err := work(tx); err != nil {
+		_ = tx.Rollback() //nolint:errcheck // work's error says what is wrong
+
+		return err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return repoerrors.Errorf("save the worklist: %w", err)
+	}
+
+	return nil
+}
+
+// Desks implements deskwork.Store.
+func (s *Store) Desks(ctx context.Context) ([]string, error) {
+	var desks []string
+
+	err := s.transact(ctx, true, func(tx *sql.Tx) error {
+		if _, err := s.checkVersion(ctx, tx); err != nil {
+			return err
+		}
+
+		rows, err := tx.QueryContext(ctx, "SELECT desk FROM worklists ORDER BY desk")
+		if err != nil {
+			return repoerrors.Errorf("list the worklists: %w", err)
+		}
+
+		desks, err = collect(rows, func(rows *sql.Rows) (desk string, err error) {
+			err = rows.Scan(&desk)
+
+			return desk, err //nolint:wrapcheck // collect says what failed
+		})
+
+		return err
+	})
+
+	return desks, err
+}
+
+// Read implements deskwork.Store.
+func (s *Store) Read(ctx context.Context, desk string, view func(deskwork.Reader) error) error {
+	return s.transact(ctx, true, func(tx *sql.Tx) error {
+		if _, err := s.checkVersion(ctx, tx); err != nil {
+			return err
+		}
+
+		return view(&worklist{tx: tx, desk: desk})
+	})
+}
+
+// Write implements deskwork.Store.
+func (s *Store) Write(ctx context.Context, desk string, change func(deskwork.Writer) error) error {
+	return s.transact(ctx, false, func(tx *sql.Tx) error {
+		if _, err := s.checkVersion(ctx, tx); err != nil {
+			return err
+		}
+
+		if _, err := tx.ExecContext(ctx, "INSERT INTO worklists (desk) VALUES (?) ON CONFLICT DO NOTHING", desk); err != nil {
+			return repoerrors.Errorf("open the worklist: %w", err)
+		}
+
+		return change(&worklist{tx: tx, desk: desk})
+	})
+}
+
+// collect reads every row, and closes them.
+func collect[T any](rows *sql.Rows, scan func(*sql.Rows) (T, error)) ([]T, error) {
+	defer rows.Close() //nolint:errcheck // rows.Err has what went wrong
+
+	var found []T
+
+	for rows.Next() {
+		value, err := scan(rows)
+		if err != nil {
+			return nil, repoerrors.Errorf("read the worklist: %w", err)
+		}
+
+		found = append(found, value)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, repoerrors.Errorf("read the worklist: %w", err)
+	}
+
+	return found, nil
+}

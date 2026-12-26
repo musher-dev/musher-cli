@@ -1,0 +1,170 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+
+	"github.com/spf13/cobra"
+
+	"github.com/musher-dev/musher-cli/internal/buildinfo"
+	"github.com/musher-dev/musher-cli/internal/deskwork"
+	"github.com/musher-dev/musher-cli/internal/deskwork/sqlitestore"
+	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/mcpserver"
+	"github.com/musher-dev/musher-cli/internal/paths"
+	"github.com/musher-dev/musher-cli/internal/terminal"
+)
+
+// cmdNameMCP is the command tree an agent's MCP client starts. stdout belongs to
+// the protocol there, so the root's hooks treat it apart.
+const cmdNameMCP = "mcp"
+
+// isAgentServer reports whether cmd is `musher mcp` or under it.
+func isAgentServer(cmd *cobra.Command) bool { return isUnder(cmd, cmdNameMCP) }
+
+func newMCPCmd() *cobra.Command {
+	return newNounCmd(cmdNameMCP, "Give an agent the tools to keep a desk's worklist",
+		`Serve a desk's worklist to an agent over the Model Context Protocol.
+
+An agent's MCP client starts this. To see the work yourself, use
+'musher work list'.`,
+		newMCPServeCmd())
+}
+
+// serveFlags holds the parsed command line for `musher mcp serve`.
+type serveFlags struct {
+	desk  string
+	role  string
+	item  string
+	name  string
+	limit int
+}
+
+func newMCPServeCmd() *cobra.Command {
+	flags := &serveFlags{}
+
+	cmd := &cobra.Command{
+		Use:   "serve",
+		Short: "Serve a desk's worklist to one agent session over stdio",
+		Long: `Serve a desk's worklist to one agent session, as MCP tools over stdin and
+stdout. An agent's MCP client starts this and stops it; it is not for typing.
+
+The worklist is a file on this machine. Nobody has to be signed in, nothing is
+sent anywhere, and any number of sessions can use it at once.
+
+--role says what the session may do:
+  coordinator  runs the list: adds, orders, takes, puts back and closes work
+  worker       does one item, --item: updates and closes it, and can add work
+  feeder       brings work in from a source, such as GitHub issues`,
+		Example: `  claude mcp add work -- musher mcp serve --desk support --role coordinator
+  musher mcp serve --desk support --role worker --item w-7k3f --name d2-w1`,
+		Args:        noArgs,
+		Annotations: calls(),
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return serveWorklist(cmd, flags)
+		},
+	}
+
+	set := cmd.Flags()
+	set.StringVar(&flags.desk, "desk", "", "Desk whose worklist to serve, by handle (required)")
+	set.StringVar(&flags.role, "role", "", "What the session may do: coordinator, worker or feeder (required)")
+	set.StringVar(&flags.name, "name", "", "Who the session is: a worker's is the delegate its item names (required, but a coordinator's default is the desk)")
+	set.StringVar(&flags.item, "item", "", "Ref of the one item a worker works on")
+	set.IntVar(&flags.limit, "limit", 0, "How many items the desk means to have in progress at once, up to 100. Going over it only warns")
+
+	return cmd
+}
+
+func serveWorklist(cmd *cobra.Command, flags *serveFlags) error {
+	if terminal.IsTerminal(cmd.InOrStdin()) {
+		return usageFailure(
+			"'musher mcp serve' is started by an agent's MCP client, and there is a person at this terminal",
+			"See the work with 'musher work list'. To give an agent the worklist, put this command in its MCP configuration: "+
+				"'musher mcp serve --help' has an example")
+	}
+
+	caller, err := flags.caller()
+	if err != nil {
+		return err
+	}
+
+	// An MCP client ends a server by closing its stdin, then with SIGTERM.
+	ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	path, err := paths.WorklistFile()
+	if err != nil {
+		return clierrors.Wrap(clierrors.ExitConfig, "Cannot tell where the worklist is kept", err)
+	}
+
+	store, err := sqlitestore.Open(ctx, path)
+	if err != nil {
+		return worklistFailure(err)
+	}
+
+	defer store.Close() //nolint:errcheck // every change is saved when it is made
+
+	service := deskwork.New(store, deskwork.Mint{})
+
+	if flags.limit > 0 {
+		if _, limitErr := service.Apply(ctx, flags.desk, caller, &deskwork.SetLimit{Limit: flags.limit}); limitErr != nil {
+			return worklistFailure(limitErr)
+		}
+	}
+
+	server, err := mcpserver.New(service, &mcpserver.Options{
+		Desk: flags.desk, Caller: caller, Version: buildinfo.Version,
+	})
+	if err != nil {
+		return clierrors.Wrap(clierrors.ExitGeneral, "Cannot serve the worklist", err)
+	}
+
+	return mcpserver.Serve(ctx, server, cmd.InOrStdin(), cmd.OutOrStdout()) //nolint:wrapcheck // it says what failed
+}
+
+// caller reads who the session is, and refuses flags that do not go together.
+func (f *serveFlags) caller() (deskwork.Caller, error) {
+	caller := deskwork.Caller{Name: strings.TrimSpace(f.name), Item: f.item}
+
+	// The same after every restart, so that a new session still holds what the
+	// last one took.
+	if caller.Name == "" && f.role == "coordinator" {
+		caller.Name = f.desk
+	}
+
+	for _, flag := range []struct{ name, value string }{{"desk", f.desk}, {"role", f.role}, {"name", caller.Name}} {
+		if flag.value == "" {
+			return caller, usageFailure("--"+flag.name+" is needed to serve a worklist", "See 'musher mcp serve --help'")
+		}
+	}
+
+	role, err := wireWord("--role", f.role,
+		string(deskwork.RoleCoordinator), string(deskwork.RoleWorker), string(deskwork.RoleFeeder))
+	if err != nil {
+		return caller, err
+	}
+
+	caller.Role = deskwork.Role(role)
+
+	if err := deskwork.CheckDesk(f.desk); err != nil {
+		return caller, usageFailure(fmt.Sprintf("--desk does not take %q", f.desk), "Use the desk's handle, such as product-engineering")
+	}
+
+	isWorker := caller.Role == deskwork.RoleWorker
+
+	switch {
+	case isWorker && !deskwork.IsRef(f.item):
+		return caller, usageFailure("A worker needs --item, the ref of the item it works on", "'musher work list' shows each item's ref, such as w-7k3f")
+	case !isWorker && f.item != "":
+		return caller, usageFailure("--item is for --role worker", "Leave it out: a "+f.role+" is not tied to one item")
+	case f.limit < 0 || f.limit > deskwork.MaxLimit:
+		return caller, usageFailure(fmt.Sprintf("--limit must be from 1 to %d", deskwork.MaxLimit), "Leave it out to keep the desk's")
+	case f.limit > 0 && caller.Role != deskwork.RoleCoordinator:
+		return caller, usageFailure("--limit is for --role coordinator", "Leave it out: the desk keeps the one its coordinator set")
+	}
+
+	return caller, nil
+}

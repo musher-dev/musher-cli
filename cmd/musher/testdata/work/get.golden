@@ -1,0 +1,33 @@
+w-7k3f  Fix the export that drops rows
+in progress at support, d2 > d2-w1, added 2d ago by d2
+
+Summary
+  Exports hold every row,
+  so reports add up.
+
+Now and next
+  Found the cause. Next: a test.
+
+Done when
+  [x] No row is lost.
+        Counted them.
+  [-] It is fast.
+        Asked for elsewhere.
+  [ ] The docs say so.
+
+Source
+  github acme/shop#42, open there, high priority, read 1h ago
+  https://github.example/42
+
+Links
+  - The log: https://logs.example/1
+  - https://docs.example
+
+Notes
+  Only large exports.
+
+  - over 10 000 rows
+
+History
+  2026-02-28 13:00:00Z  add   github
+  2026-03-01 19:00:00Z  take  d2

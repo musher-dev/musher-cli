@@ -1,0 +1,676 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://specifications.musher.dev/desk/v2/desk-work",
+  "title": "Musher Desk Worklist",
+  "description": "The worklist of one desk: its work items in one order, as the programs that keep or show it exchange them (desk §13). Agents write it and people read it.",
+  "$comment": "Not a document schema: no author writes one, it has no envelope, and it rejects no desk document. Every object is closed, and a member that does not apply is left out, never null. What one item's schema cannot see, such as the order and what is unique in the list, is spec.md §13.3's.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "desk",
+    "items"
+  ],
+  "properties": {
+    "desk": {
+      "description": "The desk's handle, its document's metadata.slug, in the DNS-label grammar.",
+      "maxLength": 63,
+      "pattern": "^[a-z][a-z0-9-]{0,61}[a-z0-9]$",
+      "type": "string"
+    },
+    "items": {
+      "description": "Every work item: the open ones first, in the list's order, then the closed ones, newest first.",
+      "items": {
+        "$ref": "#/$defs/WorkItem"
+      },
+      "type": "array"
+    },
+    "limit": {
+      "description": "How many items should be in progress at once, blocked ones included. Going over it is a warning, never a refusal.",
+      "maximum": 100,
+      "minimum": 1,
+      "type": "integer"
+    }
+  },
+  "$defs": {
+    "RefusalCode": {
+      "description": "Why a change to a worklist was refused (spec.md §13.4). Not a diagnostic: no document is wrong, and the action does not apply to the list as it stands.",
+      "enum": [
+        "NOT_ALLOWED",
+        "NOT_FOUND",
+        "WRONG_PHASE",
+        "ALREADY_TAKEN",
+        "NOT_HOLDER",
+        "CHECK_SETTLED",
+        "NOTHING_READY",
+        "NOT_SHAPED",
+        "CHECKS_OPEN",
+        "RESULT_NEEDED",
+        "CONFLICT"
+      ],
+      "type": "string"
+    },
+    "WorkActor": {
+      "additionalProperties": false,
+      "description": "The agent that makes a change, and the part it plays.",
+      "properties": {
+        "name": {
+          "description": "The agent's name, on one line of at most 200 characters. Never a person's.",
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^[^\\s](?:[^\\r\\n]*[^\\s])?$",
+          "type": "string"
+        },
+        "role": {
+          "description": "COORDINATOR runs the desk's work, WORKER does one item of it, and FEEDER brings items in from a source. What each may do is the host's to decide.",
+          "enum": [
+            "COORDINATOR",
+            "WORKER",
+            "FEEDER"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "role"
+      ],
+      "type": "object"
+    },
+    "WorkBlock": {
+      "additionalProperties": false,
+      "description": "One reason an open work item cannot move on. A fact about the item, never a phase.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/WorkPartId",
+          "description": "The block's identifier, unique in the item."
+        },
+        "item": {
+          "$ref": "#/$defs/WorkItemRef",
+          "description": "The work item of the same worklist that comes first, by its ref."
+        },
+        "link": {
+          "$ref": "#/$defs/WorkUrl",
+          "description": "Where the block is dealt with. Required for INPUT, where it opens the place a person answers."
+        },
+        "note": {
+          "description": "What stands in the way, on one line of at most 280 characters.",
+          "maxLength": 280,
+          "minLength": 1,
+          "pattern": "^[^\\s](?:[^\\r\\n]*[^\\s])?$",
+          "type": "string"
+        },
+        "reason": {
+          "description": "INPUT: a person has to answer. DEPENDENCY: other work comes first. EXTERNAL: something nobody here controls.",
+          "enum": [
+            "INPUT",
+            "DEPENDENCY",
+            "EXTERNAL"
+          ],
+          "type": "string"
+        },
+        "since": {
+          "$ref": "#/$defs/WorkTime",
+          "description": "When the block was added."
+        }
+      },
+      "required": [
+        "id",
+        "reason",
+        "note",
+        "since"
+      ],
+      "type": "object",
+      "allOf": [
+        {
+          "$comment": "spec.md §13.2 DESK-ITEM-005.",
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "INPUT"
+              }
+            },
+            "required": [
+              "reason"
+            ]
+          },
+          "then": {
+            "properties": {
+              "link": true
+            },
+            "required": [
+              "link"
+            ]
+          }
+        },
+        {
+          "$comment": "spec.md §13.2 DESK-ITEM-005. A dependency says what comes first, by a link, an item or both.",
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "DEPENDENCY"
+              }
+            },
+            "required": [
+              "reason"
+            ]
+          },
+          "then": {
+            "anyOf": [
+              {
+                "properties": {
+                  "link": true
+                },
+                "required": [
+                  "link"
+                ]
+              },
+              {
+                "properties": {
+                  "item": true
+                },
+                "required": [
+                  "item"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "WorkCheck": {
+      "additionalProperties": false,
+      "description": "One sentence that says when the item is done, and whether it holds.",
+      "properties": {
+        "evidence": {
+          "description": "How a met check was checked, in at most 500 characters.",
+          "maxLength": 500,
+          "minLength": 1,
+          "type": "string"
+        },
+        "evidenceLink": {
+          "$ref": "#/$defs/WorkUrl",
+          "description": "Where the evidence of a met check is."
+        },
+        "id": {
+          "$ref": "#/$defs/WorkPartId",
+          "description": "The check's identifier, unique in the item."
+        },
+        "reason": {
+          "description": "Why a dropped check is no longer asked for, in at most 500 characters.",
+          "maxLength": 500,
+          "minLength": 1,
+          "type": "string"
+        },
+        "sentence": {
+          "description": "What must hold for the item to be done, on one line of at most 280 characters.",
+          "maxLength": 280,
+          "minLength": 1,
+          "pattern": "^[^\\s](?:[^\\r\\n]*[^\\s])?$",
+          "type": "string"
+        },
+        "state": {
+          "description": "OPEN: not settled yet. MET: it holds. DROPPED: it is no longer asked for.",
+          "enum": [
+            "OPEN",
+            "MET",
+            "DROPPED"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "sentence",
+        "state"
+      ],
+      "type": "object",
+      "allOf": [
+        {
+          "$comment": "spec.md §13.2 DESK-ITEM-004. A met check says how it was checked.",
+          "if": {
+            "properties": {
+              "state": {
+                "const": "MET"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "anyOf": [
+              {
+                "properties": {
+                  "evidence": true
+                },
+                "required": [
+                  "evidence"
+                ]
+              },
+              {
+                "properties": {
+                  "evidenceLink": true
+                },
+                "required": [
+                  "evidenceLink"
+                ]
+              }
+            ]
+          },
+          "else": {
+            "properties": {
+              "evidence": false,
+              "evidenceLink": false
+            }
+          }
+        },
+        {
+          "$comment": "spec.md §13.2 DESK-ITEM-004. A dropped check says why.",
+          "if": {
+            "properties": {
+              "state": {
+                "const": "DROPPED"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reason": true
+            },
+            "required": [
+              "reason"
+            ]
+          },
+          "else": {
+            "properties": {
+              "reason": false
+            }
+          }
+        }
+      ]
+    },
+    "WorkItem": {
+      "additionalProperties": false,
+      "description": "One piece of work at a desk: one summary that links to where the details live (spec.md §13.1). Its place is its position in the worklist, so it carries none.",
+      "properties": {
+        "addedAt": {
+          "$ref": "#/$defs/WorkTime",
+          "description": "When the item was added."
+        },
+        "addedBy": {
+          "$ref": "#/$defs/WorkActor",
+          "description": "The agent that added the item."
+        },
+        "blocks": {
+          "description": "Why the item cannot move on. At most 10, and none on a closed item.",
+          "items": {
+            "$ref": "#/$defs/WorkBlock"
+          },
+          "maxItems": 10,
+          "type": "array"
+        },
+        "checks": {
+          "description": "What must hold for the item to be done. At most 20.",
+          "items": {
+            "$ref": "#/$defs/WorkCheck"
+          },
+          "maxItems": 20,
+          "type": "array"
+        },
+        "closedAt": {
+          "$ref": "#/$defs/WorkTime",
+          "description": "When the item was closed. Present exactly when it is CLOSED."
+        },
+        "delegate": {
+          "$ref": "#/$defs/WorkParty",
+          "description": "The agent or worker doing the item for its holder. It may close the item, and being named gives it no other right."
+        },
+        "generation": {
+          "description": "How many times the item has been written: 1 when it is added, and one more at each change of the item.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "holder": {
+          "$ref": "#/$defs/WorkParty",
+          "description": "The agent that has taken the item and answers for it."
+        },
+        "id": {
+          "description": "The item's identifier, a UUIDv7 in lowercase, minted by whoever adds it. It never changes.",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+          "type": "string"
+        },
+        "links": {
+          "description": "Where the details live. At most 20.",
+          "items": {
+            "$ref": "#/$defs/WorkLink"
+          },
+          "maxItems": 20,
+          "type": "array"
+        },
+        "notes": {
+          "description": "Anything else, as Markdown in listing's overview Markdown profile, in at most 20000 characters.",
+          "maxLength": 20000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "outcome": {
+          "$ref": "#/$defs/WorkOutcome"
+        },
+        "phase": {
+          "description": "BACKLOG: on the list and not shaped. READY: shaped, so it can be taken. IN_PROGRESS: one holder has it. CLOSED: over, with an outcome.",
+          "enum": [
+            "BACKLOG",
+            "READY",
+            "IN_PROGRESS",
+            "CLOSED"
+          ],
+          "type": "string"
+        },
+        "ref": {
+          "$ref": "#/$defs/WorkItemRef",
+          "description": "The item's short name, unique in the worklist and never used again for another item."
+        },
+        "result": {
+          "description": "What came of a closed item, in at most 2000 characters.",
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "shapedAt": {
+          "$ref": "#/$defs/WorkTime",
+          "description": "When the item was first shaped. An item returned goes back to READY where it is there, and to BACKLOG where it is not."
+        },
+        "source": {
+          "$ref": "#/$defs/WorkSource"
+        },
+        "standing": {
+          "description": "Where the work stands now and what is next, in at most 500 characters. Replaced each time, never added to.",
+          "maxLength": 500,
+          "minLength": 1,
+          "type": "string"
+        },
+        "startedAt": {
+          "$ref": "#/$defs/WorkTime",
+          "description": "When the item was first taken. It is never reset."
+        },
+        "summary": {
+          "description": "What will be different when the work is done, and why, in at most 1000 characters. Needed to become READY.",
+          "maxLength": 1000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "title": {
+          "description": "What the work is, on one line of at most 200 characters.",
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^[^\\s](?:[^\\r\\n]*[^\\s])?$",
+          "type": "string"
+        },
+        "updatedAt": {
+          "$ref": "#/$defs/WorkTime",
+          "description": "When the item last changed."
+        }
+      },
+      "required": [
+        "id",
+        "ref",
+        "title",
+        "phase",
+        "addedBy",
+        "addedAt",
+        "updatedAt",
+        "generation"
+      ],
+      "type": "object",
+      "allOf": [
+        {
+          "$comment": "spec.md §13.2 DESK-ITEM-001. Not shaped: a reopened item loses shapedAt.",
+          "if": {
+            "properties": {
+              "phase": {
+                "const": "BACKLOG"
+              }
+            },
+            "required": [
+              "phase"
+            ]
+          },
+          "then": {
+            "properties": {
+              "shapedAt": false
+            }
+          }
+        },
+        {
+          "$comment": "spec.md §13.2 DESK-ITEM-001. Shaped once, at the change to READY.",
+          "if": {
+            "properties": {
+              "phase": {
+                "const": "READY"
+              }
+            },
+            "required": [
+              "phase"
+            ]
+          },
+          "then": {
+            "properties": {
+              "shapedAt": true
+            },
+            "required": [
+              "shapedAt"
+            ]
+          }
+        },
+        {
+          "$comment": "spec.md §13.2 DESK-ITEM-001. Work under way has one holder.",
+          "if": {
+            "properties": {
+              "phase": {
+                "const": "IN_PROGRESS"
+              }
+            },
+            "required": [
+              "phase"
+            ]
+          },
+          "then": {
+            "properties": {
+              "holder": true,
+              "startedAt": true
+            },
+            "required": [
+              "holder",
+              "startedAt"
+            ]
+          }
+        },
+        {
+          "$comment": "spec.md §13.2 DESK-ITEM-001. Nobody holds an item that is not taken.",
+          "if": {
+            "properties": {
+              "phase": {
+                "enum": [
+                  "BACKLOG",
+                  "READY"
+                ]
+              }
+            },
+            "required": [
+              "phase"
+            ]
+          },
+          "then": {
+            "properties": {
+              "holder": false,
+              "delegate": false
+            }
+          }
+        },
+        {
+          "$comment": "spec.md §13.2 DESK-ITEM-001. An outcome only and always when closed.",
+          "if": {
+            "properties": {
+              "phase": {
+                "const": "CLOSED"
+              }
+            },
+            "required": [
+              "phase"
+            ]
+          },
+          "then": {
+            "properties": {
+              "outcome": true,
+              "closedAt": true,
+              "blocks": {
+                "maxItems": 0
+              }
+            },
+            "required": [
+              "outcome",
+              "closedAt"
+            ]
+          },
+          "else": {
+            "properties": {
+              "outcome": false,
+              "result": false,
+              "closedAt": false
+            }
+          }
+        }
+      ],
+      "dependentRequired": {
+        "delegate": [
+          "holder"
+        ]
+      }
+    },
+    "WorkItemRef": {
+      "description": "A work item's short name, such as w-7k3f: w- and 4 to 8 digits or lowercase letters, without i, l, o and u.",
+      "pattern": "^w-[0-9a-hj-km-np-tv-z]{4,8}$",
+      "type": "string"
+    },
+    "WorkLink": {
+      "additionalProperties": false,
+      "description": "One place the details of the work are.",
+      "properties": {
+        "label": {
+          "description": "How people name the link, on one line of at most 200 characters.",
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^[^\\s](?:[^\\r\\n]*[^\\s])?$",
+          "type": "string"
+        },
+        "link": {
+          "$ref": "#/$defs/WorkUrl"
+        }
+      },
+      "required": [
+        "link"
+      ],
+      "type": "object"
+    },
+    "WorkOutcome": {
+      "description": "How the item ended. COMPLETED: done. NOT_PLANNED: it will not be done. DUPLICATE: another item covers it. HANDED_OFF: somebody outside the desk has it now. Present exactly when the item is CLOSED.",
+      "enum": [
+        "COMPLETED",
+        "NOT_PLANNED",
+        "DUPLICATE",
+        "HANDED_OFF"
+      ],
+      "type": "string"
+    },
+    "WorkPartId": {
+      "description": "An identifier of a check or a block, unique in its item: 1 to 64 letters, digits and . _ -, beginning with a letter or digit.",
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "type": "string"
+    },
+    "WorkParty": {
+      "additionalProperties": false,
+      "description": "An agent or worker, by the name it goes by. Self-reported.",
+      "properties": {
+        "name": {
+          "description": "Its name, on one line of at most 200 characters. Never a person's.",
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^[^\\s](?:[^\\r\\n]*[^\\s])?$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "WorkSource": {
+      "additionalProperties": false,
+      "description": "Where the item came from, in the application people use. A copy taken at readAt: the application stays the truth.",
+      "properties": {
+        "externalId": {
+          "description": "The work's identifier there, such as acme/shop#42, on one line of at most 512 characters.",
+          "maxLength": 512,
+          "minLength": 1,
+          "pattern": "^[^\\s](?:[^\\r\\n]*[^\\s])?$",
+          "type": "string"
+        },
+        "link": {
+          "$ref": "#/$defs/WorkUrl",
+          "description": "Where the work opens there."
+        },
+        "priority": {
+          "description": "The priority the source gives it. Information: it never moves an item already on the list.",
+          "enum": [
+            "URGENT",
+            "HIGH",
+            "MEDIUM",
+            "LOW"
+          ],
+          "type": "string"
+        },
+        "readAt": {
+          "$ref": "#/$defs/WorkTime",
+          "description": "When the source was read."
+        },
+        "state": {
+          "description": "Whether the work is open there.",
+          "enum": [
+            "OPEN",
+            "CLOSED"
+          ],
+          "type": "string"
+        },
+        "system": {
+          "description": "The system the work came from, such as github, on one line of at most 64 characters.",
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[^\\s](?:[^\\r\\n]*[^\\s])?$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "system",
+        "externalId",
+        "readAt"
+      ],
+      "type": "object"
+    },
+    "WorkTime": {
+      "description": "An instant in UTC, as RFC 3339 writes it, ending in Z.",
+      "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?Z$",
+      "type": "string"
+    },
+    "WorkUrl": {
+      "$comment": "The grammar of a desk channel's link (spec.md §5.2). Lookahead-free, so it compiles under RE2 as well as ECMA-262. Never fetched to validate.",
+      "description": "An https URL of at most 2048 characters. Never one that carries a secret.",
+      "maxLength": 2048,
+      "pattern": "^https://[^\\s/?#]+[^\\s]*$",
+      "type": "string"
+    }
+  }
+}

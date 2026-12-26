@@ -26,6 +26,9 @@ func TestShouldShowUpdateNotice(t *testing.T) {
 		{"completion suppressed", "completion", false},
 		{"__complete suppressed", "__complete", false},
 		{"a noun's update shows notice", "deployment update", true},
+		{"an agent's server suppressed", "mcp serve", false},
+		{"local work suppressed", "work list", false},
+		{"work on the platform shows notice", "desk work list", true},
 	}
 
 	for _, tt := range tests {
