@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.7.0](https://github.com/musher-dev/musher-cli/compare/v0.6.0...v0.7.0) (2026-12-26)
+
+
+### ⚠ BREAKING CHANGES
+
+* **cli:** `musher list`, `musher ls` and `musher config profile active` are gone, with no alias. They exit 64 and name the command to use.
+* **cli:** `musher list`, `musher ls` and `musher config profile active` are gone, with no alias. They exit 64 and name the command to use.
+* **cli:** `musher list`, `musher ls` and `musher config profile active` are gone, with no alias. They exit 64 and name the command to use.
+
+### Features
+
+* **cli:** configure deployments from the terminal ([#170](https://github.com/musher-dev/musher-cli/issues/170)) ([626e614](https://github.com/musher-dev/musher-cli/commit/626e614f4ee86727cc91c0122996f01c6d281cfd))
+* **cli:** find, publish and deploy blueprints from the terminal ([#172](https://github.com/musher-dev/musher-cli/issues/172)) ([b19d607](https://github.com/musher-dev/musher-cli/commit/b19d6079e8fbf061c9908ada79d457ab3045561b))
+* **cli:** let agents keep a local worklist over MCP ([#182](https://github.com/musher-dev/musher-cli/issues/182)) ([d0145a2](https://github.com/musher-dev/musher-cli/commit/d0145a2e610c99592a4f4d118aa7a4f7c90615da))
+* **cli:** run a deployment from the terminal ([#169](https://github.com/musher-dev/musher-cli/issues/169)) ([6b0ccd4](https://github.com/musher-dev/musher-cli/commit/6b0ccd41e6b77c969f8e8155ea337e8d73c4f2e2))
+* **cli:** say what a desk's work is done through ([#177](https://github.com/musher-dev/musher-cli/issues/177)) ([7bdd98c](https://github.com/musher-dev/musher-cli/commit/7bdd98c069fa9e8b546475c80b3dca1428fd7146))
+
+
+### Bug Fixes
+
+* **cli:** show a deployment's real health, readiness and address ([#174](https://github.com/musher-dev/musher-cli/issues/174)) ([05c3a4b](https://github.com/musher-dev/musher-cli/commit/05c3a4b044100115e693643a60e21132fbd9b500))
+* **cli:** show what staff do in each tool of a desk ([#178](https://github.com/musher-dev/musher-cli/issues/178)) ([698650b](https://github.com/musher-dev/musher-cli/commit/698650b698dc8f3c29d2b9ef4a79a2cc478c0940)), refs [#176](https://github.com/musher-dev/musher-cli/issues/176)
+
 ## [0.6.0](https://github.com/musher-dev/musher-cli/compare/v0.5.0...v0.6.0) (2026-12-24)
 
 
