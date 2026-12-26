@@ -36,6 +36,7 @@ const (
 	ExitRateLimited  = 13 // 429 after retries were exhausted
 	ExitNotFound     = 14 // what the command names does not exist, or this credential cannot see it
 	ExitConfirmation = 15 // a change that destroys something was not confirmed
+	ExitSuperseded   = 16 // `agent report`: another reporter of the agent, started later, took over
 	ExitUsage        = 64
 	ExitInterrupted  = 130 // stopped with Ctrl-C
 )
@@ -81,6 +82,7 @@ var codeNames = map[int]string{
 	ExitRateLimited:  "ERR-RATE-LIMITED",
 	ExitNotFound:     "ERR-NOT-FOUND",
 	ExitConfirmation: "ERR-CONFIRMATION-NEEDED",
+	ExitSuperseded:   "ERR-SUPERSEDED",
 	ExitUsage:        "ERR-USAGE",
 	ExitInterrupted:  "ERR-INTERRUPTED",
 }

@@ -35,6 +35,7 @@ type API interface {
 	OperateAPI
 	CredentialAPI
 	ReplicaAPI
+	AgentAPI
 	DeskAPI
 	CatalogAPI
 	LibraryAPI

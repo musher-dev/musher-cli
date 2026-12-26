@@ -97,6 +97,7 @@ func TestTypesMatchThePublicContract(t *testing.T) {
 		}{}},
 		"GET /v1/organizations/{}/environments":                  {response: Page[Environment]{}},
 		"GET /v1/organizations/{}/registry-credentials":          {response: Page[RegistryCredential]{}},
+		"PUT /v1/organizations/{}/agents/mine/health-report":     {AgentHealthReport{}, AgentHealthReceipt{}},
 		"GET /v1/organizations/{}/desks":                         {response: Page[DeskSummary]{}},
 		"GET /v1/organizations/{}/desks/{}":                      {response: Desk{}},
 		"POST /v1/organizations/{}/desks/{}/staffings":           {staffDeskInput{}, Staffing{}},
@@ -268,6 +269,11 @@ var zeroIsNone = map[string]bool{
 	"Endpoint.containerPort":          true,
 }
 
+// neverNil are lists this program always makes, so that none is [] and not null.
+var neverNil = map[string]bool{
+	"AgentHealthReport.conditions": true,
+}
+
 // typeCheck compares Go types with the schemas of one body.
 type typeCheck struct {
 	t        *testing.T
@@ -434,7 +440,7 @@ func (c *typeCheck) null(name string, typ reflect.Type, inner *schema, omits, re
 
 	switch typ.Kind() {
 	case reflect.Pointer, reflect.Slice, reflect.Map, reflect.Interface:
-		if c.sending && !omits && !nullable {
+		if c.sending && !omits && !nullable && !neverNil[name] {
 			c.t.Errorf("%s: %s can be sent as null, which the platform refuses", c.where, name)
 		}
 	case reflect.Bool, reflect.Int, reflect.Int64, reflect.Float64:
@@ -480,6 +486,10 @@ func TestConstantsMatchThePublicContract(t *testing.T) {
 		"PersistentVolumeStatusResponse.blockedReason":   {VolumeAwaitingPlacement},
 		"SharedVolumeStatusResponse.phase":               {VolumeAvailable, VolumeFailed},
 		"VolumeAttachmentResponse.status":                {VolumeDetached, VolumeFailed},
+		"ReportedHarnessKind":                            {HarnessClaudeCode},
+		"ReporterOperatingSystem":                        {SystemLinux, SystemMacOS, SystemWindows},
+		"AgentWorkingState":                              {AgentWorks, AgentWaits, AgentIdle, AgentUnknown},
+		"ConditionStatus":                                {ConditionTrue, ConditionFalse, ConditionUnknown},
 		"/v1/organizations/{}/environments status":       {EnvironmentStatusActive, EnvironmentStatusAll},
 		"/v1/deployments/{}/log-entries stream":          {LogStreamRuntime, LogStreamSystem, LogStreamBuild},
 	}

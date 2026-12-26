@@ -35,7 +35,7 @@ const (
 	aboutBlank = "about:blank"
 )
 
-// Problem slugs the deploy workflow branches on. They are the trailing segment
+// Problem slugs the use cases branch on. They are the trailing segment
 // of the problem type, the server's stable machine token.
 const (
 	SlugResourceConflict    = "resource-conflict"
@@ -48,6 +48,9 @@ const (
 	SlugResolutionInvalid   = "resolution-invalid"
 	SlugValidationError     = "validation-error"
 	SlugUserSessionRequired = "user-session-required"
+	// SlugReporterSuperseded: a reporter of the same agent that started later is in
+	// force.
+	SlugReporterSuperseded = "agent-reporter-superseded"
 )
 
 // Problem extension members that name the resource a conflict is about.
