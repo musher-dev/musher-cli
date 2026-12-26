@@ -69,6 +69,12 @@ domain verb is registered with the nouns it works on and the reason. If it has a
 - **Tools:** `init`, `validate`, `build`, `doctor`, `update`, `version` and `completion` act on this machine or the
   project here. `help` is Cobra's.
 
+### For agents
+
+`musher mcp serve` is started by an agent's MCP client, so its stdout is the protocol's and it skips the updater, the
+update notice and `--json`. It is the only way to change a worklist: `musher work` only reads
+([decision 0002](decisions/0002-agents-change-a-local-worklist-over-mcp.md)). Do not add a command that edits one.
+
 ### Banned words
 
 | Word | Use |

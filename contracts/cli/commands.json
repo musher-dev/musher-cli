@@ -3389,6 +3389,82 @@
       ]
     },
     {
+      "path": "musher mcp",
+      "short": "Give an agent the tools to keep a desk's worklist",
+      "usage": "musher mcp [flags]",
+      "aliases": [],
+      "group": "For agents",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for mcp",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher mcp serve",
+      "short": "Serve a desk's worklist to one agent session over stdio",
+      "usage": "musher mcp serve [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "desk",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Desk whose worklist to serve, by handle (required)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for serve",
+          "persistent": false
+        },
+        {
+          "name": "item",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Ref of the one item a worker works on",
+          "persistent": false
+        },
+        {
+          "name": "limit",
+          "shorthand": "",
+          "type": "int",
+          "default": "0",
+          "usage": "How many items the desk means to have in progress at once, up to 100. Going over it only warns",
+          "persistent": false
+        },
+        {
+          "name": "name",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Who the session is: a worker's is the delegate its item names (required, but a coordinator's default is the desk)",
+          "persistent": false
+        },
+        {
+          "name": "role",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "What the session may do: coordinator, worker or feeder (required)",
+          "persistent": false
+        }
+      ]
+    },
+    {
       "path": "musher registry-credential",
       "short": "Manage the logins that pull private images",
       "usage": "musher registry-credential [flags]",
@@ -4602,6 +4678,92 @@
           "type": "duration",
           "default": "15m0s",
           "usage": "How long to wait for the change",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher work",
+      "short": "See the work of the desks on this machine",
+      "usage": "musher work [flags]",
+      "aliases": [],
+      "group": "This machine",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for work",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher work get",
+      "short": "Show a work item and what was done to it",
+      "usage": "musher work get <ref> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "desk",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Desk the item is at, by handle, when two desks have the ref",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for get",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher work list",
+      "short": "List the work of each desk, what waits for a person first",
+      "usage": "musher work list [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "all",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Show every closed item, not only the latest",
+          "persistent": false
+        },
+        {
+          "name": "desk",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Only this desk's work, by handle (default: every desk with a worklist here)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for list",
+          "persistent": false
+        },
+        {
+          "name": "watch",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Keep the list on the screen and up to date, until Ctrl-C",
           "persistent": false
         }
       ]

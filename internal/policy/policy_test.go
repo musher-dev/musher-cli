@@ -30,7 +30,10 @@ var (
 		moduleRoot + "/internal/client":        true,
 		moduleRoot + "/internal/config":        true,
 		moduleRoot + "/internal/deployspec":    true,
+		moduleRoot + "/internal/deskwork":      true,
 		moduleRoot + "/internal/document":      true,
+		moduleRoot + "/internal/markdown":      true,
+		moduleRoot + "/internal/mcpserver":     true,
 		moduleRoot + "/internal/platform":      true,
 		moduleRoot + "/internal/project":       true,
 		moduleRoot + "/internal/env":           true,
@@ -664,12 +667,27 @@ var runnerModeDenied = []string{
 // internal/runner and fails on any path to a denied package, so runner mode
 // cannot call /v1 even by accident.
 func TestRunnerModeReachesNoV1Client(t *testing.T) {
+	assertNeverReaches(t, "runner mode", moduleRoot+"/internal/runner", runnerModeDenied)
+}
+
+// TestWorklistReachesNoNetwork keeps the local worklist local. It works signed
+// out, and what an agent writes in it is sent nowhere. net/http itself cannot be
+// denied: the MCP SDK has transports of its own that import it.
+func TestWorklistReachesNoNetwork(t *testing.T) {
+	assertNeverReaches(t, "the worklist", moduleRoot+"/internal/deskwork", append(runnerModeDenied, "net", "net/http"))
+	assertNeverReaches(t, "the MCP server", moduleRoot+"/internal/mcpserver", append(runnerModeDenied, "net", "net/http"))
+}
+
+// assertNeverReaches walks the import graph from start and the packages below it,
+// and fails on any path to a denied package.
+func assertNeverReaches(t *testing.T, what, start string, deniedPackages []string) {
+	t.Helper()
+
 	graph := map[string][]string{}
 	for _, pkg := range loadAllPackages(t) {
 		graph[pkg.ImportPath] = pkg.Imports
 	}
 
-	start := moduleRoot + "/internal/runner"
 	if graph[start] == nil {
 		t.Fatalf("%s not found", start)
 	}
@@ -689,7 +707,7 @@ func TestRunnerModeReachesNoV1Client(t *testing.T) {
 		queue = queue[1:]
 
 		for _, imp := range graph[pkg] {
-			if _, seen := via[imp]; seen || !strings.HasPrefix(imp, moduleRoot+"/") {
+			if _, seen := via[imp]; seen {
 				continue
 			}
 
@@ -698,7 +716,7 @@ func TestRunnerModeReachesNoV1Client(t *testing.T) {
 		}
 	}
 
-	for _, denied := range runnerModeDenied {
+	for _, denied := range deniedPackages {
 		if _, reached := via[denied]; !reached {
 			continue
 		}
@@ -708,7 +726,7 @@ func TestRunnerModeReachesNoV1Client(t *testing.T) {
 			chain = append(chain, at)
 		}
 
-		t.Errorf("runner mode reaches %s: %s", denied, strings.Join(chain, " <- "))
+		t.Errorf("%s reaches %s: %s", what, denied, strings.Join(chain, " <- "))
 	}
 }
 

@@ -172,6 +172,8 @@ linters:
             - "**/internal/build/**/*.go"
             - "**/internal/platform/*.go"
             - "**/internal/platform/**/*.go"
+            - "**/internal/markdown/*.go"
+            - "**/internal/markdown/**/*.go"
           deny:
             - pkg: github.com/musher-dev/musher-cli/internal/output
               desc: platform/core packages must not depend on output
@@ -260,6 +262,44 @@ linters:
               desc: runner mode reads only the guest's environment
             - pkg: github.com/musher-dev/musher-cli/internal/update
               desc: runner mode never checks for updates
+        worklist_isolation:
+          # The worklist is local and has no front end of its own. What it must
+          # not reach through another package is in internal/policy
+          # TestWorklistReachesNoNetwork.
+          files:
+            - "**/internal/deskwork/*.go"
+            - "**/internal/deskwork/**/*.go"
+            - "**/internal/mcpserver/*.go"
+            - "**/internal/mcpserver/**/*.go"
+          deny:
+            - pkg: net/http
+              desc: the worklist never uses the network
+            - pkg: github.com/spf13/cobra
+              desc: the worklist takes typed input, never a command
+            - pkg: github.com/musher-dev/musher-cli/internal/client
+              desc: the worklist never calls the platform
+            - pkg: github.com/musher-dev/musher-cli/internal/auth
+              desc: the worklist works signed out
+            - pkg: github.com/musher-dev/musher-cli/internal/config
+              desc: the worklist reads no configuration
+            - pkg: github.com/musher-dev/musher-cli/internal/output
+              desc: stdout belongs to the MCP protocol, and the commands print the views
+            - pkg: github.com/musher-dev/musher-cli/internal/prompt
+              desc: no person is at an MCP server's terminal
+        sqlite_isolation:
+          files:
+            - "**/*.go"
+            - "!**/internal/deskwork/sqlitestore/*.go"
+          deny:
+            - pkg: modernc.org
+              desc: only internal/deskwork/sqlitestore may import SQLite
+        mcp_isolation:
+          files:
+            - "**/*.go"
+            - "!**/internal/mcpserver/*.go"
+          deny:
+            - pkg: github.com/modelcontextprotocol/go-sdk
+              desc: only internal/mcpserver may import the MCP SDK
         cmd_no_net_http:
           files:
             - "**/cmd/musher/*.go"

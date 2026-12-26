@@ -18,9 +18,12 @@ import (
 const cmdNameRunner = "runner"
 
 // isRunnerMode reports whether cmd is `musher runner` or under it.
-func isRunnerMode(cmd *cobra.Command) bool {
+func isRunnerMode(cmd *cobra.Command) bool { return isUnder(cmd, cmdNameRunner) }
+
+// isUnder reports whether cmd is `musher <name>` or under it.
+func isUnder(cmd *cobra.Command, name string) bool {
 	for c := cmd; c != nil; c = c.Parent() {
-		if c.Name() == cmdNameRunner && c.Parent() == cmd.Root() {
+		if c.Name() == name && c.Parent() == cmd.Root() {
 			return true
 		}
 	}

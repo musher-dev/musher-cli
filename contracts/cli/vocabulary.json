@@ -8,7 +8,8 @@
     {"id": "discover", "title": "Discover"},
     {"id": "organization", "title": "Organization"},
     {"id": "billing", "title": "Billing"},
-    {"id": "machine", "title": "This machine"}
+    {"id": "machine", "title": "This machine"},
+    {"id": "agents", "title": "For agents"}
   ],
   "deferredGroups": [
     {"id": "agent", "description": "Agents, the hosted agents that run them, and the AI clients people connect."},
@@ -54,7 +55,9 @@
     {"name": "subscription", "plural": "subscriptions", "status": "planned", "group": "billing", "model": null, "customer": "plan"},
     {"name": "auth", "plural": "auths", "status": "active", "group": "machine", "model": null, "customer": "sign-in", "machine": true},
     {"name": "config", "plural": "configs", "status": "active", "group": "machine", "model": null, "customer": "settings of this CLI", "machine": true},
-    {"name": "profile", "plural": "profiles", "status": "active", "group": "machine", "parents": ["config"], "model": null, "machine": true}
+    {"name": "profile", "plural": "profiles", "status": "active", "group": "machine", "parents": ["config"], "model": null, "machine": true},
+    {"name": "work", "plural": "works", "status": "active", "group": "machine", "model": null, "customer": "work item", "machine": true, "note": "The worklists agents keep on this machine. People only read them, so it has list and get. The work recorded on the platform is desk work."},
+    {"name": "mcp", "plural": "mcps", "status": "active", "group": "agents", "model": null, "machine": true, "note": "What an agent's MCP client starts. Agents change a worklist through it, and no command does."}
   ],
   "standardVerbs": [
     {"name": "list", "meaning": "Read many. Searching is --search, not a verb.", "insteadOf": ["search", "find", "query"]},
@@ -88,6 +91,7 @@
     {"name": "login", "nouns": ["auth"], "reason": "It is the word every CLI uses for signing in.", "opposite": "logout"},
     {"name": "logout", "nouns": ["auth"], "reason": "It is the word every CLI uses for signing out.", "opposite": "login"},
     {"name": "elevate", "nouns": ["auth"], "reason": "It asks for a browser confirmation that lasts a short time. The stored sign-in does not change."},
+    {"name": "serve", "nouns": ["mcp"], "reason": "It answers a client over stdin and stdout until the client leaves. It reads and makes nothing itself, so no standard verb fits."},
     {"name": "set", "nouns": ["config"], "reason": "It writes one key whether or not it has a value, so neither create nor update fits. git config and gh config use it too.", "arguments": 2}
   ],
   "views": [

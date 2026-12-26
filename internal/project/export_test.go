@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/musher-dev/musher-cli/internal/document"
+	"github.com/musher-dev/musher-cli/internal/markdown"
 )
 
 // CodesOf are the codes a rule reports.
@@ -23,14 +24,14 @@ func FindFrom(start, home string) (string, error) {
 
 // ImagesIn lists the images of the item a CommonMark text shows.
 func ImagesIn(source string) []string {
-	return readMarkdown([]byte(source)).images
+	return markdown.Read([]byte(source)).Images
 }
 
 // NotAllowedIn says what a CommonMark text has that a document may not hold.
 func NotAllowedIn(source string) (html, link, image bool) {
-	found := readMarkdown([]byte(source))
+	found := markdown.Read([]byte(source))
 
-	return found.html, found.otherScheme, found.otherImage
+	return found.HTML, found.OtherScheme, found.OtherImage
 }
 
 // PeriodOf is the shortest time between two runs of a schedule.

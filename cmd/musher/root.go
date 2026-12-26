@@ -31,6 +31,7 @@ const (
 	groupDiscover     = "discover"
 	groupOrganization = "organization"
 	groupMachine      = "machine"
+	groupAgents       = "agents"
 )
 
 // Command names referenced in multiple locations.
@@ -83,9 +84,10 @@ terminal to open the interactive UI.`,
 
 			launchTUI = state.launchTUI
 
-			// Runner mode reads only the guest's environment: no config file,
-			// no profile, no keyring, and no update check.
-			if isRunnerMode(cmd) {
+			// Runner mode reads only the guest's environment, and a server for
+			// an agent only its flags: no config file, no profile, no keyring,
+			// and no update check.
+			if isRunnerMode(cmd) || isAgentServer(cmd) {
 				return nil
 			}
 
@@ -93,15 +95,16 @@ terminal to open the interactive UI.`,
 			cfg := config.LoadWithOverrides(overrides)
 			cmd.SetContext(config.WithContext(cmd.Context(), cfg))
 
-			// Checking documents is local work, so it looks for no update either.
-			if !isRootCommand(cmd, cmdNameValidate) {
+			// Checking documents and looking at a worklist are local work, so
+			// they look for no update either.
+			if !isRootCommand(cmd, cmdNameValidate) && !isUnder(cmd, cmdNameWork) {
 				maybeStartAgent(buildinfo.Version)
 			}
 
 			return nil
 		},
 		PersistentPostRunE: func(cmd *cobra.Command, _ []string) error {
-			if !isRunnerMode(cmd) && shouldShowUpdateNotice(cmd) {
+			if shouldShowUpdateNotice(cmd) {
 				renderUpdateNotice(output.FromContext(cmd.Context()), buildinfo.Version)
 			}
 
@@ -209,6 +212,7 @@ func registerRootCommands(rootCmd *cobra.Command) {
 		&cobra.Group{ID: groupDiscover, Title: "Discover:"},
 		&cobra.Group{ID: groupOrganization, Title: "Organization:"},
 		&cobra.Group{ID: groupMachine, Title: "This machine:"},
+		&cobra.Group{ID: groupAgents, Title: "For agents:"},
 	)
 
 	addToGroup(rootCmd, groupProject, newInitCmd(), newValidateCmd(), newBuildCmd(), newDeployCmd())
@@ -217,8 +221,9 @@ func registerRootCommands(rootCmd *cobra.Command) {
 		newCustomDomainCmd(), newEndpointCmd(), newVolumeCmd(), newSharedVolumeCmd(), newRegistryCredentialCmd())
 	addToGroup(rootCmd, groupDiscover, newListingCmd(), newBlueprintCmd(), newComponentCmd())
 	addToGroup(rootCmd, groupOrganization, newDeskCmd())
-	addToGroup(rootCmd, groupMachine,
+	addToGroup(rootCmd, groupMachine, newWorkCmd(),
 		newAuthCmd(), newConfigCmd(), newDoctorCmd(), newUpdateCmd(), newVersionCmd(), newCompletionCmd())
+	addToGroup(rootCmd, groupAgents, newMCPCmd())
 
 	// Runner mode, hidden: the host agent runs it inside an isolation guest.
 	rootCmd.AddCommand(newRunnerCmd())
