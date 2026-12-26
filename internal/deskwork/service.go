@@ -164,6 +164,8 @@ type Result struct {
 	Item *Item
 	// Created says that Item is new.
 	Created bool
+	// Reopened says that Item was closed before.
+	Reopened bool
 	// InProgress and Limit are the desk's, after the change.
 	InProgress int
 	Limit      int

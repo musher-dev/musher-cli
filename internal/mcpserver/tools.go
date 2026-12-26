@@ -291,11 +291,11 @@ func (s *session) get(ctx context.Context, input *getInput) (any, error) {
 type addInput struct {
 	Title   string           `json:"title" jsonschema:"What the work is, on one line of at most 200 characters."`
 	Summary string           `json:"summary,omitempty" jsonschema:"What will be different, and why. At most 1,000 characters."`
-	Source  *deskwork.Source `json:"source,omitempty" jsonschema:"Where the work comes from. system and externalId together name it, such as github and acme/app#12."`
+	Source  *deskwork.Source `json:"source,omitempty" jsonschema:"Where the work comes from. system and externalId together name it, such as github and acme/app#12. title is its title there now. When the item exists, what you leave out stays, but a feeder gives all of it."`
 	Links   []deskwork.Link  `json:"links,omitempty" jsonschema:"https links to where the details live."`
 	Checks  []string         `json:"checks,omitempty" jsonschema:"Sentences that say when it is done, each one that can be shown to hold."`
 	Notes   string           `json:"notes,omitempty" jsonschema:"Markdown with what the next person needs and no link holds."`
-	Reopen  bool             `json:"reopen,omitempty" jsonschema:"If this source's item is closed, put it back in the backlog."`
+	Reopen  bool             `json:"reopen,omitempty" jsonschema:"If this source's item is closed, put it back in the backlog, at the top if the source is URGENT. The answer then says reopened."`
 }
 
 func (s *session) addWork(ctx context.Context, input *addInput) (any, error) {

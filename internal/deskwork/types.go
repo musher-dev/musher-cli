@@ -95,11 +95,13 @@ type Actor struct {
 // Source is where an item came from. A system and an external ID together name
 // one item of a worklist.
 type Source struct {
-	System     string      `json:"system"`
-	ExternalID string      `json:"externalId"`
-	Link       string      `json:"link,omitempty"`
-	Priority   Priority    `json:"priority,omitempty"`
-	State      SourceState `json:"state,omitempty"`
+	System     string `json:"system"`
+	ExternalID string `json:"externalId"`
+	// Title is the source's own title, as it was read. The item's may differ.
+	Title    string      `json:"title,omitempty"`
+	Link     string      `json:"link,omitempty"`
+	Priority Priority    `json:"priority,omitempty"`
+	State    SourceState `json:"state,omitempty"`
 	// ReadAt is when the source was read. A caller that leaves it out means now.
 	ReadAt time.Time `json:"readAt,omitzero"`
 }

@@ -55,6 +55,14 @@ file.
 32 KB, whatever its `limit`. A source read earlier than the one an item has changes nothing. A worker that adds a source
 another item has gets that item back as it is.
 
+A source can have a `title`: its own, as it was last read. The item keeps the title it was given, and `list_work` shows
+the source's beside it when the two differ. When a source is added again, a feeder's reading replaces all of it, and
+anybody else's only the fields it gives. Work that is reopened goes to the bottom of the list, or to the top when its
+source is `URGENT`, and `add_work` then says `reopened`.
+
+The server also starts when the file cannot be used. Each call then answers `UNAVAILABLE` and tries again, `--limit`
+included, so nothing has to be restarted once the file is back.
+
 The server ends when its client closes stdin or stops it. Calls it read before stdin closed are answered first. If one
 could not be, it exits with a code other than 0. Typed in a terminal, it says what it is for and exits with
 code 64.

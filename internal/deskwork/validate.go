@@ -172,6 +172,7 @@ func checkSource(source *Source) error {
 	if err := firstError(
 		checkLine("source.system", source.System, maxSystem, true),
 		checkLine("source.externalId", source.ExternalID, maxExternalID, true),
+		checkLine("source.title", source.Title, maxTitle, false),
 		checkLink("source.link", source.Link, false),
 	); err != nil {
 		return err

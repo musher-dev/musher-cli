@@ -32,6 +32,8 @@ type row struct {
 }
 
 type rowSource struct {
+	// Title is there when it is not the item's.
+	Title      string               `json:"title,omitempty"`
 	System     string               `json:"system"`
 	ExternalID string               `json:"externalId"`
 	Priority   deskwork.Priority    `json:"priority,omitempty"`
@@ -55,6 +57,10 @@ func newRow(item *deskwork.Item, now time.Time) row {
 
 	if source := item.Source; source != nil {
 		line.Source = &rowSource{System: source.System, ExternalID: source.ExternalID, Priority: source.Priority, State: source.State}
+
+		if source.Title != item.Title {
+			line.Source.Title = source.Title
+		}
 	}
 
 	return line
@@ -125,6 +131,7 @@ type receipt struct {
 	Ref        string           `json:"ref"`
 	Title      string           `json:"title"`
 	Created    *bool            `json:"created,omitempty"`
+	Reopened   bool             `json:"reopened,omitempty"`
 	Phase      deskwork.Phase   `json:"phase"`
 	Outcome    deskwork.Outcome `json:"outcome,omitempty"`
 	Holder     string           `json:"holder,omitempty"`
@@ -154,7 +161,7 @@ func newReceipt(result *deskwork.Result) *receipt {
 	answer := &receipt{
 		Ref: item.Ref, Title: item.Title, Phase: item.Phase, Outcome: item.Outcome,
 		Holder: nameOf(item.Holder), Delegate: nameOf(item.Delegate), Generation: item.Generation,
-		Notice: receiptNotice,
+		Reopened: result.Reopened, Notice: receiptNotice,
 	}
 
 	if item.IsOpen() {

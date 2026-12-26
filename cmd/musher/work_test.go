@@ -48,6 +48,7 @@ func sampleWork() *deskwork.Worklist {
 		{ID: "c3", Sentence: "The docs say so.", State: deskwork.CheckOpen},
 	}
 	busy.Source = &deskwork.Source{
+		Title:  "Export is missing rows",
 		System: "github", ExternalID: "acme/shop#42", Link: "https://github.example/42",
 		State: deskwork.SourceOpen, Priority: deskwork.PriorityHigh, ReadAt: ago(1),
 	}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/signal"
@@ -11,10 +12,9 @@ import (
 
 	"github.com/musher-dev/musher-cli/internal/buildinfo"
 	"github.com/musher-dev/musher-cli/internal/deskwork"
-	"github.com/musher-dev/musher-cli/internal/deskwork/sqlitestore"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/mcpserver"
-	"github.com/musher-dev/musher-cli/internal/paths"
+	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/terminal"
 )
 
@@ -95,25 +95,34 @@ func serveWorklist(cmd *cobra.Command, flags *serveFlags) error {
 	ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	path, err := paths.WorklistFile()
-	if err != nil {
-		return clierrors.Wrap(clierrors.ExitConfig, "Cannot tell where the worklist is kept", err)
-	}
+	store := &serverStore{ready: func(ctx context.Context, store deskwork.Store) error {
+		if flags.limit == 0 {
+			return nil
+		}
 
-	store, err := sqlitestore.Open(ctx, path)
-	if err != nil {
-		return worklistFailure(err)
-	}
+		_, limitErr := deskwork.New(store, deskwork.Mint{}).Apply(ctx, flags.desk, caller, &deskwork.SetLimit{Limit: flags.limit})
 
-	defer store.Close() //nolint:errcheck // every change is saved when it is made
+		return limitErr //nolint:wrapcheck // it says what failed
+	}}
+	defer store.Close()
+
+	out := output.FromContext(cmd.Context())
+
+	// Another process can hold the file for seconds, and the client waits for the
+	// server to answer it first. What goes wrong here goes wrong again at the first
+	// call, which tells the agent. This tells the person.
+	opened := make(chan struct{})
+	defer func() { <-opened }()
+
+	go func() {
+		defer close(opened)
+
+		if _, openErr := store.open(ctx); openErr != nil && ctx.Err() == nil {
+			out.Warning("The worklist cannot be used yet, and each call tries again: %v", openErr)
+		}
+	}()
 
 	service := deskwork.New(store, deskwork.Mint{})
-
-	if flags.limit > 0 {
-		if _, limitErr := service.Apply(ctx, flags.desk, caller, &deskwork.SetLimit{Limit: flags.limit}); limitErr != nil {
-			return worklistFailure(limitErr)
-		}
-	}
 
 	server, err := mcpserver.New(service, &mcpserver.Options{
 		Desk: flags.desk, Caller: caller, Version: buildinfo.Version,
