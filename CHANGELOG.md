@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.4](https://github.com/musher-dev/musher-cli/compare/v0.7.3...v0.7.4) (2026-12-27)
+
+
+### Features
+
+* **cli:** link the agent in this folder with one command ([#196](https://github.com/musher-dev/musher-cli/issues/196)) ([5fc8f6f](https://github.com/musher-dev/musher-cli/commit/5fc8f6f92e580297d47b119061082a40aa60a504)), refs [#194](https://github.com/musher-dev/musher-cli/issues/194)
+
 ## [0.7.3](https://github.com/musher-dev/musher-cli/compare/v0.7.2...v0.7.3) (2026-12-27)
 
 
