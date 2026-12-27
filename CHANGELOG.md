@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.5](https://github.com/musher-dev/musher-cli/compare/v0.7.4...v0.7.5) (2026-12-27)
+
+
+### Bug Fixes
+
+* **cli:** say when agents are not turned on for the organization ([#198](https://github.com/musher-dev/musher-cli/issues/198)) ([b5b6fad](https://github.com/musher-dev/musher-cli/commit/b5b6fad91fcd860e3b345c729d89304b54e75048))
+
 ## [0.7.4](https://github.com/musher-dev/musher-cli/compare/v0.7.3...v0.7.4) (2026-12-27)
 
 
