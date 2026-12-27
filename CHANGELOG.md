@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.6](https://github.com/musher-dev/musher-cli/compare/v0.7.5...v0.7.6) (2026-12-27)
+
+
+### Features
+
+* **cli:** link an agent from a remote terminal, and say what happened ([#201](https://github.com/musher-dev/musher-cli/issues/201)) ([5d55d48](https://github.com/musher-dev/musher-cli/commit/5d55d484647a5962797143f758bf686642c2faa6))
+
 ## [0.7.5](https://github.com/musher-dev/musher-cli/compare/v0.7.4...v0.7.5) (2026-12-27)
 
 
