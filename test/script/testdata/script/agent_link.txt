@@ -12,6 +12,9 @@ stderr 'The agent''s spec is not valid, so nothing was sent'
 stderr 'Read balto/agent.yaml: Balto'
 stderr 'nobody can approve it without an interactive terminal'
 
+! exec $MUSHER_BIN --no-color --no-input agent link --no-browser balto
+stderr 'nobody can approve it without an interactive terminal'
+
 # a dry run signs in nowhere, and only its report is on stdout
 exec $MUSHER_BIN --no-color --no-input agent link --dry-run balto
 stdout '^{'

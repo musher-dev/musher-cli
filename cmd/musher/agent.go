@@ -112,6 +112,10 @@ func reportAgent(ctx context.Context, out *output.Writer, flags *reportFlags) er
 		_, err = reporter.send(withoutRequestLogs(ctx), report)
 	}
 
+	if err == nil && ctx.Err() == nil {
+		out.Success("Musher took the report")
+	}
+
 	// What was read or sent while it was being stopped says nothing.
 	if ctx.Err() != nil {
 		return clierrors.New(clierrors.ExitInterrupted, "Interrupted")

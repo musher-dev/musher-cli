@@ -89,6 +89,10 @@ login checks and stores that key, unless you give --web or --password.`,
 				_, err = runBrowserLogin(cmd.Context(), out, true, agent)
 			}
 
+			if err == nil && agent != nil {
+				out.Info("Musher does not hear how the agent is yet. Run 'musher agent report' beside it")
+			}
+
 			if err != nil || !out.JSON {
 				return err
 			}
@@ -100,13 +104,13 @@ login checks and stores that key, unless you give --web or --password.`,
 	cmd.Flags().StringVar(&apiKeyFlag, "api-key", "", "Store this API key; - reads it from the terminal or standard input")
 	cmd.Flags().BoolVar(&noVerify, "no-verify", false, "Store the key without contacting the API")
 	cmd.Flags().BoolVar(&web, "web", false, "Sign in with your browser, even without a terminal")
-	cmd.Flags().BoolVar(&noBrowser, "no-browser", false, "Print the sign-in link instead of opening a browser")
+	cmd.Flags().BoolVar(&noBrowser, flagNoBrowser, false, usageNoBrowser)
 	cmd.Flags().BoolVar(&password, "password", false, "Sign in with your account email and password")
 
 	cmd.Flags().StringVar(&agentName, flagAgent, "", "Sign in as the agent of this name instead of as a person")
 	cmd.Flags().StringVar(&agentTitle, flagTitle, "", "What the agent does, in one line (with --agent)")
 
-	for _, browser := range []string{"web", "no-browser", flagAgent} {
+	for _, browser := range []string{"web", flagNoBrowser, flagAgent} {
 		for _, other := range []string{"password", "api-key", "no-verify"} {
 			cmd.MarkFlagsMutuallyExclusive(browser, other)
 		}

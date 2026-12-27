@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/musher-dev/musher-cli/internal/auth"
 	"github.com/musher-dev/musher-cli/internal/client"
@@ -20,6 +21,8 @@ import (
 )
 
 func newAgentLinkCmd() *cobra.Command {
+	var noBrowser bool
+
 	flags := &reportFlags{}
 
 	return newRunCmd(&commandSpec{
@@ -31,7 +34,9 @@ there while it runs. Run it beside the agent. In order, it:
   1. checks the agent's spec, .musher/agent.yaml, as 'musher validate' does. A path
      names another file, or a folder that holds one;
   2. signs the agent in as itself, if this machine has no sign-in yet. A person in
-     your organization approves it in the browser;
+     your organization approves it in the browser. In a container or over SSH the
+     browser cannot come back to this machine: --no-browser prints a link whose page
+     shows a code to paste here;
   3. reports how the agent is until stopped with Ctrl-C or SIGTERM, as 'musher
      agent report' does and with its exit codes.
 
@@ -45,13 +50,19 @@ to keep this agent's sign-in apart.
 Like the report, it starts, stops and changes nothing of the agent's.`,
 		Example: `  musher agent link
   musher agent link agents/balto
+  musher agent link --no-browser
   MUSHER_PROFILE=balto musher agent link
   musher agent link --once`,
 		Operations: []string{"list_organizations", "list_organization_agents", "report_agent_health"},
 		// It signs in itself, as the agent.
 		Local: true,
-		Flags: flags.add,
-	}, func(ctx context.Context, c *call) error { return linkAgent(ctx, c, flags, approveInBrowser) })
+		Flags: func(set *pflag.FlagSet) {
+			flags.add(set)
+			set.BoolVar(&noBrowser, flagNoBrowser, false, usageNoBrowser)
+		},
+	}, func(ctx context.Context, c *call) error {
+		return linkAgent(ctx, c, flags, approveInBrowser(!noBrowser))
+	})
 }
 
 // approval asks a person to let an agent sign in, and answers the agent it became.
@@ -219,17 +230,20 @@ func askToSignIn(ctx context.Context, out *output.Writer, spec *project.Agent, a
 }
 
 // approveInBrowser is the sign-in of `musher auth login --agent`. Where nobody can
-// answer, it does not open a browser and wait.
-func approveInBrowser(ctx context.Context, out *output.Writer, asked *oauth.Agent) (*client.Agent, error) {
-	if !prompt.New(out).CanPrompt() {
-		return nil, &clierrors.CLIError{
-			Message: "The agent " + printable(asked.Name) + " is not signed in, and nobody can approve it without an interactive terminal",
-			Hint:    "Set MUSHER_API_KEY to the agent's own key, or run this command once in a terminal",
-			Code:    clierrors.ExitAuth,
+// answer, it does not open a browser and wait. Without openBrowser the link's page
+// shows a code to paste.
+func approveInBrowser(openBrowser bool) approval {
+	return func(ctx context.Context, out *output.Writer, asked *oauth.Agent) (*client.Agent, error) {
+		if !prompt.New(out).CanPrompt() {
+			return nil, &clierrors.CLIError{
+				Message: "The agent " + printable(asked.Name) + " is not signed in, and nobody can approve it without an interactive terminal",
+				Hint:    "Set MUSHER_API_KEY to the agent's own key, or run this command once in a terminal",
+				Code:    clierrors.ExitAuth,
+			}
 		}
-	}
 
-	return runBrowserLogin(ctx, out, true, asked)
+		return runBrowserLogin(ctx, out, openBrowser, asked)
+	}
 }
 
 // notThisAgent refuses a stored sign-in that acts as somebody else.
