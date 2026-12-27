@@ -93,7 +93,7 @@ func renderUpdateNotice(out *output.Writer, currentVersion string) {
 // an update notice (because they handle their own messaging, produce
 // machine-parseable output, work on this machine only or run with nobody there).
 func shouldShowUpdateNotice(cmd *cobra.Command) bool {
-	if isRunnerMode(cmd) || isAgentServer(cmd) || isAgentReport(cmd) || isUnder(cmd, cmdNameWork) {
+	if isRunnerMode(cmd) || isAgentServer(cmd) || isAgentReporter(cmd) || isUnder(cmd, cmdNameWork) {
 		return false
 	}
 

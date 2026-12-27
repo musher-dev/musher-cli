@@ -5,8 +5,6 @@ import (
 	"errors"
 	"time"
 
-	"github.com/spf13/cobra"
-
 	"github.com/musher-dev/musher-cli/internal/auth"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
@@ -26,16 +24,20 @@ const revokePatience = 10 * time.Second
 
 // runBrowserLogin signs the person in on Musher's own pages and stores the
 // session. With an agent, the person approves that it acts as itself, and any other
-// outcome is an error that leaves the stored credentials as they were.
-func runBrowserLogin(cmd *cobra.Command, out *output.Writer, openBrowser bool, agent *oauth.Agent) error {
-	cfg := config.FromContext(cmd.Context())
+// outcome is an error that leaves the stored credentials as they were. It answers
+// the agent that the sign-in acts as, which the person may have renamed, or nil
+// for a person.
+func runBrowserLogin(
+	parent context.Context, out *output.Writer, openBrowser bool, agent *oauth.Agent,
+) (*client.Agent, error) {
+	cfg := config.FromContext(parent)
 
 	httpClient, err := client.NewInstrumentedHTTPClient(cfg.CACertFile())
 	if err != nil {
-		return clierrors.ConfigFailed("initialize HTTP client", err)
+		return nil, clierrors.ConfigFailed("initialize HTTP client", err)
 	}
 
-	ctx, cancel := context.WithTimeout(cmd.Context(), signInPatience)
+	ctx, cancel := context.WithTimeout(parent, signInPatience)
 	defer cancel()
 
 	asked := false
@@ -77,41 +79,42 @@ func runBrowserLogin(cmd *cobra.Command, out *output.Writer, openBrowser bool, a
 	}
 
 	if err != nil {
-		return signInFailed(err, cfg.APIURL(), agent != nil)
+		return nil, signInFailed(err, cfg.APIURL(), agent != nil)
 	}
 
 	stored := browserSession(server, tokens, time.Now())
 	api := client.NewWithHTTPClient(cfg.APIURL(), stored.AccessToken, httpClient)
 	signedIn := "Signed in"
 
+	var acting *client.Agent
+
 	if agent != nil {
-		acting, confirmErr := confirmAgent(cmd.Context(), api, agent)
-		if confirmErr != nil {
-			ending, stop := context.WithTimeout(context.WithoutCancel(cmd.Context()), revokePatience)
+		if acting, err = confirmAgent(parent, api, agent); err != nil {
+			ending, stop := context.WithTimeout(context.WithoutCancel(parent), revokePatience)
 			defer stop()
 
 			if revokeErr := server.Revoke(ending, httpClient, stored.RefreshToken); revokeErr != nil {
 				out.Debug("could not end the session on the server: %v", revokeErr)
 			}
 
-			return confirmErr
+			return nil, err
 		}
 
 		signedIn += " as the agent " + acting.DisplayName
 	}
 
 	if storeErr := storeSignIn(out, cfg, stored); storeErr != nil {
-		return storeErr
+		return nil, storeErr
 	}
 
 	out.Success("%s", signedIn)
-	reportSessionIdentity(cmd, out, api)
+	reportSessionIdentity(parent, out, api)
 
 	if env.Get(env.APIKey) != "" {
 		out.Warning("MUSHER_API_KEY is set, so commands use that key instead of this sign-in. Unset it to use the sign-in.")
 	}
 
-	return nil
+	return acting, nil
 }
 
 // inviteToSignIn says where to sign in. The link is written even with --quiet:
@@ -158,7 +161,7 @@ func signInFailed(cause error, apiURL string, asAgent bool) *clierrors.CLIError 
 	case errors.Is(cause, oauth.ErrNoAgents):
 		failure.Cause = nil
 		failure.Message = apiURL + " cannot sign an agent in as itself yet"
-		failure.Hint = "Nothing was opened or signed in. Without --agent, the sign-in would act as the person who approves it"
+		failure.Hint = "Nothing was opened or signed in. A sign-in without the agent's name would act as the person who approves it"
 	case errors.Is(cause, oauth.ErrDeclined):
 		failure.Message = "You declined the sign-in"
 	case errors.Is(cause, oauth.ErrRefused):

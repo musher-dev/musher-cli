@@ -98,7 +98,7 @@ terminal to open the interactive UI.`,
 			// Checking documents and looking at a worklist are local work, and
 			// nobody watches the health reporter, so they look for no update
 			// either.
-			if !isRootCommand(cmd, cmdNameValidate) && !isUnder(cmd, cmdNameWork) && !isAgentReport(cmd) {
+			if !isRootCommand(cmd, cmdNameValidate) && !isUnder(cmd, cmdNameWork) && !isAgentReporter(cmd) {
 				maybeStartAgent(buildinfo.Version)
 			}
 

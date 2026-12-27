@@ -283,7 +283,12 @@ add one.
 | `musher replica list --deployment <name>` | List its replicas |
 | `musher replica get <replica>` | Show one replica, and why it last failed |
 | `musher replica restart <replica>` | Replace one replica with a new one |
+| `musher agent link [path]` | Check the agent's spec (`.musher/agent.yaml`), sign the agent in if it is not, and report how it is until stopped; `--once`, `--dry-run`. Musher does not receive the spec yet |
 | `musher agent report` | Run beside an agent on your own machine: tell Musher how it is until stopped; `--once`, `--dry-run` |
+
+`musher agent link` never replaces the sign-in of a person or of another agent. Set
+`MUSHER_PROFILE` to keep an agent's sign-in apart, or `MUSHER_API_KEY` to its own key
+where nobody can approve it in a browser.
 
 Where there is no terminal to ask on, a command that asks needs `--yes` and the name of the deployment.
 

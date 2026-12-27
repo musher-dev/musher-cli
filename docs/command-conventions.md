@@ -76,7 +76,8 @@ update notice and `--json`. It is the only way to change a worklist: `musher wor
 ([decision 0002](decisions/0002-agents-change-a-local-worklist-over-mcp.md)). Do not add a command that edits one.
 
 `musher agent report` runs beside an agent with nobody watching, so it skips the updater and the update notice too, and
-writes nothing to stdout ([decision 0003](decisions/0003-the-cli-reports-how-an-agent-is-and-never-acts-on-it.md)).
+writes nothing to stdout. `musher agent link` checks the agent's spec, signs the agent in if it is not, and then is the
+same reporter ([decision 0003](decisions/0003-the-cli-reports-how-an-agent-is-and-never-acts-on-it.md)).
 
 ### Banned words
 
@@ -163,7 +164,7 @@ A code, once shipped, never changes its meaning. They are defined in `internal/e
 | 13 | Rate limited |
 | 14 | Not found, or not visible to the credential |
 | 15 | Confirmation needed |
-| 16 | `agent report` ended: another reporter of the agent, started later, took over |
+| 16 | `agent report` or `agent link` ended: another reporter of the agent, started later, took over |
 | 64 | Wrong command line |
 | 130 | Interrupted |
 

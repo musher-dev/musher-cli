@@ -1,5 +1,44 @@
 package project
 
+// Agent is who an agent document says the agent is.
+type Agent struct {
+	Slug        string
+	DisplayName string
+	// Title is "" for an agent with no job title.
+	Title string
+}
+
+// LoadAgent validates an agent document as [Validate] does a file, and says who
+// the agent is, both from one reading. The agent is nil when the document is
+// wrong. The error is a [PathError] when the file is another kind of document.
+func LoadAgent(name string) (*Agent, *Report, error) {
+	report := newReport()
+
+	source, err := report.addFile(name)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	report.conclude()
+
+	if report.Status == StatusInvalid {
+		return nil, report, nil
+	}
+
+	if report.Documents[0].Kind != "AGENT" {
+		return nil, nil, &PathError{Path: name, Reason: "is not an agent document: its kind is " + report.Documents[0].Kind}
+	}
+
+	stated := rootOf(source)
+	profile := stated.at("spec", "profile")
+
+	return &Agent{
+		Slug:        stated.at("metadata", "slug").text(),
+		DisplayName: profile.at("displayName").text(),
+		Title:       profile.at("title").text(),
+	}, report, nil
+}
+
 // agent decides whether the parts of an agent document that name each other do
 // (agent v2 §4.2, §5 and §6).
 func (c *check) agent() {

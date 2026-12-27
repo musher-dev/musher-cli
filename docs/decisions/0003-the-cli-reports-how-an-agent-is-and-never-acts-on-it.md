@@ -38,6 +38,10 @@ people can let it run there. Anthropic's terms also bar other programs from hand
    nobody answers, and from one minute up to an hour after a refusal. A refusal can be a moment's, while the platform is
    being deployed, and must not silence an agent that is well.
 8. **It is signed in as the agent**, with whatever the CLI is signed in with, and does not look for updates of itself.
+9. **`musher agent link` keeps to all of this.** It reads the agent's spec, `.musher/agent.yaml`, signs the agent in when
+   nobody is signed in, and then is the same reporter. It starts, stops and changes nothing of the agent's, writes
+   nothing into its folder, and replaces nobody's sign-in. Musher does not receive the spec yet: of
+   it, only the agent's name and title are sent, to ask for the approval.
 
 ### What another program can add
 

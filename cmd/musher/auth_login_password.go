@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"os"
 	"strings"
@@ -45,7 +46,7 @@ func runPasswordLogin(cmd *cobra.Command, out *output.Writer) error {
 		out.Warning("The server did not return a refresh token; you will need to sign in again when this session expires.")
 	}
 
-	reportSessionIdentity(cmd, out, client.NewWithHTTPClient(cfg.APIURL(), session.AccessToken, httpClient))
+	reportSessionIdentity(cmd.Context(), out, client.NewWithHTTPClient(cfg.APIURL(), session.AccessToken, httpClient))
 
 	return nil
 }
@@ -97,8 +98,8 @@ func createSession(
 // reportSessionIdentity shows which organization the session can act in. It is
 // advisory: a session that cannot list organizations is still a valid session,
 // so a failure here is reported without failing the login.
-func reportSessionIdentity(cmd *cobra.Command, out *output.Writer, api *client.Client) {
-	orgs, err := api.ListOrganizations(cmd.Context())
+func reportSessionIdentity(ctx context.Context, out *output.Writer, api *client.Client) {
+	orgs, err := api.ListOrganizations(ctx)
 	if err != nil {
 		out.Muted("  Could not read organizations: %v", err)
 

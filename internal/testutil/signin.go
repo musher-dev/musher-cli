@@ -26,6 +26,9 @@ type SignInPlatform struct {
 	// Statuses replace 200, by path.
 	Statuses map[string]int
 
+	// Declines makes the person say no to a sign-in.
+	Declines bool
+
 	mu      sync.Mutex
 	link    url.Values
 	revoked string
@@ -171,9 +174,13 @@ func (p *Person) open(link string) {
 	p.fake.link = query
 	p.fake.mu.Unlock()
 
-	callback := query.Get("redirect_uri") + "?" + url.Values{
-		"code": {"code"}, "state": {query.Get("state")}, "iss": {p.fake.URL},
-	}.Encode()
+	answer := url.Values{"code": {"code"}, "state": {query.Get("state")}, "iss": {p.fake.URL}}
+	if p.fake.Declines {
+		answer.Del("code")
+		answer.Set("error", "access_denied")
+	}
+
+	callback := query.Get("redirect_uri") + "?" + answer.Encode()
 
 	p.fake.browser.Go(func() {
 		request, err := http.NewRequestWithContext(p.t.Context(), http.MethodGet, callback, http.NoBody)

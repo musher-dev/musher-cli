@@ -142,7 +142,9 @@ func (r *Report) add(name string) error {
 	}
 
 	if !info.IsDir() {
-		return r.addFile(name)
+		_, err = r.addFile(name)
+
+		return err
 	}
 
 	root, err := itemRoot(name)
@@ -225,8 +227,9 @@ func holdsItem(directory string) bool {
 	return false
 }
 
-// addFile checks one file, against its item when it is an item document.
-func (r *Report) addFile(name string) error {
+// addFile checks one file, against its item when it is an item document. It
+// answers what it read, which is nil when the file does not parse.
+func (r *Report) addFile(name string) (*document.Document, error) {
 	// A file named by hand is read wherever it leads: only a link that a
 	// document of an item brings in is refused.
 	source, refused := parseFile(name, name)
@@ -234,7 +237,7 @@ func (r *Report) addFile(name string) error {
 
 	absolute, err := filepath.Abs(name)
 	if err != nil {
-		return clierrors.Errorf("find the absolute path of %s: %w", name, err)
+		return nil, clierrors.Errorf("find the absolute path of %s: %w", name, err)
 	}
 
 	around := &item{root: filepath.Dir(name), directory: filepath.Base(filepath.Dir(absolute))}
@@ -242,14 +245,14 @@ func (r *Report) addFile(name string) error {
 	before := len(r.Skipped)
 
 	if err := r.addDocument(around, alone); err != nil {
-		return err
+		return nil, err
 	}
 
 	if len(r.Skipped) > before {
-		return &PathError{Path: name, Reason: "is not a document that can be checked: " + r.Skipped[before].Reason}
+		return nil, &PathError{Path: name, Reason: "is not a document that can be checked: " + r.Skipped[before].Reason}
 	}
 
-	return nil
+	return source, nil
 }
 
 // addDocument checks a file of an item, or records why it is not a document.
