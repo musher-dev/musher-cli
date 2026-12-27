@@ -274,6 +274,11 @@ func TestCoordinatorOrdersBlocksAndIsWarned(t *testing.T) {
 
 	ask(t, client, "move_work", map[string]any{"ref": second, "before": first})
 
+	// Two items are there, so the 1 of the desk's own limit is not mistaken for the call's.
+	if all := ask(t, client, "list_work", map[string]any{}); all["inProgressLimit"] != float64(1) || all["limit"] != nil {
+		t.Errorf("the desk's limit = %v, and limit = %v", all["inProgressLimit"], all["limit"])
+	}
+
 	listed, ok := ask(t, client, "list_work", map[string]any{"limit": 1})["items"].([]any)
 	if !ok || len(listed) != 1 || listed[0].(map[string]any)["ref"] != second {
 		t.Errorf("after the move = %v", listed)
@@ -289,6 +294,10 @@ func TestCoordinatorOrdersBlocksAndIsWarned(t *testing.T) {
 	blocks, ok := ask(t, client, "update_work", update)["blocks"].([]any)
 	if !ok || len(blocks) != 1 {
 		t.Fatalf("blocks = %v", blocks)
+	}
+
+	if note := blocks[0].(map[string]any)["note"]; note != "Which region?" {
+		t.Errorf("the block's note = %v", note)
 	}
 
 	ask(t, client, "update_work", map[string]any{"ref": first, "removeBlocks": []any{blocks[0].(map[string]any)["id"]}})
