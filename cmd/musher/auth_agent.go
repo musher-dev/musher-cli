@@ -113,7 +113,18 @@ func actingAgent(ctx context.Context, api *client.Client, unchecked string) (*cl
 
 	acting, err := callerAgent(ctx, api, organizations[0].ID)
 	if err != nil {
-		return nil, platform.Failure(unchecked, err) //nolint:wrapcheck // it is what the person reads
+		failure := platform.Failure(unchecked, err)
+		if exitsWith(failure, clierrors.ExitNotFound) {
+			// The platform hides its agents from an organization that may not have any.
+			return nil, &clierrors.CLIError{
+				Message: "Agents are not turned on for the organization " + printable(organizations[0].Name) + ". " + unchecked,
+				Hint:    "Sign in again and choose another organization on the approval page, or ask Musher to turn agents on for this one",
+				Cause:   err,
+				Code:    clierrors.ExitNotFound,
+			}
+		}
+
+		return nil, failure //nolint:wrapcheck // it is what the person reads
 	}
 
 	return acting, nil

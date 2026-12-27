@@ -180,6 +180,10 @@ func TestASignInThatIsNotTheAgentIsNotKept(t *testing.T) {
 			func(fake *agentPlatform) { fake.Statuses[agentsPath] = forbidden },
 			clierrors.ExitPermission, "Could not check",
 		},
+		"agents are off for the organization": {
+			func(fake *agentPlatform) { fake.Statuses[agentsPath] = 404 },
+			clierrors.ExitNotFound, "Agents are not turned on for the organization Acme. Could not check",
+		},
 		"organizations cannot be read": {
 			func(fake *agentPlatform) { fake.Statuses[organizationsPath] = forbidden },
 			clierrors.ExitPermission, "Could not check",
