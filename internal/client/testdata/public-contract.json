@@ -1,8 +1,29 @@
 {
  "components": {
   "schemas": {
+   "AccessLevel": {
+    "enum": [
+     "READ",
+     "READ_AND_CHANGE",
+     "OTHER"
+    ],
+    "type": "string"
+   },
    "AccessRequirementResponse": {
     "properties": {
+     "accessLevel": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AccessLevel"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "asksBeforeChanging": {
+      "type": "boolean"
+     },
      "asksFirst": {
       "items": {
        "type": "string"
@@ -14,6 +35,16 @@
        "type": "string"
       },
       "type": "array"
+     },
+     "levelInWords": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "needs": {
       "items": {
@@ -39,8 +70,11 @@
      }
     },
     "required": [
+     "accessLevel",
+     "asksBeforeChanging",
      "asksFirst",
      "ceiling",
+     "levelInWords",
      "needs",
      "reason",
      "resource",
@@ -70,6 +104,134 @@
      "CONNECTED_CLIENT",
      "HOSTED_AGENT",
      "TEAMMATE"
+    ],
+    "type": "string"
+   },
+   "AgentCondition": {
+    "additionalProperties": false,
+    "properties": {
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "resetsAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "since": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "status": {
+      "$ref": "#/components/schemas/ConditionStatus"
+     },
+     "type": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "since",
+     "status",
+     "type"
+    ],
+    "type": "object"
+   },
+   "AgentHealthReportedResponse": {
+    "properties": {
+     "inForceUntil": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "nextReportAfterSeconds": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "inForceUntil",
+     "nextReportAfterSeconds"
+    ],
+    "type": "object"
+   },
+   "AgentReporter": {
+    "additionalProperties": false,
+    "properties": {
+     "operatingSystem": {
+      "$ref": "#/components/schemas/ReporterOperatingSystem"
+     },
+     "reporterId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "startedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "operatingSystem",
+     "reporterId",
+     "startedAt",
+     "version"
+    ],
+    "type": "object"
+   },
+   "AgentWorking": {
+    "additionalProperties": false,
+    "properties": {
+     "conversationsIdle": {
+      "type": "integer"
+     },
+     "conversationsWaiting": {
+      "type": "integer"
+     },
+     "conversationsWorking": {
+      "type": "integer"
+     },
+     "since": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "state": {
+      "$ref": "#/components/schemas/AgentWorkingState"
+     }
+    },
+    "required": [
+     "conversationsIdle",
+     "conversationsWaiting",
+     "conversationsWorking",
+     "state"
+    ],
+    "type": "object"
+   },
+   "AgentWorkingState": {
+    "enum": [
+     "WAITING",
+     "WORKING",
+     "IDLE",
+     "UNKNOWN"
     ],
     "type": "string"
    },
@@ -2078,6 +2240,14 @@
      "version"
     ],
     "type": "object"
+   },
+   "ConditionStatus": {
+    "enum": [
+     "UNKNOWN",
+     "TRUE",
+     "FALSE"
+    ],
+    "type": "string"
    },
    "ConnectionCapability": {
     "enum": [
@@ -4759,6 +4929,80 @@
       ]
      }
     },
+    "type": "object"
+   },
+   "DeskAccessAnswer": {
+    "enum": [
+     "HAS",
+     "LACKS"
+    ],
+    "type": "string"
+   },
+   "DeskAccessLineResponse": {
+    "properties": {
+     "accessLevel": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AccessLevel"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "answer": {
+      "$ref": "#/components/schemas/DeskAccessAnswer"
+     },
+     "levelInWords": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "needs": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "resource": {
+      "type": "string"
+     },
+     "system": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "accessLevel",
+     "answer",
+     "levelInWords",
+     "needs",
+     "resource",
+     "system"
+    ],
+    "type": "object"
+   },
+   "DeskAccessReportResponse": {
+    "properties": {
+     "lines": {
+      "items": {
+       "$ref": "#/components/schemas/DeskAccessLineResponse"
+      },
+      "type": "array"
+     },
+     "reportedAt": {
+      "format": "date-time",
+      "type": "string"
+     }
+    },
+    "required": [
+     "lines",
+     "reportedAt"
+    ],
     "type": "object"
    },
    "DeskChannelResponse": {
@@ -7543,6 +7787,85 @@
     },
     "type": "object"
    },
+   "ReportAgentHealthRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "conditions": {
+      "items": {
+       "$ref": "#/components/schemas/AgentCondition"
+      },
+      "type": "array"
+     },
+     "harness": {
+      "$ref": "#/components/schemas/ReportedHarness"
+     },
+     "observedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "reporter": {
+      "$ref": "#/components/schemas/AgentReporter"
+     },
+     "working": {
+      "$ref": "#/components/schemas/AgentWorking"
+     }
+    },
+    "required": [
+     "conditions",
+     "harness",
+     "observedAt",
+     "reporter",
+     "working"
+    ],
+    "type": "object"
+   },
+   "ReportedHarness": {
+    "additionalProperties": false,
+    "properties": {
+     "kind": {
+      "$ref": "#/components/schemas/ReportedHarnessKind"
+     },
+     "signInExpiresAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "kind"
+    ],
+    "type": "object"
+   },
+   "ReportedHarnessKind": {
+    "enum": [
+     "CLAUDE_CODE"
+    ],
+    "type": "string"
+   },
+   "ReporterOperatingSystem": {
+    "enum": [
+     "LINUX",
+     "MACOS",
+     "WINDOWS"
+    ],
+    "type": "string"
+   },
    "ResolutionStage": {
     "enum": [
      "SOURCES",
@@ -8373,6 +8696,16 @@
    },
    "StaffingResponse": {
     "properties": {
+     "accessReport": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/DeskAccessReportResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "agentId": {
       "anyOf": [
        {
@@ -8440,6 +8773,9 @@
      "phase": {
       "$ref": "#/components/schemas/StaffingPhase"
      },
+     "saysItHasEverything": {
+      "type": "boolean"
+     },
      "staffedAt": {
       "format": "date-time",
       "type": "string"
@@ -8453,6 +8789,7 @@
      }
     },
     "required": [
+     "accessReport",
      "agentId",
      "deskId",
      "doneThrough",
@@ -8462,6 +8799,7 @@
      "holder",
      "id",
      "phase",
+     "saysItHasEverything",
      "staffedAt",
      "staffedBy",
      "trust"
@@ -9705,6 +10043,20 @@
        "anyOf": [
         {
          "format": "uuid",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "slug",
+      "schema": {
+       "anyOf": [
+        {
          "type": "string"
         },
         {
@@ -11149,6 +11501,20 @@
         }
        ]
       }
+     },
+     {
+      "in": "query",
+      "name": "handle",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
      }
     ],
     "responses": {
@@ -11157,6 +11523,32 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/OrganizationListResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/agents/mine/health-report": {
+   "put": {
+    "operationId": "report_agent_health",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReportAgentHealthRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentHealthReportedResponse"
         }
        }
       }
@@ -11772,6 +12164,20 @@
      },
      {
       "in": "query",
+      "name": "name",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
       "name": "needs_attention",
       "schema": {
        "anyOf": [
@@ -12102,6 +12508,20 @@
       "schema": {
        "type": "integer"
       }
+     },
+     {
+      "in": "query",
+      "name": "handle",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
      }
     ],
     "responses": {
@@ -12399,6 +12819,20 @@
        ],
        "type": "string"
       }
+     },
+     {
+      "in": "query",
+      "name": "slug",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
      }
     ],
     "responses": {
@@ -12466,6 +12900,20 @@
      {
       "in": "query",
       "name": "search",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "registry_host",
       "schema": {
        "anyOf": [
         {
@@ -12618,6 +13066,20 @@
         }
        ]
       }
+     },
+     {
+      "in": "query",
+      "name": "name",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
      }
     ],
     "responses": {
@@ -12640,6 +13102,20 @@
      {
       "in": "query",
       "name": "search",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "path",
       "schema": {
        "anyOf": [
         {
@@ -12819,6 +13295,20 @@
      {
       "in": "query",
       "name": "search",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "name",
       "schema": {
        "anyOf": [
         {
@@ -13145,7 +13635,7 @@
    }
   }
  },
- "sha256": "54de3fc58d44b80ed03d3760c87e4ba46987988dc4d673bfe70c9b0896ad8d35",
+ "sha256": "6a77886ab4935e269141032ecdb555bd09f5bc205026902074afe7841b818f00",
  "source": "platform-api/contracts/openapi/public.json",
- "version": "45.0.0"
+ "version": "49.5.0"
 }
