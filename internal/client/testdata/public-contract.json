@@ -149,6 +149,60 @@
     ],
     "type": "object"
    },
+   "AgentConnectionResponse": {
+    "properties": {
+     "approvedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "approvedByUserId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "clientName": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "isConnected": {
+      "type": "boolean"
+     },
+     "lastUsedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "roleId": {
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "approvedAt",
+     "approvedByUserId",
+     "clientName",
+     "id",
+     "isConnected",
+     "lastUsedAt",
+     "roleId"
+    ],
+    "type": "object"
+   },
    "AgentHealthReportedResponse": {
     "properties": {
      "inForceUntil": {
@@ -162,6 +216,24 @@
     "required": [
      "inForceUntil",
      "nextReportAfterSeconds"
+    ],
+    "type": "object"
+   },
+   "AgentListResponse": {
+    "properties": {
+     "data": {
+      "items": {
+       "$ref": "#/components/schemas/AgentResponse"
+      },
+      "type": "array"
+     },
+     "meta": {
+      "$ref": "#/components/schemas/PaginationMeta"
+     }
+    },
+    "required": [
+     "data",
+     "meta"
     ],
     "type": "object"
    },
@@ -188,6 +260,119 @@
      "reporterId",
      "startedAt",
      "version"
+    ],
+    "type": "object"
+   },
+   "AgentReportingResponse": {
+    "properties": {
+     "lastReportedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "status": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lastReportedAt",
+     "status"
+    ],
+    "type": "object"
+   },
+   "AgentResponse": {
+    "properties": {
+     "connectionStatus": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "connections": {
+      "items": {
+       "$ref": "#/components/schemas/AgentConnectionResponse"
+      },
+      "type": "array"
+     },
+     "createdAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "displayName": {
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "isCaller": {
+      "type": "boolean"
+     },
+     "isExpectedAlwaysOn": {
+      "type": "boolean"
+     },
+     "phase": {
+      "type": "string"
+     },
+     "reporting": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AgentReportingResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "runsOnHostedAgentId": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "sponsorUserId": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "title": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "connectionStatus",
+     "connections",
+     "createdAt",
+     "displayName",
+     "id",
+     "isCaller",
+     "isExpectedAlwaysOn",
+     "phase",
+     "reporting",
+     "runsOnHostedAgentId",
+     "sponsorUserId",
+     "title"
     ],
     "type": "object"
    },
@@ -6386,6 +6571,76 @@
     ],
     "type": "string"
    },
+   "MemberListResponse": {
+    "properties": {
+     "data": {
+      "items": {
+       "$ref": "#/components/schemas/MemberResponse"
+      },
+      "type": "array"
+     },
+     "meta": {
+      "$ref": "#/components/schemas/PaginationMeta"
+     }
+    },
+    "required": [
+     "data",
+     "meta"
+    ],
+    "type": "object"
+   },
+   "MemberResponse": {
+    "properties": {
+     "displayName": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "email": {
+      "type": "string"
+     },
+     "isSuspended": {
+      "type": "boolean"
+     },
+     "joinedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "HUMAN",
+       "ASSISTANT"
+      ],
+      "type": "string"
+     },
+     "roleIds": {
+      "items": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "userId": {
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "displayName",
+     "email",
+     "isSuspended",
+     "joinedAt",
+     "kind",
+     "roleIds",
+     "userId"
+    ],
+    "type": "object"
+   },
    "MetricKind": {
     "enum": [
      "CPU_PCT",
@@ -8011,6 +8266,61 @@
      "thumbnailUrl",
      "url",
      "width"
+    ],
+    "type": "object"
+   },
+   "RoleResponse": {
+    "properties": {
+     "createdAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "isSystemRole": {
+      "type": "boolean"
+     },
+     "name": {
+      "type": "string"
+     },
+     "permissions": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "updatedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "createdAt",
+     "description",
+     "id",
+     "isSystemRole",
+     "name",
+     "permissions",
+     "updatedAt"
     ],
     "type": "object"
    },
@@ -11530,6 +11840,59 @@
     }
    }
   },
+  "/v1/organizations/{}/agents": {
+   "get": {
+    "operationId": "list_organization_agents",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "cursor",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "display_name",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentListResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/organizations/{}/agents/mine/health-report": {
    "put": {
     "operationId": "report_agent_health",
@@ -12872,6 +13235,74 @@
     }
    }
   },
+  "/v1/organizations/{}/members": {
+   "get": {
+    "operationId": "list_organization_members",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "cursor",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "search",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "role_id",
+      "schema": {
+       "anyOf": [
+        {
+         "format": "uuid",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MemberListResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/organizations/{}/registry-credentials": {
    "get": {
     "operationId": "list_registry_credentials",
@@ -13021,6 +13452,23 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/RegistryCredentialResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/roles/{}": {
+   "get": {
+    "operationId": "get_organization_role",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RoleResponse"
         }
        }
       }
@@ -13635,7 +14083,7 @@
    }
   }
  },
- "sha256": "6a77886ab4935e269141032ecdb555bd09f5bc205026902074afe7841b818f00",
+ "sha256": "e0b890722b6011e8f01655915693614fe2bf47a79f2d83bd1a4615a45639db60",
  "source": "platform-api/contracts/openapi/public.json",
- "version": "49.5.0"
+ "version": "50.7.0"
 }

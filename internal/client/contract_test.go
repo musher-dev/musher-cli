@@ -89,6 +89,8 @@ func TestTypesMatchThePublicContract(t *testing.T) {
 
 	operations := map[string]operation{
 		"GET /v1/organizations":                                 {response: Page[Organization]{}},
+		"GET /v1/organizations/{}/members":                      {response: Page[Member]{}},
+		"GET /v1/organizations/{}/roles/{}":                     {response: Role{}},
 		"GET /v1/organizations/{}/deployments":                  {response: Page[Deployment]{}},
 		"GET /v1/organizations/{}/deployments:byName":           {response: Deployment{}},
 		"POST /v1/organizations/{}/deployments:deployBlueprint": {DeployBlueprintInput{}, Deployment{}},
@@ -97,6 +99,7 @@ func TestTypesMatchThePublicContract(t *testing.T) {
 		}{}},
 		"GET /v1/organizations/{}/environments":                  {response: Page[Environment]{}},
 		"GET /v1/organizations/{}/registry-credentials":          {response: Page[RegistryCredential]{}},
+		"GET /v1/organizations/{}/agents":                        {response: Page[Agent]{}},
 		"PUT /v1/organizations/{}/agents/mine/health-report":     {AgentHealthReport{}, AgentHealthReceipt{}},
 		"GET /v1/organizations/{}/desks":                         {response: Page[DeskSummary]{}},
 		"GET /v1/organizations/{}/desks/{}":                      {response: Desk{}},

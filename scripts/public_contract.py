@@ -22,6 +22,8 @@ OUT = Path(__file__).resolve().parent.parent / "internal/client/testdata/public-
 LIBRARIES = ("components", "blueprints")
 OPERATIONS = [
     "GET /v1/organizations",
+    "GET /v1/organizations/{}/members",
+    "GET /v1/organizations/{}/roles/{}",
     "GET /v1/organizations/{}/deployments",
     "GET /v1/organizations/{}/deployments:byName",
     "POST /v1/organizations/{}/deployments:deployBlueprint",
@@ -54,6 +56,7 @@ OPERATIONS = [
     "PATCH /v1/organizations/{}/registry-credentials/{}",
     "POST /v1/organizations/{}/registry-credentials/{}:verify",
     "DELETE /v1/organizations/{}/registry-credentials/{}",
+    "GET /v1/organizations/{}/agents",
     "PUT /v1/organizations/{}/agents/mine/health-report",
     "GET /v1/organizations/{}/desks",
     "GET /v1/organizations/{}/desks/{}",

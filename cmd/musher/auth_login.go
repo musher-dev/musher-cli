@@ -28,6 +28,8 @@ func newAuthLoginCmd() *cobra.Command {
 		web        bool
 		noBrowser  bool
 		password   bool
+		agentName  string
+		agentTitle string
 	)
 
 	cmd := &cobra.Command{
@@ -40,6 +42,12 @@ an organization and a role there, and musher works as you within them. If
 the browser cannot come back to this machine, as over SSH, open the link
 that musher prints and paste the code it shows. You can see and end the
 connection in the console, under Connected agents.
+
+An agent that runs outside Musher signs in as itself with --agent, and says
+what it does with --title. Someone in your organization approves it in the
+browser, and its work then carries its own name. They can change the name
+there. If they choose to have it act as them instead, musher does not keep
+the sign-in and exits with an error.
 
 With --api-key, musher stores an API key instead. Give - to type it, or to
 read it from standard input. You can create or manage API keys in the
@@ -54,27 +62,31 @@ You can also set the MUSHER_API_KEY environment variable. Then musher auth
 login checks and stores that key, unless you give --web or --password.`,
 		Example: `  musher auth login
   musher auth login --no-browser
+  musher auth login --agent "Balto" --title "Looks after the platform"
   musher auth login --api-key -
   musher auth login --api-key KEY --no-verify`,
 		Args:        noArgs,
-		Annotations: calls("create_session", "list_organizations"),
+		Annotations: calls("create_session", "list_organizations", "list_organization_agents"),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := output.FromContext(cmd.Context())
 			stored := true
 
-			var err error
+			agent, err := agentAsked(cmd.Flags(), agentName, agentTitle)
+			if err != nil {
+				return err
+			}
 
 			switch {
 			case password:
 				err = runPasswordLogin(cmd, out)
 			case web || noBrowser:
-				err = runBrowserLogin(cmd, out, !noBrowser)
+				err = runBrowserLogin(cmd, out, !noBrowser, agent)
 			case apiKeyFlag != "" || noVerify || env.Get(env.APIKey) != "":
 				stored, err = runLogin(cmd, out, apiKeyFlag, noVerify)
 			case !prompt.New(out).CanPrompt():
-				err = nobodyToSignIn()
+				err = nobodyToSignIn(agent != nil)
 			default:
-				err = runBrowserLogin(cmd, out, true)
+				err = runBrowserLogin(cmd, out, true, agent)
 			}
 
 			if err != nil || !out.JSON {
@@ -91,7 +103,10 @@ login checks and stores that key, unless you give --web or --password.`,
 	cmd.Flags().BoolVar(&noBrowser, "no-browser", false, "Print the sign-in link instead of opening a browser")
 	cmd.Flags().BoolVar(&password, "password", false, "Sign in with your account email and password")
 
-	for _, browser := range []string{"web", "no-browser"} {
+	cmd.Flags().StringVar(&agentName, flagAgent, "", "Sign in as the agent of this name instead of as a person")
+	cmd.Flags().StringVar(&agentTitle, flagTitle, "", "What the agent does, in one line (with --agent)")
+
+	for _, browser := range []string{"web", "no-browser", flagAgent} {
 		for _, other := range []string{"password", "api-key", "no-verify"} {
 			cmd.MarkFlagsMutuallyExclusive(browser, other)
 		}
@@ -125,10 +140,15 @@ func signInStateOf(cfg *config.Config, stored bool) signInState {
 
 // nobodyToSignIn refuses to open a browser from a script, where it would wait
 // for somebody who is not there.
-func nobodyToSignIn() *clierrors.CLIError {
+func nobodyToSignIn(asAgent bool) *clierrors.CLIError {
+	hint := "Set MUSHER_API_KEY, or run 'musher auth login --web' if someone can open a link in a browser on this machine"
+	if asAgent {
+		hint = "Add --web if someone can open a link in a browser on this machine"
+	}
+
 	return &clierrors.CLIError{
 		Message: "Cannot sign in without an interactive terminal",
-		Hint:    "Set MUSHER_API_KEY, or run 'musher auth login --web' if someone can open a link in a browser on this machine",
+		Hint:    hint,
 		Code:    clierrors.ExitUsage,
 	}
 }

@@ -26,6 +26,8 @@ const (
 type SignIn struct {
 	HTTP   *http.Client
 	APIURL string
+	// Agent is the agent that signs in as itself. Nil signs in a person.
+	Agent *Agent
 	// Open shows a link in the browser, and says whether it could. Nil never
 	// opens one.
 	Open func(link string) bool
@@ -49,11 +51,15 @@ type arrival struct {
 // Run signs the person in. It waits for as long as the context lasts.
 func (s *SignIn) Run(ctx context.Context) (*Server, *Tokens, error) {
 	found, err := discover(ctx, s.HTTP, s.APIURL)
+	if s.Agent != nil && (errors.Is(err, ErrUnsupported) || (err == nil && !found.takesAgents)) {
+		return nil, nil, ErrNoAgents
+	}
+
 	if err != nil {
 		return nil, nil, err
 	}
 
-	current := newAttempt(found)
+	current := newAttempt(found, s.Agent)
 
 	arrivals, err := listen(ctx, current)
 	if err != nil && !s.canPaste(found) {
