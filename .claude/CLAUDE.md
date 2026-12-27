@@ -153,6 +153,8 @@ docs/desk-work.md is the reference.
   with: `newListCmd`, `newGetCmd`, `newActionCmd`, `newRunCmd`
 - `helpers.go` — Shared helpers (API client construction, credential resolution)
 - `auth.go`, `auth_login.go`, `auth_logout.go`, `auth_status.go`, `auth_agent.go`
+- `agent.go`, `agent_link.go` — the reporter beside an agent, and `link`, which checks its
+  spec and signs it in first. See docs/decisions/0003
 - `config.go`, `config_get.go`, `config_list.go`, `config_set.go`, `config_profile.go`
 - `doctor.go`, `update.go`, `version.go`, `completion.go`
 - `init.go`, `build.go` — recipe detection/writing and local builds

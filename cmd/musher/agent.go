@@ -21,16 +21,18 @@ import (
 	"github.com/musher-dev/musher-cli/internal/platform"
 )
 
-// The command that runs beside an agent. Nobody watches it, so the root's hooks do
+// The commands that run beside an agent. Nobody watches them, so the root's hooks do
 // not look for an update of a binary that is in use, and print no notice.
 const (
 	cmdNameAgent  = "agent"
 	cmdNameReport = "report"
+	cmdNameLink   = "link"
 )
 
-// isAgentReport reports whether cmd is `musher agent report`.
-func isAgentReport(cmd *cobra.Command) bool {
-	return cmd.Name() == cmdNameReport && isUnder(cmd, cmdNameAgent)
+// isAgentReporter reports whether cmd is `musher agent report` or `musher agent
+// link`, which goes on as a reporter.
+func isAgentReporter(cmd *cobra.Command) bool {
+	return (cmd.Name() == cmdNameReport || cmd.Name() == cmdNameLink) && isUnder(cmd, cmdNameAgent)
 }
 
 func newAgentCmd() *cobra.Command {
@@ -38,13 +40,18 @@ func newAgentCmd() *cobra.Command {
 		`Tell Musher how an agent is that runs on a machine Musher does not host.
 
 The agent is the one whose key this CLI is signed in with.`,
-		newAgentReportCmd())
+		newAgentLinkCmd(), newAgentReportCmd())
 }
 
-// reportFlags holds the parsed command line for `musher agent report`.
+// reportFlags holds the flags of a command that reports.
 type reportFlags struct {
 	once   bool
 	dryRun bool
+}
+
+func (f *reportFlags) add(set *pflag.FlagSet) {
+	set.BoolVar(&f.once, "once", false, "Send one report and exit, with 0 if Musher took it")
+	set.BoolVar(&f.dryRun, "dry-run", false, "Print the report that would be sent, as JSON, and send nothing")
 }
 
 func newAgentReportCmd() *cobra.Command {
@@ -74,10 +81,7 @@ agent/conditions.d in Musher's runtime directory.`,
 		Operations: []string{"list_organizations", "report_agent_health"},
 		// It signs in when it first sends, and again when a sign-in is refused.
 		Local: true,
-		Flags: func(set *pflag.FlagSet) {
-			set.BoolVar(&flags.once, "once", false, "Send one report and exit, with 0 if Musher took it")
-			set.BoolVar(&flags.dryRun, "dry-run", false, "Print the report that would be sent, as JSON, and send nothing")
-		},
+		Flags: flags.add,
 	}, func(ctx context.Context, c *call) error { return reportAgent(ctx, c.Out, flags) })
 }
 

@@ -80,6 +80,27 @@ func isOneLine(text string, limit int) bool {
 func confirmAgent(ctx context.Context, api *client.Client, asked *oauth.Agent) (*client.Agent, error) {
 	const unchecked = "Could not check that the sign-in acts as the agent, so it was not kept"
 
+	acting, err := actingAgent(ctx, api, unchecked)
+	if err != nil {
+		return nil, err
+	}
+
+	if acting == nil {
+		return nil, &clierrors.CLIError{
+			Message: fmt.Sprintf("The sign-in was approved to act as a person, not as the agent %s, so it was not kept", asked.Name),
+			Hint: "Run the same command again, and choose on the approval page that the agent acts as itself. " +
+				"To sign in as a person, run 'musher auth login' without --agent",
+			Code:      clierrors.ExitAuth,
+			ErrorCode: "ERR-AUTH-007",
+		}
+	}
+
+	return acting, nil
+}
+
+// actingAgent is the agent a credential of one organization acts as, or nil when it
+// acts as a person. unchecked says what it means that this cannot be read.
+func actingAgent(ctx context.Context, api *client.Client, unchecked string) (*client.Agent, error) {
 	organizations, err := api.ListOrganizations(ctx)
 	if err != nil {
 		return nil, platform.Failure(unchecked, err) //nolint:wrapcheck // it is what the person reads
@@ -87,22 +108,12 @@ func confirmAgent(ctx context.Context, api *client.Client, asked *oauth.Agent) (
 
 	if len(organizations) == 0 {
 		return nil, clierrors.New(clierrors.ExitPermission, unchecked).
-			WithHint("The sign-in can see no organization. Run the same command to start again")
+			WithHint("The sign-in can see no organization. Sign in again, and choose one on the approval page")
 	}
 
 	acting, err := callerAgent(ctx, api, organizations[0].ID)
 	if err != nil {
 		return nil, platform.Failure(unchecked, err) //nolint:wrapcheck // it is what the person reads
-	}
-
-	if acting == nil {
-		return nil, &clierrors.CLIError{
-			Message: fmt.Sprintf("The sign-in was approved to act as a person, not as the agent %s, so it was not kept", asked.Name),
-			Hint: "Run the same command again, and choose on the approval page that the agent acts as itself. " +
-				"To sign in as a person, leave out --agent",
-			Code:      clierrors.ExitAuth,
-			ErrorCode: "ERR-AUTH-007",
-		}
 	}
 
 	return acting, nil

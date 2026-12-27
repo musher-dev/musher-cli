@@ -1,0 +1,30 @@
+# a link that cannot go on stops before anything is asked of the platform
+env MUSHER_API_URL=http://127.0.0.1:1
+
+! exec $MUSHER_BIN --no-color --no-input agent link
+stderr 'There is no agent''s spec here: .musher/agent.yaml does not exist'
+
+! exec $MUSHER_BIN --no-color --no-input agent link broken
+stderr 'broken/agent.yaml:5:3: error: .*ERR_UNKNOWN_FIELD'
+stderr 'The agent''s spec is not valid, so nothing was sent'
+
+! exec $MUSHER_BIN --no-color --no-input agent link balto
+stderr 'Read balto/agent.yaml: Balto'
+stderr 'nobody can approve it without an interactive terminal'
+
+# a dry run signs in nowhere, and only its report is on stdout
+exec $MUSHER_BIN --no-color --no-input agent link --dry-run balto
+stdout '^{'
+stderr 'Musher does not receive the spec yet'
+
+-- balto/agent.yaml --
+specVersion: v2
+kind: AGENT
+metadata: {slug: balto}
+spec: {profile: {displayName: Balto}}
+-- broken/agent.yaml --
+specVersion: v2
+kind: AGENT
+metadata: {slug: broken}
+spec:
+  profil: {displayName: Balto}

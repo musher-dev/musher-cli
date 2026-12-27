@@ -80,13 +80,13 @@ login checks and stores that key, unless you give --web or --password.`,
 			case password:
 				err = runPasswordLogin(cmd, out)
 			case web || noBrowser:
-				err = runBrowserLogin(cmd, out, !noBrowser, agent)
+				_, err = runBrowserLogin(cmd.Context(), out, !noBrowser, agent)
 			case apiKeyFlag != "" || noVerify || env.Get(env.APIKey) != "":
 				stored, err = runLogin(cmd, out, apiKeyFlag, noVerify)
 			case !prompt.New(out).CanPrompt():
 				err = nobodyToSignIn(agent != nil)
 			default:
-				err = runBrowserLogin(cmd, out, true, agent)
+				_, err = runBrowserLogin(cmd.Context(), out, true, agent)
 			}
 
 			if err != nil || !out.JSON {
