@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.2](https://github.com/musher-dev/musher-cli/compare/v0.7.1...v0.7.2) (2026-12-27)
+
+
+### Bug Fixes
+
+* **cli:** name the desk's limit and give a block's note in worklist answers ([#190](https://github.com/musher-dev/musher-cli/issues/190)) ([5a4ca66](https://github.com/musher-dev/musher-cli/commit/5a4ca662d1c924955cabf788391b418989ebec17))
+
 ## [0.7.1](https://github.com/musher-dev/musher-cli/compare/v0.7.0...v0.7.1) (2026-12-27)
 
 
