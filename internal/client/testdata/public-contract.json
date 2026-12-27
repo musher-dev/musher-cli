@@ -6386,6 +6386,76 @@
     ],
     "type": "string"
    },
+   "MemberListResponse": {
+    "properties": {
+     "data": {
+      "items": {
+       "$ref": "#/components/schemas/MemberResponse"
+      },
+      "type": "array"
+     },
+     "meta": {
+      "$ref": "#/components/schemas/PaginationMeta"
+     }
+    },
+    "required": [
+     "data",
+     "meta"
+    ],
+    "type": "object"
+   },
+   "MemberResponse": {
+    "properties": {
+     "displayName": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "email": {
+      "type": "string"
+     },
+     "isSuspended": {
+      "type": "boolean"
+     },
+     "joinedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "HUMAN",
+       "ASSISTANT"
+      ],
+      "type": "string"
+     },
+     "roleIds": {
+      "items": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "userId": {
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "displayName",
+     "email",
+     "isSuspended",
+     "joinedAt",
+     "kind",
+     "roleIds",
+     "userId"
+    ],
+    "type": "object"
+   },
    "MetricKind": {
     "enum": [
      "CPU_PCT",
@@ -8011,6 +8081,61 @@
      "thumbnailUrl",
      "url",
      "width"
+    ],
+    "type": "object"
+   },
+   "RoleResponse": {
+    "properties": {
+     "createdAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "isSystemRole": {
+      "type": "boolean"
+     },
+     "name": {
+      "type": "string"
+     },
+     "permissions": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "updatedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "createdAt",
+     "description",
+     "id",
+     "isSystemRole",
+     "name",
+     "permissions",
+     "updatedAt"
     ],
     "type": "object"
    },
@@ -12872,6 +12997,74 @@
     }
    }
   },
+  "/v1/organizations/{}/members": {
+   "get": {
+    "operationId": "list_organization_members",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "cursor",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "search",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "role_id",
+      "schema": {
+       "anyOf": [
+        {
+         "format": "uuid",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MemberListResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/organizations/{}/registry-credentials": {
    "get": {
     "operationId": "list_registry_credentials",
@@ -13021,6 +13214,23 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/RegistryCredentialResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/roles/{}": {
+   "get": {
+    "operationId": "get_organization_role",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RoleResponse"
         }
        }
       }

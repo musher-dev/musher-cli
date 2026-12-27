@@ -327,6 +327,40 @@ func TestAPastedCodeSignsIn(t *testing.T) {
 	}
 }
 
+// TestAnAgentIsNamedOnlyToAServerThatTakesIt: another one would sign it in as the
+// person who approves.
+func TestAnAgentIsNamedOnlyToAServerThatTakesIt(t *testing.T) {
+	t.Parallel()
+
+	for _, takes := range []bool{true, false} {
+		fake := newPlatform(t)
+		fake.server["musher_agent_name_parameter_supported"] = takes
+
+		attempt := signIn(fake)
+		attempt.Agent = &oauth.Agent{Name: "Balto & co", Title: "Looks after the platform"}
+
+		var browser sync.WaitGroup
+
+		attempt.Invite = func(link string, _, _ bool) {
+			query := fake.follow(t, link)
+
+			browser.Go(func() { visit(t, fake.callback(query, "code", goodCode)) })
+		}
+
+		_, _, err := run(t, attempt)
+
+		browser.Wait()
+
+		if takes && (err != nil || fake.link.Get("agent_name") != "Balto & co" || fake.link.Get("agent_title") != "Looks after the platform") {
+			t.Errorf("Run = %v, with the link %v", err, fake.link)
+		}
+
+		if !takes && (!errors.Is(err, oauth.ErrNoAgents) || fake.link != nil) {
+			t.Errorf("Run = %v, with the link %v, want ErrNoAgents and no link", err, fake.link)
+		}
+	}
+}
+
 func TestADeclinedSignInEnds(t *testing.T) {
 	t.Parallel()
 

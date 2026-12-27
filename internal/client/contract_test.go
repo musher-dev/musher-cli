@@ -89,6 +89,8 @@ func TestTypesMatchThePublicContract(t *testing.T) {
 
 	operations := map[string]operation{
 		"GET /v1/organizations":                                 {response: Page[Organization]{}},
+		"GET /v1/organizations/{}/members":                      {response: Page[Member]{}},
+		"GET /v1/organizations/{}/roles/{}":                     {response: Role{}},
 		"GET /v1/organizations/{}/deployments":                  {response: Page[Deployment]{}},
 		"GET /v1/organizations/{}/deployments:byName":           {response: Deployment{}},
 		"POST /v1/organizations/{}/deployments:deployBlueprint": {DeployBlueprintInput{}, Deployment{}},

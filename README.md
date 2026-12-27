@@ -382,9 +382,10 @@ signed in with.
 | `musher work get <ref>` | Show a work item and what was done to it |
 | `musher auth login` | Sign in with your browser. Where it cannot come back to this machine, paste the code it shows |
 | `musher auth login --no-browser` | Print the sign-in link instead of opening a browser |
+| `musher auth login --agent <name>` | Sign an agent in as itself, so that its work carries its own name; `--title` says what it does. A person approves it in the browser |
 | `musher auth login --api-key -` | Store an API key instead. `--no-verify` stores it without a round trip |
 | `musher auth logout` | Clear stored credentials |
-| `musher auth status` | Show the authenticated identity and organization |
+| `musher auth status` | Show the authenticated identity and organization, and for an agent who approved it and its role |
 | `musher config list` | List all configuration values |
 | `musher config get <key>` | Read a configuration value |
 | `musher config set <key> <value>` | Write a configuration value |

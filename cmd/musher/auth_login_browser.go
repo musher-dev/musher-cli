@@ -21,9 +21,13 @@ import (
 // signInPatience is how long the server keeps an unfinished sign-in.
 const signInPatience = 10 * time.Minute
 
+// revokePatience bounds how long ending a sign-in that is not kept may take.
+const revokePatience = 10 * time.Second
+
 // runBrowserLogin signs the person in on Musher's own pages and stores the
-// session.
-func runBrowserLogin(cmd *cobra.Command, out *output.Writer, openBrowser bool) error {
+// session. With an agent, the person approves that it acts as itself, and any other
+// outcome is an error that leaves the stored credentials as they were.
+func runBrowserLogin(cmd *cobra.Command, out *output.Writer, openBrowser bool, agent *oauth.Agent) error {
 	cfg := config.FromContext(cmd.Context())
 
 	httpClient, err := client.NewInstrumentedHTTPClient(cfg.CACertFile())
@@ -39,6 +43,7 @@ func runBrowserLogin(cmd *cobra.Command, out *output.Writer, openBrowser bool) e
 	signIn := &oauth.SignIn{
 		HTTP:   httpClient,
 		APIURL: cfg.APIURL(),
+		Agent:  agent,
 		Invite: func(link string, opened, shows bool) {
 			inviteToSignIn(out, link, opened, shows)
 
@@ -72,16 +77,35 @@ func runBrowserLogin(cmd *cobra.Command, out *output.Writer, openBrowser bool) e
 	}
 
 	if err != nil {
-		return signInFailed(err, cfg.APIURL())
+		return signInFailed(err, cfg.APIURL(), agent != nil)
 	}
 
 	stored := browserSession(server, tokens, time.Now())
+	api := client.NewWithHTTPClient(cfg.APIURL(), stored.AccessToken, httpClient)
+	signedIn := "Signed in"
+
+	if agent != nil {
+		acting, confirmErr := confirmAgent(cmd.Context(), api, agent)
+		if confirmErr != nil {
+			ending, stop := context.WithTimeout(context.WithoutCancel(cmd.Context()), revokePatience)
+			defer stop()
+
+			if revokeErr := server.Revoke(ending, httpClient, stored.RefreshToken); revokeErr != nil {
+				out.Debug("could not end the session on the server: %v", revokeErr)
+			}
+
+			return confirmErr
+		}
+
+		signedIn += " as the agent " + acting.DisplayName
+	}
+
 	if storeErr := storeSignIn(out, cfg, stored); storeErr != nil {
 		return storeErr
 	}
 
-	out.Success("Signed in")
-	reportSessionIdentity(cmd, out, client.NewWithHTTPClient(cfg.APIURL(), stored.AccessToken, httpClient))
+	out.Success("%s", signedIn)
+	reportSessionIdentity(cmd, out, api)
 
 	if env.Get(env.APIKey) != "" {
 		out.Warning("MUSHER_API_KEY is set, so commands use that key instead of this sign-in. Unset it to use the sign-in.")
@@ -113,9 +137,14 @@ func inviteToSignIn(out *output.Writer, link string, opened, shows bool) {
 }
 
 // signInFailed says what to do about a sign-in that did not finish.
-func signInFailed(cause error, apiURL string) *clierrors.CLIError {
+func signInFailed(cause error, apiURL string, asAgent bool) *clierrors.CLIError {
+	again := "Run 'musher auth login' to start again"
+	if asAgent {
+		again = "Run the same command to start again"
+	}
+
 	failure := &clierrors.CLIError{
-		Hint:      "Run 'musher auth login' to start again",
+		Hint:      again,
 		Cause:     cause,
 		Code:      clierrors.ExitAuth,
 		ErrorCode: "ERR-AUTH-006",
@@ -126,11 +155,15 @@ func signInFailed(cause error, apiURL string) *clierrors.CLIError {
 		failure.Cause = nil
 		failure.Message = apiURL + " does not offer sign-in with the browser"
 		failure.Hint = "Run 'musher auth login --api-key -' or 'musher auth login --password'"
+	case errors.Is(cause, oauth.ErrNoAgents):
+		failure.Cause = nil
+		failure.Message = apiURL + " cannot sign an agent in as itself yet"
+		failure.Hint = "Nothing was opened or signed in. Without --agent, the sign-in would act as the person who approves it"
 	case errors.Is(cause, oauth.ErrDeclined):
 		failure.Message = "You declined the sign-in"
 	case errors.Is(cause, oauth.ErrRefused):
 		failure.Message = "The sign-in was not accepted"
-		failure.Hint = "The code may have expired. Run 'musher auth login' to start again"
+		failure.Hint = "The code may have expired. " + again
 	case errors.Is(cause, context.DeadlineExceeded):
 		failure.Message = "Nobody signed in within 10 minutes"
 		failure.Code = clierrors.ExitTimeout

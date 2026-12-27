@@ -171,6 +171,14 @@
       "runnable": true,
       "flags": [
         {
+          "name": "agent",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Sign in as the agent of this name instead of as a person",
+          "persistent": false
+        },
+        {
           "name": "api-key",
           "shorthand": "",
           "type": "string",
@@ -208,6 +216,14 @@
           "type": "bool",
           "default": "false",
           "usage": "Sign in with your account email and password",
+          "persistent": false
+        },
+        {
+          "name": "title",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "What the agent does, in one line (with --agent)",
           "persistent": false
         },
         {

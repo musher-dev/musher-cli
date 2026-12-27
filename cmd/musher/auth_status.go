@@ -22,9 +22,12 @@ func newAuthStatusCmd() *cobra.Command {
 		Long: `Display the authenticated identity and credential source.
 
 Validates the stored credentials against the API and shows the
-organization the credential is bound to.`,
-		Example:    `  musher auth status`,
-		Operations: []string{"list_organizations"},
+organization the credential is bound to. For an agent that signed in as
+itself, it also shows its name, who approved it and its role.`,
+		Example: `  musher auth status`,
+		Operations: []string{
+			"list_organizations", "list_organization_agents", "list_organization_members", "get_organization_role",
+		},
 		// It signs in itself, to say which credential it used.
 		Local: true,
 		Fetch: readAuthStatus,
@@ -40,6 +43,7 @@ type authStatusResult struct {
 	Organizations []authStatusOrg    `json:"organizations"`
 	Organization  *authStatusOrg     `json:"organization,omitempty"`
 	Session       *authStatusSession `json:"session,omitempty"`
+	Agent         *authStatusAgent   `json:"agent,omitempty"`
 	Warning       string             `json:"warning,omitempty"`
 }
 
@@ -128,9 +132,24 @@ func readAuthStatus(ctx context.Context, c *call) (*authStatusResult, error) {
 		return nil, clierrors.CredentialsInvalid(err)
 	}
 
+	result := newAuthStatus(cfg, source, orgs, "")
+
+	// Only a person's own session sees more than one organization, or none.
+	if len(orgs) == 1 {
+		agent, agentErr := readActingAgent(ctx, api, source, orgs[0].ID)
+		result.Agent = agent
+
+		switch {
+		case errors.Is(agentErr, client.ErrForbidden) && source != auth.SourceSession:
+			c.Out.Debug("the key cannot read agents: %v", agentErr)
+		case agentErr != nil:
+			result.Warning = "Could not check whether this credential acts as an agent: " + agentErr.Error()
+		}
+	}
+
 	spin.StopWithSuccess(fmt.Sprintf("Authenticated (via %s)", source))
 
-	return newAuthStatus(cfg, source, orgs, ""), nil
+	return result, nil
 }
 
 func newAuthStatus(
@@ -175,6 +194,9 @@ func renderAuthStatus(out *output.Writer, result *authStatusResult) {
 
 	if result.Warning != "" {
 		out.Warning("%s", result.Warning)
+	}
+
+	if result.Warning != "" && result.Organization == nil {
 		out.Muted("Set the organization explicitly with --org or MUSHER_ORG.")
 
 		return
@@ -184,6 +206,19 @@ func renderAuthStatus(out *output.Writer, result *authStatusResult) {
 		out.Muted("No organizations are visible to this credential")
 
 		return
+	}
+
+	if agent := result.Agent; agent != nil {
+		out.Println()
+		out.Print("Acts as:\n  %s (%s)\n", agent.Name, agent.Title)
+
+		if agent.ApprovedBy != nil {
+			out.Print("  Approved by: %s\n", agent.ApprovedBy)
+		}
+
+		if agent.Role != nil {
+			out.Print("  Role:        %s\n", agent.Role)
+		}
 	}
 
 	out.Println()

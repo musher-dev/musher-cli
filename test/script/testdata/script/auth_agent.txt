@@ -1,0 +1,18 @@
+# an agent's sign-in is refused before anything is asked of the platform
+env MUSHER_API_URL=http://127.0.0.1:1
+
+! exec $MUSHER_BIN --no-color --no-input auth login --title 'Looks after the platform'
+stderr '--title needs --agent'
+
+! exec $MUSHER_BIN --no-color --no-input auth login --no-browser --agent ''
+stderr '--agent must be one line of 1 to 64 characters'
+
+! exec $MUSHER_BIN --no-color --no-input auth login --agent Balto --password
+stderr 'agent password'
+
+! exec $MUSHER_BIN --no-color --no-input auth login --agent Balto
+stderr 'Add --web'
+
+env MUSHER_API_KEY=mush_abcd1234.abcdefghij0123456789abcdefghij0123456789abc
+! exec $MUSHER_BIN --no-color --no-input auth login --no-browser --agent Balto
+stderr '--agent cannot be used while MUSHER_API_KEY is set'

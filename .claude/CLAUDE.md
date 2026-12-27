@@ -152,7 +152,7 @@ docs/desk-work.md is the reference.
 - `command.go`, `confirm.go` — The constructors every resource command is made
   with: `newListCmd`, `newGetCmd`, `newActionCmd`, `newRunCmd`
 - `helpers.go` — Shared helpers (API client construction, credential resolution)
-- `auth.go`, `auth_login.go`, `auth_logout.go`, `auth_status.go`
+- `auth.go`, `auth_login.go`, `auth_logout.go`, `auth_status.go`, `auth_agent.go`
 - `config.go`, `config_get.go`, `config_list.go`, `config_set.go`, `config_profile.go`
 - `doctor.go`, `update.go`, `version.go`, `completion.go`
 - `init.go`, `build.go` — recipe detection/writing and local builds
@@ -287,7 +287,10 @@ breaks its typecheck). Docker-backed build tests are behind
 - **API endpoint**: `api.url` config key or `MUSHER_API_URL`
 - **Auth**: `MUSHER_API_KEY` env var or `musher auth login`
   (browser sign-in in `internal/oauth`; access tokens last 10 minutes, so
-  requests take a `client.Bearer` that renews them under a file lock)
+  requests take a `client.Bearer` that renews them under a file lock).
+  `--agent` signs an agent in as itself. Never send its name to an API that does not
+  advertise it, nor keep a sign-in that turned out to act as a person: either would
+  leave the agent working under someone else's name
 - **Exit codes**: 0 ok, 1 general, 2 auth, 3 network, 4 config, 5 timeout,
   6 execution, 8 deploy failed, 9 permission, 10 conflict, 11 invalid spec,
   12 entitlement, 13 rate limited, 14 not found, 15 confirmation needed,

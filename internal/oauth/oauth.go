@@ -43,11 +43,16 @@ const (
 	parameterRedirect = "redirect_uri"
 	parameterState    = "state"
 	parameterError    = "error"
+	parameterAgent    = "agent_name"
+	parameterTitle    = "agent_title"
 )
 
 var (
 	// ErrUnsupported means that the API names no authorization server.
 	ErrUnsupported = errors.New("this API has no browser sign-in")
+	// ErrNoAgents means that an agent cannot sign in to the API as itself. An older
+	// one ignores the agent's name, and would sign it in as the person.
+	ErrNoAgents = errors.New("this API cannot sign an agent in as itself")
 	// ErrDeclined means that the person said no.
 	ErrDeclined = errors.New("the sign-in was declined")
 	// ErrRefused means that the server will not accept a code or a refresh
@@ -77,6 +82,14 @@ type Tokens struct {
 // Lifetime is how long the access token lasts from now.
 func (t *Tokens) Lifetime() time.Duration { return time.Duration(t.ExpiresIn) * time.Second }
 
+// Agent is what an agent that signs in as itself says of itself. It is a claim: the
+// person who approves the sign-in may change it, or have it act as them.
+type Agent struct {
+	Name string
+	// Title is what the agent does, or "".
+	Title string
+}
+
 // discovered is what the API and its authorization server say about signing in.
 type discovered struct {
 	Server
@@ -84,6 +97,8 @@ type discovered struct {
 	authorizationEndpoint string
 	// codePage is the redirect whose page shows the code, or "".
 	codePage string
+	// takesAgents says that the server reads the name of an agent.
+	takesAgents bool
 }
 
 // discover asks an API where to sign in (RFC 9728), and that server how
@@ -121,6 +136,7 @@ func discover(ctx context.Context, httpClient *http.Client, apiURL string) (*dis
 		Token         string   `json:"token_endpoint"`
 		Revocation    string   `json:"revocation_endpoint"`
 		Challenges    []string `json:"code_challenge_methods_supported"`
+		TakesAgents   bool     `json:"musher_agent_name_parameter_supported"`
 	}
 
 	if err := getJSON(ctx, httpClient, strings.TrimRight(issuer, "/")+serverMetadataPath, &server); err != nil {
@@ -156,6 +172,7 @@ func discover(ctx context.Context, httpClient *http.Client, apiURL string) (*dis
 		TokenEndpoint: server.Token, RevocationEndpoint: server.Revocation,
 		authorizationEndpoint: server.Authorization,
 		codePage:              resource.CodePage,
+		takesAgents:           server.TakesAgents,
 	}, nil
 }
 
@@ -189,11 +206,12 @@ type grant struct {
 // says an answer is to this one. Both links of a sign-in share them.
 type attempt struct {
 	at              *discovered
+	agent           *Agent
 	verifier, state string
 }
 
-func newAttempt(at *discovered) *attempt {
-	return &attempt{at: at, verifier: randomText(), state: randomText()}
+func newAttempt(at *discovered, agent *Agent) *attempt {
+	return &attempt{at: at, agent: agent, verifier: randomText(), state: randomText()}
 }
 
 // randomText is 256 bits, in letters a URL can hold.
@@ -216,6 +234,14 @@ func (a *attempt) link(redirect string) string {
 		parameterState:          {a.state},
 		"code_challenge":        {base64.RawURLEncoding.EncodeToString(challenge[:])},
 		"code_challenge_method": {"S256"},
+	}
+
+	if a.agent != nil {
+		query.Set(parameterAgent, a.agent.Name)
+
+		if a.agent.Title != "" {
+			query.Set(parameterTitle, a.agent.Title)
+		}
 	}
 
 	separator := "?"
