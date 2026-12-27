@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1](https://github.com/musher-dev/musher-cli/compare/v0.7.0...v0.7.1) (2026-12-27)
+
+
+### Features
+
+* **cli:** report how an agent on this machine is ([#187](https://github.com/musher-dev/musher-cli/issues/187)) ([75eee6a](https://github.com/musher-dev/musher-cli/commit/75eee6a99eb3cd8186be9678a7706377cad7e1c4))
+
 ## [0.7.0](https://github.com/musher-dev/musher-cli/compare/v0.6.0...v0.7.0) (2026-12-26)
 
 
