@@ -144,7 +144,12 @@ func installClaude(t *testing.T, script string) {
 func TestAskClaude(t *testing.T) {
 	installClaude(t, `echo "$#|$1|key=$MUSHER_API_KEY|updates=$DISABLE_AUTOUPDATER|$PWD"; echo "secret" >&2`)
 
-	home := t.TempDir()
+	// The shell prints the folder it really is in, and macOS links to its temporary folder.
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	t.Setenv("HOME", home)
 	t.Setenv("MUSHER_API_KEY", "mush_test")
 
