@@ -283,7 +283,7 @@ add one.
 | `musher replica list --deployment <name>` | List its replicas |
 | `musher replica get <replica>` | Show one replica, and why it last failed |
 | `musher replica restart <replica>` | Replace one replica with a new one |
-| `musher agent link [path]` | Check the agent's spec (`.musher/agent.yaml`), sign the agent in if it is not, and report how it is until stopped; `--once`, `--dry-run`. Musher does not receive the spec yet |
+| `musher agent link [path]` | Check the agent's spec (`.musher/agent.yaml`), sign the agent in if it is not, and report how it is until stopped; `--once`, `--dry-run`. In a container or over SSH, `--no-browser` signs in with a code to paste. Musher does not receive the spec yet |
 | `musher agent report` | Run beside an agent on your own machine: tell Musher how it is until stopped; `--once`, `--dry-run` |
 
 `musher agent link` never replaces the sign-in of a person or of another agent. Set

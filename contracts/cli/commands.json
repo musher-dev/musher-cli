@@ -135,6 +135,14 @@
           "persistent": false
         },
         {
+          "name": "no-browser",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Print the sign-in link instead of opening a browser",
+          "persistent": false
+        },
+        {
           "name": "once",
           "shorthand": "",
           "type": "bool",

@@ -19,8 +19,11 @@ import (
 )
 
 const (
-	flagAgent = "agent"
-	flagTitle = "title"
+	flagAgent     = "agent"
+	flagTitle     = "title"
+	flagNoBrowser = "no-browser"
+
+	usageNoBrowser = "Print the sign-in link instead of opening a browser"
 
 	// The platform's own limits. It ignores a name or title that breaks its rule,
 	// and would then ask for something else without a word.
@@ -175,7 +178,7 @@ func (n *authStatusNamed) String() string {
 		return n.Name
 	}
 
-	return n.ID
+	return n.ID + " (this sign-in cannot read the name)"
 }
 
 // readActingAgent says which agent the credential acts as, and who let it in. It

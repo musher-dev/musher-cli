@@ -135,6 +135,7 @@ func inviteToSignIn(out *output.Writer, link string, opened, shows bool) {
 	out.Error("  %s\n\n", link)
 
 	if shows {
+		out.Error("The code works once, for 5 minutes. If your terminal does not paste with Ctrl+V, try Ctrl+Shift+V.\n\n")
 		out.Error("Code: ")
 	}
 }

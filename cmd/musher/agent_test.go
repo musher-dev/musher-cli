@@ -67,7 +67,7 @@ func TestAgentReportOnce(t *testing.T) {
 	api := &fakeHealthReports{}
 
 	stdout, stderr, err := runAgainst(t, api, "agent", "report", "--once")
-	if err != nil || stdout != "" || stderr != "" {
+	if err != nil || stdout != "" || !strings.Contains(stderr, "Musher took the report") {
 		t.Errorf("got %q, %q, %v", stdout, stderr, err)
 	}
 
@@ -77,7 +77,10 @@ func TestAgentReportOnce(t *testing.T) {
 
 	api.refused = &client.HTTPStatusError{Status: 403}
 
-	_, _, err = runAgainst(t, api, "agent", "report", "--once")
+	_, stderr, err = runAgainst(t, api, "agent", "report", "--once")
+	if strings.Contains(stderr, "took the report") {
+		t.Errorf("a refused report was said to be taken: %q", stderr)
+	}
 
 	var cliErr *clierrors.CLIError
 	if !clierrors.As(err, &cliErr) || cliErr.Code != clierrors.ExitPermission {

@@ -113,8 +113,10 @@ func TestAnAgentSignsInAsItself(t *testing.T) {
 		t.Errorf("asked for %q, %q", name, title)
 	}
 
-	if !strings.Contains(stderr, "Signed in as the agent Balto") {
-		t.Errorf("stderr = %q", stderr)
+	for _, said := range []string{"Signed in as the agent Balto", "Run 'musher agent report' beside it"} {
+		if !strings.Contains(stderr, said) {
+			t.Errorf("stderr = %q, want %q in it", stderr, said)
+		}
 	}
 
 	if kept, ok := fake.keptSession(); !ok || kept.RefreshToken != "refresh" || fake.Revoked() != "" {
@@ -322,7 +324,7 @@ func TestStatusGivesTheIDOfWhatItCannotRead(t *testing.T) {
 	fake.Statuses[membersPath], fake.Statuses[rolePath] = forbidden, forbidden
 
 	stdout, _, err := fake.run(t, "auth", "status")
-	if err != nil || !strings.Contains(stdout, "Approved by: user-1\n  Role:        role-1\n") {
+	if err != nil || !strings.Contains(stdout, "Approved by: user-1 (this sign-in cannot read the name)\n  Role:        role-1 (this sign-in cannot read the name)\n") {
 		t.Errorf("stdout = %q, %v", stdout, err)
 	}
 }
