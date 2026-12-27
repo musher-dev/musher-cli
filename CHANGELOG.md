@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.3](https://github.com/musher-dev/musher-cli/compare/v0.7.2...v0.7.3) (2026-12-27)
+
+
+### Features
+
+* **cli:** let an agent sign in as itself ([#192](https://github.com/musher-dev/musher-cli/issues/192)) ([4235d5c](https://github.com/musher-dev/musher-cli/commit/4235d5c250a63048a31ae54dc832f8c26869e6a2))
+
 ## [0.7.2](https://github.com/musher-dev/musher-cli/compare/v0.7.1...v0.7.2) (2026-12-27)
 
 
