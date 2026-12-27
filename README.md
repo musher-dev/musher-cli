@@ -283,6 +283,7 @@ add one.
 | `musher replica list --deployment <name>` | List its replicas |
 | `musher replica get <replica>` | Show one replica, and why it last failed |
 | `musher replica restart <replica>` | Replace one replica with a new one |
+| `musher agent report` | Run beside an agent on your own machine: tell Musher how it is until stopped; `--once`, `--dry-run` |
 
 Where there is no terminal to ask on, a command that asks needs `--yes` and the name of the deployment.
 
@@ -428,6 +429,7 @@ file's digest; the product docs vendor that bundle for their CLI reference.
 | Credentials (keyring) | OS keyring, service `musher/<api-host>` |
 | Credentials (fallback) | `~/.local/share/musher/credentials/<hostID>/api-key` |
 | Logs | `~/.local/state/musher/logs/musher.log` |
+| Id of the agent reporter (random) | `~/.local/state/musher/agent/reporter-id` |
 
 **Build settings:** `build.repository` (default push target), `build.platform`
 (default `linux/amd64`), `build.buildkit_host` (standalone BuildKit; otherwise

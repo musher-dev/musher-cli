@@ -43,6 +43,11 @@ type request struct {
 	// op is the stable route template used in logs and errors, for example
 	// "/v1/deployments/{id}". It must never contain user data.
 	op string
+
+	// once sends the request a single time and without an Idempotency-Key: the
+	// caller has a schedule of its own, and does not repeat a request but sends a
+	// newer one.
+	once bool
 }
 
 // resolveURL builds the absolute URL for a request.
@@ -135,7 +140,7 @@ func (c *Client) setRequestHeaders(req *http.Request, r *request, hasBody bool) 
 		req.Header.Set("Content-Type", mediaJSON)
 	}
 
-	if isWrite(r.method) {
+	if isWrite(r.method) && !r.once {
 		// Every write route replays the answer it gave to a key, so a write can
 		// be sent again. The key is minted here, once for all the attempts. It
 		// cannot make running the same command again idempotent: deploy still
@@ -212,6 +217,9 @@ func (c *Client) roundTrip(ctx context.Context, r *request) (*http.Response, *Re
 	}
 
 	attempts := max(c.backoff.MaxAttempts, 1)
+	if r.once {
+		attempts = 1
+	}
 
 	for attempt := 1; ; attempt++ {
 		if attempt > 1 {

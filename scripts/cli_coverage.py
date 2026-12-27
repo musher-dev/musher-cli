@@ -65,6 +65,7 @@ MAPPED = {
     "replica get": "get_replica",
     "replica restart": "restart_replica",
     "replica list": "list_replicas",
+    "agent report": "report_agent_health",
     "desk list": "list_desks",
     "desk get": "get_desk",
     "desk staff": "staff_desk",
@@ -173,6 +174,7 @@ COMMANDS = {
     "audit-log list": "list_audit_logs",
     "audit-log get": "get_audit_log",
     "desk get": "read_held_desk",
+    "custom-domain list": "list_custom_domains",
     "desk create": "open_desk",
     "desk update": "change_desk_channels change_desk_charter change_desk_details",
     "desk work get": "get_work",
@@ -208,6 +210,7 @@ OPERATION_GROUPS = {
     "organization": """
         add_kind_of_work change_kind_of_work close_desk confirm_access_requirements create_publication
         get_agent_staffing list_desk_staffings list_staffings read_staffed_desk remove_kind_of_work
+        report_desk_access
     """,
     "billing": """
         cancel_subscription check_entitlement delete_organization_payment_method get_entitlements
@@ -239,7 +242,7 @@ TAG_GROUPS = {
     "connection": "connections deployment-connections deployment-exports github-connections vendor-accounts",
     "model": """
         ai-models custom-models gateway-models inference-gateways inference-keys inference-requests llm-connections
-        model-provider-accounts model-providers model-routers models
+        model-provider-accounts model-providers model-routers models private-models
     """,
     "organization": "organization-features permissions",
     "reference": "locations",
@@ -290,7 +293,8 @@ EXCLUDED = {
         delete_first_touch register_user request_account_deletion update_current_user
     """,
     "Card and payment details are entered on the payment provider's pages, from the Console.": """
-        create_checkout_session create_organization_payment_method_setup_intent manage_organization_billing_portal
+        authenticate_subscription_plan_change create_checkout_session
+        create_organization_payment_method_setup_intent manage_organization_billing_portal
         sync_organization_payment_methods
     """,
     "GitHub sends the browser back to the Console to finish this.": """

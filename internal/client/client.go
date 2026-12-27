@@ -45,6 +45,9 @@ type HTTPStatusError struct {
 	TraceID   string
 	Detail    string
 
+	// RetryAfter is how long the server asked to be left alone, or 0.
+	RetryAfter time.Duration
+
 	// Problem is the decoded RFC 9457 document when the server sent one. It
 	// carries the machine-readable slug and any subclass extension members.
 	Problem *Problem
@@ -290,12 +293,13 @@ func unexpectedStatus(operation string, resp *http.Response) error {
 	}
 
 	return &HTTPStatusError{
-		Operation: operation,
-		Status:    resp.StatusCode,
-		RequestID: strings.TrimSpace(resp.Header.Get("X-Request-ID")),
-		TraceID:   problem.TraceID,
-		Detail:    detail,
-		Problem:   problem,
+		Operation:  operation,
+		Status:     resp.StatusCode,
+		RequestID:  strings.TrimSpace(resp.Header.Get("X-Request-ID")),
+		TraceID:    problem.TraceID,
+		Detail:     detail,
+		RetryAfter: parseRetryAfter(resp.Header.Get("Retry-After"), time.Now()),
+		Problem:    problem,
 	}
 }
 

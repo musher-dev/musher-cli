@@ -54,6 +54,7 @@ OPERATIONS = [
     "PATCH /v1/organizations/{}/registry-credentials/{}",
     "POST /v1/organizations/{}/registry-credentials/{}:verify",
     "DELETE /v1/organizations/{}/registry-credentials/{}",
+    "PUT /v1/organizations/{}/agents/mine/health-report",
     "GET /v1/organizations/{}/desks",
     "GET /v1/organizations/{}/desks/{}",
     "POST /v1/organizations/{}/desks/{}/staffings",

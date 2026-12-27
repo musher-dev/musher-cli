@@ -262,6 +262,26 @@ linters:
               desc: runner mode reads only the guest's environment
             - pkg: github.com/musher-dev/musher-cli/internal/update
               desc: runner mode never checks for updates
+        agent_health_isolation:
+          # The health reporter reads and is given the one call it makes. What it
+          # may take from internal/client is in internal/policy
+          # TestAgentHealthReachesNothingElse.
+          files:
+            - "**/internal/agenthealth/*.go"
+            - "**/internal/agenthealth/**/*.go"
+          deny:
+            - pkg: net/http
+              desc: the health reporter is given the call it makes
+            - pkg: github.com/spf13/cobra
+              desc: the health reporter takes typed input, never a command
+            - pkg: github.com/musher-dev/musher-cli/internal/deskwork
+              desc: what is on the worklist is never reported
+            - pkg: github.com/musher-dev/musher-cli/internal/platform
+              desc: the health reporter is given the call it makes
+            - pkg: github.com/musher-dev/musher-cli/internal/auth
+              desc: the health reporter never sees a credential
+            - pkg: github.com/musher-dev/musher-cli/internal/output
+              desc: the command prints, and the reporter says what
         worklist_isolation:
           # The worklist is local and has no front end of its own. What it must
           # not reach through another package is in internal/policy

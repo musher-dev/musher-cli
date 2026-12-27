@@ -93,6 +93,58 @@
       ]
     },
     {
+      "path": "musher agent",
+      "short": "Tell Musher how an agent that runs elsewhere is",
+      "usage": "musher agent [flags]",
+      "aliases": [],
+      "group": "Run",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for agent",
+          "persistent": false
+        }
+      ]
+    },
+    {
+      "path": "musher agent report",
+      "short": "Report how the agent on this machine is, until stopped",
+      "usage": "musher agent report [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "dry-run",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Print the report that would be sent, as JSON, and send nothing",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for report",
+          "persistent": false
+        },
+        {
+          "name": "once",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Send one report and exit, with 0 if Musher took it",
+          "persistent": false
+        }
+      ]
+    },
+    {
       "path": "musher auth",
       "short": "Manage authentication for the Musher platform",
       "usage": "musher auth [flags]",

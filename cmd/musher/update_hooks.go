@@ -91,9 +91,9 @@ func renderUpdateNotice(out *output.Writer, currentVersion string) {
 
 // shouldShowUpdateNotice returns false for commands that should not display
 // an update notice (because they handle their own messaging, produce
-// machine-parseable output or work on this machine only).
+// machine-parseable output, work on this machine only or run with nobody there).
 func shouldShowUpdateNotice(cmd *cobra.Command) bool {
-	if isRunnerMode(cmd) || isAgentServer(cmd) || isUnder(cmd, cmdNameWork) {
+	if isRunnerMode(cmd) || isAgentServer(cmd) || isAgentReport(cmd) || isUnder(cmd, cmdNameWork) {
 		return false
 	}
 

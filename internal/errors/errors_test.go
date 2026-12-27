@@ -30,6 +30,7 @@ func TestExitCodesAreStable(t *testing.T) {
 		{"ExitInvalidSpec", ExitInvalidSpec, 11},
 		{"ExitEntitlement", ExitEntitlement, 12},
 		{"ExitRateLimited", ExitRateLimited, 13},
+		{"ExitSuperseded", ExitSuperseded, 16},
 		{"ExitUsage", ExitUsage, 64},
 		{"ExitRunnerFailureReported", ExitRunnerFailureReported, 20},
 		{"ExitRunnerFenced", ExitRunnerFenced, 21},
