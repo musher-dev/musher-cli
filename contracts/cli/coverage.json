@@ -4,15 +4,15 @@
   "source": {
     "repository": "platform-api",
     "path": "platform-api/contracts/openapi/public.json",
-    "release": "49.5.0",
-    "commit": "07ff578c08a88e7f0c48d675514dfa55e6444648",
-    "sha256": "6a77886ab4935e269141032ecdb555bd09f5bc205026902074afe7841b818f00"
+    "release": "50.7.0",
+    "commit": "ea19ae1ca10f3014cf0705ae8e8bd4a3bdb547e8",
+    "sha256": "e0b890722b6011e8f01655915693614fe2bf47a79f2d83bd1a4615a45639db60"
   },
   "counts": {
     "mapped": 111,
-    "planned": 378,
-    "excluded": 82,
-    "total": 571
+    "planned": 380,
+    "excluded": 83,
+    "total": 574
   },
   "operations": [
     {"id": "accept_invitation", "method": "POST", "path": "/v1/invitations:accept", "status": "excluded", "reason": "Consent is given on a page in the browser, never in the CLI."},
@@ -47,6 +47,7 @@
     {"id": "cancel_organization_top_up", "method": "POST", "path": "/v1/organizations/{organization_id}/top-ups/{top_up_id}:cancel", "status": "planned", "command": "top-up cancel"},
     {"id": "cancel_parameter_request", "method": "POST", "path": "/v1/parameter-requests/{parameter_request_id}:cancel", "status": "planned", "group": "run"},
     {"id": "cancel_subscription", "method": "POST", "path": "/v1/organizations/{organization_id}/subscription:cancel", "status": "planned", "group": "billing"},
+    {"id": "change_agent", "method": "PATCH", "path": "/v1/organizations/{organization_id}/agents/{agent_id}", "status": "planned", "group": "agent"},
     {"id": "change_agent_model", "method": "PATCH", "path": "/v1/organizations/{organization_id}/hosted-agents/{agent_id}", "status": "planned", "group": "agent"},
     {"id": "change_desk_channels", "method": "PUT", "path": "/v1/organizations/{organization_id}/desks/{desk_id}/channels", "status": "planned", "command": "desk update"},
     {"id": "change_desk_charter", "method": "PUT", "path": "/v1/organizations/{organization_id}/desks/{desk_id}/charter", "status": "planned", "command": "desk update"},
@@ -70,6 +71,7 @@
     {"id": "confirm_access_requirements", "method": "PUT", "path": "/v1/organizations/{organization_id}/desks/{desk_id}/access-requirements", "status": "planned", "group": "organization"},
     {"id": "confirm_assigned_task_closure", "method": "POST", "path": "/v1/assigned-tasks/{task_id}:confirmClosure", "status": "planned", "group": "assistant"},
     {"id": "confirm_assistant_memory", "method": "POST", "path": "/v1/assistant/memories/{memory_id}:confirm", "status": "planned", "group": "assistant"},
+    {"id": "connect_agent", "method": "POST", "path": "/v1/organizations/{organization_id}/agents:connect", "status": "excluded", "reason": "Consent is given on a page in the browser, never in the CLI."},
     {"id": "connect_vendor_account", "method": "POST", "path": "/v1/organizations/{organization_id}/vendor-accounts", "status": "planned", "group": "connection"},
     {"id": "continue_assistant_run", "method": "POST", "path": "/v1/assistant-runs/{run_id}:continue", "status": "planned", "group": "assistant"},
     {"id": "create_api_key", "method": "POST", "path": "/v1/organizations/{organization_id}/api-keys", "status": "planned", "command": "api-key create"},
@@ -543,6 +545,7 @@
     {"id": "start_github_connection", "method": "POST", "path": "/v1/organizations/{organization_id}/github-connections:start", "status": "planned", "group": "connection"},
     {"id": "start_handoff_intent", "method": "POST", "path": "/v1/handoff-intents", "status": "excluded", "reason": "Serves the start page of the website, before a person has an account."},
     {"id": "start_oauth_flow", "method": "POST", "path": "/v1/auth/oauth/{provider}:start", "status": "excluded", "reason": "The CLI signs in with its own browser flow."},
+    {"id": "start_private_model", "method": "POST", "path": "/v1/organizations/{organization_id}/private-models", "status": "planned", "group": "model"},
     {"id": "stop_agent", "method": "POST", "path": "/v1/organizations/{organization_id}/hosted-agents/{agent_id}:stop", "status": "planned", "group": "agent"},
     {"id": "stop_assigned_task", "method": "POST", "path": "/v1/assigned-tasks/{task_id}:stop", "status": "planned", "group": "assistant"},
     {"id": "stop_computer_watch", "method": "POST", "path": "/v1/organizations/{organization_id}/computer-watches/{watch_id}:stop", "status": "excluded", "reason": "Watching an agent's computer needs the Console's live view."},

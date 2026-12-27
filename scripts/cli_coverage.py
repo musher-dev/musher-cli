@@ -267,7 +267,7 @@ SIGN_IN = "Changing how a person signs in stays in the Console."
 EXCLUDED = {
     "The CLI signs in with its own browser flow.": "complete_oauth_flow start_oauth_flow",
     CONSENT: """
-        accept_invitation accept_tos authorize_client_authorization_request authorize_oidc_authorization_request
+        accept_invitation accept_tos authorize_client_authorization_request authorize_oidc_authorization_request connect_agent
         decline_client_authorization_request decline_oidc_authorization_request get_client_authorization_request
         get_current_tos get_feedback_consent get_oidc_authorization_request grant_feedback_consent
         withdraw_feedback_consent

@@ -130,9 +130,6 @@ const (
 // Agent is one agent of an organization. IsCaller marks the one this credential
 // acts as. An API that does not know agents that sign themselves in sends neither
 // it nor the connections.
-//
-// contract_test.go does not check this type yet: the platform-api release its
-// contract file comes from has no isCaller.
 type Agent struct {
 	ID          string            `json:"id"`
 	DisplayName string            `json:"displayName"`
