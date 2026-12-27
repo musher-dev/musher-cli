@@ -200,7 +200,7 @@ func (s *session) list(ctx context.Context, input *listInput) (any, error) {
 	limit = min(limit, maxRows)
 
 	answer := &listing{
-		Desk: s.Desk, Limit: found.Limit, Items: []row{},
+		Desk: s.Desk, InProgressLimit: found.Limit, Items: []row{},
 		InProgress: found.Count(deskwork.PhaseInProgress), Ready: found.Count(deskwork.PhaseReady),
 		Backlog: found.Count(deskwork.PhaseBacklog),
 	}

@@ -224,7 +224,7 @@ func TestMCPServeStartsWithoutItsFile(t *testing.T) {
 	}
 
 	list := `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_work","arguments":{}}}`
-	if answer := client.ask(t, list); !strings.Contains(answer, `\"limit\":3`) {
+	if answer := client.ask(t, list); !strings.Contains(answer, `\"inProgressLimit\":3`) {
 		t.Errorf("--limit was lost: %s", answer)
 	}
 
