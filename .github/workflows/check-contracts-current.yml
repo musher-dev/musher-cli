@@ -1,0 +1,27 @@
+name: Check Contracts Are Current
+
+# Says when a pinned platform API contract is a major release behind production. It
+# is no gate: what a pull request changes has nothing to do with it.
+on:
+  schedule:
+    - cron: "23 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-contracts-current
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: Compare the pins with production
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Compare
+        run: python3 scripts/contracts_current.py
