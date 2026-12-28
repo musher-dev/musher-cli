@@ -1,4 +1,4 @@
-package main
+package project
 
 import (
 	"context"
@@ -8,6 +8,9 @@ import (
 	"testing"
 
 	"github.com/musher-dev/musher-cli/internal/build"
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
+	"github.com/musher-dev/musher-cli/internal/cli/source"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
@@ -42,19 +45,19 @@ func buildDeployInput(t *testing.T) *workflow.DeployInput {
 	dir := t.TempDir()
 	testutil.WriteTree(t, dir, projecttest.App("api"))
 
-	source, err := loadProject(filepath.Join(dir, ".musher"))
+	loaded, err := source.LoadProject(filepath.Join(dir, ".musher"))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	return newProjectInput(source, config.Load())
+	return NewProjectInput(loaded, config.Load())
 }
 
 func TestDeployBuildsAndDeploysTheBuiltImage(t *testing.T) {
 	t.Parallel()
 
 	api := &recordingAPI{Platform: projecttest.Settled()}
-	out, stdout, stderr := testWriter(false, true)
+	out, stdout, stderr := clitest.Writer(false, true)
 
 	opts := watchOptions()
 	opts.Build = &workflow.DeployBuild{Engine: (&projecttest.Builder{}).Engine(), Tag: "v7"}
@@ -88,7 +91,7 @@ func TestDeployBuildNarratesOnStderr(t *testing.T) {
 	t.Parallel()
 
 	api := &recordingAPI{Platform: projecttest.Settled()}
-	out, stdout, stderr := testWriter(false, false)
+	out, stdout, stderr := clitest.Writer(false, false)
 
 	builder := &projecttest.Builder{Events: []build.Event{
 		{Kind: build.EventVertexStarted, Name: "[1/3] FROM alpine"},
@@ -121,7 +124,7 @@ func TestDeployRegistryWarningSuppressedByACredential(t *testing.T) {
 	t.Parallel()
 
 	api := &recordingAPI{Platform: projecttest.Settled(), credentials: []client.RegistryCredential{{RegistryHost: "ghcr.io"}}}
-	out, _, stderr := testWriter(false, false)
+	out, _, stderr := clitest.Writer(false, false)
 
 	opts := watchOptions()
 	opts.ImageIsPublic = func(context.Context, string) (bool, error) { return false, nil }
@@ -138,7 +141,7 @@ func TestDeployRegistryWarningSuppressedByACredential(t *testing.T) {
 func TestDeployBuildFailureIsAnExecutionError(t *testing.T) {
 	t.Parallel()
 
-	out, _, _ := testWriter(false, false)
+	out, _, _ := clitest.Writer(false, false)
 
 	opts := watchOptions()
 	opts.Build = &workflow.DeployBuild{
@@ -157,7 +160,7 @@ func TestDeployBuildFailureIsAnExecutionError(t *testing.T) {
 func TestDeployRecipeWithoutABuilderIsAUsageError(t *testing.T) {
 	t.Parallel()
 
-	out, _, _ := testWriter(false, false)
+	out, _, _ := clitest.Writer(false, false)
 
 	err := executeDeploy(t.Context(), out, projecttest.Settled(), buildDeployInput(t), watchOptions())
 
@@ -179,7 +182,7 @@ func TestDeployBuildOptions(t *testing.T) {
 func TestDeployInterruptDuringABuildCancels(t *testing.T) {
 	t.Parallel()
 
-	guard := &deployInterrupt{}
+	guard := &kit.DeployInterrupt{}
 	if guard.CancelBuild() {
 		t.Fatal("cancelBuild() with no build running reported a cancel")
 	}
@@ -192,7 +195,7 @@ func TestDeployInterruptDuringABuildCancels(t *testing.T) {
 		t.Fatal("an interrupt during the build must abort, not detach")
 	}
 
-	guard = &deployInterrupt{}
+	guard = &kit.DeployInterrupt{}
 	reporter.guard = guard
 
 	reporter.Step(workflow.StepBuild, workflow.StateRunning, "")

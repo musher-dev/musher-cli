@@ -1,4 +1,4 @@
-package main
+package project
 
 import (
 	"os"
@@ -7,13 +7,18 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
+	"github.com/musher-dev/musher-cli/internal/cli/meta"
+	"github.com/musher-dev/musher-cli/internal/cli/source"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/project"
+	"github.com/musher-dev/musher-cli/internal/wording"
 )
 
-func newValidateCmd() *cobra.Command {
-	return withLifecycle(&cobra.Command{
+// NewValidate makes `musher validate`.
+func NewValidate() *cobra.Command {
+	return meta.WithLifecycle(&cobra.Command{
 		Use:   "validate [path...]",
 		Short: "Check a project's Musher documents without a network",
 		Long: `Check Musher documents against the specifications this version was built with.
@@ -46,18 +51,18 @@ config.yaml, 64 when a path names nothing to check.`,
 
   # List the codes of every problem
   musher validate --json | jq -r '.documents[].diagnostics[].code'`,
-		Annotations: calls(),
+		Annotations: meta.Calls(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runValidate(output.FromContext(cmd.Context()), args)
 		},
-	}, lifecycle{NoUpdates: true})
+	}, meta.Lifecycle{NoUpdates: true})
 }
 
 func runValidate(out *output.Writer, paths []string) error {
 	if len(paths) == 0 {
 		root, err := currentProject()
 		if err != nil {
-			return validateFailure(err)
+			return source.ValidateFailure(err)
 		}
 
 		paths = []string{root}
@@ -65,11 +70,11 @@ func runValidate(out *output.Writer, paths []string) error {
 
 	report, err := project.Validate(paths...)
 	if err != nil {
-		return validateFailure(err)
+		return source.ValidateFailure(err)
 	}
 
 	if out.JSON {
-		if err := writeJSONLine(out, report); err != nil {
+		if err := kit.WriteJSONLine(out, report); err != nil {
 			return err
 		}
 	} else {
@@ -80,7 +85,7 @@ func runValidate(out *output.Writer, paths []string) error {
 		return nil
 	}
 
-	return clierrors.New(clierrors.ExitInvalidSpec, invalidDocuments(report))
+	return clierrors.New(clierrors.ExitInvalidSpec, source.InvalidDocuments(report))
 }
 
 // currentProject finds the project around the working directory, as a path
@@ -114,7 +119,7 @@ func currentProject() (string, error) {
 // renderValidation writes the problems to stdout and everything about the check
 // itself to stderr.
 func renderValidation(out *output.Writer, report *project.Report) {
-	for _, line := range problems(report) {
+	for _, line := range source.Problems(report) {
 		out.Print("%s\n", line)
 	}
 
@@ -122,16 +127,16 @@ func renderValidation(out *output.Writer, report *project.Report) {
 		result := &report.Documents[i]
 
 		for _, deferred := range result.Deferred {
-			out.Info("%s: %s", printable(result.File), undecided(deferred))
+			out.Info("%s: %s", wording.Printable(result.File), undecided(deferred))
 		}
 	}
 
 	for _, skipped := range report.Skipped {
-		out.Muted("Skipped %s: %s", printable(skipped.File), skipped.Reason)
+		out.Muted("Skipped %s: %s", wording.Printable(skipped.File), skipped.Reason)
 	}
 
 	if report.Status != project.StatusInvalid {
-		out.Success("Found nothing wrong in %s", counted(len(report.Documents), "document", "documents"))
+		out.Success("Found nothing wrong in %s", wording.Counted(len(report.Documents), "document", "documents"))
 	}
 
 	out.Muted("Checked the structure and %d rules of the specifications. "+
@@ -140,13 +145,13 @@ func renderValidation(out *output.Writer, report *project.Report) {
 
 func undecided(deferred project.Deferred) string {
 	what, key, _ := strings.Cut(deferred.Missing, ":")
-	place := " [" + string(deferred.Rule) + " " + printable(deferred.Pointer) + "]"
+	place := " [" + string(deferred.Rule) + " " + wording.Printable(deferred.Pointer) + "]"
 
 	switch what {
 	case "source":
-		return printable(key) + " has a build and no image yet, so whether it can run is not checked" + place
+		return wording.Printable(key) + " has a build and no image yet, so whether it can run is not checked" + place
 	case "contract":
-		return "the component " + printable(key) + " is in a catalog, so what it accepts is not checked" + place
+		return "the component " + wording.Printable(key) + " is in a catalog, so what it accepts is not checked" + place
 	default:
 		return "the file's name is not one that places it in an item, so this rule is not checked" + place
 	}

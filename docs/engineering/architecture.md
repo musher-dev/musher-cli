@@ -88,7 +88,7 @@ An arrow means "may import". Every layer may import the foundation, and none may
 
 ```mermaid
 flowchart TD
-    cmd["<b>Commands</b><br/>cmd/musher, internal/cli/kit, internal/cli/meta,<br/>internal/cli/source, internal/cli/signin, internal/cli/clitest,<br/>internal/cli/agent, internal/cli/auth, internal/cli/catalog,<br/>internal/cli/config, internal/cli/configure, internal/cli/deployment,<br/>internal/cli/desk, internal/cli/machine, internal/cli/mcp,<br/>internal/cli/runner"]
+    cmd["<b>Commands</b><br/>cmd/musher, internal/cli/kit, internal/cli/meta,<br/>internal/cli/source, internal/cli/signin, internal/cli/clitest,<br/>internal/cli/agent, internal/cli/auth, internal/cli/catalog,<br/>internal/cli/config, internal/cli/configure, internal/cli/deployment,<br/>internal/cli/desk, internal/cli/machine, internal/cli/mcp,<br/>internal/cli/project, internal/cli/runner"]
     front["<b>Presentation</b><br/>output, prompt, tui, doctor"]
     cases["<b>Use cases</b><br/>platform, workflow, runner,<br/>deskwork, mcpserver, agenthealth"]
     docs["<b>Documents</b><br/>project, document, valueschema,<br/>deployspec, markdown"]
@@ -150,6 +150,7 @@ All are under `internal/`.
 | `cli/auth` | `musher auth`, and storing an API key |
 | `cli/agent` | `musher agent report` and `musher agent link` |
 | `cli/deployment` | `musher deployment` and `musher replica`, and their shortcuts `musher status` and `musher logs` |
+| `cli/project` | `musher init`, `validate`, `build` and `deploy`, and how a request to deploy starts, for the home screen |
 | `cli/clitest` | What the tests of the commands share |
 | `platform` | The use cases of the platform's resources, one file each: lookup, paging, waiting, what a failure means |
 | `workflow` | Deploying and building a project, and what `init` writes |
@@ -254,10 +255,10 @@ the rollout going.
 
 ## Known tangles
 
-- **`cmd/musher` still holds most commands.** They and the adapters of the interactive UI are all in `package main`, so
-  nothing keeps them apart. The nouns move out one at a time, each to a package under `internal/cli` that may import what
-  the commands share and no other noun. `cmd/musher/shared.go` gives the shared parts the names used by the nouns that are
-  left. Put new logic in `internal/`.
+- **`cmd/musher` still holds the home screen's adapters and `musher work`.** They are in `package main` with the root
+  command, so nothing keeps them apart. Every other noun has a package under `internal/cli`, which may import what the
+  commands share and no other noun. `cmd/musher/shared.go` gives the shared parts the names that what is left uses. Put
+  new logic in `internal/`.
 - **Two things are called work.** `musher work` is the local worklist, and `musher desk work` is the desk's worklist on
   the platform. They share no code and are not synchronized.
 - **Every copy carries the build engine.** BuildKit, Buildpacks and the Docker client are linked into the one binary, so

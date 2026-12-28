@@ -1,4 +1,4 @@
-package main
+package project
 
 import (
 	"context"
@@ -10,9 +10,11 @@ import (
 	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
+	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/platform"
 	"github.com/musher-dev/musher-cli/internal/prompt"
+	"github.com/musher-dev/musher-cli/internal/session"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
 
@@ -36,20 +38,20 @@ type publishedApp struct {
 // API.
 func (f *deployFlags) checkSource(cmd *cobra.Command) error {
 	if f.revision != 0 && f.blueprint == "" {
-		return usageFailure("--revision is a version of a blueprint, and there is no --blueprint", "Add --blueprint NAME")
+		return clierrors.UsageFailure("--revision is a version of a blueprint, and there is no --blueprint", "Add --blueprint NAME")
 	}
 
 	if f.revision < 0 {
-		return usageFailure("--revision must be 1 or more", "Give the number of a published version of the blueprint")
+		return clierrors.UsageFailure("--revision must be 1 or more", "Give the number of a published version of the blueprint")
 	}
 
 	if (f.listing != "" && f.blueprint != "") || (f.image != "" && f.listing+f.blueprint != "") {
-		return usageFailure("--image, --listing and --blueprint each say what to deploy", "Give one of them")
+		return clierrors.UsageFailure("--image, --listing and --blueprint each say what to deploy", "Give one of them")
 	}
 
 	if f.listing == "" && f.blueprint == "" {
 		if len(f.Params)+len(f.ParamFiles) > 0 {
-			return usageFailure(
+			return clierrors.UsageFailure(
 				"--param and --param-file give a value to a listing or a blueprint, and there is no --listing or --blueprint",
 				"Give a project's component or an image a variable with --env KEY=VALUE")
 		}
@@ -59,7 +61,7 @@ func (f *deployFlags) checkSource(cmd *cobra.Command) error {
 
 	for _, name := range notForAnApp {
 		if cmd.Flags().Changed(name) {
-			return usageFailure("--"+name+" does not apply to a listing or a blueprint, which says what it runs",
+			return clierrors.UsageFailure("--"+name+" does not apply to a listing or a blueprint, which says what it runs",
 				"Give a value the app asks for with --param NAME=VALUE")
 		}
 	}
@@ -87,7 +89,7 @@ func runDeployApp(cmd *cobra.Command, args []string, flags *deployFlags) error {
 		return err
 	}
 
-	api, err := requireAuthFromContext(ctx)
+	api, err := session.RequireAuthFromContext(ctx)
 	if err != nil {
 		return err
 	}
@@ -110,7 +112,7 @@ func prepareApp(
 		return nil, err
 	}
 
-	if app.Parameters, err = platform.Parameters(app.form, given, askerFor(out)); err != nil {
+	if app.Parameters, err = platform.Parameters(app.form, given, kit.AskerFor(out)); err != nil {
 		return nil, err //nolint:wrapcheck // the use case says what failed
 	}
 
@@ -206,8 +208,8 @@ func costLines(cost *client.ListingCost) []string {
 	}
 
 	return []string{
-		"runs:        " + strings.Join(runningParts(cost), ", "),
-		"cost:        " + priceText(cost),
+		"runs:        " + strings.Join(kit.RunningParts(cost), ", "),
+		"cost:        " + kit.PriceText(cost),
 		"             storage, traffic and model use are billed apart",
 	}
 }

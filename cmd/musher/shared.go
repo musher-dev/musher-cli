@@ -25,13 +25,11 @@ const (
 )
 
 var (
-	counted     = wording.Counted
 	messageOr   = wording.MessageOr
 	oneLine     = wording.OneLine
 	orDash      = wording.OrDash
 	paragraph   = wording.Paragraph
 	phrase      = wording.Phrase
-	printable   = wording.Printable
 	relativeAge = wording.RelativeAge
 )
 
@@ -39,8 +37,6 @@ var (
 type lifecycle = meta.Lifecycle
 
 var (
-	argumentsOf       = meta.ArgumentsOf
-	calls             = meta.Calls
 	groupArgs         = meta.GroupArgs
 	lifecycleOf       = meta.LifecycleOf
 	pickBoolFlagOrEnv = meta.PickBoolFlagOrEnv
@@ -51,21 +47,14 @@ var (
 
 // What the commands are made with.
 type (
-	call               = kit.Call
-	commandSpec        = kit.CommandSpec
-	getSpec[T any]     = kit.GetSpec[T]
-	paramFlags         = kit.ParamFlags
-	deployErrorPayload = kit.DeployErrorPayload
-	deployInterrupt    = kit.DeployInterrupt
+	call           = kit.Call
+	commandSpec    = kit.CommandSpec
+	getSpec[T any] = kit.GetSpec[T]
 )
 
 var (
-	askerFor           = kit.AskerFor
-	newNounCmd         = kit.NewNounCmd
-	priceText          = kit.PriceText
-	runningParts       = kit.RunningParts
-	watchWithInterrupt = kit.WatchWithInterrupt
-	writeJSONLine      = kit.WriteJSONLine
+	newNounCmd    = kit.NewNounCmd
+	writeJSONLine = kit.WriteJSONLine
 )
 
 // The constructors of the commands, for the program that this package is.
@@ -81,21 +70,12 @@ func newGetCmd[T any](spec *kit.GetSpec[T]) *cobra.Command { return kit.NewGetCm
 type invalidProjectError = source.InvalidProjectError
 
 var (
-	findSource        = source.FindSource
-	invalidDocuments  = source.InvalidDocuments
-	loadProject       = source.LoadProject
-	openProject       = source.OpenProject
-	problem           = source.Problem
-	problems          = source.Problems
-	projectDeployment = source.ProjectDeployment
-	sameDirectory     = source.SameDirectory
-	shown             = source.Shown
-	validateFailure   = source.ValidateFailure
+	findSource  = source.FindSource
+	loadProject = source.LoadProject
+	problem     = source.Problem
+	problems    = source.Problems
+	shown       = source.Shown
 )
 
 // Signing in.
-var (
-	newAPIClientFromContext = session.NewAPIClientFromContext
-	newPublicAPIClient      = session.NewPublicAPIClient
-	requireAuthFromContext  = session.RequireAuthFromContext
-)
+var newAPIClientFromContext = session.NewAPIClientFromContext

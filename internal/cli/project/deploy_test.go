@@ -1,4 +1,4 @@
-package main
+package project
 
 import (
 	"encoding/json"
@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
@@ -46,7 +47,7 @@ func TestDeployStdoutIsDataOnly(t *testing.T) {
 	t.Run("json mode writes one object on one line", func(t *testing.T) {
 		t.Parallel()
 
-		out, stdout, stderr := testWriter(false, true)
+		out, stdout, stderr := clitest.Writer(false, true)
 
 		if err := executeDeploy(t.Context(), out, projecttest.Settled(), deployInput(), watchOptions()); err != nil {
 			t.Fatalf("executeDeploy() error = %v", err)
@@ -94,7 +95,7 @@ func TestDeployStdoutIsDataOnly(t *testing.T) {
 	t.Run("tty mode writes only the URL", func(t *testing.T) {
 		t.Parallel()
 
-		out, stdout, stderr := testWriter(true, false)
+		out, stdout, stderr := clitest.Writer(true, false)
 
 		if err := executeDeploy(t.Context(), out, projecttest.Settled(), deployInput(), watchOptions()); err != nil {
 			t.Fatalf("executeDeploy() error = %v", err)
@@ -115,7 +116,7 @@ func TestDeployStdoutIsDataOnly(t *testing.T) {
 		api := projecttest.Settled()
 		api.Endpoints = nil
 
-		out, stdout, _ := testWriter(true, false)
+		out, stdout, _ := clitest.Writer(true, false)
 
 		if err := executeDeploy(t.Context(), out, api, deployInput(), watchOptions()); err != nil {
 			t.Fatalf("executeDeploy() error = %v", err)
@@ -132,7 +133,7 @@ func TestDeployStdoutIsDataOnly(t *testing.T) {
 		api := projecttest.Settled()
 		api.Endpoints = nil
 
-		out, stdout, _ := testWriter(false, true)
+		out, stdout, _ := clitest.Writer(false, true)
 
 		if err := executeDeploy(t.Context(), out, api, deployInput(), watchOptions()); err != nil {
 			t.Fatalf("executeDeploy() error = %v", err)
@@ -153,7 +154,7 @@ func TestDeployStdoutIsDataOnly(t *testing.T) {
 func TestNonTTYHumanOutputIsTimestampedAndPlain(t *testing.T) {
 	t.Parallel()
 
-	out, _, stderr := testWriter(false, false)
+	out, _, stderr := clitest.Writer(false, false)
 
 	if err := executeDeploy(t.Context(), out, projecttest.Settled(), deployInput(), watchOptions()); err != nil {
 		t.Fatalf("executeDeploy() error = %v", err)
@@ -184,7 +185,7 @@ func TestExecuteDeployReportsAFailedDeployment(t *testing.T) {
 		IsRetryable: true,
 	}
 
-	out, stdout, _ := testWriter(false, true)
+	out, stdout, _ := clitest.Writer(false, true)
 
 	err := executeDeploy(t.Context(), out, api, deployInput(), watchOptions())
 	if err == nil {
@@ -231,7 +232,7 @@ func TestDeployTimeoutIsNotADetach(t *testing.T) {
 	api.Phase = platform.PhaseProvisioning
 	api.Readiness = platform.ReadinessNotReady
 
-	out, _, _ := testWriter(false, true)
+	out, _, _ := clitest.Writer(false, true)
 
 	opts := watchOptions()
 	// A budget already spent: the first Settle call must time out.
@@ -252,7 +253,7 @@ func TestDeployTimeoutIsNotADetach(t *testing.T) {
 func TestExecuteDeployDetaches(t *testing.T) {
 	t.Parallel()
 
-	out, stdout, _ := testWriter(false, true)
+	out, stdout, _ := clitest.Writer(false, true)
 
 	opts := watchOptions()
 	opts.Detach = true
@@ -279,7 +280,7 @@ func TestResolveDeployInputOfAnImage(t *testing.T) {
 		kind: "worker", envPairs: []string{"FROM_FLAG=1"},
 	}
 
-	input, err := resolveDeployInput(discardWriter(), nil, flags, config.Load())
+	input, err := resolveDeployInput(clitest.DiscardWriter(), nil, flags, config.Load())
 	if err != nil {
 		t.Fatalf("resolveDeployInput() error = %v", err)
 	}
@@ -294,8 +295,8 @@ func TestResolveDeployInputOfAnImage(t *testing.T) {
 
 	flags.repository = "ghcr.io/acme/api"
 
-	_, err = resolveDeployInput(discardWriter(), nil, flags, config.Load())
-	wantCLIError(t, err, clierrors.ExitUsage, "--repository")
+	_, err = resolveDeployInput(clitest.DiscardWriter(), nil, flags, config.Load())
+	clitest.WantCLIError(t, err, clierrors.ExitUsage, "--repository")
 }
 
 func TestResolveDeployInputPositionalNameWins(t *testing.T) {
@@ -303,7 +304,7 @@ func TestResolveDeployInputPositionalNameWins(t *testing.T) {
 
 	flags := &deployFlags{image: "ghcr.io/acme/api:v1", name: "flag-name"}
 
-	input, err := resolveDeployInput(discardWriter(), []string{"positional"}, flags, config.Load())
+	input, err := resolveDeployInput(clitest.DiscardWriter(), []string{"positional"}, flags, config.Load())
 	if err != nil {
 		t.Fatalf("resolveDeployInput() error = %v", err)
 	}
@@ -321,7 +322,7 @@ func TestResolveDeployInputNeedsSomething(t *testing.T) {
 
 		// The test binary runs in cmd/musher, which has no project, so
 		// discovery legitimately finds nothing here.
-		_, err := resolveDeployInput(discardWriter(), nil, &deployFlags{}, config.Load())
+		_, err := resolveDeployInput(clitest.DiscardWriter(), nil, &deployFlags{}, config.Load())
 		if err == nil {
 			t.Fatal("expected a usage error")
 		}
@@ -330,7 +331,7 @@ func TestResolveDeployInputNeedsSomething(t *testing.T) {
 	t.Run("no name anywhere", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := resolveDeployInput(discardWriter(), nil, &deployFlags{image: "ghcr.io/acme/api:v1"}, config.Load())
+		_, err := resolveDeployInput(clitest.DiscardWriter(), nil, &deployFlags{image: "ghcr.io/acme/api:v1"}, config.Load())
 		if err == nil {
 			t.Fatal("expected a missing name to be a usage error")
 		}
@@ -388,7 +389,7 @@ func TestCollectEnvRejectsBadInput(t *testing.T) {
 func TestDeployOptionsWaitTarget(t *testing.T) {
 	t.Parallel()
 
-	cmd := newDeployCmd()
+	cmd := NewDeploy()
 
 	opts, err := deployOptions(cmd, &deployFlags{waitFor: "url", watch: true}, config.Load())
 	if err != nil {
@@ -411,7 +412,7 @@ func TestDeployOptionsWaitTarget(t *testing.T) {
 func TestDeployOptionsDetachDisablesWatch(t *testing.T) {
 	t.Parallel()
 
-	cmd := newDeployCmd()
+	cmd := NewDeploy()
 
 	opts, err := deployOptions(cmd, &deployFlags{waitFor: "ready", watch: true, detach: true}, config.Load())
 	if err != nil {
@@ -426,7 +427,7 @@ func TestDeployOptionsDetachDisablesWatch(t *testing.T) {
 func TestConfirmDeploySkipsWhenNotInteractive(t *testing.T) {
 	t.Parallel()
 
-	out, _, _ := testWriter(false, false)
+	out, _, _ := clitest.Writer(false, false)
 	out.NoInput = true
 
 	if err := confirmDeploy(out, deployInput(), false); err != nil {
@@ -453,7 +454,7 @@ func TestEnvironmentLabelDefaults(t *testing.T) {
 func TestDeployCommandFlags(t *testing.T) {
 	t.Parallel()
 
-	cmd := newDeployCmd()
+	cmd := NewDeploy()
 
 	for _, name := range []string{
 		"image", "port", "name", "env", "env-file", "replicas", "size",

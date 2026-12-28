@@ -229,7 +229,7 @@ This adds `musher deployment restart [name]`.
    The result is what `--json` prints, so its fields carry JSON names. A route it calls joins the resource's interface
    there.
 4. **Write the command** in its noun's package, `internal/cli/<noun>`, with a constructor from `internal/cli/kit`, and add
-   it to its noun's command. A command that has no package yet is in `cmd/musher`, where the constructors take no factory:
+   it to its noun's command. Only `work` has no package yet, and is in `cmd/musher`:
 
    ```go
    func newDeploymentRestartCmd(factory kit.Factory) *cobra.Command {

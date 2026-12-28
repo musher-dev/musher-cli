@@ -6,10 +6,8 @@ import (
 
 // What the tests of every command use, under the names it has here.
 var (
-	testWriter    = clitest.Writer
-	discardWriter = clitest.DiscardWriter
-	exitError     = clitest.ExitError
-	wantExit      = clitest.WantExit
-	wantCLIError  = clitest.WantCLIError
-	wantAll       = clitest.WantAll
+	testWriter   = clitest.Writer
+	wantExit     = clitest.WantExit
+	wantCLIError = clitest.WantCLIError
+	wantAll      = clitest.WantAll
 )

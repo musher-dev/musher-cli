@@ -1,4 +1,4 @@
-package main
+package project
 
 import (
 	"context"
@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/musher-dev/musher-cli/internal/build"
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
+	"github.com/musher-dev/musher-cli/internal/cli/source"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/testutil"
@@ -21,12 +23,12 @@ func TestResolveBuildsPrecedence(t *testing.T) {
 	testutil.WriteTree(t, dir, projecttest.App("web"))
 
 	resolve := func(flags *buildFlags) workflow.BuildInput {
-		builds, err := resolveBuilds(discardWriter(), []string{dir}, flags, config.Load())
+		builds, err := resolveBuilds(clitest.DiscardWriter(), []string{dir}, flags, config.Load())
 		if err != nil || len(builds) != 1 {
 			t.Fatalf("resolveBuilds() = %+v, %v", builds, err)
 		}
 
-		if !sameDirectory(builds[0].input.Root, dir) {
+		if !source.SameDirectory(builds[0].input.Root, dir) {
 			t.Errorf("root = %q, want %q", builds[0].input.Root, dir)
 		}
 
@@ -59,15 +61,15 @@ func TestResolveBuildsNeverGuesses(t *testing.T) {
 	testutil.WriteFile(t, dir, "Dockerfile", "FROM scratch\n")
 
 	resolve := func(flags *buildFlags) ([]namedBuild, error) {
-		return resolveBuilds(discardWriter(), []string{dir}, flags, config.Load())
+		return resolveBuilds(clitest.DiscardWriter(), []string{dir}, flags, config.Load())
 	}
 
 	_, err := resolve(&buildFlags{})
-	wantCLIError(t, err, clierrors.ExitUsage, "No build recipe", "musher init")
+	clitest.WantCLIError(t, err, clierrors.ExitUsage, "No build recipe", "musher init")
 
 	// A one-off --dockerfile build still needs a repository.
 	_, err = resolve(&buildFlags{dockerfile: "Dockerfile"})
-	wantCLIError(t, err, clierrors.ExitUsage, "No image repository to push to")
+	clitest.WantCLIError(t, err, clierrors.ExitUsage, "No image repository to push to")
 
 	builds, err := resolve(&buildFlags{dockerfile: "Dockerfile", repository: "ghcr.io/acme/web"})
 	if err != nil || len(builds) != 1 || builds[0].component != "" || builds[0].input.Recipe.Kind() != build.KindDockerfile {
@@ -123,7 +125,7 @@ func testBuildInput(t *testing.T) workflow.BuildInput {
 func TestExecuteBuildStdoutIsTheRef(t *testing.T) {
 	t.Parallel()
 
-	out, stdout, stderr := testWriter(false, false)
+	out, stdout, stderr := clitest.Writer(false, false)
 	builder := &projecttest.Builder{}
 
 	if err := executeBuild(t.Context(), out, &namedBuild{input: testBuildInput(t)}, builder.Engine()); err != nil {
@@ -142,7 +144,7 @@ func TestExecuteBuildStdoutIsTheRef(t *testing.T) {
 func TestExecuteBuildQuietStillAnswers(t *testing.T) {
 	t.Parallel()
 
-	out, stdout, stderr := testWriter(false, false)
+	out, stdout, stderr := clitest.Writer(false, false)
 	out.Quiet = true
 
 	if err := executeBuild(t.Context(), out, &namedBuild{input: testBuildInput(t)}, (&projecttest.Builder{}).Engine()); err != nil {
@@ -161,7 +163,7 @@ func TestExecuteBuildQuietStillAnswers(t *testing.T) {
 func TestExecuteBuildJSON(t *testing.T) {
 	t.Parallel()
 
-	out, stdout, stderr := testWriter(false, true)
+	out, stdout, stderr := clitest.Writer(false, true)
 
 	if err := executeBuild(t.Context(), out, &namedBuild{input: testBuildInput(t)}, (&projecttest.Builder{}).Engine()); err != nil {
 		t.Fatalf("executeBuild() error = %v", err)
@@ -197,13 +199,13 @@ func TestBuildEngineSilencesProgress(t *testing.T) {
 	cfg := config.Load()
 
 	for _, mode := range []string{"", "auto", "plain", "tty", "quiet", "QUIET"} {
-		out, _, _ := testWriter(false, false)
+		out, _, _ := clitest.Writer(false, false)
 		if _, err := buildEngine(out, cfg, "", mode); err != nil {
 			t.Errorf("buildEngine(%q) error = %v", mode, err)
 		}
 	}
 
-	out, _, _ := testWriter(false, false)
+	out, _, _ := clitest.Writer(false, false)
 
 	_, err := buildEngine(out, cfg, "", "fancy")
 
@@ -241,7 +243,7 @@ func TestBuildFailureExitCodes(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			out, stdout, _ := testWriter(false, false)
+			out, stdout, _ := clitest.Writer(false, false)
 
 			err := executeBuild(t.Context(), out, &namedBuild{input: testBuildInput(t)}, (&projecttest.Builder{Err: tt.err}).Engine())
 
@@ -263,7 +265,7 @@ func TestBuildFailureMapsCancelAndUsage(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	out, _, _ := testWriter(false, false)
+	out, _, _ := clitest.Writer(false, false)
 
 	err := executeBuild(ctx, out, &namedBuild{input: testBuildInput(t)}, (&projecttest.Builder{Err: context.Canceled}).Engine())
 
@@ -280,7 +282,7 @@ func TestBuildFailureMapsCancelAndUsage(t *testing.T) {
 		t.Fatalf("error = %v, want a usage error", err)
 	}
 
-	if err := buildFailure(clierrors.Errorf("other"), "build"); !clierrors.As(err, &cliErr) || cliErr.Code != clierrors.ExitExecution {
+	if err := BuildFailure(clierrors.Errorf("other"), "build"); !clierrors.As(err, &cliErr) || cliErr.Code != clierrors.ExitExecution {
 		t.Errorf("unclassified error = %v, want ExitExecution", err)
 	}
 }
@@ -288,7 +290,7 @@ func TestBuildFailureMapsCancelAndUsage(t *testing.T) {
 func TestBuildCommandFlags(t *testing.T) {
 	t.Parallel()
 
-	cmd := newBuildCmd()
+	cmd := NewBuild()
 	for _, flag := range []string{
 		"repository", "tag", "platform", "dockerfile", "builder", "build-arg", "secret", "progress", "buildkit-host",
 	} {
@@ -297,7 +299,7 @@ func TestBuildCommandFlags(t *testing.T) {
 		}
 	}
 
-	initCmd := newInitCmd()
+	initCmd := NewInit()
 	if bp := initCmd.Flags().Lookup("buildpacks"); bp == nil || bp.NoOptDefVal == "" {
 		t.Error("--buildpacks must take an optional builder")
 	}

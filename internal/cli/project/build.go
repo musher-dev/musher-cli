@@ -1,18 +1,18 @@
-package main
+package project
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"os"
 	"os/signal"
-	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/musher-dev/musher-cli/internal/build"
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
+	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
@@ -35,7 +35,8 @@ type buildFlags struct {
 	secrets      []string
 }
 
-func newBuildCmd() *cobra.Command {
+// NewBuild makes `musher build`.
+func NewBuild() *cobra.Command {
 	flags := &buildFlags{}
 
 	cmd := &cobra.Command{
@@ -73,8 +74,8 @@ stderr.`,
 
   # Pass a build argument and a secret from the environment
   musher build --build-arg NODE_ENV=production --secret id=NPM_TOKEN,env=NPM_TOKEN`,
-		Args:        argumentsOf("[dir]"),
-		Annotations: calls(),
+		Args:        meta.ArgumentsOf("[dir]"),
+		Annotations: meta.Calls(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runBuild(cmd, args, flags)
 		},
@@ -169,7 +170,7 @@ func executeBuilds(ctx context.Context, out *output.Writer, builds []namedBuild,
 	if len(builds) > 1 {
 		for i := range builds {
 			if err := workflow.CheckBuild(ctx, builds[i].input, workflow.BuildOptions{}); err != nil {
-				return buildFailure(&workflow.UsageError{Err: clierrors.Errorf("%s: %w", builds[i].component, err)}, "build")
+				return BuildFailure(&workflow.UsageError{Err: clierrors.Errorf("%s: %w", builds[i].component, err)}, "build")
 			}
 		}
 	}
@@ -196,7 +197,7 @@ func executeBuild(ctx context.Context, out *output.Writer, wanted *namedBuild, e
 
 	result, err := workflow.Build(ctx, wanted.input, workflow.BuildOptions{Engine: engine})
 	if err != nil {
-		return buildFailure(err, "build")
+		return BuildFailure(err, "build")
 	}
 
 	return writeBuildAnswer(out, wanted.component, &result)
@@ -233,7 +234,7 @@ func writeBuildAnswer(out *output.Writer, component string, result *build.Result
 		return nil
 	}
 
-	return writeJSONLine(out, buildPayload{
+	return kit.WriteJSONLine(out, buildPayload{
 		Component:    component,
 		Ref:          result.Ref,
 		Repository:   result.Repository,
@@ -245,10 +246,10 @@ func writeBuildAnswer(out *output.Writer, component string, result *build.Result
 	})
 }
 
-// buildFailure maps a workflow build error onto the CLI's error contract. It
+// BuildFailure maps a workflow build error onto the CLI's error contract. It
 // returns nil when err is not a build error. command names the verb for the
 // usage hint.
-func buildFailure(err error, command string) error {
+func BuildFailure(err error, command string) error {
 	var usageErr *workflow.UsageError
 	if errors.As(err, &usageErr) {
 		return &clierrors.CLIError{
@@ -275,255 +276,4 @@ func buildFailure(err error, command string) error {
 	default:
 		return clierrors.Wrap(clierrors.ExitExecution, "Build failed", buildErr.Err)
 	}
-}
-
-// resolveBuilds finds what to build: a project's images, or the one image of a
-// one-off build.
-func resolveBuilds(out *output.Writer, args []string, flags *buildFlags, cfg *config.Config) ([]namedBuild, error) {
-	directory := "."
-	if len(args) == 1 {
-		directory = args[0]
-	}
-
-	found, err := findSource(directory)
-	if err != nil {
-		return nil, err
-	}
-
-	found.Warn(out)
-
-	if found.Project != "" {
-		return resolveProjectBuilds(out, found.Project, flags, cfg)
-	}
-
-	return resolveOneOffBuild(directory, &clierrors.CLIError{
-		Message: "No build recipe",
-		Hint:    "Run 'musher init' to write a project with one, or pass --dockerfile or --builder for a one-off build",
-		Code:    clierrors.ExitUsage,
-	}, flags, cfg)
-}
-
-// resolveProjectBuilds is every build of a project. Flags that change a recipe
-// apply when there is one.
-func resolveProjectBuilds(
-	out *output.Writer, directory string, flags *buildFlags, cfg *config.Config,
-) ([]namedBuild, error) {
-	source, err := openProject(out, directory)
-	if err != nil {
-		return nil, err
-	}
-
-	if strings.TrimSpace(flags.repository) == "" {
-		if askErr := askRepositories(out, newInitPrompter(out), source, cfg.BuildRepository()); askErr != nil {
-			return nil, askErr
-		}
-	}
-
-	found, err := workflow.ProjectBuilds(source, flags.repository, cfg.BuildRepository(),
-		func(recipe *build.Recipe) error { return applyBuildFlags(recipe, flags) })
-	if err != nil {
-		return nil, buildFailure(err, "build")
-	}
-
-	if source.ConfigOnly() {
-		return resolveOneOffBuild(source.Source, &clierrors.CLIError{
-			Message: "The project in " + shown(directory) + " has only its config.yaml, so there is nothing to build",
-			Hint:    "Run 'musher init' where the app is to add it, or pass --dockerfile or --builder for a one-off build",
-			Code:    clierrors.ExitUsage,
-		}, flags, cfg)
-	}
-
-	if len(found) == 0 {
-		return resolveOneOffBuild(source.Source, &clierrors.CLIError{
-			Message: "The project has nothing to build",
-			Hint: "Give a component a spec.workload.build and no source, " +
-				"or pass --dockerfile or --builder for a one-off build",
-			Code: clierrors.ExitUsage,
-		}, flags, cfg)
-	}
-
-	if len(found) > 1 && changesRecipe(flags) {
-		return nil, &clierrors.CLIError{
-			Message: "--dockerfile, --builder, --build-arg and --secret change one recipe, and the project has " + strconv.Itoa(len(found)),
-			Hint:    "Change the component documents in " + shown(directory) + " instead",
-			Code:    clierrors.ExitUsage,
-		}
-	}
-
-	builds := make([]namedBuild, len(found))
-	for i := range found {
-		builds[i] = namedBuild{component: found[i].Name, input: buildInputFor(&found[i].Recipe, source.Source, flags, cfg)}
-	}
-
-	return builds, nil
-}
-
-// resolveOneOffBuild builds what the flags describe, where no document has a
-// recipe. When they describe nothing it returns none: guessing how to build is
-// how a wrong image ships.
-func resolveOneOffBuild(root string, none error, flags *buildFlags, cfg *config.Config) ([]namedBuild, error) {
-	if strings.TrimSpace(flags.dockerfile) == "" && strings.TrimSpace(flags.builder) == "" {
-		return nil, none
-	}
-
-	recipe := &build.Recipe{}
-	if err := applyBuildFlags(recipe, flags); err != nil {
-		return nil, err
-	}
-
-	if recipe.Repository == "" {
-		recipe.Repository = cfg.BuildRepository()
-	}
-
-	if recipe.Repository == "" {
-		return nil, &clierrors.CLIError{
-			Message: "No image repository to push to",
-			Hint:    "Pass --repository (e.g. ghcr.io/acme/web), or run 'musher config set build.repository ...'",
-			Code:    clierrors.ExitUsage,
-		}
-	}
-
-	return []namedBuild{{input: buildInputFor(recipe, root, flags, cfg)}}, nil
-}
-
-func changesRecipe(flags *buildFlags) bool {
-	return strings.TrimSpace(flags.dockerfile) != "" || strings.TrimSpace(flags.builder) != "" ||
-		len(flags.buildArgs) > 0 || len(flags.secrets) > 0
-}
-
-// buildInputFor is the request to build a finished recipe.
-func buildInputFor(recipe *build.Recipe, root string, flags *buildFlags, cfg *config.Config) workflow.BuildInput {
-	platform := strings.TrimSpace(flags.platform)
-	if platform == "" {
-		platform = cfg.BuildPlatform()
-	}
-
-	return workflow.BuildInput{
-		Recipe:   *recipe,
-		Root:     root,
-		Tag:      strings.TrimSpace(flags.tag),
-		Platform: platform,
-	}
-}
-
-// applyBuildFlags overlays the command line onto the recipe.
-func applyBuildFlags(recipe *build.Recipe, flags *buildFlags) error {
-	dockerfile := strings.TrimSpace(flags.dockerfile)
-	builder := strings.TrimSpace(flags.builder)
-
-	switch {
-	case dockerfile != "" && builder != "":
-		return &clierrors.CLIError{
-			Message: "--dockerfile and --builder are mutually exclusive",
-			Hint:    "Pass one: a Dockerfile build or a buildpacks build",
-			Code:    clierrors.ExitUsage,
-		}
-	case dockerfile != "":
-		recipe.Dockerfile = dockerfile
-		recipe.Buildpacks = nil
-	case builder != "":
-		recipe.Buildpacks = &build.Buildpacks{BuilderImage: builder}
-		recipe.Dockerfile = ""
-	}
-
-	if repository := strings.TrimSpace(flags.repository); repository != "" {
-		recipe.Repository = repository
-	}
-
-	args, err := parseBuildArgs(flags.buildArgs)
-	if err != nil {
-		return err
-	}
-
-	if len(args) > 0 {
-		if recipe.Arguments == nil {
-			recipe.Arguments = map[string]string{}
-		}
-
-		maps.Copy(recipe.Arguments, args)
-	}
-
-	secrets, err := parseBuildSecrets(flags.secrets)
-	if err != nil {
-		return err
-	}
-
-	if len(secrets) > 0 {
-		if recipe.Secrets == nil {
-			recipe.Secrets = map[string]build.SecretSource{}
-		}
-
-		maps.Copy(recipe.Secrets, secrets)
-	}
-
-	return nil
-}
-
-// parseBuildArgs reads repeated --build-arg KEY=VALUE values.
-func parseBuildArgs(pairs []string) (map[string]string, error) {
-	args := make(map[string]string, len(pairs))
-
-	for _, pair := range pairs {
-		key, value, found := strings.Cut(pair, "=")
-		if !found || strings.TrimSpace(key) == "" {
-			return nil, &clierrors.CLIError{
-				Message: "Invalid --build-arg value: it does not start with KEY=",
-				Hint:    "Use --build-arg KEY=VALUE",
-				Code:    clierrors.ExitUsage,
-			}
-		}
-
-		args[strings.TrimSpace(key)] = value
-	}
-
-	return args, nil
-}
-
-// parseBuildSecrets reads repeated --secret id=ID,env=VAR|src=PATH values.
-func parseBuildSecrets(specs []string) (map[string]build.SecretSource, error) {
-	secrets := make(map[string]build.SecretSource, len(specs))
-
-	for _, spec := range specs {
-		id, src, ok := parseBuildSecret(spec)
-		if !ok {
-			return nil, &clierrors.CLIError{
-				Message: "Invalid --secret value",
-				Hint:    "Use --secret id=ID,env=VAR or --secret id=ID,src=PATH",
-				Code:    clierrors.ExitUsage,
-			}
-		}
-
-		secrets[id] = src
-	}
-
-	return secrets, nil
-}
-
-// parseBuildSecret parses one --secret value. Exactly one source is required.
-func parseBuildSecret(spec string) (id string, src build.SecretSource, ok bool) {
-	for field := range strings.SplitSeq(spec, ",") {
-		key, value, found := strings.Cut(strings.TrimSpace(field), "=")
-		value = strings.TrimSpace(value)
-
-		if !found || value == "" {
-			return "", build.SecretSource{}, false
-		}
-
-		switch strings.ToLower(key) {
-		case "id":
-			id = value
-		case "env":
-			src.Env = value
-		case "src", "source":
-			src.File = value
-		default:
-			return "", build.SecretSource{}, false
-		}
-	}
-
-	if id == "" || (src.Env == "") == (src.File == "") {
-		return "", build.SecretSource{}, false
-	}
-
-	return id, src, true
 }

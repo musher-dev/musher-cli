@@ -359,7 +359,7 @@ func TestTUIDeployDefaultsAndBuildingDeploy(t *testing.T) {
 	dir := t.TempDir()
 	testutil.WriteTree(t, dir, projecttest.App("web"))
 
-	api := &recordingAPI{Platform: projecttest.Settled()}
+	api := projecttest.Settled()
 	builder := &projecttest.Builder{Events: []core.Event{{Kind: core.EventLog, Message: "step"}}}
 	svc := newTestTUIDeploy(t, dir, api, builder.Engine())
 
@@ -388,7 +388,7 @@ func TestTUIDeployDefaultsAndBuildingDeploy(t *testing.T) {
 		t.Errorf("expected build events and the build step, got %v (%d events)", rep.steps, rep.events)
 	}
 
-	if api.component == nil {
+	if api.Component == nil {
 		t.Fatal("expected a component to be created")
 	}
 }
@@ -448,8 +448,8 @@ func TestDeployStepsHaveTUILabels(t *testing.T) {
 func TestTUIInitDetectRenderWrite(t *testing.T) {
 	t.Parallel()
 
-	dir := projectDir(t, "My App", "Dockerfile")
-	svc := &tuiInit{dir: dir, pin: noPin}
+	dir := projecttest.Dir(t, "My App", "Dockerfile")
+	svc := &tuiInit{dir: dir, pin: projecttest.NoPin}
 
 	det, err := svc.DetectInit(t.Context())
 	if err != nil {
@@ -473,13 +473,13 @@ func TestTUIInitDetectRenderWrite(t *testing.T) {
 		t.Fatalf("WriteInit() = %+v, %v", result, err)
 	}
 
-	for name, content := range tree(t, dir) {
+	for name, content := range projecttest.Tree(t, dir) {
 		if strings.HasPrefix(name, ".musher/") {
-			contains(t, string(preview), content)
+			wantAll(t, string(preview), content)
 		}
 	}
 
-	contains(t, string(preview), "slug: other", "other: ghcr.io/acme/app")
+	wantAll(t, string(preview), "slug: other", "other: ghcr.io/acme/app")
 
 	if det, err = svc.DetectInit(t.Context()); err != nil || !det.Finished || det.Name != "other" || !det.NameFixed {
 		t.Errorf("detection after writing = %+v, %v", det, err)
@@ -489,7 +489,7 @@ func TestTUIInitDetectRenderWrite(t *testing.T) {
 func TestTUIInitPins(t *testing.T) {
 	t.Parallel()
 
-	dir := projectDir(t, "web", "package.json")
+	dir := projecttest.Dir(t, "web", "package.json")
 	pin := func(_ context.Context, ref string) (string, error) { return ref + "@" + projecttest.Digest, nil }
 
 	result, err := (&tuiInit{dir: dir, pin: pin}).WriteInit(t.Context(), &tui.InitRequest{Name: "web", Builder: "acme/builder:1"})
@@ -497,32 +497,32 @@ func TestTUIInitPins(t *testing.T) {
 		t.Fatalf("WriteInit() = %+v, %v", result, err)
 	}
 
-	contains(t, tree(t, dir)[".musher/components/web.yaml"], "acme/builder:1@"+projecttest.Digest)
+	wantAll(t, projecttest.Tree(t, dir)[".musher/components/web.yaml"], "acme/builder:1@"+projecttest.Digest)
 
 	// Offline, the tag is written and the screen says so.
-	offline := projectDir(t, "web", "package.json")
+	offline := projecttest.Dir(t, "web", "package.json")
 
-	result, err = (&tuiInit{dir: offline, pin: noPin}).WriteInit(t.Context(), &tui.InitRequest{Name: "web"})
+	result, err = (&tuiInit{dir: offline, pin: projecttest.NoPin}).WriteInit(t.Context(), &tui.InitRequest{Name: "web"})
 	if err != nil || !strings.Contains(result.Warning, "Could not pin") {
 		t.Fatalf("WriteInit() = %+v, %v", result, err)
 	}
 
-	contains(t, tree(t, offline)[".musher/components/web.yaml"], detect.DefaultBuilder)
+	wantAll(t, projecttest.Tree(t, offline)[".musher/components/web.yaml"], detect.DefaultBuilder)
 
 	// The size is the one deploy would pick, and both warnings fit one line.
 	size := func(context.Context) (string, error) { return "general.standard.small", nil }
-	sized := projectDir(t, "web", "package.json")
+	sized := projecttest.Dir(t, "web", "package.json")
 
 	result, err = (&tuiInit{dir: sized, pin: pin, size: size}).WriteInit(t.Context(), &tui.InitRequest{Name: "web", Port: 8080})
 	if err != nil || result.Warning != "" || strings.Contains(strings.Join(result.Notes, "\n"), "Still to add") {
 		t.Fatalf("WriteInit() = %+v, %v", result, err)
 	}
 
-	contains(t, tree(t, sized)[".musher/blueprint.yaml"], "profile: general.standard.small")
+	wantAll(t, projecttest.Tree(t, sized)[".musher/blueprint.yaml"], "profile: general.standard.small")
 
 	unsized := func(context.Context) (string, error) { return "", clierrors.Errorf("offline") }
 
-	result, err = (&tuiInit{dir: projectDir(t, "web", "package.json"), pin: noPin, size: unsized}).WriteInit(t.Context(), &tui.InitRequest{Name: "web"})
+	result, err = (&tuiInit{dir: projecttest.Dir(t, "web", "package.json"), pin: projecttest.NoPin, size: unsized}).WriteInit(t.Context(), &tui.InitRequest{Name: "web"})
 	if err != nil || !strings.Contains(result.Warning, "Could not pin") || !strings.Contains(result.Warning, "Could not ask Musher") {
 		t.Fatalf("WriteInit() = %+v, %v", result, err)
 	}
@@ -537,8 +537,8 @@ func TestTUIInitPins(t *testing.T) {
 func TestTUIInitNothingToBuild(t *testing.T) {
 	t.Parallel()
 
-	dir := projectDir(t, "web")
-	svc := &tuiInit{dir: dir, pin: noPin}
+	dir := projecttest.Dir(t, "web")
+	svc := &tuiInit{dir: dir, pin: projecttest.NoPin}
 
 	det, err := svc.DetectInit(t.Context())
 	if err != nil || !det.NothingYet || det.NeedsRecipe || det.Finished {
@@ -569,10 +569,10 @@ func TestTUIInitNothingToBuild(t *testing.T) {
 func TestTUIInitConverts(t *testing.T) {
 	t.Parallel()
 
-	dir := projectDir(t, "web")
-	testutil.WriteTree(t, dir, map[string]string{"musher.yml": appFile})
+	dir := projecttest.Dir(t, "web")
+	testutil.WriteTree(t, dir, map[string]string{"musher.yml": projecttest.StagingFile})
 
-	svc := &tuiInit{dir: dir, pin: noPin}
+	svc := &tuiInit{dir: dir, pin: projecttest.NoPin}
 
 	det, err := svc.DetectInit(t.Context())
 	if err != nil || det.Converts != filepath.ToSlash(dir)+"/musher.yml" || det.NeedsRecipe || !det.NameFixed || det.Name != "shop" {
@@ -584,7 +584,7 @@ func TestTUIInitConverts(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	contains(t, strings.Join(result.Notes, "\n"), "--environment staging", "then delete it")
+	wantAll(t, strings.Join(result.Notes, "\n"), "--environment staging", "then delete it")
 }
 
 func TestNewTUIServices(t *testing.T) {

@@ -55,10 +55,10 @@ var waits = map[string]string{
 // linksBuildEngine are the packages that may import internal/build itself, which
 // links BuildKit, Buildpacks and Docker into whatever imports it.
 var linksBuildEngine = map[string]string{
-	"cmd/musher":        "builds images on this machine",
-	"internal/doctor":   "checks that a build can run here",
-	"internal/runner":   "builds inside the guest",
-	"internal/workflow": "only its types; to import internal/build/core instead",
+	"internal/cli/project": "builds images on this machine",
+	"internal/doctor":      "checks that a build can run here",
+	"internal/runner":      "builds inside the guest",
+	"internal/workflow":    "only its types; to import internal/build/core instead",
 }
 
 // TestNamedUsers holds the three lists above to the code, both ways.

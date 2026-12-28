@@ -1,4 +1,4 @@
-package main
+package project
 
 import (
 	"errors"
@@ -7,10 +7,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/platform"
+	"github.com/musher-dev/musher-cli/internal/wording"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
 
@@ -92,7 +94,7 @@ func (d *deployReporter) Activity(_, message string, when time.Time) {
 
 	stamp := d.prefix()
 	if d.timestamps && !when.IsZero() {
-		stamp = when.UTC().Format(stampLayout) + " "
+		stamp = when.UTC().Format(wording.StampLayout) + " "
 	}
 
 	d.out.Muted("%s", "  "+stamp+message)
@@ -121,7 +123,7 @@ func (d *deployReporter) prefix() string {
 		return ""
 	}
 
-	return d.now().UTC().Format(stampLayout) + " "
+	return d.now().UTC().Format(wording.StampLayout) + " "
 }
 
 // deployPayload is the single JSON object `musher deploy --json` writes.
@@ -130,22 +132,22 @@ func (d *deployReporter) prefix() string {
 // answers the question that was asked: null means "no public endpoint", and a
 // missing key would be indistinguishable from an older CLI.
 type deployPayload struct {
-	ID           string              `json:"id"`
-	Name         string              `json:"name"`
-	URL          *string             `json:"url"`
-	Outcome      string              `json:"outcome"`
-	Phase        string              `json:"phase"`
-	Health       string              `json:"health"`
-	Readiness    string              `json:"readiness"`
-	Detached     bool                `json:"detached"`
-	Organization string              `json:"organization"`
-	Environment  string              `json:"environment"`
-	Image        string              `json:"image"`
-	Replicas     int                 `json:"replicas"`
-	Revision     int                 `json:"revision"`
-	Unchanged    bool                `json:"unchanged"`
-	DurationMS   int64               `json:"durationMs"`
-	Error        *deployErrorPayload `json:"error"`
+	ID           string                  `json:"id"`
+	Name         string                  `json:"name"`
+	URL          *string                 `json:"url"`
+	Outcome      string                  `json:"outcome"`
+	Phase        string                  `json:"phase"`
+	Health       string                  `json:"health"`
+	Readiness    string                  `json:"readiness"`
+	Detached     bool                    `json:"detached"`
+	Organization string                  `json:"organization"`
+	Environment  string                  `json:"environment"`
+	Image        string                  `json:"image"`
+	Replicas     int                     `json:"replicas"`
+	Revision     int                     `json:"revision"`
+	Unchanged    bool                    `json:"unchanged"`
+	DurationMS   int64                   `json:"durationMs"`
+	Error        *kit.DeployErrorPayload `json:"error"`
 	// Components are the revisions a project's deploy pins. The key is absent
 	// for any other deploy. Image is then the one component's, or empty when
 	// there are several.
@@ -189,7 +191,7 @@ func newDeployPayload(result *workflow.DeployResult) deployPayload {
 	}
 
 	if result.Err != nil {
-		payload.Error = &deployErrorPayload{
+		payload.Error = &kit.DeployErrorPayload{
 			Code:        result.Err.Code,
 			Title:       result.Err.Title,
 			Detail:      result.Err.Detail,
@@ -211,7 +213,7 @@ func newDeployPayload(result *workflow.DeployResult) deployPayload {
 // printing "none" would poison every shell pipeline that consumes it.
 func writeDeployAnswer(out *output.Writer, result *workflow.DeployResult) error {
 	if out.JSON {
-		return writeJSONLine(out, newDeployPayload(result))
+		return kit.WriteJSONLine(out, newDeployPayload(result))
 	}
 
 	if result.URL != "" {
@@ -221,13 +223,13 @@ func writeDeployAnswer(out *output.Writer, result *workflow.DeployResult) error 
 	return nil
 }
 
-// deployFailure maps a workflow error onto the CLI's error contract.
+// DeployFailure maps a workflow error onto the CLI's error contract.
 //
 // Deployment failure copy is not owned here on purpose. The platform ships
 // title, detail, remediation, origin and retryability on the wire so that a CLI
 // built before an error code existed still renders it correctly; a local
 // registry would go stale on the first server release.
-func deployFailure(err error, name string) error {
+func DeployFailure(err error, name string) error {
 	var deployErr *workflow.DeployError
 	if errors.As(err, &deployErr) {
 		return deploymentFailedError(deployErr, name)
@@ -235,7 +237,7 @@ func deployFailure(err error, name string) error {
 
 	var buildErr *workflow.BuildError
 	if errors.As(err, &buildErr) {
-		return buildFailure(err, "deploy")
+		return BuildFailure(err, "deploy")
 	}
 
 	if cliErr := convergeFailure(err, name); cliErr != nil {
@@ -372,10 +374,10 @@ func conflictHint(conflictErr *workflow.ConflictError, name string) string {
 // deploymentFailedError renders the platform's own failure account.
 func deploymentFailedError(deployErr *workflow.DeployError, name string) error {
 	cliErr := &clierrors.CLIError{
-		Message:   messageOr(deployErr.Title, "The deployment failed"),
+		Message:   wording.MessageOr(deployErr.Title, "The deployment failed"),
 		Hint:      deployErr.Remediation,
 		Code:      clierrors.ExitDeployFailed,
-		ErrorCode: deployErrorCodePrefix + messageOr(deployErr.Code, "UNKNOWN"),
+		ErrorCode: deployErrorCodePrefix + wording.MessageOr(deployErr.Code, "UNKNOWN"),
 	}
 
 	if deployErr.Detail != "" {

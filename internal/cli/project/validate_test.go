@@ -1,10 +1,11 @@
-package main
+package project
 
 import (
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/project"
 	"github.com/musher-dev/musher-cli/internal/testutil"
@@ -80,9 +81,9 @@ func TestValidateTreeWithAnIncompleteProject(t *testing.T) {
 		false: "/listings/bare/.musher: error: the project is incomplete, and was not checked: it has no config.yaml\n",
 		true:  `/listings/bare/.musher"]`,
 	} {
-		out, stdout, _ := testWriter(false, asJSON)
+		out, stdout, _ := clitest.Writer(false, asJSON)
 		err := runValidate(out, []string{root})
-		wantCLIError(t, err, clierrors.ExitInvalidSpec, "1 project has no config.yaml")
+		clitest.WantCLIError(t, err, clierrors.ExitInvalidSpec, "1 project has no config.yaml")
 
 		if !strings.Contains(stdout.String(), want) {
 			t.Errorf("stdout is %q", stdout)

@@ -1,9 +1,7 @@
-package main
+package project
 
 import (
 	"context"
-	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
@@ -11,14 +9,13 @@ import (
 
 	"github.com/musher-dev/musher-cli/internal/build"
 	"github.com/musher-dev/musher-cli/internal/build/registry"
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
+	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	"github.com/musher-dev/musher-cli/internal/config"
-	"github.com/musher-dev/musher-cli/internal/deployspec"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/platform"
-	"github.com/musher-dev/musher-cli/internal/project"
-	"github.com/musher-dev/musher-cli/internal/prompt"
-	"github.com/musher-dev/musher-cli/internal/safeio"
+	"github.com/musher-dev/musher-cli/internal/session"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
 
@@ -30,7 +27,7 @@ var waitTargets = map[string]platform.WaitTarget{
 
 // deployFlags holds the parsed command line for `musher deploy`.
 type deployFlags struct {
-	paramFlags
+	kit.ParamFlags
 
 	image         string
 	listing       string
@@ -57,13 +54,8 @@ type deployFlags struct {
 	degradedGrace time.Duration
 }
 
-func newDeployCmd() *cobra.Command {
-	flags := &deployFlags{}
-
-	cmd := &cobra.Command{
-		Use:   "deploy [name]",
-		Short: "Deploy a project, an image, a catalog app or a blueprint",
-		Long: `Deploy a project, a container image, an app from the catalog or a blueprint.
+// deployHelp is what `musher deploy --help` explains.
+const deployHelp = `Deploy a project, a container image, an app from the catalog or a blueprint.
 
 With no --image, the project around the current directory is deployed: the
 documents in the nearest .musher/, looking no further up than the root of the
@@ -100,7 +92,16 @@ and refuses a project that has something to build.
 
 The documents are validated by the platform before anything is written, and
 published as new revisions only when something changed. The platform numbers
-the revisions: a revision written in a project's document is not used.`,
+the revisions: a revision written in a project's document is not used.`
+
+// NewDeploy makes `musher deploy`.
+func NewDeploy() *cobra.Command {
+	flags := &deployFlags{}
+
+	cmd := &cobra.Command{
+		Use:   "deploy [name]",
+		Short: "Deploy a project, an image, a catalog app or a blueprint",
+		Long:  deployHelp,
 		Example: `  # Deploy an image directly
   musher deploy api --image ghcr.io/acme/api:v1.4.2 --port 8080
 
@@ -122,8 +123,8 @@ the revisions: a revision written in a project's document is not used.`,
 
   # Machine-readable, one object on stdout
   musher deploy --json | jq -r '.url'`,
-		Args: argumentsOf("[name]"),
-		Annotations: calls(
+		Args: meta.ArgumentsOf("[name]"),
+		Annotations: meta.Calls(
 			"list_organizations", "list_environments", "list_compute_profiles", "list_registry_credentials",
 			"validate_component", "list_components", "create_component", "list_component_versions",
 			"get_component_version", "create_component_version", "replace_component_version", "publish_component_version",
@@ -209,7 +210,7 @@ func runDeploy(cmd *cobra.Command, args []string, flags *deployFlags) error {
 		return confirmErr
 	}
 
-	api, err := requireAuthFromContext(cmd.Context())
+	api, err := session.RequireAuthFromContext(cmd.Context())
 	if err != nil {
 		return err
 	}
@@ -225,7 +226,7 @@ func executeDeploy(
 	input *workflow.DeployInput,
 	opts workflow.DeployOptions,
 ) error {
-	watchCtx, guard, stop := watchWithInterrupt(ctx, out, input.Name)
+	watchCtx, guard, stop := kit.WatchWithInterrupt(ctx, out, input.Name)
 	defer stop()
 
 	reporter := &buildAwareReporter{Reporter: newDeployReporter(out), guard: guard}
@@ -254,246 +255,10 @@ func executeDeploy(
 	}
 
 	if err != nil {
-		return deployFailure(err, input.Name)
+		return DeployFailure(err, input.Name)
 	}
 
 	return nil
-}
-
-// resolveDeployInput is the request to deploy the project here, or the image
-// that --image names.
-func resolveDeployInput(
-	out *output.Writer,
-	args []string,
-	flags *deployFlags,
-	cfg *config.Config,
-) (*workflow.DeployInput, error) {
-	if strings.TrimSpace(flags.image) != "" {
-		return resolveImageInput(out, args, flags, cfg)
-	}
-
-	found, err := findSource(".")
-	if err != nil {
-		return nil, err
-	}
-
-	if found.Project == "" {
-		return nil, &clierrors.CLIError{
-			Message: "Nothing to deploy",
-			Hint:    "Run 'musher init' to write a project here, or pass --image",
-			Code:    clierrors.ExitUsage,
-		}
-	}
-
-	found.Warn(out)
-
-	return resolveProjectInput(out, found.Project, args, flags, cfg)
-}
-
-// resolveImageInput is the request to deploy an image that exists, as the
-// flags describe it. It is a complete request, so no document is read.
-func resolveImageInput(
-	out *output.Writer, args []string, flags *deployFlags, cfg *config.Config,
-) (*workflow.DeployInput, error) {
-	if strings.TrimSpace(flags.repository) != "" {
-		return nil, &clierrors.CLIError{
-			Message: "--repository says where to push a built image, and --image deploys one that exists",
-			Hint:    "Leave out one of them",
-			Code:    clierrors.ExitUsage,
-		}
-	}
-
-	if found, err := findSource("."); err == nil && found.Project != "" {
-		out.Warning("Not using the project in %s: --image deploys an image without its documents", shown(found.Project))
-	}
-
-	input := newDeployInput(cfg)
-	applyDeployFlags(input, flags)
-
-	if flags.port > 0 {
-		input.Endpoints = workflow.ServePort(flags.port)
-	}
-
-	if len(args) == 1 {
-		input.Name = args[0]
-	}
-
-	if input.Name == "" {
-		return nil, &clierrors.CLIError{
-			Message: "No deployment name",
-			Hint:    "Pass a name: musher deploy NAME --image ...",
-			Code:    clierrors.ExitUsage,
-		}
-	}
-
-	env, err := collectEnv(flags)
-	if err != nil {
-		return nil, err
-	}
-
-	if len(env) > 0 {
-		input.Env = env
-	}
-
-	return input, nil
-}
-
-// newDeployInput is the request to deploy an image before flags apply: the
-// configured context and the defaults every deploy starts from.
-func newDeployInput(cfg *config.Config) *workflow.DeployInput {
-	return &workflow.DeployInput{
-		Kind:         deployspec.KindService,
-		Replicas:     1,
-		Environment:  cfg.Scope().Environment,
-		Organization: cfg.Scope().Organization,
-		Size:         cfg.DeploySize(),
-	}
-}
-
-// resolveProjectInput is the request to deploy a project. Flags that say what
-// its documents say are refused: a value in two places is how they disagree.
-func resolveProjectInput(
-	out *output.Writer, directory string, args []string, flags *deployFlags, cfg *config.Config,
-) (*workflow.DeployInput, error) {
-	for _, flag := range []struct {
-		name, place string
-		set         bool
-	}{
-		{"--port", "the endpoints of a component's spec.workload", flags.port > 0},
-		{"--kind", "a component's spec.type", strings.TrimSpace(flags.kind) != ""},
-	} {
-		if flag.set {
-			return nil, &clierrors.CLIError{
-				Message: flag.name + " does not apply to a project",
-				Hint:    "Set " + flag.place + " in " + shown(directory) + ", or deploy an image without the project by passing --image",
-				Code:    clierrors.ExitUsage,
-			}
-		}
-	}
-
-	source, err := openProject(out, directory)
-	if err != nil {
-		return nil, err
-	}
-
-	if source.ConfigOnly() {
-		return nil, &clierrors.CLIError{
-			Message: "The project in " + shown(directory) + " has only its config.yaml, so there is nothing to deploy",
-			Hint:    "Run 'musher init' where the app is to add it, or pass --image to deploy an image without the project",
-			Code:    clierrors.ExitUsage,
-		}
-	}
-
-	input := newProjectInput(source, cfg)
-	input.Project.Repository = strings.TrimSpace(flags.repository)
-
-	applyDeployFlags(input, flags)
-
-	if len(args) == 1 {
-		input.Name = args[0]
-	}
-
-	input.Env, err = collectEnv(flags)
-	if err != nil {
-		return nil, err
-	}
-
-	if !flags.noBuild && input.Project.Repository == "" {
-		if err := askRepositories(out, newInitPrompter(out), source, input.Project.DefaultRepository); err != nil {
-			return nil, err
-		}
-	}
-
-	return input, nil
-}
-
-// newProjectInput is the request to deploy a project before flags apply. It
-// asks for no replica count: a new deployment gets the platform's, and one
-// that runs keeps its own.
-func newProjectInput(source *project.Project, cfg *config.Config) *workflow.DeployInput {
-	return &workflow.DeployInput{
-		Name:         source.Slug,
-		Environment:  cfg.Scope().Environment,
-		Organization: cfg.Scope().Organization,
-		Project: &workflow.ProjectInput{
-			Project:           source,
-			DefaultRepository: cfg.BuildRepository(),
-			DefaultSize:       cfg.DeploySize(),
-		},
-	}
-}
-
-// askRepositories asks where to push each image that the project builds and
-// nothing says where to. The answers are for this run: the config is a shared
-// file, so its owner is told what to add. Without a prompter the project stays
-// as it is, and ProjectBuilds then says what is missing.
-func askRepositories(out *output.Writer, prompter initPrompter, source *project.Project, fallback string) error {
-	if prompter == nil {
-		return nil
-	}
-
-	// An error here is about where images go, which is what is asked.
-	builds, _ := workflow.ProjectBuilds(source, "", fallback, nil) //nolint:errcheck // see above
-
-	var answers []string
-
-	for i := range builds {
-		if builds[i].Recipe.Repository != "" {
-			continue
-		}
-
-		answer, err := prompter.Input("Image repository to push "+builds[i].Name+" to (e.g. ghcr.io/acme/"+builds[i].Name+")", "")
-		if err != nil {
-			return clierrors.Wrap(clierrors.ExitGeneral, "Could not read the image repository", err)
-		}
-
-		if answer = strings.TrimSpace(answer); answer == "" {
-			return nil
-		}
-
-		if err := deployspec.ValidateRepository(answer); err != nil {
-			return clierrors.Wrap(clierrors.ExitUsage, "Invalid image repository", err).
-				WithHint("Give a repository without a tag, like ghcr.io/acme/" + builds[i].Name)
-		}
-
-		if source.Images == nil {
-			source.Images = map[string]string{}
-		}
-
-		source.Images[builds[i].Name] = answer
-		answers = append(answers, builds[i].Name+": "+answer)
-	}
-
-	if len(answers) > 0 {
-		out.Info("To push there every time, add to spec.images in %s: %s",
-			shown(filepath.Join(source.Directory, project.ConfigFile)), strings.Join(answers, ", "))
-	}
-
-	return nil
-}
-
-// applyDeployFlags overlays the command line onto the request.
-func applyDeployFlags(input *workflow.DeployInput, flags *deployFlags) {
-	overlay := []struct {
-		value  string
-		target *string
-	}{
-		{flags.image, &input.Image},
-		{flags.name, &input.Name},
-		{flags.environment, &input.Environment},
-		{flags.size, &input.Size},
-		{strings.ToUpper(strings.TrimSpace(flags.kind)), &input.Kind},
-	}
-
-	for _, field := range overlay {
-		if trimmed := strings.TrimSpace(field.value); trimmed != "" {
-			*field.target = trimmed
-		}
-	}
-
-	if flags.replicas > 0 {
-		input.Replicas = flags.replicas
-	}
 }
 
 // deployOptions turns the watch flags and config into workflow options.
@@ -527,143 +292,12 @@ func deployOptions(cmd *cobra.Command, flags *deployFlags, cfg *config.Config) (
 	}, nil
 }
 
-// collectEnv merges --env-file and --env into one map, with --env winning.
-func collectEnv(flags *deployFlags) (map[string]string, error) {
-	env := map[string]string{}
-
-	if path := strings.TrimSpace(flags.envFile); path != "" {
-		data, err := safeio.ReadFile(path)
-		if err != nil {
-			return nil, clierrors.Wrap(clierrors.ExitConfig, "Cannot read the env file", err)
-		}
-
-		if err := parseEnvLines(string(data), env); err != nil {
-			return nil, err
-		}
-	}
-
-	for _, pair := range flags.envPairs {
-		key, value, found := strings.Cut(pair, "=")
-		if !found || strings.TrimSpace(key) == "" {
-			return nil, &clierrors.CLIError{
-				Message: "Invalid --env value: it does not start with KEY=",
-				Hint:    "Use --env KEY=VALUE",
-				Code:    clierrors.ExitUsage,
-			}
-		}
-
-		env[strings.TrimSpace(key)] = value
-	}
-
-	return env, nil
-}
-
-// parseEnvLines reads a KEY=VALUE file, ignoring blanks and # comments.
-func parseEnvLines(content string, env map[string]string) error {
-	for index, line := range strings.Split(content, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
-			continue
-		}
-
-		key, value, found := strings.Cut(trimmed, "=")
-		if !found || strings.TrimSpace(key) == "" {
-			return &clierrors.CLIError{
-				Message: "Invalid env file entry on line " + strconv.Itoa(index+1),
-				Hint:    "Each line must be KEY=VALUE, blank, or a # comment",
-				Code:    clierrors.ExitConfig,
-			}
-		}
-
-		env[strings.TrimSpace(key)] = strings.Trim(strings.TrimSpace(value), `"'`)
-	}
-
-	return nil
-}
-
-// confirmDeploy shows the plan and asks before doing anything irreversible.
-func confirmDeploy(out *output.Writer, input *workflow.DeployInput, yes bool) error {
-	prompter := prompt.New(out)
-	if yes || out.NoInput || out.JSON || out.Quiet || !prompter.CanPrompt() {
-		return nil
-	}
-
-	out.Muted("Deploy %s", input.Name)
-
-	if input.Project != nil {
-		out.Muted("  project:     %s", shown(input.Project.Project.Directory))
-	}
-
-	images, err := imageLabels(input)
-	if err != nil {
-		return err
-	}
-
-	for _, image := range images {
-		out.Muted("  image:       %s", image)
-	}
-
-	out.Muted("  environment: %s", environmentLabel(input.Environment))
-
-	if input.Replicas > 0 {
-		out.Muted("  replicas:    %d", input.Replicas)
-	}
-
-	return askToDeploy(prompter)
-}
-
-// askToDeploy asks whether to go on with what was just shown.
-func askToDeploy(prompter *prompt.Prompter) error {
-	confirmed, err := prompter.Confirm("Continue?", true)
-	if err != nil {
-		return clierrors.Wrap(clierrors.ExitGeneral, "Could not read the confirmation", err)
-	}
-
-	if !confirmed {
-		return &clierrors.CLIError{
-			Message: "Deploy canceled",
-			Code:    clierrors.ExitSuccess,
-		}
-	}
-
-	return nil
-}
-
-// imageLabels renders the image, or what will be built and where it is pushed.
-func imageLabels(input *workflow.DeployInput) ([]string, error) {
-	if input.Project == nil {
-		return []string{input.Image}, nil
-	}
-
-	builds, err := workflow.ProjectBuilds(
-		input.Project.Project, input.Project.Repository, input.Project.DefaultRepository, nil)
-	if err != nil {
-		return nil, deployFailure(err, input.Name)
-	}
-
-	labels := make([]string, len(builds))
-	for i := range builds {
-		labels[i] = builds[i].Name + " (built and pushed to " + builds[i].Recipe.Repository + ")"
-	}
-
-	return labels, nil
-}
-
-// environmentLabel renders an unset environment as the implied default.
-func environmentLabel(name string) string {
-	if strings.TrimSpace(name) == "" {
-		return "(default)"
-	}
-
-	return name
-}
-
 // buildAwareReporter tells the interrupt guard when the deploy is building,
 // so Ctrl-C during a build cancels it rather than claiming a detach.
 type buildAwareReporter struct {
 	workflow.Reporter
 
-	guard *deployInterrupt
+	guard *kit.DeployInterrupt
 }
 
 // Step forwards the transition and tracks the build/push window.
@@ -686,14 +320,14 @@ func deployBuildOptions(flags *deployFlags, cfg *config.Config) *workflow.Deploy
 	}
 
 	return &workflow.DeployBuild{
-		Engine:   newEngine(cfg),
+		Engine:   Engine(cfg),
 		Tag:      strings.TrimSpace(flags.tag),
 		Platform: target,
 	}
 }
 
-// newEngine is the configured builder, which draws nothing: whoever has it says how
+// Engine is the configured builder, which draws nothing: whoever has it says how
 // a build goes.
-func newEngine(cfg *config.Config) workflow.BuildEngine {
+func Engine(cfg *config.Config) workflow.BuildEngine {
 	return engineFor(build.Options{BuildKitAddress: cfg.BuildKitHost()})
 }

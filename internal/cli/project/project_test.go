@@ -1,4 +1,4 @@
-package main
+package project
 
 import (
 	"context"
@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/musher-dev/musher-cli/internal/build"
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
+	"github.com/musher-dev/musher-cli/internal/cli/source"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
@@ -107,7 +109,7 @@ func (k *keepingAPI) DeployBlueprint(
 func deployProjectHere(t *testing.T, api workflow.DeployAPI, flags *deployFlags, asJSON bool) (stdout, stderr string, err error) {
 	t.Helper()
 
-	out, stdoutBuf, stderrBuf := testWriter(false, asJSON)
+	out, stdoutBuf, stderrBuf := clitest.Writer(false, asJSON)
 
 	input, err := resolveDeployInput(out, nil, flags, config.Load())
 	if err != nil {
@@ -184,15 +186,15 @@ func TestDeployProjectRefusals(t *testing.T) {
 		api := &keepingAPI{Platform: projecttest.Settled()}
 
 		stdout, stderr, err := deployProjectHere(t, api, &deployFlags{}, false)
-		wantCLIError(t, err, clierrors.ExitInvalidSpec, "2 of 3 documents are invalid", "musher validate")
+		clitest.WantCLIError(t, err, clierrors.ExitInvalidSpec, "2 of 3 documents are invalid", "musher validate")
 
 		// The line is the one validate writes.
 		if stdout != "" || !strings.Contains(stderr, ".musher/components/shop.yaml:5:3: error: ") || api.writes != 0 {
 			t.Errorf("stdout = %q, stderr = %q, %d writes", stdout, stderr, api.writes)
 		}
 
-		_, err = resolveBuilds(discardWriter(), nil, &buildFlags{}, config.Load())
-		wantCLIError(t, err, clierrors.ExitInvalidSpec)
+		_, err = resolveBuilds(clitest.DiscardWriter(), nil, &buildFlags{}, config.Load())
+		clitest.WantCLIError(t, err, clierrors.ExitInvalidSpec)
 	})
 
 	t.Run("a parameter without a value", func(t *testing.T) {
@@ -201,7 +203,7 @@ func TestDeployProjectRefusals(t *testing.T) {
 		api := &keepingAPI{Platform: projecttest.Settled()}
 
 		_, stderr, err := deployProjectHere(t, api, &deployFlags{}, false)
-		wantCLIError(t, err, clierrors.ExitUsage, "apiKey", "--env")
+		clitest.WantCLIError(t, err, clierrors.ExitUsage, "apiKey", "--env")
 
 		if strings.Contains(stderr, "Building") || api.writes != 0 {
 			t.Errorf("stderr = %q, %d writes, want neither a build nor a write", stderr, api.writes)
@@ -212,28 +214,28 @@ func TestDeployProjectRefusals(t *testing.T) {
 		projecttest.InShop(t, map[string]string{".musher/blueprint.yaml": ""})
 
 		_, _, err := deployProjectHere(t, projecttest.Settled(), &deployFlags{}, false)
-		wantCLIError(t, err, clierrors.ExitUsage, "no blueprint.yaml")
+		clitest.WantCLIError(t, err, clierrors.ExitUsage, "no blueprint.yaml")
 	})
 
 	t.Run("a deploy that does not build", func(t *testing.T) {
 		projecttest.InShop(t, nil)
 
-		out := discardWriter()
+		out := clitest.DiscardWriter()
 
 		input, err := resolveDeployInput(out, nil, &deployFlags{noBuild: true, envPairs: []string{"API_KEY=k"}}, config.Load())
 		if err != nil {
 			t.Fatal(err)
 		}
 
-		wantCLIError(t, executeDeploy(t.Context(), out, projecttest.Settled(), input, watchOptions()), clierrors.ExitUsage, "does not build")
+		clitest.WantCLIError(t, executeDeploy(t.Context(), out, projecttest.Settled(), input, watchOptions()), clierrors.ExitUsage, "does not build")
 	})
 
 	for name, flags := range map[string]*deployFlags{"--port": {port: 80}, "--kind": {kind: "JOB"}} {
 		t.Run(name, func(t *testing.T) {
 			projecttest.InShop(t, nil)
 
-			_, err := resolveDeployInput(discardWriter(), nil, flags, config.Load())
-			wantCLIError(t, err, clierrors.ExitUsage, name)
+			_, err := resolveDeployInput(clitest.DiscardWriter(), nil, flags, config.Load())
+			clitest.WantCLIError(t, err, clierrors.ExitUsage, name)
 		})
 	}
 }
@@ -245,33 +247,33 @@ func TestSourcePrecedence(t *testing.T) {
 
 		const want = "Using the project in .musher. Nothing reads musher.yaml any more: delete it"
 
-		out, _, deployed := testWriter(false, false)
+		out, _, deployed := clitest.Writer(false, false)
 
 		input, err := resolveDeployInput(out, nil, &deployFlags{}, config.Load())
 		if err != nil || input.Project == nil || input.Name != "shop" {
 			t.Fatalf("input = %+v, %v", input, err)
 		}
 
-		out, _, built := testWriter(false, false)
+		out, _, built := clitest.Writer(false, false)
 		if builds, err := resolveBuilds(out, nil, &buildFlags{}, config.Load()); err != nil || len(builds) != 1 || builds[0].component != "shop" {
 			t.Errorf("builds = %+v, %v", builds, err)
 		}
 
-		out, _, named := testWriter(false, false)
-		if name, err := projectDeployment(out); err != nil || name != "shop" {
+		out, _, named := clitest.Writer(false, false)
+		if name, err := source.ProjectDeployment(out); err != nil || name != "shop" {
 			t.Errorf("status names %q, %v", name, err)
 		}
 
-		contains(t, deployed.String(), want)
-		contains(t, built.String(), want)
-		contains(t, named.String(), want)
+		clitest.WantAll(t, deployed.String(), want)
+		clitest.WantAll(t, built.String(), want)
+		clitest.WantAll(t, named.String(), want)
 	})
 
 	t.Run("a directory below the project", func(t *testing.T) {
 		root := projecttest.InShop(t, map[string]string{"src/main.go": "package main\n"})
 		t.Chdir(filepath.Join(root, "src"))
 
-		builds, err := resolveBuilds(discardWriter(), nil, &buildFlags{}, config.Load())
+		builds, err := resolveBuilds(clitest.DiscardWriter(), nil, &buildFlags{}, config.Load())
 		if err != nil || len(builds) != 1 || builds[0].input.Root != ".." {
 			t.Errorf("builds = %+v, %v, want one from the project's directory", builds, err)
 		}
@@ -280,17 +282,17 @@ func TestSourcePrecedence(t *testing.T) {
 	t.Run("a .musher/ without a config is not a project yet", func(t *testing.T) {
 		projecttest.InShop(t, map[string]string{".musher/config.yaml": ""})
 
-		_, err := resolveDeployInput(discardWriter(), nil, &deployFlags{}, config.Load())
-		wantCLIError(t, err, clierrors.ExitInvalidSpec, "incomplete", "musher init")
+		_, err := resolveDeployInput(clitest.DiscardWriter(), nil, &deployFlags{}, config.Load())
+		clitest.WantCLIError(t, err, clierrors.ExitInvalidSpec, "incomplete", "musher init")
 
-		_, err = projectDeployment(discardWriter())
-		wantCLIError(t, err, clierrors.ExitInvalidSpec, "incomplete")
+		_, err = source.ProjectDeployment(clitest.DiscardWriter())
+		clitest.WantCLIError(t, err, clierrors.ExitInvalidSpec, "incomplete")
 	})
 
 	t.Run("an image needs no project", func(t *testing.T) {
 		projecttest.InShop(t, nil)
 
-		out, _, stderr := testWriter(false, false)
+		out, _, stderr := clitest.Writer(false, false)
 
 		input, err := resolveDeployInput(out, []string{"api"}, &deployFlags{image: "ghcr.io/acme/api:v1", port: 80}, config.Load())
 		if err != nil || input.Project != nil || input.Name != "api" || !strings.Contains(stderr.String(), "Not using the project") {
@@ -319,25 +321,25 @@ func TestAMusherYAMLIsRefused(t *testing.T) {
 
 			nested := filepath.Join(projecttest.InShop(t, files), "services", "web")
 
-			_, err := resolveBuilds(discardWriter(), []string{"services/web"}, &buildFlags{}, config.Load())
-			wantCLIError(t, err, clierrors.ExitUsage, "services/web/musher.yaml is not read any more", "'musher init services/web'")
+			_, err := resolveBuilds(clitest.DiscardWriter(), []string{"services/web"}, &buildFlags{}, config.Load())
+			clitest.WantCLIError(t, err, clierrors.ExitUsage, "services/web/musher.yaml is not read any more", "'musher init services/web'")
 
 			t.Chdir(nested)
 
 			want := []string{"musher.yaml is not read any more", "'musher init'"}
 
-			_, err = resolveDeployInput(discardWriter(), nil, &deployFlags{}, config.Load())
-			wantCLIError(t, err, clierrors.ExitUsage, want...)
+			_, err = resolveDeployInput(clitest.DiscardWriter(), nil, &deployFlags{}, config.Load())
+			clitest.WantCLIError(t, err, clierrors.ExitUsage, want...)
 
-			_, err = resolveBuilds(discardWriter(), nil, &buildFlags{dockerfile: "Dockerfile", repository: "ghcr.io/acme/web"}, config.Load())
-			wantCLIError(t, err, clierrors.ExitUsage, want...)
+			_, err = resolveBuilds(clitest.DiscardWriter(), nil, &buildFlags{dockerfile: "Dockerfile", repository: "ghcr.io/acme/web"}, config.Load())
+			clitest.WantCLIError(t, err, clierrors.ExitUsage, want...)
 
 			// status and logs take their name from the same place.
-			_, err = projectDeployment(discardWriter())
-			wantCLIError(t, err, clierrors.ExitUsage, want...)
+			_, err = source.ProjectDeployment(clitest.DiscardWriter())
+			clitest.WantCLIError(t, err, clierrors.ExitUsage, want...)
 
 			// An image is a complete request.
-			input, err := resolveDeployInput(discardWriter(), []string{"web"}, &deployFlags{image: "ghcr.io/acme/web:v1"}, config.Load())
+			input, err := resolveDeployInput(clitest.DiscardWriter(), []string{"web"}, &deployFlags{image: "ghcr.io/acme/web:v1"}, config.Load())
 			if err != nil || input.Image != "ghcr.io/acme/web:v1" {
 				t.Errorf("--image: input = %+v, %v", input, err)
 			}
@@ -348,7 +350,7 @@ func TestAMusherYAMLIsRefused(t *testing.T) {
 func TestBuildProject(t *testing.T) {
 	projecttest.InShop(t, nil)
 
-	out, stdout, stderr := testWriter(false, false)
+	out, stdout, stderr := clitest.Writer(false, false)
 	builder := &projecttest.Builder{}
 
 	builds, err := resolveBuilds(out, nil, &buildFlags{tag: "v7", dockerfile: "worker.Dockerfile", buildArgs: []string{"MODE=debug"}}, config.Load())
@@ -377,7 +379,7 @@ func TestBuildProjectWithSeveralImages(t *testing.T) {
 		".musher/blueprint.yaml": projecttest.TwoNodesBlueprint,
 	})
 
-	out, stdout, _ := testWriter(false, true)
+	out, stdout, _ := clitest.Writer(false, true)
 	builder := &projecttest.Builder{}
 
 	builds, err := resolveBuilds(out, nil, &buildFlags{tag: "v7"}, config.Load())
@@ -405,16 +407,16 @@ func TestBuildProjectWithSeveralImages(t *testing.T) {
 	}
 
 	for _, flags := range []*buildFlags{{repository: "ghcr.io/acme/one"}, {dockerfile: "Dockerfile"}, {secrets: []string{"id=A,env=B"}}} {
-		_, err = resolveBuilds(discardWriter(), nil, flags, config.Load())
-		wantCLIError(t, err, clierrors.ExitUsage)
+		_, err = resolveBuilds(clitest.DiscardWriter(), nil, flags, config.Load())
+		clitest.WantCLIError(t, err, clierrors.ExitUsage)
 	}
 
 	// The second build cannot work, so the first is not pushed.
 	builds[1].input.Recipe.Secrets = map[string]build.SecretSource{"NOPE": {Env: "MUSHER_TEST_UNSET_SECRET"}}
 	builder.Request = build.Request{}
 
-	err = executeBuilds(t.Context(), discardWriter(), builds, builder.Engine())
-	wantCLIError(t, err, clierrors.ExitUsage, "worker: ", "MUSHER_TEST_UNSET_SECRET")
+	err = executeBuilds(t.Context(), clitest.DiscardWriter(), builds, builder.Engine())
+	clitest.WantCLIError(t, err, clierrors.ExitUsage, "worker: ", "MUSHER_TEST_UNSET_SECRET")
 
 	if builder.Request.Recipe.Repository != "" {
 		t.Errorf("%s was built first", builder.Request.Recipe.Repository)
@@ -432,21 +434,21 @@ func TestAskRepositories(t *testing.T) {
 		".musher/blueprint.yaml": projecttest.TwoNodesBlueprint,
 	})
 
-	before := tree(t, root)
+	before := projecttest.Tree(t, root)
 	ask := func(prompter initPrompter, fallback string) (map[string]string, string, error) {
-		source, err := loadProject(".musher")
+		loaded, err := source.LoadProject(".musher")
 		if err != nil {
 			t.Fatal(err)
 		}
 
-		out, stdout, stderr := testWriter(false, false)
-		err = askRepositories(out, prompter, source, fallback)
+		out, stdout, stderr := clitest.Writer(false, false)
+		err = askRepositories(out, prompter, loaded, fallback)
 
 		if stdout.String() != "" {
 			t.Errorf("stdout = %q", stdout)
 		}
 
-		return source.Images, stderr.String(), err
+		return loaded.Images, stderr.String(), err
 	}
 
 	prompter := &fakePrompter{inputs: []string{" ghcr.io/acme/asked "}}
@@ -456,7 +458,7 @@ func TestAskRepositories(t *testing.T) {
 		t.Errorf("images = %v, %v, asked %v", images, err, prompter.asked)
 	}
 
-	contains(t, stderr, "add to spec.images in .musher/config.yaml: shop: ghcr.io/acme/asked")
+	clitest.WantAll(t, stderr, "add to spec.images in .musher/config.yaml: shop: ghcr.io/acme/asked")
 
 	// The setting answers it, and so nobody is asked.
 	prompter = &fakePrompter{}
@@ -465,17 +467,17 @@ func TestAskRepositories(t *testing.T) {
 	}
 
 	_, _, err = ask(&fakePrompter{inputs: []string{"ghcr.io/acme/web:v1"}}, "")
-	wantCLIError(t, err, clierrors.ExitUsage, "Invalid image repository")
+	clitest.WantCLIError(t, err, clierrors.ExitUsage, "Invalid image repository")
 
 	// Nobody can answer: build and deploy say what is missing.
 	if images, _, err = ask(nil, ""); err != nil || images["shop"] != "" {
 		t.Errorf("images = %v, %v", images, err)
 	}
 
-	_, err = resolveBuilds(discardWriter(), nil, &buildFlags{}, config.Load())
-	wantCLIError(t, err, clierrors.ExitUsage, "no image repository to push shop to", "--repository")
+	_, err = resolveBuilds(clitest.DiscardWriter(), nil, &buildFlags{}, config.Load())
+	clitest.WantCLIError(t, err, clierrors.ExitUsage, "no image repository to push shop to", "--repository")
 
-	if !maps.Equal(tree(t, root), before) {
+	if !maps.Equal(projecttest.Tree(t, root), before) {
 		t.Error("an answer was written to the project")
 	}
 }
@@ -486,10 +488,10 @@ func TestBuildProjectWithNothingToBuild(t *testing.T) {
 			"build: {dockerfile: Dockerfile, arguments: {MODE: release}}", "source: {image: 'ghcr.io/acme/shop:v1'}", 1),
 	})
 
-	_, err := resolveBuilds(discardWriter(), nil, &buildFlags{}, config.Load())
-	wantCLIError(t, err, clierrors.ExitUsage, "nothing to build")
+	_, err := resolveBuilds(clitest.DiscardWriter(), nil, &buildFlags{}, config.Load())
+	clitest.WantCLIError(t, err, clierrors.ExitUsage, "nothing to build")
 
-	builds, err := resolveBuilds(discardWriter(), nil, &buildFlags{dockerfile: "Dockerfile", repository: "ghcr.io/acme/x"}, config.Load())
+	builds, err := resolveBuilds(clitest.DiscardWriter(), nil, &buildFlags{dockerfile: "Dockerfile", repository: "ghcr.io/acme/x"}, config.Load())
 	if err != nil || len(builds) != 1 || builds[0].component != "" {
 		t.Errorf("one-off build = %+v, %v", builds, err)
 	}
@@ -500,14 +502,14 @@ func TestAConfigOnlyProjectPointsToInit(t *testing.T) {
 		".musher/config.yaml": handConfig, ".musher/blueprint.yaml": "", ".musher/components/shop.yaml": "",
 	})
 
-	_, err := resolveBuilds(discardWriter(), nil, &buildFlags{}, config.Load())
-	wantCLIError(t, err, clierrors.ExitUsage, "nothing to build", "'musher init'")
+	_, err := resolveBuilds(clitest.DiscardWriter(), nil, &buildFlags{}, config.Load())
+	clitest.WantCLIError(t, err, clierrors.ExitUsage, "nothing to build", "'musher init'")
 
-	_, err = resolveDeployInput(discardWriter(), nil, &deployFlags{}, config.Load())
-	wantCLIError(t, err, clierrors.ExitUsage, "nothing to deploy", "'musher init'")
+	_, err = resolveDeployInput(clitest.DiscardWriter(), nil, &deployFlags{}, config.Load())
+	clitest.WantCLIError(t, err, clierrors.ExitUsage, "nothing to deploy", "'musher init'")
 
 	// A one-off build needs no document.
-	builds, err := resolveBuilds(discardWriter(), nil, &buildFlags{dockerfile: "Dockerfile", repository: "ghcr.io/acme/x"}, config.Load())
+	builds, err := resolveBuilds(clitest.DiscardWriter(), nil, &buildFlags{dockerfile: "Dockerfile", repository: "ghcr.io/acme/x"}, config.Load())
 	if err != nil || len(builds) != 1 {
 		t.Errorf("one-off build = %+v, %v", builds, err)
 	}

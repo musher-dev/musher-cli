@@ -1,10 +1,11 @@
-package main
+package project
 
 import (
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
@@ -12,7 +13,7 @@ import (
 func TestDeployReporterRoutesEverythingToStderr(t *testing.T) {
 	t.Parallel()
 
-	out, stdout, stderr := testWriter(true, false)
+	out, stdout, stderr := clitest.Writer(true, false)
 	reporter := newDeployReporter(out)
 
 	reporter.Step(workflow.StepValidate, workflow.StateDone, "ghcr.io/acme/api:v1")
@@ -43,7 +44,7 @@ func TestDeployReporterIsSilentInMachineModes(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			t.Parallel()
 
-			out, stdout, stderr := testWriter(true, mode == "json")
+			out, stdout, stderr := clitest.Writer(true, mode == "json")
 			out.Quiet = mode == "quiet"
 
 			reporter := newDeployReporter(out)
@@ -61,7 +62,7 @@ func TestDeployReporterIsSilentInMachineModes(t *testing.T) {
 func TestDeployReporterStampsNonInteractiveOutput(t *testing.T) {
 	t.Parallel()
 
-	out, _, stderr := testWriter(false, false)
+	out, _, stderr := clitest.Writer(false, false)
 
 	reporter := newDeployReporter(out)
 	reporter.now = func() time.Time { return time.Date(2026, 4, 1, 9, 41, 5, 0, time.UTC) }
@@ -83,7 +84,7 @@ func TestDeployReporterStampsNonInteractiveOutput(t *testing.T) {
 func TestDeployReporterDropsEmptyActivity(t *testing.T) {
 	t.Parallel()
 
-	out, _, stderr := testWriter(true, false)
+	out, _, stderr := clitest.Writer(true, false)
 
 	newDeployReporter(out).Activity("KIND", "   ", time.Now())
 
@@ -120,7 +121,7 @@ func TestDeployFailureMapsTimeoutAndAbort(t *testing.T) {
 			t.Parallel()
 
 			var cliErr *clierrors.CLIError
-			if !clierrors.As(deployFailure(tt.err, "api"), &cliErr) {
+			if !clierrors.As(DeployFailure(tt.err, "api"), &cliErr) {
 				t.Fatal("expected a *CLIError")
 			}
 
@@ -138,7 +139,7 @@ func TestDeployFailureMapsTimeoutAndAbort(t *testing.T) {
 func TestDeployFailureWithoutRetryOffersNoRetryCommand(t *testing.T) {
 	t.Parallel()
 
-	err := deployFailure(&workflow.DeployError{
+	err := DeployFailure(&workflow.DeployError{
 		Code:        "QUOTA",
 		Title:       "Quota exceeded",
 		Remediation: "Raise the quota",
@@ -164,7 +165,7 @@ func TestDeployFailureUsesFallbackCopyWhenTheServerSaysNothing(t *testing.T) {
 	t.Parallel()
 
 	var cliErr *clierrors.CLIError
-	if !clierrors.As(deployFailure(&workflow.DeployError{}, ""), &cliErr) {
+	if !clierrors.As(DeployFailure(&workflow.DeployError{}, ""), &cliErr) {
 		t.Fatal("expected a *CLIError")
 	}
 

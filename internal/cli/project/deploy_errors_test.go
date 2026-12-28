@@ -1,4 +1,4 @@
-package main
+package project
 
 import (
 	"encoding/json"
@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
@@ -16,7 +17,7 @@ import (
 func TestDeployOptionsCarriesForce(t *testing.T) {
 	t.Parallel()
 
-	cmd := newDeployCmd()
+	cmd := NewDeploy()
 	flags := &deployFlags{waitFor: "ready", force: true}
 
 	opts, err := deployOptions(cmd, flags, config.Load())
@@ -37,7 +38,7 @@ func TestExecuteDeployRendersLocatedSpecDiagnostics(t *testing.T) {
 		}},
 	}
 
-	out, stdout, stderr := testWriter(false, false)
+	out, stdout, _ := clitest.Writer(false, false)
 
 	err := executeDeploy(t.Context(), out, api, deployInput(), watchOptions())
 
@@ -46,11 +47,8 @@ func TestExecuteDeployRendersLocatedSpecDiagnostics(t *testing.T) {
 		t.Fatalf("error = %v, want ExitInvalidSpec", err)
 	}
 
-	handleError(out, err)
-
-	if !strings.Contains(stderr.String(),
-		"--port: must be at most 65535 [ERR_INVALID_VALUE]") {
-		t.Errorf("stderr = %q, want the located diagnostic", stderr.String())
+	if details := strings.Join(cliErr.Details, "\n"); !strings.Contains(details, "--port: must be at most 65535 [ERR_INVALID_VALUE]") {
+		t.Errorf("details = %q, want the located diagnostic", details)
 	}
 
 	if stdout.Len() != 0 {
@@ -67,7 +65,7 @@ func TestExecuteDeployRefusesAForeignDeployment(t *testing.T) {
 		Spec:     client.DeploymentSpec{BlueprintID: "bp-other"},
 	}
 
-	out, _, _ := testWriter(false, false)
+	out, _, _ := clitest.Writer(false, false)
 
 	err := executeDeploy(t.Context(), out, api, deployInput(), watchOptions())
 
@@ -119,7 +117,7 @@ func TestDeployFailureConflictHintsNameTheSlug(t *testing.T) {
 			t.Parallel()
 
 			var cliErr *clierrors.CLIError
-			if err := deployFailure(tt.err, "api"); !errors.As(err, &cliErr) ||
+			if err := DeployFailure(tt.err, "api"); !errors.As(err, &cliErr) ||
 				cliErr.Code != clierrors.ExitConflict || !strings.Contains(cliErr.Hint, tt.want) {
 				t.Errorf("deployFailure() = %+v, want hint containing %q", err, tt.want)
 			}
@@ -130,7 +128,7 @@ func TestDeployFailureConflictHintsNameTheSlug(t *testing.T) {
 func TestDeployPayloadCarriesTheRevision(t *testing.T) {
 	t.Parallel()
 
-	out, stdout, _ := testWriter(false, true)
+	out, stdout, _ := clitest.Writer(false, true)
 
 	if err := writeDeployAnswer(out, &workflow.DeployResult{
 		DeploymentID: "dep-1", Name: "api", Revision: 4, Unchanged: true,

@@ -1,4 +1,4 @@
-package main
+package project
 
 import (
 	"context"
@@ -76,7 +76,7 @@ func TestPrepareApp(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	out, _, stderr := testWriter(false, false)
+	out, _, stderr := clitest.Writer(false, false)
 	service := platform.New(fakeApps{}, platform.Scope{})
 
 	flags := func(listing, blueprint string, params ...string) *deployFlags {
@@ -99,7 +99,7 @@ func TestPrepareApp(t *testing.T) {
 		t.Errorf("input = %+v, app = %+v", input, app)
 	}
 
-	wantAll(t, stderr.String(), "does not ask for typo")
+	clitest.WantAll(t, stderr.String(), "does not ask for typo")
 
 	input, err = prepareApp(t.Context(), out, service, []string{"mine"}, flags("memos", "", "title=Hi"))
 	if err != nil || input.Name != "mine" || input.App.ListingID != "li-1" {
@@ -109,7 +109,7 @@ func TestPrepareApp(t *testing.T) {
 	_, err = prepareApp(t.Context(), out, service, nil, &deployFlags{
 		listing: "memos", Given: map[string]string{"password": "hunter2"},
 	})
-	if failure := exitError(t, err, clierrors.ExitUsage); strings.Contains(failure.Error()+failure.Hint, "hunter2") {
+	if failure := clitest.ExitError(t, err, clierrors.ExitUsage); strings.Contains(failure.Error()+failure.Hint, "hunter2") {
 		t.Errorf("err = %v repeats the secret", err)
 	}
 
@@ -154,7 +154,7 @@ func TestCostLines(t *testing.T) {
 func TestExecuteDeployOfAnApp(t *testing.T) {
 	t.Parallel()
 
-	out, stdout, _ := testWriter(false, false)
+	out, stdout, _ := clitest.Writer(false, false)
 	input := &workflow.DeployInput{Name: "api", App: &workflow.AppInput{ListingID: "listing-1", Name: "n8n"}}
 
 	if err := executeDeploy(t.Context(), out, projecttest.Settled(), input, watchOptions()); err != nil {
@@ -169,26 +169,25 @@ func TestExecuteDeployOfAnApp(t *testing.T) {
 	api.Existing = &client.Deployment{Metadata: client.DeploymentMetadata{ID: "dep-0", Name: "api"}}
 
 	err := executeDeploy(t.Context(), out, api, input, watchOptions())
-	wantExit(t, err, clierrors.ExitConflict, `A deployment named "api" exists already`)
+	clitest.WantExit(t, err, clierrors.ExitConflict, `A deployment named "api" exists already`)
 }
 
 func TestDeployAppRefusesABadCommandLine(t *testing.T) {
-	t.Setenv("MUSHER_API_KEY", "")
-	t.Setenv("MUSHER_API_URL", "http://127.0.0.1:1")
+	t.Parallel()
 
 	for _, args := range [][]string{
-		{"deploy", "--listing", "n8n", "--image", "ghcr.io/acme/api:v1"},
-		{"deploy", "--listing", "n8n", "--env", "KEY=VALUE"},
-		{"deploy", "--listing", "n8n", "--param", "novalue"},
-		{"deploy", "--param", "a=b"},
-		{"deploy", "--param-file", "a=b"},
-		{"deploy", "--revision", "2"},
-		{"deploy", "--blueprint", "shop", "--revision", "-1"},
-		{"deploy", "--blueprint", "shop", "--listing", "n8n"},
-		{"deploy", "--blueprint", "shop", "--size", "small"},
-		{"deploy", "--blueprint", "shop", "--param", "a=b", "--param-file", "a=c"},
+		{"--listing", "n8n", "--image", "ghcr.io/acme/api:v1"},
+		{"--listing", "n8n", "--env", "KEY=VALUE"},
+		{"--listing", "n8n", "--param", "novalue"},
+		{"--param", "a=b"},
+		{"--param-file", "a=b"},
+		{"--revision", "2"},
+		{"--blueprint", "shop", "--revision", "-1"},
+		{"--blueprint", "shop", "--listing", "n8n"},
+		{"--blueprint", "shop", "--size", "small"},
+		{"--blueprint", "shop", "--param", "a=b", "--param-file", "a=c"},
 	} {
-		_, _, err := executeCmd(t, args...)
-		wantExit(t, err, clierrors.ExitUsage, "")
+		_, _, err := clitest.Execute(t, NewDeploy(), false, args...)
+		clitest.WantExit(t, err, clierrors.ExitUsage, "")
 	}
 }

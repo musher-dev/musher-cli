@@ -184,6 +184,7 @@ func TestHandleErrorCLIErrorAllFields(t *testing.T) {
 		ErrorCode: "ERR-TEST-999",
 		RequestID: "req-full",
 		TraceID:   "trace-full",
+		Details:   []string{"--port: too high"},
 	}
 
 	code := handleError(out, err)
@@ -193,7 +194,7 @@ func TestHandleErrorCLIErrorAllFields(t *testing.T) {
 
 	got := stderr.String()
 
-	for _, want := range []string{"full error", "root cause", "try this hint", "ERR-TEST-999", "req-full", "trace-full"} {
+	for _, want := range []string{"full error", "root cause", "try this hint", "ERR-TEST-999", "req-full", "trace-full", "--port: too high"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("output missing %q, got %q", want, got)
 		}
