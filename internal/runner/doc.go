@@ -11,7 +11,7 @@
 //     classified FAILED.
 //   - `musher runner self-test` is the host canary's in-guest half.
 //
-// The rules runner mode keeps (docs/runner-mode.md):
+// The rules runner mode keeps (docs/engineering/runner-mode.md):
 //
 //   - The only credential is the run attempt token in MUSHER_API_KEY. The
 //     CLI's config, profiles and keyring are never read.

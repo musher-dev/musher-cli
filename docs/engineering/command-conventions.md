@@ -1,7 +1,7 @@
 # Command conventions
 
 How a `musher` command is named and how it behaves. Read this before you add or change one. The reasons are in
-[decision 0001](decisions/0001-commands-are-a-noun-then-a-verb.md).
+[decision 0001](../decisions/0001-commands-are-a-noun-then-a-verb.md).
 
 A test enforces the naming rules.
 
@@ -26,7 +26,7 @@ musher <noun> [<noun>] <verb> [name] [--flags]
 
 ## Words
 
-Every word comes from [`contracts/cli/vocabulary.json`](../contracts/cli/vocabulary.json). A word that is not there
+Every word comes from [`contracts/cli/vocabulary.json`](../../contracts/cli/vocabulary.json). A word that is not there
 fails the test.
 
 ### Nouns
@@ -73,11 +73,11 @@ domain verb is registered with the nouns it works on and the reason. If it has a
 
 `musher mcp serve` is started by an agent's MCP client, so its stdout is the protocol's and it skips the updater, the
 update notice and `--json`. It is the only way to change a worklist: `musher work` only reads
-([decision 0002](decisions/0002-agents-change-a-local-worklist-over-mcp.md)). Do not add a command that edits one.
+([decision 0002](../decisions/0002-agents-change-a-local-worklist-over-mcp.md)). Do not add a command that edits one.
 
 `musher agent report` runs beside an agent with nobody watching, so it skips the updater and the update notice too, and
 writes nothing to stdout. `musher agent link` checks the agent's spec, signs the agent in if it is not, and then is the
-same reporter ([decision 0003](decisions/0003-the-cli-reports-how-an-agent-is-and-never-acts-on-it.md)).
+same reporter ([decision 0003](../decisions/0003-the-cli-reports-how-an-agent-is-and-never-acts-on-it.md)).
 
 ### Banned words
 
@@ -182,7 +182,7 @@ A command that calls none leaves it out. One that is not made with a constructor
 leaving that out fails the test. Do not list the renewal of an
 expired sign-in, which the client does by itself.
 
-[`contracts/cli/coverage.json`](../contracts/cli/coverage.json) says what the CLI does about every public operation:
+[`contracts/cli/coverage.json`](../../contracts/cli/coverage.json) says what the CLI does about every public operation:
 
 | Status | Meaning |
 | --- | --- |
@@ -223,7 +223,7 @@ This adds `musher deployment restart [name]`.
    ```
 
    A route `internal/client` does not call yet gets its method there, its line in `OPERATIONS` in
-   [`scripts/public_contract.py`](../scripts/public_contract.py) and its types in the table of `contract_test.go`. That
+   [`scripts/public_contract.py`](../../scripts/public_contract.py) and its types in the table of `contract_test.go`. That
    test checks each field's name, type and null against the released platform-api.
 
    The result is what `--json` prints, so its fields carry JSON names. A route it calls joins the resource's interface
@@ -257,6 +257,9 @@ This adds `musher deployment restart [name]`.
    They count the arguments from `Use`, sign in, page, ask, and print `--json`. A command that only holds others
    is made with `newNounCmd`. `ByID` lets an ID stand in for `--deployment`. A new noun at the root goes in its help group in
    `registerRootCommands`.
+
+   A command that runs until it is stopped, or that must not read the config, also declares its lifecycle
+   ([Architecture](architecture.md#commands-that-keep-running)).
 5. **Mark the operation mapped.** Move it from `COMMANDS` to `MAPPED` in the script and run `task contracts:coverage`.
 6. **Update the command list** with `task contracts:generate`, and the tables in the README.
 7. **Check it** with `task contracts:check`. Each failure names the command and what to change.

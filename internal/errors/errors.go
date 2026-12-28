@@ -43,7 +43,7 @@ const (
 )
 
 // Exit codes of `musher runner` (runner mode, inside an isolation guest). The
-// host agent reads them; docs/runner-mode.md is their reference. A runner
+// host agent reads them; docs/engineering/runner-mode.md is their reference. A runner
 // command exits 0 only when it reported a success outcome the API accepted.
 const (
 	// ExitRunnerFailureReported: a classified FAILED outcome was reported and
@@ -68,7 +68,7 @@ const (
 // CLIError with it.
 
 // ExitCode is one exit code of the public commands. Runner mode has more, which
-// docs/runner-mode.md lists.
+// docs/engineering/runner-mode.md lists.
 type ExitCode struct {
 	Code int
 	// Name is the stable code of an error that has none of its own. Like the exit

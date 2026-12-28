@@ -1,5 +1,5 @@
 {
-  "$comment": "The words musher commands are made of. docs/command-conventions.md explains the rules and cmd/musher/command_policy_test.go holds the command tree to this file. Edited by hand; validates against vocabulary.schema.json.",
+  "$comment": "The words musher commands are made of. docs/engineering/command-conventions.md explains the rules and cmd/musher/command_policy_test.go holds the command tree to this file. Edited by hand; validates against vocabulary.schema.json.",
   "schemaVersion": 1,
   "helpGroups": [
     {"id": "project", "title": "Project"},
@@ -118,7 +118,7 @@
     {"name": "help", "group": "", "reason": "Cobra adds it to every tree."}
   ],
   "hiddenCommands": [
-    {"name": "runner", "reason": "Runner mode. The host agent runs it inside an isolation guest, so no person types it. docs/runner-mode.md is its reference."}
+    {"name": "runner", "reason": "Runner mode. The host agent runs it inside an isolation guest, so no person types it. docs/engineering/runner-mode.md is its reference."}
   ],
   "bannedVerbs": [
     {"name": "show", "use": "get"},

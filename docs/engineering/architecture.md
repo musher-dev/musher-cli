@@ -1,0 +1,264 @@
+# Architecture
+
+How the CLI is put together, and what may depend on what. Read this before you add a package or a command that keeps
+running. It describes only what rarely changes. For the rest, read the code it names.
+
+## What the CLI is
+
+`musher` is one binary with several jobs. People and programs start it, each for its own reason.
+
+```mermaid
+flowchart LR
+    person([Person or CI])
+    client([Agent's MCP client])
+    supervisor([Machine's supervisor])
+    host([Musher's host agent])
+
+    subgraph musher [musher, one binary]
+        commands[Commands and interactive UI]
+        mcp[mcp serve]
+        report[agent report, agent link]
+        runner[runner]
+    end
+
+    person --> commands
+    client --> mcp
+    supervisor --> report
+    host --> runner
+
+    commands --> api[(Musher API)]
+    commands --> registry[(Your registry)]
+    commands --> file[(Worklist file)]
+    mcp --> file
+    report --> api
+    runner --> runnerapi[(Runner API)]
+```
+
+| Job | What it does | Reference |
+| --- | --- | --- |
+| Client | Builds, deploys and looks after apps, as commands or as the interactive UI | [Command conventions](command-conventions.md) |
+| Worklist | Keeps a desk's work in a file on this machine. Agents change it over MCP, and people read it | [Desk work](desk-work.md) |
+| Reporter | Tells Musher how an agent on this machine is | [Decision 0003](../decisions/0003-the-cli-reports-how-an-agent-is-and-never-acts-on-it.md) |
+| Runner | Fetches and builds source inside an isolation guest | [Runner mode](runner-mode.md), [its commands](internal-commands.md) |
+
+It is **not a control plane**. The platform decides what a deployment is and what happens to it. The CLI sends what
+somebody wants and shows what came of it. It also installs no service: whatever starts a long-running command keeps it
+running.
+
+There is no second program for the long-running jobs
+([decision 0004](../decisions/0004-one-program-whose-commands-declare-how-they-run.md)).
+
+## Command lifecycles
+
+Most commands run once and answer. Some run until they are stopped, and some must not touch a person's settings. Each
+command that is not ordinary says so with `withLifecycle`, in `cmd/musher/lifecycle.go`.
+
+| Property | Meaning |
+| --- | --- |
+| `Service` | Runs until it is stopped |
+| `NoConfig` | Reads no config file, profile or keyring |
+| `NoUpdates` | Starts no background update check and prints no update notice |
+| `RootOK` | Gives no warning when it runs as root |
+
+The four are independent. `agent report` is a service that reads the config, and `runner` ends by itself but reads
+none. A command takes the lifecycle of the nearest parent that declares one, and with none it is ordinary.
+
+| Command | `Service` | `NoConfig` | `NoUpdates` | `RootOK` | Why |
+| --- | --- | --- | --- | --- | --- |
+| `mcp serve` | Yes | Yes | Yes | | An agent starts it, and stdout is the protocol |
+| `agent report`, `agent link` | Yes | | Yes | | Nobody watches it, and the binary is in use |
+| `runner` | | Yes | Yes | | It reads only the guest's environment |
+| `work`, `validate` | | | Yes | | It is local work |
+| `completion` | | | Yes | | A shell runs it |
+| `update` | | | Yes | Yes | It is the update |
+| Every other command | | | | | |
+
+The hooks of the root command, in `cmd/musher/root.go`, read the declaration and nothing else. Never test a command's
+name or path there. `TestCommandPolicyLifecycle` holds the command tree to the table.
+
+Every command, whatever it declares, gets its output writer and its logger from `cmd/musher/bootstrap.go`. The same file
+decides whether a bare `musher` opens the interactive UI.
+
+`deployment logs --follow`, `work list --watch` and a deploy that waits are not services. A person waits for them, and
+they have their own rules for Ctrl-C.
+
+## Layers
+
+An arrow means "may import". Every layer may import the foundation, and none may import one above it.
+
+```mermaid
+flowchart TD
+    cmd["<b>Commands</b><br/>cmd/musher"]
+    front["<b>Presentation</b><br/>output, prompt, tui, doctor"]
+    cases["<b>Use cases</b><br/>platform, workflow, runner,<br/>deskwork, mcpserver, agenthealth"]
+    docs["<b>Documents</b><br/>project, document, valueschema,<br/>deployspec, markdown"]
+    engines["<b>Engines and state</b><br/>client, build, oauth,<br/>auth, config, update"]
+    base["<b>Foundation</b><br/>errors, env, paths, safeio, terminal,<br/>validate, observability, buildinfo, service"]
+
+    cmd --> front
+    cmd --> cases
+    front --> engines
+    cases --> docs
+    cases --> engines
+    docs --> base
+    engines --> base
+```
+
+- **Commands** parse flags, call a use case and print. A rule about the platform does not belong in a command.
+- **Use cases** take typed input and answer typed results. They print nothing and know no flags, so the interactive UI
+  and the commands can call the same ones.
+- **Presentation** is the only layer that writes for a person. Nothing below it may import `output` or `prompt`.
+
+Three parts are cut off from the rest, whatever their layer allows:
+
+| Part | Must never reach |
+| --- | --- |
+| `runner` | `client`, `auth`, `config`, `update`, `workflow` |
+| `deskwork`, `mcpserver` | The same, and the network |
+| `agenthealth` | The worklist, credentials, the config, and any call but the one it is given |
+
+Some libraries have one door. Only `build` imports BuildKit, Buildpacks and Docker. Only `mcpserver` imports the MCP
+SDK, and only `deskwork/sqlitestore` imports SQLite. `cmd/musher` may not import `net/http`.
+
+Two tools enforce this. depguard, in `.golangci.yml`, refuses a direct import. The tests in `internal/policy` walk the
+import graph, so they also catch a path through another package. A new package must be classified in
+`internal/policy/policy_test.go`, or the build fails.
+
+### Package map
+
+All are under `internal/`.
+
+| Package | Holds |
+| --- | --- |
+| `platform` | The use cases of the platform's resources, one file each: lookup, paging, waiting, what a failure means |
+| `workflow` | Deploying and building a project, and what `init` writes |
+| `runner` | Runner mode. `runner/api` is generated from the platform's contract |
+| `deskwork` | The local worklist: every rule, in one `Service`. `sqlitestore` keeps it |
+| `mcpserver` | The worklist's MCP tools, by role |
+| `agenthealth` | How the agent on this machine is, and the loop that reports it |
+| `project`, `document`, `valueschema` | Finding a `.musher/` project, and checking its documents against the specifications |
+| `deployspec` | Reading the retired `musher.yaml` for `init`, and checking image references |
+| `markdown` | What a Markdown text uses: images, HTML, links |
+| `validate` | Checks of what a person types into the configuration |
+| `client` | The HTTP client of the public API, written by hand and held to the released contract. `client/stream` follows an event stream |
+| `build` | Local image builds: BuildKit, Buildpacks, registries and recipe detection |
+| `oauth`, `auth` | Signing in with a browser, and keeping credentials |
+| `config` | Settings, profiles and what overrides them |
+| `update` | Self-update from GitHub Releases |
+| `output`, `prompt`, `tui`, `doctor` | Printing, asking, the interactive UI and the diagnostic checks |
+| `service` | What every long-running command needs, below |
+| `errors`, `env`, `paths` | Exit codes, every environment variable, and where files go |
+| `safeio`, `terminal`, `observability`, `buildinfo` | Safe file access, terminal detection, logs, and the build's version |
+| `policy`, `testutil` | Tests of the architecture, and helpers for tests |
+
+`observability` also has an OpenTelemetry setup. No command calls it, so the CLI sends no telemetry.
+
+## Trust
+
+Each job has its own credential and its own API. That is what keeps a leak or a mistake in one from reaching another.
+
+```mermaid
+flowchart LR
+    subgraph signedin [Signed in]
+        commands[Commands and UI]
+        report[Reporter]
+    end
+    subgraph signedout [Signed out]
+        mcp[MCP server]
+        work[work list, work get]
+    end
+    subgraph guest [Isolation guest]
+        runner[Runner]
+    end
+
+    commands -- "a person's sign-in, or an API key" --> v1[(/v1)]
+    commands -- "Docker's own login" --> registry[(Your registry)]
+    report -- "the agent's own sign-in or key" --> v1
+    mcp --> file[(Worklist file)]
+    work --> file
+    runner -- "run attempt token" --> runnerv1[(/runner/v1)]
+    runner -- "push grant" --> musherregistry[(Build's registry)]
+```
+
+- **A person's credential** is in the operating system's keyring, or in a file only they can read. `MUSHER_API_KEY` and
+  `--api-key` win over both, and are never written to disk.
+- **The reporter** signs in as the agent, never as a person. It can only read how the agent is
+  ([decision 0003](../decisions/0003-the-cli-reports-how-an-agent-is-and-never-acts-on-it.md)).
+- **The worklist** needs no credential and sends nothing anywhere
+  ([decision 0002](../decisions/0002-agents-change-a-local-worklist-over-mcp.md)).
+- **The runner** has one token, for one attempt, and gives it to no other host ([its rules](runner-mode.md#rules)).
+- **A local build** pushes with the login in the person's Docker config. The CLI does not keep that login, and does not
+  send the build's recipe to the platform.
+
+## Commands that keep running
+
+A service command runs in the foreground until it gets SIGINT or SIGTERM. `internal/service` holds what such commands
+share, and imports nothing of ours:
+
+| Name | Does |
+| --- | --- |
+| `Context` | Ends when SIGINT or SIGTERM arrives |
+| `Retry` | Says how long to wait after a failure. The waits grow, and another kind of failure starts them again |
+| `Sleep` | Waits, and stops waiting when the context ends |
+
+The package prints nothing, reads no credential, restarts nothing and chooses no exit code. Those belong to the command.
+
+To add a service command:
+
+1. **Declare it** with `withLifecycle` and `Service`, and with `NoUpdates`, because a binary in use must not look for its replacement. Add
+   `NoConfig` when it has a credential of its own.
+2. **Write the loop** in a package of its own under `internal/`. Give it the calls it may make as functions, as
+   `agenthealth.Run` is given `send`. It then needs no client and is easy to test.
+3. **Take the context** from `service.Context`. A policy test refuses SIGTERM anywhere else. Stopping is not a failure, so exit 0. Finish within 10 seconds, because a
+   supervisor often kills after that.
+4. **Keep stdout for the protocol**, or leave it empty. Say trouble on stderr once, when it begins, and once when it is
+   over. Never print one line for each try.
+5. **Decide what ends it.** Most trouble should be tried again. Add an exit code only when a supervisor must act on it, as
+   it does on 16. A code never changes its meaning.
+6. **Limit what it can reach** with a depguard rule and a test in `internal/policy`.
+
+Other code waits and tries again with rules of its own, and stays apart on purpose. The runner never works past its
+deadline. An event stream needs a new ticket for each connection. A deploy detaches at the first Ctrl-C and leaves
+the rollout going.
+
+## Known tangles
+
+- **`cmd/musher` is one large package.** The commands, their constructors, signing in, reading secret values and the
+  adapters of the interactive UI are all in `package main`, so nothing keeps them apart. Put new logic in `internal/`.
+- **Two things are called work.** `musher work` is the local worklist, and `musher desk work` is the desk's worklist on
+  the platform. They share no code and are not synchronized.
+- **Every copy carries the build engine.** BuildKit, Buildpacks and the Docker client are linked into the one binary, so
+  an agent that needs only `mcp serve` downloads them too.
+- **There are two API clients.** `client` is written by hand and `runner/api` is generated. This keeps runner mode off
+  `/v1`, and is not to be merged.
+- **There are two backoff policies**, in `client` and in `client/stream`. They spread their waits differently, and tests
+  hold each to its own.
+
+## Planned: the chat bridge
+
+> [!NOTE]
+> Nothing in this section exists. It says where a chat bridge would go. The name, the delivery and the exit codes are
+> not decided.
+
+A member chats with a hosted agent through a small program that runs beside the agent and dials out to Musher. Today
+that program is a script inside each agent template. The idea is to make it a command of this CLI.
+
+**Proposed name:** `musher hosted-agent chat-bridge run`. `hosted-agent` is already registered as a planned noun, and
+`chat-bridge` and `run` would have to be. It does not go under `mcp`, because it does not speak MCP. It does not go under
+`agent report` either, because that command only reads, and the bridge passes messages on.
+
+**How it would fit:**
+
+- It is a service with `NoConfig` and `NoUpdates`.
+- It is cut off as the runner is, in a package of its own: its own key, only the bridge's routes, and none of `client`,
+  `auth`, `config` or `update`.
+- It talks to the agent on the loopback address, and to Musher over outbound HTTP only.
+- It takes its signal and retry handling from `internal/service`.
+
+**Still open:**
+
+- How the binary gets into an agent's image, which is somebody else's. The whole CLI is a large download for one small
+  command.
+- Whether a template pins a version of the CLI or takes the newest.
+- Which exit codes tell its launcher not to start it again.
+- The platform's design has the bridge ship inside the template. That has to change first.

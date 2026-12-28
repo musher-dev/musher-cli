@@ -36,7 +36,7 @@ definitions = ["contracts/runner/self-test.schema.json"]
 delivered_by = "binaries"
 compatibility = "gated"
 audience = "internal"
-docs = "docs/runner-mode.md#self-test"
+docs = "docs/engineering/runner-mode.md#self-test"
 
 # gated: a command or flag that is removed or renamed breaks the scripts and
 # docs that name it, so it ships only in a release marked breaking.

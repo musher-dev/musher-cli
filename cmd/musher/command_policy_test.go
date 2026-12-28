@@ -17,7 +17,7 @@ import (
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
-// The naming standard (docs/command-conventions.md), enforced: every public
+// The naming standard (docs/engineering/command-conventions.md), enforced: every public
 // command is made of the words in contracts/cli/vocabulary.json and agrees with
 // contracts/cli/coverage.json about the API operations it calls.
 

@@ -117,7 +117,7 @@ func newRunnerSelfTestCmd() *cobra.Command {
 		Use:   "self-test",
 		Short: "Check the guest can build: BuildKit, egress, scratch",
 		Long: `Run the in-guest half of the host canary and write the results document
-(docs/runner-mode.md) to --results-file, MUSHER_RESULTS_FILE, and stdout.
+(docs/engineering/runner-mode.md) to --results-file, MUSHER_RESULTS_FILE, and stdout.
 Exits 0 whenever the results were written, even when a check failed: the
 verdicts are in the document. --api-url (or MUSHER_API_URL) is the API whose
 egress is proved.`,
