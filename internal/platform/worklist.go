@@ -431,7 +431,7 @@ func listedFailure(place deskPlace, ref string, err error) error {
 
 	var cliErr *clierrors.CLIError
 	if errors.As(failure, &cliErr) {
-		return cliErr.WithHint("It is safe to run the same command again: it finds this item and adds no other")
+		return cliErr.WithHint(after(cliErr.Hint, "It is safe to run the same command again: it finds this item and adds no other"))
 	}
 
 	return failure

@@ -515,6 +515,35 @@ func TestFailure(t *testing.T) {
 	}
 }
 
+// TestFailureSaysHowLongToWait: a request that was asked to wait too long fails at
+// once, and the hint is what tells a person when to come back.
+func TestFailureSaysHowLongToWait(t *testing.T) {
+	t.Parallel()
+
+	busy := func(after time.Duration) error {
+		return platform.Failure("Could not list deployments", &client.HTTPStatusError{Status: 429, RetryAfter: after})
+	}
+
+	if got, want := wantCode(t, busy(5*time.Minute), clierrors.ExitRateLimited).Hint, "Musher asked for 5m0s before another try"; got != want {
+		t.Errorf("hint = %q, want %q", got, want)
+	}
+
+	// Part of a second is never rounded to earlier.
+	if got := wantCode(t, busy(90*time.Second+time.Millisecond), clierrors.ExitRateLimited).Hint; !strings.Contains(got, "1m31s") {
+		t.Errorf("hint = %q, want 1m31s", got)
+	}
+
+	// It is kept beside a hint of the command's own.
+	api := &fakeWorklist{refuse: map[string]error{"take": &client.HTTPStatusError{Status: 429, RetryAfter: 5 * time.Minute}}}
+	if _, err := take(t, api); !strings.Contains(wantCode(t, err, clierrors.ExitRateLimited).Hint, "5m0s before another try. It is safe") {
+		t.Errorf("err = %v", err)
+	}
+
+	if got := wantCode(t, busy(0), clierrors.ExitRateLimited).Hint; got != "" {
+		t.Errorf("hint = %q, want none", got)
+	}
+}
+
 func TestListDeploymentsOfOneEnvironment(t *testing.T) {
 	t.Parallel()
 

@@ -308,6 +308,10 @@ type traceIDCause interface {
 	TraceIDValue() string
 }
 
+type hintCause interface {
+	HintValue() string
+}
+
 func enrichFromCause(err *CLIError) *CLIError {
 	if err == nil || err.Cause == nil {
 		return err
@@ -321,6 +325,11 @@ func enrichFromCause(err *CLIError) *CLIError {
 	var traceCause traceIDCause
 	if errors.As(err.Cause, &traceCause) {
 		err.TraceID = strings.TrimSpace(traceCause.TraceIDValue())
+	}
+
+	var hint hintCause
+	if err.Hint == "" && errors.As(err.Cause, &hint) {
+		err.Hint = hint.HintValue()
 	}
 
 	return err

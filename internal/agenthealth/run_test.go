@@ -95,7 +95,7 @@ func TestRunGoesOnWhileNobodyAnswers(t *testing.T) {
 	checkWaits(t, waits[:7], 5*time.Minute,
 		time.Minute, 30*time.Second, time.Minute, 2*time.Minute, 4*time.Minute, 5*time.Minute, 5*time.Minute)
 
-	if want := []time.Duration{100 * time.Second, 5 * time.Minute, 15 * time.Second, time.Minute}; !slices.Equal(waits[7:], want) {
+	if want := []time.Duration{100 * time.Second, time.Hour, 15 * time.Second, time.Minute}; !slices.Equal(waits[7:], want) {
 		t.Errorf("waits = %v, want %v", waits[7:], want)
 	}
 
@@ -117,6 +117,31 @@ func checkWaits(t *testing.T, waits []time.Duration, most time.Duration, schedul
 	for index, around := range schedule {
 		if got := waits[index]; got < around*7/10 || got > min(around*13/10, most) {
 			t.Errorf("wait %d = %s, want about %s", index, got, around)
+		}
+	}
+}
+
+// TestRunWaitsAsLongAsItIsAsked: up to an hour, whatever the kind of trouble, and
+// what it says of the time between tries is true.
+func TestRunWaitsAsLongAsItIsAsked(t *testing.T) {
+	t.Parallel()
+
+	for name, code := range map[string]int{"unanswered": clierrors.ExitRateLimited, "refused": clierrors.ExitPermission} {
+		for asked, want := range map[time.Duration]time.Duration{
+			7 * time.Minute: 7 * time.Minute, time.Hour: time.Hour, 2 * time.Hour: time.Hour,
+		} {
+			failure := clierrors.Wrap(code, "No", &client.HTTPStatusError{Status: 429, RetryAfter: asked})
+
+			waits, lines, err := runWith(t, reply{err: failure})
+			if err != nil || !slices.Equal(waits, []time.Duration{want}) {
+				t.Errorf("%s, asked for %s: waits = %v, %v", name, asked, waits, err)
+			}
+
+			// A refusal is up to an hour apart anyway.
+			most := map[int]time.Duration{clierrors.ExitRateLimited: want, clierrors.ExitPermission: time.Hour}[code]
+			if len(lines) != 1 || !strings.Contains(lines[0], "at most "+most.String()+" apart") {
+				t.Errorf("%s, asked for %s: lines = %q", name, asked, lines)
+			}
 		}
 	}
 }

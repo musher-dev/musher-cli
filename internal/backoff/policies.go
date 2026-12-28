@@ -9,8 +9,9 @@ import "time"
 // 70% of its step, and Stream may come back at once. Whether they should be alike
 // is open, and until somebody decides, the tests hold each to its own.
 var (
-	// Request is for one request to the public API.
-	Request = Policy{Tries: 4, Base: 250 * time.Millisecond, Max: 8 * time.Second, Spread: Around}
+	// Request is for one request to the public API. When it is asked to wait for more
+	// than a minute it fails instead, because somebody is waiting for the answer.
+	Request = Policy{Tries: 4, Base: 250 * time.Millisecond, Max: 8 * time.Second, MaxAsked: time.Minute, Spread: Around}
 
 	// Stream is for connecting to an event stream again. Tries counts failures in a
 	// row: a connection that opened starts the count anew.
@@ -31,11 +32,13 @@ var (
 // The health reporter goes on until it is stopped, and waits by what went wrong. A
 // refusal can be a moment's, from a platform that is being deployed, and an agent
 // that is well must not go silent for that. One that lasts waits for a person, so
-// asking often is no use.
+// asking often is no use. It waits up to an hour when Musher asks for that, and then
+// reports however much more was asked, because its silence reads as an agent in
+// trouble.
 var (
 	// Unanswered is for a report that nobody took.
-	Unanswered = Policy{Base: 30 * time.Second, Max: 5 * time.Minute, Spread: Around}
+	Unanswered = Policy{Base: 30 * time.Second, Max: 5 * time.Minute, MaxAsked: time.Hour, Spread: Around}
 
 	// Refused is for a report that Musher said no to.
-	Refused = Policy{Base: time.Minute, Max: time.Hour, Spread: Around}
+	Refused = Policy{Base: time.Minute, Max: time.Hour, MaxAsked: time.Hour, Spread: Around}
 )

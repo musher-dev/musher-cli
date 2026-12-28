@@ -35,6 +35,15 @@ func Failure(message string, err error) error {
 	return clierrors.Wrap(transportCode(err), message, err)
 }
 
+// after puts a hint behind the one an error already has, such as how long to wait.
+func after(hint, more string) string {
+	if hint == "" {
+		return more
+	}
+
+	return hint + ". " + more
+}
+
 // transportCode is the exit code of a request that got no answer.
 func transportCode(err error) int {
 	var requestErr *client.RequestError

@@ -242,29 +242,35 @@ func (c *Client) roundTrip(ctx context.Context, r *request) (*http.Response, *Re
 		last := attempt >= attempts
 
 		resp, sendErr := c.send(req, r.op)
+		asked := retryAfterFrom(resp)
 
 		switch {
 		case sendErr != nil && last:
 			return nil, nil, sendErr
-		case sendErr == nil && (last || !isRetryableResponse(resp)):
+		case sendErr == nil && (last || c.backoff.TooLong(asked) || !isRetryableResponse(resp)):
 			// The final retryable response is handed back as-is so the caller
-			// still sees the real status and problem document.
+			// still sees the real status and problem document. One that asks for
+			// too long a wait is final too: to try before that is not asked for.
 			return resp, responseMeta(resp), nil
 		}
 
-		delay := c.backoff.Delay(attempt, retryAfterFrom(resp))
-		if err := c.waitBeforeRetry(ctx, r, req, delay); err != nil {
+		discard(resp)
+
+		if err := c.waitBeforeRetry(ctx, r, req, attempt, asked); err != nil {
 			return nil, nil, err
 		}
 	}
 }
 
-// waitBeforeRetry sleeps for delay unless the context would expire first.
+// waitBeforeRetry sleeps for as long as was asked, or as the policy says when
+// nothing was, unless the context would expire first.
 //
 // Sleeping past the deadline only trades a fast, explanatory failure for a
 // slow, confusing one, so a delay that cannot fit is reported immediately as a
 // timeout.
-func (c *Client) waitBeforeRetry(ctx context.Context, r *request, req *http.Request, delay time.Duration) error {
+func (c *Client) waitBeforeRetry(ctx context.Context, r *request, req *http.Request, attempt int, asked time.Duration) error {
+	delay := c.backoff.Delay(attempt, asked)
+
 	if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) <= delay {
 		return &RequestError{
 			Operation: r.op,
@@ -272,6 +278,16 @@ func (c *Client) waitBeforeRetry(ctx context.Context, r *request, req *http.Requ
 			Cause: repoerrors.Errorf(
 				"retry backoff of %s exceeds the remaining timeout: %w", delay, context.DeadlineExceeded),
 		}
+	}
+
+	if delay > c.backoff.Max {
+		// It can be a minute, in which nothing else happens. A wait of the usual
+		// length is not worth a line on the terminal.
+		observability.FromContext(ctx).Info("waiting before the next try, as the server asked",
+			slog.String("component", "client"),
+			slog.String("http.route", r.op),
+			slog.Int64("wait_ms", delay.Milliseconds()),
+		)
 	}
 
 	sleep := c.sleep
@@ -290,16 +306,23 @@ func (c *Client) waitBeforeRetry(ctx context.Context, r *request, req *http.Requ
 	return nil
 }
 
-// retryAfterFrom reads Retry-After from a response, draining and closing the
-// body so the connection can be reused by the retry.
-func retryAfterFrom(resp *http.Response) time.Duration {
+// discard drains and closes the body of an answer that is tried again, so the
+// connection can be reused by the retry.
+func discard(resp *http.Response) {
 	if resp == nil {
-		return 0
+		return
 	}
 
 	defer resp.Body.Close()
 
 	drainBody(resp.Body)
+}
+
+// retryAfterFrom is how long an answer asks to be left alone, or 0.
+func retryAfterFrom(resp *http.Response) time.Duration {
+	if resp == nil {
+		return 0
+	}
 
 	return parseRetryAfter(resp.Header.Get("Retry-After"), time.Now())
 }

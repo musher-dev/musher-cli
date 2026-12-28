@@ -70,7 +70,7 @@ func Run(ctx context.Context, monitor *Monitor, send Send, say func(line string)
 
 			wait = failures.Next(schedule, retryAfter(err))
 			if before != trouble {
-				say(describe(err) + ". Trying again, at most " + schedule.Max.String() + " apart")
+				say(describe(err) + ". Trying again, at most " + max(schedule.Max, wait).String() + " apart")
 			}
 		}
 

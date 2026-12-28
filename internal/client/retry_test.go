@@ -5,16 +5,21 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/musher-dev/musher-cli/internal/backoff"
 	"github.com/musher-dev/musher-cli/internal/client"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/observability"
+	"github.com/musher-dev/musher-cli/internal/testutil"
 )
 
 // sleepRecorder captures backoff waits instead of performing them, so the
@@ -59,6 +64,8 @@ func retryClient(baseURL string, attempts int) (*client.Client, *sleepRecorder) 
 		Tries: attempts,
 		Base:  10 * time.Millisecond,
 		Max:   100 * time.Millisecond,
+
+		MaxAsked: time.Minute,
 	}, rec.sleep)
 
 	return created, rec
@@ -87,6 +94,7 @@ func TestParseRetryAfter(t *testing.T) {
 		{"seconds", "5", 5 * time.Second},
 		{"seconds with padding", "  30  ", 30 * time.Second},
 		{"zero seconds", "0", 0},
+		{"more seconds than a duration holds", "99999999999999", 9223372036 * time.Second},
 		{"negative seconds", "-5", 0},
 		{"http date in the future", "Wed, 05 Aug 2026 12:00:30 GMT", 30 * time.Second},
 		{"http date in the past", "Wed, 05 Aug 2026 11:59:30 GMT", 0},
@@ -316,14 +324,13 @@ func TestRetryHonorsRetryAfter(t *testing.T) {
 	}{
 		{
 			name:   "delta seconds",
-			header: func() string { return "1" },
-			// Clamped to the policy Max of 100ms.
-			want: 100 * time.Millisecond,
+			header: func() string { return "3" },
+			want:   3 * time.Second,
 		},
 		{
 			name:   "http date",
-			header: func() string { return time.Now().Add(2 * time.Second).UTC().Format(http.TimeFormat) },
-			want:   100 * time.Millisecond,
+			header: func() string { return time.Now().Add(30 * time.Second).UTC().Format(http.TimeFormat) },
+			want:   30 * time.Second,
 		},
 		{
 			name:   "past http date is ignored",
@@ -372,11 +379,113 @@ func TestRetryHonorsRetryAfter(t *testing.T) {
 				t.Fatalf("sleeps = %v, want 1", slept)
 			}
 
-			if slept[0] != tt.want {
+			// A date has whole seconds, and some of the wait passes on the way here.
+			if early := tt.want - slept[0]; early < 0 || early > 0 && (tt.name != "http date" || early > 5*time.Second) {
 				t.Errorf("sleep = %v, want %v", slept[0], tt.want)
 			}
 		})
 	}
+}
+
+// askedToWait answers every request with 429 and one Retry-After.
+type askedToWait struct {
+	seconds string
+	calls   int
+}
+
+func (a *askedToWait) RoundTrip(req *http.Request) (*http.Response, error) {
+	a.calls++
+
+	resp := testutil.JSONResponse(http.StatusTooManyRequests, `{"detail":"too many requests"}`)
+	resp.Header.Set("Retry-After", a.seconds)
+	resp.Request = req
+
+	return resp, nil
+}
+
+// TestRetryAfterOnTheClock holds what a person waits for, with the policy and the
+// sleep that commands use.
+func TestRetryAfterOnTheClock(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		seconds  string
+		deadline time.Duration // of the command, or 0
+		cancel   time.Duration // when it is stopped, or 0
+		calls    int
+		waited   time.Duration
+		want     error
+	}{
+		"the longest that is waited for": {seconds: "60", calls: 4, waited: 3 * time.Minute},
+		"a second more":                  {seconds: "61", calls: 1},
+		"a day":                          {seconds: "86400", calls: 1},
+		"more than the command has":      {seconds: "30", deadline: 20 * time.Second, calls: 1, want: context.DeadlineExceeded},
+		"stopped while it waits":         {seconds: "30", cancel: 5 * time.Second, calls: 1, waited: 5 * time.Second, want: context.Canceled},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+
+				if test.deadline > 0 {
+					ctx, cancel = context.WithTimeout(ctx, test.deadline)
+					defer cancel()
+				}
+
+				if test.cancel > 0 {
+					time.AfterFunc(test.cancel, cancel)
+				}
+
+				busy := &askedToWait{seconds: test.seconds}
+				started := time.Now()
+
+				_, err := client.NewWithHTTPClient("https://api.test", "k", &http.Client{Transport: busy}).ListOrganizations(ctx)
+
+				if busy.calls != test.calls || time.Since(started) != test.waited {
+					t.Errorf("%d calls in %s, want %d in %s", busy.calls, time.Since(started), test.calls, test.waited)
+				}
+
+				if test.want != nil {
+					if !errors.Is(err, test.want) {
+						t.Errorf("error = %v, want %v", err, test.want)
+					}
+
+					return
+				}
+
+				var statusErr *client.HTTPStatusError
+				if !errors.As(err, &statusErr) || statusErr.Status != http.StatusTooManyRequests || statusErr.Detail != "too many requests" {
+					t.Fatalf("error = %v, want the answer itself", err)
+				}
+
+				if asked := statusErr.RetryAfter.Seconds(); strconv.FormatFloat(asked, 'f', -1, 64) != test.seconds {
+					t.Errorf("RetryAfter = %vs, want %ss", asked, test.seconds)
+				}
+			})
+		})
+	}
+}
+
+// TestRetryAfterIsLogged: the log is what says why nothing happens for a while.
+func TestRetryAfterIsLogged(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		var logged strings.Builder
+
+		ctx := observability.WithLogger(t.Context(), slog.New(slog.NewTextHandler(&logged, nil)))
+		api := client.NewWithHTTPClient("https://api.test", "k", &http.Client{Transport: &askedToWait{seconds: "60"}})
+
+		if _, err := api.ListOrganizations(ctx); err == nil {
+			t.Fatal("no error")
+		}
+
+		if got := strings.Count(logged.String(), "wait_ms=60000"); got != 3 {
+			t.Errorf("log = %q, want each of 3 waits", logged.String())
+		}
+	})
 }
 
 func TestRetryRewindsRequestBody(t *testing.T) {

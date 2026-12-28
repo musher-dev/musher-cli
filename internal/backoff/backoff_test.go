@@ -32,20 +32,22 @@ func TestPolicies(t *testing.T) {
 		steps []time.Duration
 		// low and high are the parts of a step that chance can make of it.
 		low, high float64
+		// asked is the longest wait that the other side can ask for.
+		asked time.Duration
 	}{
-		"Request": {backoff.Request, 4, []time.Duration{250 * ms, 500 * ms, second, 2 * second, 4 * second, 8 * second, 8 * second}, 0.7, 1.3},
+		"Request": {backoff.Request, 4, []time.Duration{250 * ms, 500 * ms, second, 2 * second, 4 * second, 8 * second, 8 * second}, 0.7, 1.3, minute},
 		"Stream": {
 			backoff.Stream, 8,
 			[]time.Duration{500 * ms, second, 2 * second, 4 * second, 8 * second, 16 * second, 30 * second, 30 * second},
-			0, 1,
+			0, 1, 30 * second,
 		},
-		"RunnerCall": {backoff.RunnerCall, 6, []time.Duration{second, 2 * second, 4 * second, 8 * second, 16 * second, 16 * second}, 1, 1},
-		"RunnerCopy": {backoff.RunnerCopy, 3, []time.Duration{2 * second, 4 * second, 8 * second, 8 * second}, 1, 1},
-		"Unanswered": {backoff.Unanswered, 0, []time.Duration{30 * second, minute, 2 * minute, 4 * minute, 5 * minute, 5 * minute}, 0.7, 1.3},
+		"RunnerCall": {backoff.RunnerCall, 6, []time.Duration{second, 2 * second, 4 * second, 8 * second, 16 * second, 16 * second}, 1, 1, 16 * second},
+		"RunnerCopy": {backoff.RunnerCopy, 3, []time.Duration{2 * second, 4 * second, 8 * second, 8 * second}, 1, 1, 8 * second},
+		"Unanswered": {backoff.Unanswered, 0, []time.Duration{30 * second, minute, 2 * minute, 4 * minute, 5 * minute, 5 * minute}, 0.7, 1.3, time.Hour},
 		"Refused": {
 			backoff.Refused, 0,
 			[]time.Duration{minute, 2 * minute, 4 * minute, 8 * minute, 16 * minute, 32 * minute, time.Hour, time.Hour},
-			0.7, 1.3,
+			0.7, 1.3, time.Hour,
 		},
 	} {
 		if test.policy.Tries != test.tries {
@@ -69,13 +71,13 @@ func TestPolicies(t *testing.T) {
 			}
 		}
 
-		// What the other side asks for is not spread, and is held to the longest wait.
-		if got := test.policy.Delay(1, longest-1); got != longest-1 {
-			t.Errorf("%s: asked for %s, waits %s", name, longest-1, got)
+		// What the other side asks for is not spread to earlier.
+		if got := test.policy.Delay(1, test.asked); got != test.asked || test.policy.TooLong(test.asked) {
+			t.Errorf("%s: asked for %s, waits %s", name, test.asked, got)
 		}
 
-		if got := test.policy.Delay(1, 24*time.Hour); got != longest {
-			t.Errorf("%s: asked for a day, waits %s, want %s", name, got, longest)
+		if got := test.policy.Delay(1, 24*time.Hour); got != test.asked || !test.policy.TooLong(test.asked+1) {
+			t.Errorf("%s: asked for a day, waits %s, want %s", name, got, test.asked)
 		}
 	}
 }
