@@ -139,5 +139,6 @@ task contracts:check    # Hold the commands to that list and to the naming stand
 task fmt                # Format
 ```
 
-Run golangci-lint with the Go version that `go.mod` pins, because a newer one breaks its type check. Build tests that need
-Docker are behind a tag: `go test -tags integration ./internal/build/...`.
+golangci-lint, shellcheck, shfmt and actionlint are pinned in `.config/mise/config.toml`, for this machine and for CI. Run
+golangci-lint with the Go version that `go.mod` pins, because a newer one breaks its type check. Tests that need Docker are
+behind a tag: `go test -tags integration ./internal/build/... ./internal/runner`.
