@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.7](https://github.com/musher-dev/musher-cli/compare/v0.8.6...v0.8.7) (2026-12-28)
+
+
+### Bug Fixes
+
+* **runner:** judge a refusal that cannot be read by its status ([#232](https://github.com/musher-dev/musher-cli/issues/232)) ([1ac3db9](https://github.com/musher-dev/musher-cli/commit/1ac3db93131cef7e3da2d98c3ba9cacc3ef1e79e))
+
 ## [0.8.6](https://github.com/musher-dev/musher-cli/compare/v0.8.5...v0.8.6) (2026-12-28)
 
 
