@@ -10,6 +10,7 @@ import (
 
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/service"
 )
 
 const (
@@ -37,7 +38,7 @@ func Run(ctx context.Context, monitor *Monitor, send Send, say func(line string)
 	var (
 		// trouble is what was last said to be wrong, and empty while all is well.
 		trouble  string
-		failures streak
+		failures = service.Retry{Floor: shortestInterval}
 		isFirst  = true
 	)
 
@@ -57,7 +58,10 @@ func Run(ctx context.Context, monitor *Monitor, send Send, say func(line string)
 
 		switch {
 		case err == nil:
-			trouble, failures = "", streak{}
+			trouble = ""
+
+			failures.Reset()
+
 			if isFirst || before != trouble {
 				say("Musher took the report. The next one is in " + wait.String())
 			}
@@ -71,34 +75,16 @@ func Run(ctx context.Context, monitor *Monitor, send Send, say func(line string)
 				trouble, schedule = "refused with "+strconv.Itoa(code), &refused
 			}
 
-			wait = failures.next(schedule, err)
+			wait = failures.Next(schedule, retryAfter(err))
 			if before != trouble {
 				say(describe(err) + ". Trying again, at most " + schedule.Max.String() + " apart")
 			}
 		}
 
-		if !sleep(ctx, wait) {
+		if !service.Sleep(ctx, wait) {
 			return nil
 		}
 	}
-}
-
-// streak counts the failures in a row that are spread by one schedule. Another kind
-// of failure starts it anew.
-type streak struct {
-	schedule *client.BackoffPolicy
-	length   int
-}
-
-// next adds a failure, and answers how long to wait after it.
-func (s *streak) next(schedule *client.BackoffPolicy, err error) time.Duration {
-	if s.schedule != schedule {
-		*s = streak{schedule: schedule}
-	}
-
-	s.length++
-
-	return max(schedule.Delay(s.length, retryAfter(err)), shortestInterval)
 }
 
 // refusals are the exit codes of answers that say no, where a person usually has to
@@ -146,17 +132,4 @@ func retryAfter(err error) time.Duration {
 	}
 
 	return 0
-}
-
-// sleep waits, and reports whether ctx is still good after it.
-func sleep(ctx context.Context, wait time.Duration) bool {
-	timer := time.NewTimer(wait)
-	defer timer.Stop()
-
-	select {
-	case <-ctx.Done():
-		return false
-	case <-timer.C:
-		return true
-	}
 }

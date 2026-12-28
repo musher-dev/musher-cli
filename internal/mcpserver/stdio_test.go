@@ -32,10 +32,20 @@ func TestInputEndsWhenCallsAreAnswered(t *testing.T) {
 			t.Parallel()
 
 			open := newCalls()
-			in := &input{from: strings.NewReader(tt.read), calls: open, patience: 50 * time.Millisecond}
+
+			// Only a call that stays unanswered is worth giving up on.
+			patience := time.Minute
+			if tt.left > 0 {
+				patience = 500 * time.Millisecond
+			}
+
+			in := &input{from: strings.NewReader(tt.read), calls: open, patience: patience}
 
 			go func() {
-				time.Sleep(10 * time.Millisecond)
+				// An answer comes after its call was read.
+				for open.unanswered() == 0 && t.Context().Err() == nil {
+					time.Sleep(time.Millisecond)
+				}
 
 				_, _ = (&output{into: io.Discard, calls: open}).Write([]byte(tt.answered + "\n"))
 			}()

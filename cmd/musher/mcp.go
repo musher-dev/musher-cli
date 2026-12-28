@@ -3,10 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"os"
-	"os/signal"
 	"strings"
-	"syscall"
 
 	"github.com/spf13/cobra"
 
@@ -15,6 +12,7 @@ import (
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/mcpserver"
 	"github.com/musher-dev/musher-cli/internal/output"
+	"github.com/musher-dev/musher-cli/internal/service"
 	"github.com/musher-dev/musher-cli/internal/terminal"
 )
 
@@ -86,7 +84,7 @@ func serveWorklist(cmd *cobra.Command, flags *serveFlags) error {
 	}
 
 	// An MCP client ends a server by closing its stdin, then with SIGTERM.
-	ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
+	ctx, stop := service.Context(cmd.Context())
 	defer stop()
 
 	store := &serverStore{ready: func(ctx context.Context, store deskwork.Store) error {
@@ -116,9 +114,9 @@ func serveWorklist(cmd *cobra.Command, flags *serveFlags) error {
 		}
 	}()
 
-	service := deskwork.New(store, deskwork.Mint{})
+	worklist := deskwork.New(store, deskwork.Mint{})
 
-	server, err := mcpserver.New(service, &mcpserver.Options{
+	server, err := mcpserver.New(worklist, &mcpserver.Options{
 		Desk: flags.desk, Caller: caller, Version: buildinfo.Version,
 	})
 	if err != nil {

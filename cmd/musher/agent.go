@@ -3,9 +3,6 @@ package main
 import (
 	"context"
 	"log/slog"
-	"os"
-	"os/signal"
-	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -19,6 +16,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/paths"
 	"github.com/musher-dev/musher-cli/internal/platform"
+	"github.com/musher-dev/musher-cli/internal/service"
 )
 
 // besideAgent is how the commands that run beside an agent do. Nobody watches them,
@@ -76,7 +74,7 @@ agent/conditions.d in Musher's runtime directory.`,
 }
 
 func reportAgent(ctx context.Context, out *output.Writer, flags *reportFlags) error {
-	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	ctx, stop := service.Context(ctx)
 	defer stop()
 
 	say := func(line string) { out.Info("%s %s", time.Now().UTC().Format(time.RFC3339), line) }
@@ -152,12 +150,12 @@ type agentReporter struct {
 
 func (r *agentReporter) send(ctx context.Context, report *client.AgentHealthReport) (*client.AgentHealthReceipt, error) {
 	if r.service == nil {
-		service, err := platformService(ctx)
+		found, err := platformService(ctx)
 		if err != nil {
 			return nil, err
 		}
 
-		r.service = service
+		r.service = found
 	}
 
 	receipt, err := r.service.ReportAgentHealth(ctx, report)

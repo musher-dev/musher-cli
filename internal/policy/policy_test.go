@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -45,6 +46,7 @@ var (
 		moduleRoot + "/internal/paths":         true,
 		moduleRoot + "/internal/runner":        true,
 		moduleRoot + "/internal/safeio":        true,
+		moduleRoot + "/internal/service":       true,
 		moduleRoot + "/internal/terminal":      true,
 		moduleRoot + "/internal/update":        true,
 		moduleRoot + "/internal/validate":      true,
@@ -739,26 +741,69 @@ func TestAgentHealthReachesNothingElse(t *testing.T) {
 	}
 }
 
-// TestAgentReportCallsOneOperation keeps cmd/musher/agent.go to the one use case
-// that sends a report.
-func TestAgentReportCallsOneOperation(t *testing.T) {
-	file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(repoRoot(t), "cmd", "musher", "agent.go"), nil, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
+// TestAgentReportersCallOneOperation keeps the files of `musher agent report` and
+// `musher agent link` to the calls listed here, on the use cases and on the client.
+// link signs the agent in with what auth_agent.go has, and then it is a report.
+func TestAgentReportersCallOneOperation(t *testing.T) {
+	for name, allowed := range map[string][]string{
+		"agent.go":      {"ReportAgentHealth"},
+		"agent_link.go": nil,
+	} {
+		file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(repoRoot(t), "cmd", "musher", name), nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
 
-	ast.Inspect(file, func(node ast.Node) bool {
-		call, ok := node.(*ast.SelectorExpr)
-		if !ok {
+		ast.Inspect(file, func(node ast.Node) bool {
+			call, ok := node.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+
+			var on string
+
+			switch of := call.X.(type) {
+			case *ast.SelectorExpr:
+				on = of.Sel.Name
+			case *ast.Ident:
+				on = of.Name
+			}
+
+			// The package that ends a service has the name of a field here.
+			if pkg, isIdent := call.X.(*ast.Ident); isIdent && pkg.Name == "service" {
+				return true
+			}
+
+			if (on == "service" || on == "api") && !slices.Contains(allowed, call.Sel.Name) {
+				t.Errorf("%s calls %s", name, call.Sel.Name)
+			}
+
 			return true
-		}
+		})
+	}
+}
 
-		if of, isField := call.X.(*ast.SelectorExpr); isField && of.Sel.Name == "service" && call.Sel.Name != "ReportAgentHealth" {
-			t.Errorf("musher agent report calls %s", call.Sel.Name)
-		}
+// TestOnlyServicesAreToldToStop keeps SIGTERM in internal/service, so that every
+// command that runs until it is stopped ends in the same way.
+func TestOnlyServicesAreToldToStop(t *testing.T) {
+	root := repoRoot(t)
 
-		return true
-	})
+	for _, dir := range []string{"cmd", "internal"} {
+		for path, file := range parseGoTree(t, dir) {
+			name := filepath.ToSlash(strings.TrimPrefix(path, root+string(filepath.Separator)))
+			if strings.HasSuffix(name, "_test.go") || strings.HasPrefix(name, "internal/service/") {
+				continue
+			}
+
+			ast.Inspect(file, func(node ast.Node) bool {
+				if selector, ok := node.(*ast.SelectorExpr); ok && selector.Sel.Name == "SIGTERM" {
+					t.Errorf("%s handles SIGTERM: use service.Context", name)
+				}
+
+				return true
+			})
+		}
+	}
 }
 
 // assertNeverReaches walks the import graph from start and the packages below it,
