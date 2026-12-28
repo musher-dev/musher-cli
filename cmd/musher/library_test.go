@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/platform"
@@ -18,8 +19,8 @@ import (
 // with a withdrawn version 1, a published version 2 and a draft version 3, and one of
 // each named fresh with a draft only.
 type fakeLibrary struct {
-	acmeAPI
-	recorder
+	clitest.Acme
+	clitest.Recorder
 
 	problems []client.SpecDiagnostic
 	fails    error
@@ -72,7 +73,9 @@ func (f *fakeLibrary) RenameLibraryItem(_ context.Context, lib client.Library, i
 	item := libraryItems()[1]
 	item.Slug = slug
 
-	return &item, f.record("rename %s %s %s", collection(lib), id, slug)
+	f.Record("rename %s %s %s", collection(lib), id, slug)
+
+	return &item, f.Refuse
 }
 
 func (f *fakeLibrary) DeleteLibraryItem(_ context.Context, lib client.Library, id string) error {
@@ -80,7 +83,9 @@ func (f *fakeLibrary) DeleteLibraryItem(_ context.Context, lib client.Library, i
 		return f.fails
 	}
 
-	return f.record("delete %s %s", collection(lib), id)
+	f.Record("delete %s %s", collection(lib), id)
+
+	return f.Refuse
 }
 
 func (f *fakeLibrary) ListLibraryVersions(
@@ -92,7 +97,9 @@ func (f *fakeLibrary) ListLibraryVersions(
 }
 
 func (f *fakeLibrary) WithdrawLibraryVersion(_ context.Context, lib client.Library, id string, revision int, reason string) error {
-	return f.record("withdraw %s %s %d %s", collection(lib), id, revision, reason)
+	f.Record("withdraw %s %s %d %s", collection(lib), id, revision, reason)
+
+	return f.Refuse
 }
 
 func missingVersion() error { return &client.HTTPStatusError{Status: 404} }
@@ -144,7 +151,9 @@ func (f *fakeLibrary) ReplaceBlueprintVersion(
 		return nil, clierrors.Errorf("write the document: %w", err)
 	}
 
-	return f.blueprint(revision), f.record("replace %s %d %s %d", id, revision, written, *expected)
+	f.Record("replace %s %d %s %d", id, revision, written, *expected)
+
+	return f.blueprint(revision), f.Refuse
 }
 
 func (f *fakeLibrary) PublishBlueprintVersion(_ context.Context, id string, revision int) (*client.BlueprintVersion, error) {
@@ -152,27 +161,39 @@ func (f *fakeLibrary) PublishBlueprintVersion(_ context.Context, id string, revi
 		return nil, f.fails
 	}
 
-	return f.blueprint(2), f.record("publish blueprint %s %d", id, revision)
+	f.Record("publish blueprint %s %d", id, revision)
+
+	return f.blueprint(2), f.Refuse
 }
 
 func (f *fakeLibrary) PublishComponentVersion(_ context.Context, id string, revision int) (*client.ComponentVersion, error) {
-	return f.component(2), f.record("publish component %s %d", id, revision)
+	f.Record("publish component %s %d", id, revision)
+
+	return f.component(2), f.Refuse
 }
 
 func (f *fakeLibrary) CreateBlueprint(_ context.Context, orgID, slug string, _ any) (*client.BlueprintVersion, error) {
-	return f.blueprint(3), f.record("create blueprint %s %s", orgID, slug)
+	f.Record("create blueprint %s %s", orgID, slug)
+
+	return f.blueprint(3), f.Refuse
 }
 
 func (f *fakeLibrary) CreateComponent(_ context.Context, orgID, slug string, _ any) (*client.ComponentVersion, error) {
-	return f.component(3), f.record("create component %s %s", orgID, slug)
+	f.Record("create component %s %s", orgID, slug)
+
+	return f.component(3), f.Refuse
 }
 
 func (f *fakeLibrary) CloneBlueprint(_ context.Context, orgID, listingID, slug string) (*client.BlueprintVersion, error) {
-	return f.blueprint(3), f.record("clone blueprint %s %s %s", orgID, listingID, slug)
+	f.Record("clone blueprint %s %s %s", orgID, listingID, slug)
+
+	return f.blueprint(3), f.Refuse
 }
 
 func (f *fakeLibrary) CloneComponent(_ context.Context, orgID, listingID, slug string) (*client.ComponentVersion, error) {
-	return f.component(3), f.record("clone component %s %s %s", orgID, listingID, slug)
+	f.Record("clone component %s %s %s", orgID, listingID, slug)
+
+	return f.component(3), f.Refuse
 }
 
 func (f *fakeLibrary) ListListings(
@@ -269,12 +290,12 @@ func TestListingGetSaysHowToDeploy(t *testing.T) {
 	}
 
 	wantAll(t, stdout, "could not be read")
-	wantNone(t, stdout, "hidden-default")
+	clitest.WantNone(t, stdout, "hidden-default")
 	wantAll(t, stderr, "musher deploy --listing memos --param title=VALUE --param-file password=PATH'")
 }
 
 func TestLibraryChanges(t *testing.T) {
-	wantChanges(t, aLibrary, map[string]string{
+	clitest.WantChanges(t, runAgainst, aLibrary, map[string]string{
 		"blueprint create notes --listing memos":                              "clone blueprint org-1 li-1 notes",
 		"component create cache --listing redis-part":                         "clone component org-1 li-1 cache",
 		"component update fresh --name newer":                                 "rename component it-2 newer",
@@ -288,7 +309,7 @@ func TestLibraryChanges(t *testing.T) {
 }
 
 func TestLibraryRefusals(t *testing.T) {
-	wantRefusals(t, aLibrary, map[string]int{
+	clitest.WantRefusals(t, runAgainst, aLibrary, map[string]int{
 		"listing get nothing":                                 clierrors.ExitNotFound,
 		"listing list --category toys":                        clierrors.ExitUsage,
 		"blueprint get nothing":                               clierrors.ExitNotFound,
@@ -395,7 +416,7 @@ func TestCreateFromAFile(t *testing.T) {
 
 	wantAll(t, stderr, "version 3 as a draft", "cannot be published yet", "/spec: is empty [ERR_X]")
 
-	if got := strings.Join(api.recorded(), ""); got != "create blueprint org-1 notes" {
+	if got := strings.Join(api.Recorded(), ""); got != "create blueprint org-1 notes" {
 		t.Errorf("sent = %q", got)
 	}
 

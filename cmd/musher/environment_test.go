@@ -6,14 +6,15 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
 // fakeEnvironments is an organization with environments.
 type fakeEnvironments struct {
-	acmeAPI
-	recorder
+	clitest.Acme
+	clitest.Recorder
 
 	all []client.Environment
 }
@@ -24,7 +25,7 @@ func someEnvironments() *fakeEnvironments {
 		{ID: "env-2", Slug: "staging", Name: "Staging", Status: "ACTIVE", DeploymentCount: 2, OrganizationID: "org-1"},
 		{ID: "env-3", Slug: "preview", Name: "Preview", Status: "ACTIVE", OrganizationID: "org-1"},
 		{ID: "env-4", Slug: "old", Name: "Preview", Status: "ARCHIVED", OrganizationID: "org-1"},
-		{ID: testDeploymentID, Slug: "elsewhere", Name: "Elsewhere", Status: "ACTIVE", OrganizationID: "org-2"},
+		{ID: clitest.DeploymentID, Slug: "elsewhere", Name: "Elsewhere", Status: "ACTIVE", OrganizationID: "org-2"},
 	}}
 }
 
@@ -52,8 +53,10 @@ func (f *fakeEnvironments) GetEnvironment(_ context.Context, id string) (*client
 }
 
 func (f *fakeEnvironments) change(id, format string, args ...any) (*client.Environment, error) {
-	if err := f.record(id+" "+format, args...); err != nil {
-		return nil, err
+	f.Record(id+" "+format, args...)
+
+	if f.Refuse != nil {
+		return nil, f.Refuse
 	}
 
 	return f.GetEnvironment(context.Background(), id)
@@ -62,9 +65,9 @@ func (f *fakeEnvironments) change(id, format string, args ...any) (*client.Envir
 func (f *fakeEnvironments) CreateEnvironment(
 	_ context.Context, orgID string, input client.CreateEnvironmentInput,
 ) (*client.Environment, error) {
-	err := f.record("%s create %+v", orgID, input)
+	f.Record("%s create %+v", orgID, input)
 
-	return &client.Environment{ID: "env-9", Slug: input.Slug, Name: input.Name, IsDefault: input.IsDefault}, err
+	return &client.Environment{ID: "env-9", Slug: input.Slug, Name: input.Name, IsDefault: input.IsDefault}, f.Refuse
 }
 
 func (f *fakeEnvironments) RenameEnvironment(_ context.Context, id, name string) (*client.Environment, error) {
@@ -86,7 +89,7 @@ func TestEnvironmentList(t *testing.T) {
 	}
 
 	wantAll(t, stdout, "SLUG", "production  Production  yes", "staging     Staging     no       2")
-	wantNone(t, stdout, "old")
+	clitest.WantNone(t, stdout, "old")
 
 	stdout, _, err = runAgainst(t, someEnvironments(), "environment", "list", "--archived", "--json")
 	if err != nil {
@@ -117,12 +120,12 @@ func TestEnvironmentGet(t *testing.T) {
 		t.Error(err)
 	}
 
-	_, _, err = runAgainst(t, someEnvironments(), "environment", "get", testDeploymentID)
+	_, _, err = runAgainst(t, someEnvironments(), "environment", "get", clitest.DeploymentID)
 	exitError(t, err, clierrors.ExitNotFound)
 }
 
 func TestEnvironmentChanges(t *testing.T) {
-	wantChanges(t, someEnvironments, map[string]string{
+	clitest.WantChanges(t, runAgainst, someEnvironments, map[string]string{
 		"environment create qa":                             "org-1 create {Slug:qa Name:qa IsDefault:false}",
 		"environment create qa --name Tests --default":      "org-1 create {Slug:qa Name:Tests IsDefault:true}",
 		"environment update staging --name Live":            "env-2 rename Live",
@@ -133,7 +136,7 @@ func TestEnvironmentChanges(t *testing.T) {
 }
 
 func TestEnvironmentRefusals(t *testing.T) {
-	wantRefusals(t, someEnvironments, map[string]int{
+	clitest.WantRefusals(t, runAgainst, someEnvironments, map[string]int{
 		"environment create Staging!":                   clierrors.ExitUsage,
 		"environment update staging":                    clierrors.ExitUsage,
 		"environment update staging --default --name x": clierrors.ExitUsage,
@@ -148,7 +151,7 @@ func TestEnvironmentRefusals(t *testing.T) {
 
 func TestEnvironmentArchiveOfTheLastOne(t *testing.T) {
 	api := someEnvironments()
-	api.refuse = &client.HTTPStatusError{Operation: "test", Status: 409}
+	api.Refuse = &client.HTTPStatusError{Operation: "test", Status: 409}
 
 	_, _, err := runAgainst(t, api, "environment", "archive", "production", "--yes")
 	if cliErr := exitError(t, err, clierrors.ExitConflict); !strings.Contains(cliErr.Hint, "Another one must exist first") {

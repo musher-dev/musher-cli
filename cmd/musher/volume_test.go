@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/platform"
@@ -13,8 +14,8 @@ import (
 // fakeVolumes is an organization with volumes of both kinds. A changed one is in
 // phase ends the next time it is read.
 type fakeVolumes struct {
-	*fakeOperations
-	recorder
+	*clitest.Deployed
+	clitest.Recorder
 
 	blocks []client.Volume
 	shared []client.SharedVolume
@@ -37,26 +38,26 @@ func aVolume(id, name, deployment, phase string, attachments ...string) client.V
 }
 
 func someVolumes() *fakeVolumes {
-	free := aVolume("vol-2", "cache", testDeploymentID, "AVAILABLE", "DETACHED", "FAILED")
+	free := aVolume("vol-2", "cache", clitest.DeploymentID, "AVAILABLE", "DETACHED", "FAILED")
 	free.Status.Usage = &client.VolumeUsage{UsedBytes: 3 << 30}
 
-	failed := aVolume("vol-3", "broken", testDeploymentID, "FAILED")
+	failed := aVolume("vol-3", "broken", clitest.DeploymentID, "FAILED")
 	failed.Status.FailureReason = "The storage refused it"
 
 	return &fakeVolumes{
-		fakeOperations: running(), ends: "ATTACHED", parts: []string{"web"},
+		Deployed: clitest.Running(), ends: "ATTACHED", parts: []string{"web"},
 		blocks: []client.Volume{
-			aVolume("vol-1", "data", testDeploymentID, "ATTACHED", "DETACHED", "ATTACHED"), free, failed,
+			aVolume("vol-1", "data", clitest.DeploymentID, "ATTACHED", "DETACHED", "ATTACHED"), free, failed,
 			aVolume("vol-4", "data", "gone", "AVAILABLE"),
-			aVolume("vol-5", "leaving", testDeploymentID, "DETACHING", "DETACHING"),
+			aVolume("vol-5", "leaving", clitest.DeploymentID, "DETACHING", "DETACHING"),
 		},
 		shared: []client.SharedVolume{
 			{
-				Metadata: client.VolumeMetadata{ID: "shr-1", Name: "files", DeploymentID: testDeploymentID, OrganizationID: "org-1"},
+				Metadata: client.VolumeMetadata{ID: "shr-1", Name: "files", DeploymentID: clitest.DeploymentID, OrganizationID: "org-1"},
 				Spec:     client.VolumeSpec{SizeGiB: 20, MountPath: "/files"}, Status: client.SharedVolumeStatus{Phase: "AVAILABLE"},
 			},
 			{
-				Metadata: client.VolumeMetadata{ID: "shr-2", Name: "lost", DeploymentID: testDeploymentID, OrganizationID: "org-1"},
+				Metadata: client.VolumeMetadata{ID: "shr-2", Name: "lost", DeploymentID: clitest.DeploymentID, OrganizationID: "org-1"},
 				Status:   client.SharedVolumeStatus{Phase: "FAILED"},
 			},
 		},
@@ -66,9 +67,9 @@ func someVolumes() *fakeVolumes {
 func (f *fakeVolumes) ListDeployments(
 	ctx context.Context, _ string, _ client.DeploymentFilter, _ int, _ string,
 ) (*client.Page[client.Deployment], error) {
-	deployment, err := f.GetDeployment(ctx, testDeploymentID)
+	deployment, err := f.GetDeployment(ctx, clitest.DeploymentID)
 
-	return &client.Page[client.Deployment]{Data: []client.Deployment{*deployment}}, err
+	return &client.Page[client.Deployment]{Data: []client.Deployment{*deployment}}, err //nolint:wrapcheck // a test's own fake
 }
 
 func (f *fakeVolumes) GetRollout(context.Context, string) (*client.Rollout, error) {
@@ -103,7 +104,7 @@ func (f *fakeVolumes) ListSharedVolumes(
 }
 
 func (f *fakeVolumes) GetVolume(_ context.Context, id string) (*client.Volume, error) {
-	volume := aVolume(id, "data", testDeploymentID, f.ends)
+	volume := aVolume(id, "data", clitest.DeploymentID, f.ends)
 	volume.Status.FailureReason = "The storage is full"
 
 	return &volume, nil
@@ -120,29 +121,41 @@ func (f *fakeVolumes) CreateVolume(_ context.Context, _, id string, input client
 	volume := aVolume("vol-9", input.Name, id, "PENDING")
 	volume.Status.BlockedReason = client.VolumeAwaitingPlacement
 
-	return &volume, f.record("create %+v", input)
+	f.Record("create %+v", input)
+
+	return &volume, f.Refuse
 }
 
 func (f *fakeVolumes) CreateSharedVolume(_ context.Context, _, _ string, input client.CreateVolumeInput) (*client.SharedVolume, error) {
-	return &f.shared[0], f.record("create shared %+v", input)
+	f.Record("create shared %+v", input)
+
+	return &f.shared[0], f.Refuse
 }
 
 func (f *fakeVolumes) DeleteVolume(_ context.Context, id string) error {
-	return f.record("delete %s", id)
+	f.Record("delete %s", id)
+
+	return f.Refuse
 }
 
 func (f *fakeVolumes) DeleteSharedVolume(_ context.Context, id string) error {
-	return f.record("delete %s", id)
+	f.Record("delete %s", id)
+
+	return f.Refuse
 }
 
 func (f *fakeVolumes) RetryVolume(_ context.Context, id string) error {
-	return f.record("retry %s", id)
+	f.Record("retry %s", id)
+
+	return f.Refuse
 }
 
 func (f *fakeVolumes) RetrySharedVolume(_ context.Context, id string) error {
 	f.ends = "AVAILABLE"
 
-	return f.record("retry %s", id)
+	f.Record("retry %s", id)
+
+	return f.Refuse
 }
 
 func TestVolumeRead(t *testing.T) {
@@ -160,7 +173,7 @@ func TestVolumeRead(t *testing.T) {
 	}
 
 	wantAll(t, stdout, `"deployment":"api"`, `"isAttached":true`)
-	wantNone(t, stdout, "gone")
+	clitest.WantNone(t, stdout, "gone")
 
 	stdout, _, err = runAgainst(t, someVolumes(), "volume", "get", "broken")
 	if err != nil {
@@ -169,12 +182,12 @@ func TestVolumeRead(t *testing.T) {
 
 	wantAll(t, stdout, "The storage refused it", "Attached:", "no")
 
-	stdout, _, err = runAgainst(t, someVolumes(), "volume", "get", testReplicaID, "--json")
+	stdout, _, err = runAgainst(t, someVolumes(), "volume", "get", clitest.ReplicaID, "--json")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout, `"id":"`+testReplicaID+`"`, `"deployment":"api"`)
+	wantAll(t, stdout, `"id":"`+clitest.ReplicaID+`"`, `"deployment":"api"`)
 
 	stdout, _, err = runAgainst(t, someVolumes(), "shared-volume", "get", "files", "--json")
 	if err != nil {
@@ -196,7 +209,7 @@ func TestVolumeOfTheSameNameIsNotGuessed(t *testing.T) {
 func TestVolumeChanges(t *testing.T) {
 	const created = "create {Name:data SizeGiB:10 MountPath:/data IsReadOnly:%v}"
 
-	wantChanges(t, someVolumes, map[string]string{
+	clitest.WantChanges(t, runAgainst, someVolumes, map[string]string{
 		"volume create data --deployment api --size 10 --mount-path /data":                       fmt.Sprintf(created, false),
 		"volume create data --deployment api --size 10 --mount-path /data --read-only --no-wait": fmt.Sprintf(created, true),
 		"volume delete cache --yes": "delete vol-2",
@@ -208,7 +221,7 @@ func TestVolumeChanges(t *testing.T) {
 }
 
 func TestVolumeRefusals(t *testing.T) {
-	wantRefusals(t, someVolumes, map[string]int{
+	clitest.WantRefusals(t, runAgainst, someVolumes, map[string]int{
 		"volume create data --deployment api --mount-path /data":                          clierrors.ExitUsage,
 		"volume create data --deployment api --size 99999 --mount-path /data":             clierrors.ExitUsage,
 		"volume create data --deployment api --size 1 --mount-path data":                  clierrors.ExitUsage,
@@ -262,7 +275,7 @@ func TestVolumeCreateFollows(t *testing.T) {
 
 	// What does not run gets its volume later, and nobody waits for that.
 	api = someVolumes()
-	api.status.Phase = platform.PhaseSuspended
+	api.Status.Phase = platform.PhaseSuspended
 
 	_, stderr, err = runAgainst(t, api, args...)
 	if err != nil {
@@ -278,7 +291,7 @@ func TestVolumeCreateFollows(t *testing.T) {
 	_, _, err = runAgainst(t, api, args...)
 	wantAll(t, exitError(t, err, clierrors.ExitConflict).Hint, "musher shared-volume create")
 
-	if len(api.recorded()) != 0 {
-		t.Errorf("sent = %q, want nothing", api.recorded())
+	if len(api.Recorded()) != 0 {
+		t.Errorf("sent = %q, want nothing", api.Recorded())
 	}
 }

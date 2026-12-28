@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/platform"
@@ -74,9 +75,9 @@ func (f *fakeVariables) GetVariable(_ context.Context, _, id string) (*client.Va
 }
 
 func (f *fakeVariables) CreateVariable(_ context.Context, _ string, input *client.CreateVariableInput) (*client.Variable, error) {
-	err := f.record("create %+v", *input)
+	f.Record("create %+v", *input)
 
-	return &client.Variable{ID: "var-9", Path: input.Path, IsSensitive: input.IsSensitive}, err
+	return &client.Variable{ID: "var-9", Path: input.Path, IsSensitive: input.IsSensitive}, f.Refuse
 }
 
 func (f *fakeVariables) UpdateVariable(
@@ -95,8 +96,10 @@ func (f *fakeVariables) UpdateVariable(
 		text += " " + input.EnvironmentAccess + "=" + strings.Join(*input.EnvironmentIDs, ",")
 	}
 
-	if err := f.record("%s", text); err != nil {
-		return nil, err
+	f.Record("%s", text)
+
+	if f.Refuse != nil {
+		return nil, f.Refuse
 	}
 
 	variable, err := f.GetVariable(ctx, orgID, id)
@@ -115,8 +118,10 @@ func (f *fakeVariables) UpdateVariable(
 func (f *fakeVariables) SetVariableOverride(
 	ctx context.Context, orgID, id, environmentID string, value client.JSON,
 ) (*client.Variable, error) {
-	if err := f.record("set %s in %s to %s", id, environmentID, value); err != nil {
-		return nil, err
+	f.Record("set %s in %s to %s", id, environmentID, value)
+
+	if f.Refuse != nil {
+		return nil, f.Refuse
 	}
 
 	return f.GetVariable(ctx, orgID, id)
@@ -125,11 +130,15 @@ func (f *fakeVariables) SetVariableOverride(
 func (f *fakeVariables) DeleteVariableOverride(_ context.Context, _, id, environmentID string) error {
 	f.all[0].Overrides = nil
 
-	return f.record("clear %s in %s", id, environmentID)
+	f.Record("clear %s in %s", id, environmentID)
+
+	return f.Refuse
 }
 
 func (f *fakeVariables) DeleteVariable(_ context.Context, _, id string) error {
-	return f.record("delete %s", id)
+	f.Record("delete %s", id)
+
+	return f.Refuse
 }
 
 func (f *fakeVariables) ListDeployments(
@@ -180,7 +189,7 @@ func TestVariablesNeverShowASecret(t *testing.T) {
 			}
 
 			wantAll(t, stdout, want)
-			wantNone(t, stdout+stderr, "hunter")
+			clitest.WantNone(t, stdout+stderr, "hunter")
 		})
 	}
 }
@@ -192,7 +201,7 @@ func TestVariableRead(t *testing.T) {
 	}
 
 	wantAll(t, stdout, "PATH", "cloud.region  eu     Staging       all environments")
-	wantNone(t, stdout, "db.port")
+	clitest.WantNone(t, stdout, "db.port")
 
 	stdout, _, err = runAgainst(t, someVariables(), "variable", "get", "cloud.region")
 	if err != nil {
@@ -210,7 +219,7 @@ func TestVariableChanges(t *testing.T) {
 
 	const created = "create {Path:a.b Value:%s Overrides:[] IsSensitive:%s Description: EnvironmentAccess: EnvironmentIDs:[]}"
 
-	wantChanges(t, someVariables, map[string]string{
+	clitest.WantChanges(t, runAgainst, someVariables, map[string]string{
 		"variable create a.b --value 80":                       strings.NewReplacer("Value:%s", `Value:"80"`, "Sensitive:%s", "Sensitive:false").Replace(created),
 		"variable create a.b --value 80 --type json":           strings.NewReplacer("Value:%s", `Value:80`, "Sensitive:%s", "Sensitive:false").Replace(created),
 		"variable create a.b --secret --value-file " + file:    strings.NewReplacer("Value:%s", `Value:"s3cret"`, "Sensitive:%s", "Sensitive:true").Replace(created),
@@ -234,7 +243,7 @@ func TestVariableChanges(t *testing.T) {
 }
 
 func TestVariableRefusals(t *testing.T) {
-	wantRefusals(t, someVariables, map[string]int{
+	clitest.WantRefusals(t, runAgainst, someVariables, map[string]int{
 		"variable create a.b --secret --value x":                        clierrors.ExitUsage,
 		"variable create a.b --secret":                                  clierrors.ExitUsage,
 		"variable create A.b --value x":                                 clierrors.ExitUsage,
@@ -268,7 +277,7 @@ func TestVariableUpdateSaysWhatNeedsARefresh(t *testing.T) {
 	}
 
 	wantAll(t, stderr, "musher deployment update api --refresh variables", "musher deployment update web --refresh variables")
-	wantNone(t, stderr, "update test", "update gone")
+	clitest.WantNone(t, stderr, "update test", "update gone")
 
 	stdout, _, err := runAgainst(t, someVariables(), "variable", "update", "cloud.region", "--value", "asia", "--json")
 	if err != nil {
@@ -320,7 +329,7 @@ func TestVariableDeletionQuestion(t *testing.T) {
 
 func TestVariableThatExists(t *testing.T) {
 	api := someVariables()
-	api.refuse = &client.HTTPStatusError{
+	api.Refuse = &client.HTTPStatusError{
 		Operation: "test", Status: 409, Problem: &client.Problem{Type: "/errors/" + client.SlugResourceConflict},
 	}
 

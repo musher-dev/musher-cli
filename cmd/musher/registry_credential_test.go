@@ -6,14 +6,15 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
 // fakeRegistries is an organization with two registry credentials.
 type fakeRegistries struct {
-	acmeAPI
-	recorder
+	clitest.Acme
+	clitest.Recorder
 
 	// probe is how signing in to a registry goes, and why it fails.
 	probe, reason string
@@ -47,7 +48,9 @@ func (f *fakeRegistries) CreateRegistryCredential(
 ) (*client.RegistryCredential, error) {
 	credential := f.credential("rc-9", input.RegistryHost, input.DisplayName)
 
-	return &credential, f.record("create %+v", *input)
+	f.Record("create %+v", *input)
+
+	return &credential, f.Refuse
 }
 
 func (f *fakeRegistries) UpdateRegistryCredential(
@@ -55,17 +58,23 @@ func (f *fakeRegistries) UpdateRegistryCredential(
 ) (*client.RegistryCredential, error) {
 	credential := f.credential(id, "ghcr.io", "GitHub")
 
-	return &credential, f.record("update %s %+v", id, input)
+	f.Record("update %s %+v", id, input)
+
+	return &credential, f.Refuse
 }
 
 func (f *fakeRegistries) VerifyRegistryCredential(_ context.Context, _, id string) (*client.RegistryCredential, error) {
 	credential := f.credential(id, "ghcr.io", "GitHub")
 
-	return &credential, f.record("verify %s", id)
+	f.Record("verify %s", id)
+
+	return &credential, f.Refuse
 }
 
 func (f *fakeRegistries) DeleteRegistryCredential(_ context.Context, _, id string) error {
-	return f.record("delete %s", id)
+	f.Record("delete %s", id)
+
+	return f.Refuse
 }
 
 func TestRegistryCredentialRead(t *testing.T) {
@@ -86,7 +95,7 @@ func TestRegistryCredentialRead(t *testing.T) {
 
 	wantAll(t, stdout, "docker.io", "Password:  (secret)", "refuses the username or password")
 
-	stdout, _, err = runAgainst(t, api, "registry-credential", "get", testReplicaID, "--json")
+	stdout, _, err = runAgainst(t, api, "registry-credential", "get", clitest.ReplicaID, "--json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +117,7 @@ func passwordFile(t *testing.T, text string) string {
 func TestRegistryCredentialChanges(t *testing.T) {
 	file := passwordFile(t, "t0ken\n")
 
-	wantChanges(t, someRegistries, map[string]string{
+	clitest.WantChanges(t, runAgainst, someRegistries, map[string]string{
 		"registry-credential create quay.io --username acme --password-file " + file: "create {DisplayName:quay.io RegistryHost:quay.io Username:acme Secret:t0ken}",
 		"registry-credential update ghcr.io --password-file " + file:                 "update rc-1 {DisplayName: Username: Secret:t0ken}",
 		"registry-credential update GitHub --name Packages --username robot":         "update rc-1 {DisplayName:Packages Username:robot Secret:}",
@@ -118,7 +127,7 @@ func TestRegistryCredentialChanges(t *testing.T) {
 }
 
 func TestRegistryCredentialRefusals(t *testing.T) {
-	wantRefusals(t, someRegistries, map[string]int{
+	clitest.WantRefusals(t, runAgainst, someRegistries, map[string]int{
 		"registry-credential create ghcr.io":                                                          clierrors.ExitUsage,
 		"registry-credential create ghcr.io --username acme":                                          clierrors.ExitUsage,
 		"registry-credential create https://ghcr.io --username acme":                                  clierrors.ExitUsage,
@@ -155,7 +164,7 @@ func TestRegistryCredentialThatDoesNotWork(t *testing.T) {
 			}
 
 			wantAll(t, stderr, "Stored the credential", want)
-			wantNone(t, stderr, "t0ken")
+			clitest.WantNone(t, stderr, "t0ken")
 
 			_, _, err = runAgainst(t, api, "registry-credential", "verify", "ghcr.io")
 			wantAll(t, exitError(t, err, clierrors.ExitGeneral).Message, want)
@@ -165,7 +174,7 @@ func TestRegistryCredentialThatDoesNotWork(t *testing.T) {
 
 func TestRegistryCredentialThatExists(t *testing.T) {
 	api := someRegistries()
-	api.refuse = &client.HTTPStatusError{
+	api.Refuse = &client.HTTPStatusError{
 		Operation: "test", Status: 409, Problem: &client.Problem{Type: "/errors/" + client.SlugResourceConflict},
 	}
 

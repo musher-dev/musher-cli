@@ -11,22 +11,17 @@ import (
 	"testing"
 	"time"
 
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/platform"
 )
 
-const (
-	testDeploymentID = "0192f3a4-5b6c-7d8e-9fa0-b1c2d3e4f5a6"
-	testReplicaID    = "0192f3a4-5b6c-7d8e-9fa0-000000000001"
-)
-
 // fakeOperations is an organization with one deployment, api. What it is asked to
 // do is in sent, and is done by the next time it is read.
 type fakeOperations struct {
-	platform.API
+	*clitest.Deployed
 
-	status  client.DeploymentStatus
 	metrics client.Metrics
 	since   time.Duration
 	page    []int
@@ -34,37 +29,12 @@ type fakeOperations struct {
 	sent    []string
 }
 
-func running() *fakeOperations {
-	return &fakeOperations{status: client.DeploymentStatus{
-		Phase: platform.PhaseActive, Readiness: platform.ReadinessReady,
-		AllowedActions: client.AllowedActions{{Action: "CANCEL", Reason: "It is live"}, {Action: "SUSPEND", IsAllowed: true}},
-	}}
-}
+func running() *fakeOperations { return &fakeOperations{Deployed: clitest.Running()} }
 
 func (f *fakeOperations) send(format string, args ...any) (*client.Deployment, error) {
 	f.sent = append(f.sent, fmt.Sprintf(format, args...))
 
-	return f.GetDeployment(context.Background(), testDeploymentID)
-}
-
-func (*fakeOperations) ListOrganizations(context.Context) ([]client.Organization, error) {
-	return []client.Organization{{ID: "org-1", Handle: "acme", Name: "Acme"}}, nil
-}
-
-func (*fakeOperations) ListEnvironments(context.Context, string, string) ([]client.Environment, error) {
-	return []client.Environment{{ID: "env-1", Name: "Production"}}, nil
-}
-
-func (f *fakeOperations) GetDeployment(context.Context, string) (*client.Deployment, error) {
-	return &client.Deployment{
-		Metadata: client.DeploymentMetadata{ID: testDeploymentID, Name: "api", OrganizationID: "org-1"},
-		Spec:     client.DeploymentSpec{EnvironmentID: "env-1", BlueprintID: "bp-1", BlueprintVersion: 3},
-		Status:   f.status,
-	}, nil
-}
-
-func (f *fakeOperations) GetDeploymentByName(ctx context.Context, _, _ string) (*client.Deployment, error) {
-	return f.GetDeployment(ctx, testDeploymentID)
+	return f.GetDeployment(context.Background(), clitest.DeploymentID) //nolint:wrapcheck // a test's own fake
 }
 
 func (*fakeOperations) ListEndpoints(context.Context, string, string) ([]client.Endpoint, error) {
@@ -98,7 +68,7 @@ func (f *fakeOperations) DeploymentAction(_ context.Context, _, action, reason s
 }
 
 func (f *fakeOperations) ResumeDeployment(context.Context, string) (*client.Deployment, error) {
-	f.status.Phase = platform.PhaseActive
+	f.Status.Phase = platform.PhaseActive
 
 	return f.send("resume")
 }
@@ -179,14 +149,14 @@ func (f *fakeOperations) RotateCredential(_ context.Context, _, key string) (*cl
 func (*fakeOperations) ListReplicaRecords(
 	context.Context, string, string, int, string,
 ) (*client.Page[client.ReplicaRecord], error) {
-	return &client.Page[client.ReplicaRecord]{Data: []client.ReplicaRecord{{ID: testReplicaID, Node: "web", State: "RUNNING"}}}, nil
+	return &client.Page[client.ReplicaRecord]{Data: []client.ReplicaRecord{{ID: clitest.ReplicaID, Node: "web", State: "RUNNING"}}}, nil
 }
 
 func (*fakeOperations) GetReplica(context.Context, string) (*client.ReplicaRecord, error) {
 	exit := 137
 
 	return &client.ReplicaRecord{
-		ID: testReplicaID, Node: "web", DeploymentID: testDeploymentID, State: "RUNNING",
+		ID: clitest.ReplicaID, Node: "web", DeploymentID: clitest.DeploymentID, State: "RUNNING",
 		LastFailureReason: "OUT_OF_MEMORY", LastExitCode: &exit,
 	}, nil
 }
@@ -222,14 +192,14 @@ func TestChangesSayWhatTheyDid(t *testing.T) {
 		{"deployment update api --idle-stop 30m", "", "idle true 30", []string{"after 30 minutes"}},
 		{"deployment update api --idle-stop off", "", "idle false 0", []string{"Idle stop: off"}},
 		{"deployment credential rotate adminPassword --deployment api --yes", "", "rotate adminPassword", []string{"Rotated a credential of api", "Restarted: web", "credential reveal adminPassword --deployment api"}},
-		{"replica restart " + testReplicaID, "", "replica " + testReplicaID + " " + byDefault, []string{"Restarted a replica of api"}},
+		{"replica restart " + clitest.ReplicaID, "", "replica " + clitest.ReplicaID + " " + byDefault, []string{"Restarted a replica of api"}},
 	}
 
 	for _, test := range tests {
 		t.Run(test.args, func(t *testing.T) {
 			api := running()
 			if test.phase != "" {
-				api.status.Phase = test.phase
+				api.Status.Phase = test.phase
 			}
 
 			stdout, stderr, err := runAgainst(t, api, strings.Fields(test.args)...)
@@ -262,14 +232,8 @@ func TestChangeAsJSON(t *testing.T) {
 	}
 }
 
-// inAPIProject runs the test in a project whose deployment is api.
-func inAPIProject(t *testing.T) {
-	t.Helper()
-	inProject(t, map[string]string{".musher/config.yaml": strings.Replace(projectConfig, "slug: shop", "slug: api", 1)})
-}
-
 func TestNothingIsDestroyedUnasked(t *testing.T) {
-	inAPIProject(t)
+	clitest.InProject(t, "api")
 
 	for args, code := range map[string]int{
 		// Without a terminal nobody can agree.
@@ -306,7 +270,7 @@ func TestNothingIsDestroyedUnasked(t *testing.T) {
 // TestQuestionNamesWhatItDestroys: the name can come from the project here, so the
 // question has to say it, and what goes with it.
 func TestQuestionNamesWhatItDestroys(t *testing.T) {
-	inAPIProject(t)
+	clitest.InProject(t, "api")
 
 	_, _, err := runAgainst(t, running(), "deployment", "delete")
 	cliErr := exitError(t, err, clierrors.ExitConfirmation)
@@ -318,7 +282,7 @@ func TestQuestionNamesWhatItDestroys(t *testing.T) {
 }
 
 func TestDefaultsToTheProject(t *testing.T) {
-	inAPIProject(t)
+	clitest.InProject(t, "api")
 
 	api := running()
 	if _, stderr, err := runAgainst(t, api, "deployment", "restart"); err != nil || len(api.sent) != 1 {
@@ -376,18 +340,18 @@ func TestReadsADeployment(t *testing.T) {
 	api := running()
 	api.metrics.Series = []client.MetricSeries{
 		{Kind: "CPU_PCT", Unit: client.UnitPercent, Node: "web", Points: []client.MetricPoint{{Value: 10}, {Value: 30}, {Value: 20}}},
-		{Kind: "MEMORY_BYTES", Unit: client.UnitBytes, Node: "web", ReplicaID: testReplicaID, Points: []client.MetricPoint{{Value: 1536}}},
-		{Kind: "VOLUME_USED_BYTES", Unit: client.UnitBytes, VolumeID: testReplicaID},
+		{Kind: "MEMORY_BYTES", Unit: client.UnitBytes, Node: "web", ReplicaID: clitest.ReplicaID, Points: []client.MetricPoint{{Value: 1536}}},
+		{Kind: "VOLUME_USED_BYTES", Unit: client.UnitBytes, VolumeID: clitest.ReplicaID},
 	}
 
 	for args, want := range map[string][]string{
-		"deployment get api":                          {"Production", "after 15 minutes", testDeploymentID},
+		"deployment get api":                          {"Production", "after 15 minutes", clitest.DeploymentID},
 		"deployment activity api":                     {"WHEN", "BY", "Musher"},
 		"deployment metrics api":                      {"20.0%    20.0%    30.0%", "1.5 KiB", "volume …00000001"},
 		"deployment release list --deployment api":    {"current", "first deploy", "First\n"},
 		"deployment credential list --deployment api": {"adminPassword", "Admin password", "yes"},
-		"replica list --deployment api":               {testReplicaID, "RUNNING"},
-		"replica get " + testReplicaID:                {"out of memory", "137"},
+		"replica list --deployment api":               {clitest.ReplicaID, "RUNNING"},
+		"replica get " + clitest.ReplicaID:            {"out of memory", "137"},
 	} {
 		stdout, stderr, err := runAgainst(t, api, strings.Fields(args)...)
 		if err != nil {

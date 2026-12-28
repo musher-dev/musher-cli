@@ -5,17 +5,18 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
 // fakeEndpoints is the deployment api with a few endpoints.
 type fakeEndpoints struct {
-	*fakeOperations
-	recorder
+	*clitest.Deployed
+	clitest.Recorder
 }
 
-func someEndpoints() *fakeEndpoints { return &fakeEndpoints{fakeOperations: running()} }
+func someEndpoints() *fakeEndpoints { return &fakeEndpoints{Deployed: clitest.Running()} }
 
 func (*fakeEndpoints) ListEndpoints(context.Context, string, string) ([]client.Endpoint, error) {
 	return []client.Endpoint{
@@ -30,7 +31,7 @@ func (*fakeEndpoints) ListEndpoints(context.Context, string, string) ([]client.E
 }
 
 func (f *fakeEndpoints) GetEndpoint(ctx context.Context, _, id string) (*client.Endpoint, error) {
-	if id != testReplicaID {
+	if id != clitest.ReplicaID {
 		return nil, &client.HTTPStatusError{Operation: "test", Status: 404}
 	}
 
@@ -40,18 +41,22 @@ func (f *fakeEndpoints) GetEndpoint(ctx context.Context, _, id string) (*client.
 }
 
 func (f *fakeEndpoints) SetEndpointViewers(ctx context.Context, _, id, viewers string) (*client.Endpoint, error) {
-	endpoint, _ := f.GetEndpoint(ctx, "", testReplicaID)
+	endpoint, _ := f.GetEndpoint(ctx, "", clitest.ReplicaID)
 	endpoint.Access.AllowedViewers = viewers
 
-	return endpoint, f.record("%s viewers %s", id, viewers)
+	f.Record("%s viewers %s", id, viewers)
+
+	return endpoint, f.Refuse
 }
 
 func (f *fakeEndpoints) SetEndpointPreview(_ context.Context, _, id string, enabled bool) (*client.EndpointPreview, error) {
-	return &client.EndpointPreview{IsCaptureEnabled: enabled, StatusReason: "SignInRequired"}, f.record("%s preview %v", id, enabled)
+	f.Record("%s preview %v", id, enabled)
+
+	return &client.EndpointPreview{IsCaptureEnabled: enabled, StatusReason: "SignInRequired"}, f.Refuse
 }
 
 func TestEndpointRead(t *testing.T) {
-	inAPIProject(t)
+	clitest.InProject(t, "api")
 
 	stdout, _, err := runAgainst(t, someEndpoints(), "endpoint", "list")
 	if err != nil {
@@ -82,28 +87,28 @@ func TestEndpointRead(t *testing.T) {
 func TestEndpointByIDNeedsNoDeployment(t *testing.T) {
 	t.Chdir(t.TempDir())
 
-	stdout, _, err := runAgainst(t, someEndpoints(), "endpoint", "get", testReplicaID)
+	stdout, _, err := runAgainst(t, someEndpoints(), "endpoint", "get", clitest.ReplicaID)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	wantAll(t, stdout, "web/http")
 
-	_, _, err = runAgainst(t, someEndpoints(), "endpoint", "get", testDeploymentID)
+	_, _, err = runAgainst(t, someEndpoints(), "endpoint", "get", clitest.DeploymentID)
 	exitError(t, err, clierrors.ExitNotFound)
 }
 
 func TestEndpointChanges(t *testing.T) {
-	wantChanges(t, someEndpoints, map[string]string{
-		"endpoint update web --deployment api --allow members":  "ep-1 viewers ORGANIZATION_MEMBERS",
-		"endpoint update web --deployment api --allow managers": "ep-1 viewers DEPLOYMENT_MANAGERS",
-		"endpoint update site --deployment api --preview off":   "ep-2 preview false",
-		"endpoint update " + testReplicaID + " --preview on":    "ep-1 preview true",
+	clitest.WantChanges(t, runAgainst, someEndpoints, map[string]string{
+		"endpoint update web --deployment api --allow members":   "ep-1 viewers ORGANIZATION_MEMBERS",
+		"endpoint update web --deployment api --allow managers":  "ep-1 viewers DEPLOYMENT_MANAGERS",
+		"endpoint update site --deployment api --preview off":    "ep-2 preview false",
+		"endpoint update " + clitest.ReplicaID + " --preview on": "ep-1 preview true",
 	})
 }
 
 func TestEndpointRefusals(t *testing.T) {
-	wantRefusals(t, someEndpoints, map[string]int{
+	clitest.WantRefusals(t, runAgainst, someEndpoints, map[string]int{
 		"endpoint update web --deployment api":                              clierrors.ExitUsage,
 		"endpoint update web --deployment api --allow everybody":            clierrors.ExitUsage,
 		"endpoint update web --deployment api --preview maybe":              clierrors.ExitUsage,
