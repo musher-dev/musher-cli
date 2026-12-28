@@ -1,10 +1,11 @@
-package main
+package machine
 
 import (
 	"context"
 
 	"github.com/spf13/cobra"
 
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/config"
 	"github.com/musher-dev/musher-cli/internal/doctor"
 	"github.com/musher-dev/musher-cli/internal/output"
@@ -20,8 +21,9 @@ type doctorReport struct {
 	RetiredKeys []string `json:"retiredKeys"`
 }
 
-func newDoctorCmd() *cobra.Command {
-	return newGetCmd(&getSpec[*doctorReport]{
+// NewDoctor makes `musher doctor`.
+func NewDoctor(factory kit.Factory) *cobra.Command {
+	return kit.NewGetCmd(factory, &kit.GetSpec[*doctorReport]{
 		Use:   "doctor",
 		Short: "Diagnose common issues",
 		Long: `Run diagnostic checks to identify configuration and connectivity issues.
@@ -38,7 +40,7 @@ Checks performed:
 		Operations: []string{"list_organizations"},
 		// It says what is wrong with signing in, and so cannot depend on it.
 		Local: true,
-		Fetch: func(ctx context.Context, _ *call) (*doctorReport, error) {
+		Fetch: func(ctx context.Context, _ *kit.Call) (*doctorReport, error) {
 			report := &doctorReport{
 				Checks:      doctor.New().Run(ctx),
 				RetiredKeys: append([]string{}, config.FromContext(ctx).UnrecognizedKeys()...),

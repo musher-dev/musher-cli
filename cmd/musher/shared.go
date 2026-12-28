@@ -53,7 +53,6 @@ const (
 var (
 	argumentsOf       = meta.ArgumentsOf
 	calls             = meta.Calls
-	countArgs         = meta.CountArgs
 	flagsNeedOffering = meta.FlagsNeedOffering
 	forMachines       = meta.ForMachines
 	groupArgs         = meta.GroupArgs

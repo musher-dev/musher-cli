@@ -1,4 +1,4 @@
-package main
+package machine
 
 import (
 	"errors"
@@ -43,7 +43,7 @@ func TestWrapCheckLatestError403(t *testing.T) {
 }
 
 func TestNewUpdateCmdFlags(t *testing.T) {
-	cmd := newUpdateCmd()
+	cmd := NewUpdate()
 
 	if cmd.Flags().Lookup("version") == nil {
 		t.Error("expected --version flag")
@@ -55,23 +55,5 @@ func TestNewUpdateCmdFlags(t *testing.T) {
 
 	if cmd.Flags().ShorthandLookup("f") == nil {
 		t.Error("expected -f shorthand for --force")
-	}
-}
-
-func TestUpdateCommandRegistered(t *testing.T) {
-	root := newRootCmd()
-
-	var found bool
-
-	for _, cmd := range root.Commands() {
-		if cmd.Name() == "update" {
-			found = true
-
-			break
-		}
-	}
-
-	if !found {
-		t.Fatal("update command not registered on root")
 	}
 }

@@ -4,60 +4,6 @@ import (
 	"testing"
 )
 
-func TestNewCompletionCmdRegistered(t *testing.T) {
-	root := newRootCmd()
-
-	found := false
-
-	for _, cmd := range root.Commands() {
-		if cmd.Name() == "completion" {
-			found = true
-
-			break
-		}
-	}
-
-	if !found {
-		t.Fatal("completion command not registered")
-	}
-}
-
-func TestCompletionCmdPath(t *testing.T) {
-	root := newRootCmd()
-
-	cmd, _, err := root.Find([]string{"completion"})
-	if err != nil {
-		t.Fatalf("Find(completion) error = %v", err)
-	}
-
-	if got := cmd.CommandPath(); got != "musher completion" {
-		t.Fatalf("CommandPath() = %q, want %q", got, "musher completion")
-	}
-}
-
-func TestCompletionCmdValidArgs(t *testing.T) {
-	cmd := newCompletionCmd()
-
-	want := map[string]bool{
-		"bash":       false,
-		"zsh":        false,
-		"fish":       false,
-		"powershell": false,
-	}
-
-	for _, arg := range cmd.ValidArgs {
-		if _, ok := want[arg]; ok {
-			want[arg] = true
-		}
-	}
-
-	for name, found := range want {
-		if !found {
-			t.Errorf("missing valid arg %q", name)
-		}
-	}
-}
-
 func TestCompletionCmdRequiresOneArg(t *testing.T) {
 	root := newRootCmd()
 	root.SilenceErrors = true

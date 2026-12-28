@@ -1,4 +1,4 @@
-package main
+package machine
 
 import (
 	"os"
@@ -7,22 +7,26 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+
+	"github.com/musher-dev/musher-cli/internal/cli/meta"
+	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
 // oneShell accepts exactly one of the shells there is a script for.
 func oneShell(cmd *cobra.Command, args []string) error {
-	if err := countArgs(cmd, args, 1, 1); err != nil {
+	if err := meta.CountArgs(cmd, args, 1, 1); err != nil {
 		return err
 	}
 
 	if !slices.Contains(cmd.ValidArgs, args[0]) {
-		return usageFailure("There is no completion for "+strconv.Quote(args[0]), "Use one of "+strings.Join(cmd.ValidArgs, ", "))
+		return clierrors.UsageFailure("There is no completion for "+strconv.Quote(args[0]), "Use one of "+strings.Join(cmd.ValidArgs, ", "))
 	}
 
 	return nil
 }
 
-func newCompletionCmd() *cobra.Command {
+// NewCompletion makes `musher completion`.
+func NewCompletion() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "completion <bash|zsh|fish|powershell>",
 		Short: "Generate shell completion scripts",
@@ -67,7 +71,7 @@ PowerShell:
 		DisableFlagsInUseLine: true,
 		ValidArgs:             []string{"bash", "zsh", "fish", "powershell"},
 		Args:                  oneShell,
-		Annotations:           calls(),
+		Annotations:           meta.Calls(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			switch args[0] {
 			case "bash":
@@ -84,5 +88,5 @@ PowerShell:
 		},
 	}
 
-	return withLifecycle(cmd, lifecycle{NoUpdates: true})
+	return meta.WithLifecycle(cmd, meta.Lifecycle{NoUpdates: true})
 }

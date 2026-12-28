@@ -4,6 +4,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/musher-dev/musher-cli/internal/buildinfo"
 	"github.com/musher-dev/musher-cli/internal/config"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/update"
@@ -14,7 +15,7 @@ var agentWG sync.WaitGroup //nolint:gochecknoglobals // lifecycle coordination b
 // maybeStartAgent kicks off the background update agent in a goroutine.
 // It never blocks the calling goroutine.
 func maybeStartAgent(currentVersion string) {
-	if currentVersion == "" || currentVersion == versionDev || update.IsDisabled() {
+	if currentVersion == "" || currentVersion == buildinfo.Dev || update.IsDisabled() {
 		return
 	}
 

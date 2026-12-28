@@ -1,4 +1,4 @@
-package main
+package machine
 
 import (
 	"bytes"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/musher-dev/musher-cli/internal/buildinfo"
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/terminal"
 )
@@ -13,17 +14,12 @@ import (
 func TestRunUpdateDisabled(t *testing.T) {
 	t.Setenv("MUSHER_UPDATE_DISABLED", "1")
 
-	root := newRootCmd()
-	root.SilenceErrors = true
-	root.SilenceUsage = true
+	_, stderr, err := clitest.Execute(t, NewUpdate(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	var stdout, stderr bytes.Buffer
-	root.SetOut(&stdout)
-	root.SetErr(&stderr)
-	root.SetArgs([]string{"update"})
-
-	// Should return nil (updates disabled)
-	_ = root.Execute()
+	clitest.WantAll(t, stderr, "Updates are disabled")
 }
 
 func TestRunUpdateDevBuild(t *testing.T) {
@@ -41,7 +37,7 @@ func TestRunUpdateDevBuild(t *testing.T) {
 
 	out := output.NewWriter(&stdout, &stderr, &terminal.Info{})
 
-	cmd := newUpdateCmd()
+	cmd := NewUpdate()
 	cmd.SilenceErrors = true
 	cmd.SilenceUsage = true
 

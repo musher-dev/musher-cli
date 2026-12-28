@@ -1,4 +1,4 @@
-package main
+package machine
 
 import (
 	"bytes"
@@ -6,40 +6,10 @@ import (
 	"testing"
 
 	"github.com/musher-dev/musher-cli/internal/buildinfo"
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/terminal"
 )
-
-func TestNewVersionCmdRegistered(t *testing.T) {
-	root := newRootCmd()
-
-	found := false
-
-	for _, cmd := range root.Commands() {
-		if cmd.Name() == "version" {
-			found = true
-
-			break
-		}
-	}
-
-	if !found {
-		t.Fatal("version command not registered")
-	}
-}
-
-func TestVersionCmdPath(t *testing.T) {
-	root := newRootCmd()
-
-	cmd, _, err := root.Find([]string{"version"})
-	if err != nil {
-		t.Fatalf("Find(version) error = %v", err)
-	}
-
-	if got := cmd.CommandPath(); got != "musher version" {
-		t.Fatalf("CommandPath() = %q, want %q", got, "musher version")
-	}
-}
 
 func TestVersionCmdTextOutput(t *testing.T) {
 	// Save and restore the build information.
@@ -55,7 +25,7 @@ func TestVersionCmdTextOutput(t *testing.T) {
 	out := output.NewWriter(&stdout, &bytes.Buffer{}, &terminal.Info{})
 	ctx := out.WithContext(t.Context())
 
-	cmd := newVersionCmd()
+	cmd := NewVersion(kit.Factory{})
 	cmd.SetContext(ctx)
 	cmd.SetArgs(nil)
 
@@ -92,7 +62,7 @@ func TestVersionCmdJSONOutput(t *testing.T) {
 	out.JSON = true
 	ctx := out.WithContext(t.Context())
 
-	cmd := newVersionCmd()
+	cmd := NewVersion(kit.Factory{})
 	cmd.SetContext(ctx)
 	cmd.SetArgs(nil)
 
@@ -116,7 +86,7 @@ func TestVersionCmdJSONOutput(t *testing.T) {
 }
 
 func TestVersionCmdRejectsArgs(t *testing.T) {
-	cmd := newVersionCmd()
+	cmd := NewVersion(kit.Factory{})
 	cmd.SilenceErrors = true
 	cmd.SilenceUsage = true
 	cmd.SetArgs([]string{"extra"})

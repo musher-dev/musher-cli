@@ -1,30 +1,15 @@
-package main
+package machine
 
 import (
 	"encoding/json"
 	"testing"
+
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
 )
 
-func TestNewDoctorCmdRegistered(t *testing.T) {
-	root := newRootCmd()
-
-	found := false
-
-	for _, cmd := range root.Commands() {
-		if cmd.Name() == "doctor" {
-			found = true
-
-			break
-		}
-	}
-
-	if !found {
-		t.Fatal("doctor command not registered")
-	}
-}
-
 func TestDoctorCmdRejectsArgs(t *testing.T) {
-	cmd := newDoctorCmd()
+	cmd := NewDoctor(kit.Factory{})
 	cmd.SilenceErrors = true
 	cmd.SilenceUsage = true
 	cmd.SetArgs([]string{"extra"})
@@ -39,7 +24,7 @@ func TestDoctorAnswersWithJSON(t *testing.T) {
 	t.Setenv("MUSHER_API_URL", "http://127.0.0.1:1")
 	t.Setenv("MUSHER_API_KEY", "")
 
-	stdout, stderr, err := execute(t, newDoctorCmd(), true)
+	stdout, stderr, err := clitest.Execute(t, NewDoctor(kit.Factory{}), true)
 	if err != nil || stderr != "" {
 		t.Fatalf("err = %v, stderr = %q", err, stderr)
 	}

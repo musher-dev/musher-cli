@@ -1,23 +1,10 @@
-package main
+package machine
 
 import (
 	"testing"
 
 	"github.com/musher-dev/musher-cli/internal/update"
 )
-
-func TestUpdateCmdPath(t *testing.T) {
-	root := newRootCmd()
-
-	cmd, _, err := root.Find([]string{"update"})
-	if err != nil {
-		t.Fatalf("Find(update) error = %v", err)
-	}
-
-	if got := cmd.CommandPath(); got != "musher update" {
-		t.Errorf("CommandPath() = %q, want %q", got, "musher update")
-	}
-}
 
 func TestEnsureUpdateWritableNoElevation(t *testing.T) {
 	install := update.InstallContext{

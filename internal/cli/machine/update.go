@@ -1,4 +1,6 @@
-package main
+// Package machine makes the commands about this copy of musher and the machine it is
+// on: doctor, update, version and completion.
+package machine
 
 import (
 	"context"
@@ -8,14 +10,15 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/musher-dev/musher-cli/internal/buildinfo"
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
+	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/update"
 )
 
-const versionDev = "dev"
-
-func newUpdateCmd() *cobra.Command {
+// NewUpdate makes `musher update`.
+func NewUpdate() *cobra.Command {
 	var (
 		targetVersion string
 		force         bool
@@ -42,8 +45,8 @@ Set MUSHER_UPDATE_DISABLED=1 to turn off update checks as well.`,
 		Example: `  musher update
   musher update --version 1.2.3
   musher update --force`,
-		Args:        noArgs,
-		Annotations: calls(),
+		Args:        meta.NoArgs,
+		Annotations: meta.Calls(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := output.FromContext(cmd.Context())
 			return runUpdate(cmd, out, targetVersion, force)
@@ -54,15 +57,15 @@ Set MUSHER_UPDATE_DISABLED=1 to turn off update checks as well.`,
 	cmd.Flags().BoolVarP(&force, "force", "f", false, "Force update even if already up to date")
 
 	// It is asked for by hand, and with sudo where musher belongs to root.
-	return withLifecycle(cmd, lifecycle{NoUpdates: true, RootOK: true})
+	return meta.WithLifecycle(cmd, meta.Lifecycle{NoUpdates: true, RootOK: true})
 }
 
 func runUpdate(cmd *cobra.Command, out *output.Writer, targetVersion string, force bool) error {
 	ctx := cmd.Context()
 
-	if out.JSON && (update.IsDisabled() || (buildinfo.Version == versionDev && targetVersion == "")) {
+	if out.JSON && (update.IsDisabled() || (buildinfo.Version == buildinfo.Dev && targetVersion == "")) {
 		// Nothing was looked up, so there is no latest version to name.
-		return writeJSONLine(out, &update.Info{CurrentVersion: buildinfo.Version})
+		return kit.WriteJSONLine(out, &update.Info{CurrentVersion: buildinfo.Version})
 	}
 
 	if update.IsDisabled() {
@@ -72,7 +75,7 @@ func runUpdate(cmd *cobra.Command, out *output.Writer, targetVersion string, for
 
 	currentVersion := buildinfo.Version
 
-	if currentVersion == versionDev && targetVersion == "" {
+	if currentVersion == buildinfo.Dev && targetVersion == "" {
 		out.Warning("Development build — cannot determine current version")
 		out.Info("Install a release build: https://github.com/musher-dev/musher-cli/releases")
 
@@ -125,7 +128,7 @@ func updateToLatest(ctx context.Context, out *output.Writer, updater *update.Upd
 	}
 
 	if out.JSON {
-		return writeJSONLine(out, info)
+		return kit.WriteJSONLine(out, info)
 	}
 
 	if !info.UpdateAvailable && !force {
@@ -227,7 +230,7 @@ func updateToVersion(ctx context.Context, out *output.Writer, updater *update.Up
 	_ = update.RemoveReceipt() //nolint:errcheck // best-effort; the version is installed either way
 
 	if out.JSON {
-		return writeJSONLine(out, &update.Info{CurrentVersion: release.Version(), LatestVersion: release.Version()})
+		return kit.WriteJSONLine(out, &update.Info{CurrentVersion: release.Version(), LatestVersion: release.Version()})
 	}
 
 	spin.StopWithSuccess("Installed v" + release.Version())
