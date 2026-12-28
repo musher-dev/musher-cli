@@ -32,7 +32,10 @@ func TestMessagesNameWhatExists(t *testing.T) {
 	var files []string
 
 	// "." with what is below it, so that a command that moves is still read.
-	for _, dir := range []string{".", "../../internal/platform", "../../internal/workflow", "../../internal/doctor"} {
+	for _, dir := range []string{
+		".", "../../internal/cli", "../../internal/session",
+		"../../internal/platform", "../../internal/workflow", "../../internal/doctor",
+	} {
 		before := len(files)
 
 		err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {

@@ -9,10 +9,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/spf13/cobra"
+
 	"github.com/musher-dev/musher-cli/internal/build"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/tui"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
@@ -118,21 +121,6 @@ func appFiles(slug string) map[string]string {
 		".musher/components/" + slug + ".yaml": "specVersion: v2\nkind: COMPONENT\nmetadata: {revision: 1, description: Serves the app.}\n" +
 			"spec:\n  type: SERVICE\n  workload:\n    build: {dockerfile: Dockerfile, arguments: {NODE_ENV: production}}\n" +
 			"    endpoints: {http: {protocol: HTTP, targetPort: 3000}}\n",
-	}
-}
-
-func wantCLIError(t *testing.T, err error, code int, texts ...string) {
-	t.Helper()
-
-	var cliErr *clierrors.CLIError
-	if !clierrors.As(err, &cliErr) || cliErr.Code != code {
-		t.Fatalf("error = %#v, want exit code %d", err, code)
-	}
-
-	for _, text := range texts {
-		if !strings.Contains(cliErr.Message+"\n"+cliErr.Hint, text) {
-			t.Errorf("error = %q (%q), want it to say %q", cliErr.Message, cliErr.Hint, text)
-		}
 	}
 }
 
@@ -727,4 +715,38 @@ func TestTUIProject(t *testing.T) {
 
 	wantCLIError(t, builds.BuildDefaults(t.Context()).Err, clierrors.ExitInvalidSpec, "worker.yaml", "musher validate")
 	wantCLIError(t, svc.DeployDefaults(t.Context()).Err, clierrors.ExitInvalidSpec, "worker.yaml")
+}
+
+// TestDeploymentFlagDefaultsToTheProject checks --deployment, which a command for
+// something inside a deployment takes.
+func TestDeploymentFlagDefaultsToTheProject(t *testing.T) {
+	type widget struct{ Name string }
+
+	owner := ""
+	command := func() *cobra.Command {
+		return newGetCmd(&getSpec[widget]{
+			Use: "get <name>", Local: true, OfDeployment: true,
+			Fetch: func(_ context.Context, c *call) (widget, error) {
+				owner = c.Deployment
+
+				return widget{Name: c.Name}, nil
+			},
+			Text: func(*output.Writer, widget) {},
+		})
+	}
+
+	inProject(t, map[string]string{})
+
+	if _, _, err := execute(t, command(), false, "data"); err != nil || owner != "shop" {
+		t.Errorf("deployment = %q, %v, want the project's", owner, err)
+	}
+
+	if _, _, err := execute(t, command(), false, "data", "--deployment", "api"); err != nil || owner != "api" {
+		t.Errorf("deployment = %q, %v, want the flag's", owner, err)
+	}
+
+	t.Chdir(t.TempDir())
+
+	_, _, err := execute(t, command(), false, "data")
+	exitError(t, err, clierrors.ExitUsage)
 }

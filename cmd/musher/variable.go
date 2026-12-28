@@ -182,7 +182,7 @@ or an object.`,
   musher variable create db.port --value 5432 --type json --environment staging`,
 		Operations: []string{"list_organizations", "list_environments", "create_variable"},
 		Flags: func(set *pflag.FlagSet) {
-			value.register(set)
+			value.Register(set)
 			set.StringVar(&input.Environment, "environment", "", "Only this environment reads the value (default: all of them)")
 			set.BoolVar(&input.Secret, "secret", false, "Never show the value again")
 			set.StringVar(&input.Description, "description", "", "What it is for")
@@ -193,7 +193,7 @@ or an object.`,
 				input.AvailableIn = nil
 			}
 
-			return value.check()
+			return value.Check()
 		},
 		Run: func(ctx context.Context, c *call) (*platform.VariableChange, error) {
 			if !variablePath.MatchString(c.Name) {
@@ -204,11 +204,11 @@ or an object.`,
 			var err error
 
 			input.Path = c.Name
-			if input.Value, err = value.read(newValuePrompter(c.Out), c.Name, input.Secret, ""); err != nil {
-				return nil, err
+			if input.Value, err = value.Read(newValuePrompter(c.Out), c.Name, input.Secret, ""); err != nil {
+				return nil, err //nolint:wrapcheck // the kit says what is wrong
 			}
 
-			if !input.Secret && value.kind == "" && looksLikeJSON(input.Value) {
+			if !input.Secret && value.Kind == "" && looksLikeJSON(input.Value) {
 				c.Out.Info("%s is stored as text. For an app that needs a number or true or false, use --type json", showValue(input.Value))
 			}
 
@@ -259,7 +259,7 @@ number, true, false, a list or an object.`,
 }
 
 func (f *variableUpdateFlags) register(set *pflag.FlagSet) {
-	f.valueFlags.register(set)
+	f.Register(set)
 	set.StringVar(&f.environment, "environment", "", "Change only the value that this environment reads")
 	set.BoolVar(&f.cleared, "clear", false, "Take the value away")
 	set.BoolVar(&f.secret, "secret", false, "Never show the value again; cannot be undone")
@@ -269,18 +269,18 @@ func (f *variableUpdateFlags) register(set *pflag.FlagSet) {
 
 // settings reports whether something other than a value is to change.
 func (f *variableUpdateFlags) settings() bool {
-	return f.secret || f.set.Changed("description") || len(f.availableIn) > 0
+	return f.secret || f.Set.Changed("description") || len(f.availableIn) > 0
 }
 
 func (f *variableUpdateFlags) check() error {
 	switch {
-	case f.cleared && f.given():
+	case f.cleared && f.Given():
 		return usageFailure("The value cannot be both given and cleared", "Give a value or --clear")
 	case f.environment != "" && f.settings():
 		return usageFailure("--environment changes only a value, and the other changes are for all environments",
 			"Run 'musher variable update' once for each")
 	default:
-		return f.valueFlags.check()
+		return f.Check() //nolint:wrapcheck // the kit says what is wrong
 	}
 }
 
@@ -298,7 +298,7 @@ func (f *variableUpdateFlags) run(ctx context.Context, c *call) (*platform.Varia
 		}
 	}
 
-	if f.set.Changed("description") {
+	if f.Set.Changed("description") {
 		input.Description = &f.description
 	}
 
@@ -309,11 +309,11 @@ func (f *variableUpdateFlags) run(ctx context.Context, c *call) (*platform.Varia
 		}
 	}
 
-	if f.given() || (!f.cleared && !f.settings()) {
-		input.Value, err = f.read(newValuePrompter(c.Out), variable.Path, variable.IsSecret || f.secret,
+	if f.Given() || (!f.cleared && !f.settings()) {
+		input.Value, err = f.Read(newValuePrompter(c.Out), variable.Path, variable.IsSecret || f.secret,
 			variable.ReplacedValue(input.Environment))
 		if err != nil {
-			return nil, err
+			return nil, err //nolint:wrapcheck // the kit says what is wrong
 		}
 	}
 

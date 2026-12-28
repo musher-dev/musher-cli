@@ -1,4 +1,4 @@
-package main
+package source
 
 import (
 	"errors"
@@ -16,7 +16,7 @@ func TestValidateFailureKeepsAnUnexpectedCause(t *testing.T) {
 	cause := errors.New("disk on fire")
 
 	var failure *clierrors.CLIError
-	if err := validateFailure(cause); !clierrors.As(err, &failure) || failure.Code != clierrors.ExitGeneral || !errors.Is(err, cause) {
+	if err := ValidateFailure(cause); !clierrors.As(err, &failure) || failure.Code != clierrors.ExitGeneral || !errors.Is(err, cause) {
 		t.Errorf("the failure is %v", err)
 	}
 }
@@ -26,7 +26,7 @@ func TestValidateFailureKeepsAnUnexpectedCause(t *testing.T) {
 func TestProblemIsOneSafeLine(t *testing.T) {
 	t.Parallel()
 
-	line := problem(&project.Diagnostic{
+	line := Problem(&project.Diagnostic{
 		Code: "ERR_X", Severity: document.SeverityError, Pointer: "/a\x1b[2J", Message: "bad\nline", File: "a\r.yaml", Line: 2,
 	})
 
@@ -47,7 +47,7 @@ func TestInvalidDocumentsCountsBoth(t *testing.T) {
 		Incomplete: []string{"a/.musher", "b/.musher"},
 	}
 
-	if got, want := invalidDocuments(report), "1 of 2 documents are invalid, and 2 projects have no config.yaml"; got != want {
+	if got, want := InvalidDocuments(report), "1 of 2 documents are invalid, and 2 projects have no config.yaml"; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }

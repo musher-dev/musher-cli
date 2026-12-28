@@ -1,4 +1,4 @@
-package main
+package meta
 
 import (
 	"os"
@@ -7,6 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
@@ -29,7 +30,7 @@ func TestArgumentsComeFromTheUsageLine(t *testing.T) {
 			cmd := &cobra.Command{Use: tt.use}
 
 			for count := range 4 {
-				err := argumentsOf(tt.use)(cmd, make([]string, count))
+				err := ArgumentsOf(tt.use)(cmd, make([]string, count))
 				if slices.Contains(tt.accepts, count) {
 					if err != nil {
 						t.Errorf("%d arguments: %v", count, err)
@@ -38,20 +39,20 @@ func TestArgumentsComeFromTheUsageLine(t *testing.T) {
 					continue
 				}
 
-				wantExit(t, err, clierrors.ExitUsage, tt.wants)
+				clitest.WantExit(t, err, clierrors.ExitUsage, tt.wants)
 			}
 		})
 	}
 }
 
 func TestPickBoolFlagOrEnvFlagTrue(t *testing.T) {
-	if !pickBoolFlagOrEnv(true) {
+	if !PickBoolFlagOrEnv(true) {
 		t.Error("expected true when flag is true")
 	}
 }
 
 func TestPickBoolFlagOrEnvFlagFalse(t *testing.T) {
-	if pickBoolFlagOrEnv(false) {
+	if PickBoolFlagOrEnv(false) {
 		t.Error("expected false when flag is false and no env")
 	}
 }
@@ -79,7 +80,7 @@ func TestPickBoolFlagOrEnvFromEnv(t *testing.T) {
 		t.Run("env="+tt.envValue, func(t *testing.T) {
 			t.Setenv("TEST_PICK_BOOL", tt.envValue)
 
-			got := pickBoolFlagOrEnv(false, "TEST_PICK_BOOL")
+			got := PickBoolFlagOrEnv(false, "TEST_PICK_BOOL")
 			if got != tt.want {
 				t.Errorf("pickBoolFlagOrEnv(false, TEST_PICK_BOOL=%q) = %v, want %v",
 					tt.envValue, got, tt.want)
@@ -91,7 +92,7 @@ func TestPickBoolFlagOrEnvFromEnv(t *testing.T) {
 func TestPickBoolFlagOrEnvFlagOverridesEnv(t *testing.T) {
 	t.Setenv("TEST_PICK_BOOL_OVERRIDE", "false")
 
-	if !pickBoolFlagOrEnv(true, "TEST_PICK_BOOL_OVERRIDE") {
+	if !PickBoolFlagOrEnv(true, "TEST_PICK_BOOL_OVERRIDE") {
 		t.Error("flag=true should override env=false")
 	}
 }
@@ -100,7 +101,7 @@ func TestPickBoolFlagOrEnvMultipleKeys(t *testing.T) {
 	t.Setenv("TEST_PICK_A", "0")
 	t.Setenv("TEST_PICK_B", "1")
 
-	if !pickBoolFlagOrEnv(false, "TEST_PICK_A", "TEST_PICK_B") {
+	if !PickBoolFlagOrEnv(false, "TEST_PICK_A", "TEST_PICK_B") {
 		t.Error("expected true when second env key is 1")
 	}
 }
@@ -109,13 +110,13 @@ func TestPickBoolFlagOrEnvUnsetEnv(t *testing.T) {
 	// Make sure the env var is not set.
 	os.Unsetenv("TEST_PICK_UNSET")
 
-	if pickBoolFlagOrEnv(false, "TEST_PICK_UNSET") {
+	if PickBoolFlagOrEnv(false, "TEST_PICK_UNSET") {
 		t.Error("expected false when env var is not set")
 	}
 }
 
 func TestPickFlagOrEnvFlagValue(t *testing.T) {
-	got := pickFlagOrEnv("debug", "UNUSED_ENV", "info")
+	got := PickFlagOrEnv("debug", "UNUSED_ENV", "info")
 	if got != "debug" {
 		t.Errorf("got %q, want %q", got, "debug")
 	}
@@ -124,7 +125,7 @@ func TestPickFlagOrEnvFlagValue(t *testing.T) {
 func TestPickFlagOrEnvFromEnv(t *testing.T) {
 	t.Setenv("TEST_PICK_FLAG_ENV", "warn")
 
-	got := pickFlagOrEnv("", "TEST_PICK_FLAG_ENV", "info")
+	got := PickFlagOrEnv("", "TEST_PICK_FLAG_ENV", "info")
 	if got != "warn" {
 		t.Errorf("got %q, want %q", got, "warn")
 	}
@@ -133,14 +134,14 @@ func TestPickFlagOrEnvFromEnv(t *testing.T) {
 func TestPickFlagOrEnvFallback(t *testing.T) {
 	os.Unsetenv("TEST_PICK_FLAG_FALLBACK")
 
-	got := pickFlagOrEnv("", "TEST_PICK_FLAG_FALLBACK", "info")
+	got := PickFlagOrEnv("", "TEST_PICK_FLAG_FALLBACK", "info")
 	if got != "info" {
 		t.Errorf("got %q, want %q", got, "info")
 	}
 }
 
 func TestPickFlagOrEnvWhitespace(t *testing.T) {
-	got := pickFlagOrEnv("  ", "UNUSED_ENV", "fallback")
+	got := PickFlagOrEnv("  ", "UNUSED_ENV", "fallback")
 	if got != "fallback" {
 		t.Errorf("got %q, want %q — whitespace flag should fall through", got, "fallback")
 	}
@@ -149,7 +150,7 @@ func TestPickFlagOrEnvWhitespace(t *testing.T) {
 func TestPickFlagOrEnvEnvWhitespace(t *testing.T) {
 	t.Setenv("TEST_PICK_FLAG_WS", "  debug  ")
 
-	got := pickFlagOrEnv("", "TEST_PICK_FLAG_WS", "info")
+	got := PickFlagOrEnv("", "TEST_PICK_FLAG_WS", "info")
 	if got != "debug" {
 		t.Errorf("got %q, want %q", got, "debug")
 	}
@@ -158,7 +159,7 @@ func TestPickFlagOrEnvEnvWhitespace(t *testing.T) {
 func TestPickFlagOrEnvFlagPrecedence(t *testing.T) {
 	t.Setenv("TEST_PICK_PREC", "env-value")
 
-	got := pickFlagOrEnv("flag-value", "TEST_PICK_PREC", "fallback")
+	got := PickFlagOrEnv("flag-value", "TEST_PICK_PREC", "fallback")
 	if got != "flag-value" {
 		t.Errorf("got %q, want %q — flag should take precedence over env", got, "flag-value")
 	}

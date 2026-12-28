@@ -1,4 +1,4 @@
-package main
+package kit
 
 import (
 	"encoding/json"
@@ -18,20 +18,20 @@ const (
 	valueJSON = "json"
 )
 
-// valuePrompter asks a person for a value.
-type valuePrompter interface {
+// ValuePrompter asks a person for a value.
+type ValuePrompter interface {
 	CanPrompt() bool
 	Input(message, defaultValue string) (string, error)
 	Password(message string) (string, error)
 }
 
-// newValuePrompter asks on stderr, as newConfirmPrompter does.
-func newValuePrompter(out *output.Writer) valuePrompter {
+// NewValuePrompter asks on stderr, as newConfirmPrompter does.
+func NewValuePrompter(out *output.Writer) ValuePrompter {
 	return prompt.New(out.ForPerson())
 }
 
-// valueSource is where a value comes from: a file, standard input or a person.
-type valueSource struct {
+// ValueSource is where a value comes from: a file, standard input or a person.
+type ValueSource struct {
 	// What is asked for, such as "Password for ghcr.io".
 	What string
 	// Secret hides what a person types.
@@ -42,28 +42,28 @@ type valueSource struct {
 	Flag string
 }
 
-// read reads the value. An empty one is a mistake: a file that was not written, or
+// Read reads the value. An empty one is a mistake: a file that was not written, or
 // Enter too early.
-func (s *valueSource) read(prompter valuePrompter) (string, error) {
+func (s *ValueSource) Read(prompter ValuePrompter) (string, error) {
 	value, err := s.text(prompter)
 	if err != nil {
 		return "", err
 	}
 
 	if strings.TrimSpace(value) == "" {
-		return "", usageFailure(s.What+" is empty", "Nothing was changed")
+		return "", clierrors.UsageFailure(s.What+" is empty", "Nothing was changed")
 	}
 
 	return value, nil
 }
 
-func (s *valueSource) text(prompter valuePrompter) (string, error) {
+func (s *ValueSource) text(prompter ValuePrompter) (string, error) {
 	if s.Path != "" {
-		return readValue(s.Path)
+		return ReadValue(s.Path)
 	}
 
 	if !prompter.CanPrompt() {
-		return "", usageFailure(s.What+" is needed, and there is no terminal to ask on",
+		return "", clierrors.UsageFailure(s.What+" is needed, and there is no terminal to ask on",
 			"Give it with "+s.Flag+" PATH, or with - as the path to read standard input")
 	}
 
@@ -80,55 +80,57 @@ func (s *valueSource) text(prompter valuePrompter) (string, error) {
 	return value, nil
 }
 
-// valueFlags are the flags that give a variable its value.
-type valueFlags struct {
-	set  *pflag.FlagSet
+// ValueFlags are the flags that give a variable its value.
+type ValueFlags struct {
+	Set  *pflag.FlagSet
 	text string
 	path string
-	kind string
+	Kind string
 }
 
-func (f *valueFlags) register(set *pflag.FlagSet) {
-	f.set = set
+// Register adds --value, --value-file and --type.
+func (f *ValueFlags) Register(set *pflag.FlagSet) {
+	f.Set = set
 	set.StringVar(&f.text, "value", "", "The value; not for a secret")
 	set.StringVar(&f.path, "value-file", "", "File to read the value from, or - for standard input")
-	set.StringVar(&f.kind, "type", "", "How to read the value: text, or json for a number, true, false, a list or an object")
+	set.StringVar(&f.Kind, "type", "", "How to read the value: text, or json for a number, true, false, a list or an object")
 }
 
-// given reports whether a flag gives a value.
-func (f *valueFlags) given() bool { return f.set.Changed("value") || f.path != "" }
+// Given reports whether a flag gives a value.
+func (f *ValueFlags) Given() bool { return f.Set.Changed("value") || f.path != "" }
 
-func (f *valueFlags) check() error {
+// Check refuses a value that is given twice, and a type that is not one.
+func (f *ValueFlags) Check() error {
 	switch {
-	case f.set.Changed("value") && f.path != "":
-		return usageFailure("--value and --value-file cannot be used together", "Give the value once")
-	case f.kind != "" && f.kind != valueText && f.kind != valueJSON:
-		return usageFailure("--type does not take "+f.kind, "Use text or json")
+	case f.Set.Changed("value") && f.path != "":
+		return clierrors.UsageFailure("--value and --value-file cannot be used together", "Give the value once")
+	case f.Kind != "" && f.Kind != valueText && f.Kind != valueJSON:
+		return clierrors.UsageFailure("--type does not take "+f.Kind, "Use text or json")
 	default:
 		return nil
 	}
 }
 
-// read reads the value of the variable at path. replaced is the one it takes the
+// Read reads the value of the variable at path. replaced is the one it takes the
 // place of, if that can be seen. The new one is of the same type unless --type says
 // otherwise: 5433 as text would break an app that reads a port as a number.
-func (f *valueFlags) read(prompter valuePrompter, path string, secret bool, replaced client.JSON) (client.JSON, error) {
+func (f *ValueFlags) Read(prompter ValuePrompter, path string, secret bool, replaced client.JSON) (client.JSON, error) {
 	text := f.text
 
 	switch {
-	case !f.set.Changed("value"):
-		source := &valueSource{What: "The value of " + path, Secret: secret, Path: f.path, Flag: "--value-file"}
+	case !f.Set.Changed("value"):
+		source := &ValueSource{What: "The value of " + path, Secret: secret, Path: f.path, Flag: "--value-file"}
 
 		var err error
-		if text, err = source.read(prompter); err != nil {
+		if text, err = source.Read(prompter); err != nil {
 			return "", err
 		}
 	case secret:
-		return "", usageFailure(path+" is a secret, and --value would leave it in your shell's history",
+		return "", clierrors.UsageFailure(path+" is a secret, and --value would leave it in your shell's history",
 			"Leave --value out to be asked for it, or give it with --value-file PATH, or with - as the path to read standard input")
 	}
 
-	kind := f.kind
+	kind := f.Kind
 	if kind == "" && replaced != "" && !strings.HasPrefix(string(replaced), `"`) {
 		kind = valueJSON
 	}
@@ -145,18 +147,18 @@ func (f *valueFlags) read(prompter valuePrompter, path string, secret bool, repl
 	text = strings.TrimSpace(text)
 	if !json.Valid([]byte(text)) || text == string(client.JSONNull) {
 		hint := "Write a number or true or false plainly, and a list or an object as JSON"
-		if f.kind == "" {
+		if f.Kind == "" {
 			hint = "The value it replaces is not text. To store text, add --type text"
 		}
 
-		return "", usageFailure("The value of "+path+" is not JSON", hint)
+		return "", clierrors.UsageFailure("The value of "+path+" is not JSON", hint)
 	}
 
 	return client.JSON(text), nil
 }
 
-// showValue writes a value for a person: text as it is, and anything else as JSON.
-func showValue(value client.JSON) string {
+// ShowValue writes a value for a person: text as it is, and anything else as JSON.
+func ShowValue(value client.JSON) string {
 	var text string
 	if json.Unmarshal([]byte(value), &text) == nil {
 		return text
@@ -165,12 +167,12 @@ func showValue(value client.JSON) string {
 	return string(value)
 }
 
-// looksLikeJSON reports whether text that was stored as text reads like a number
+// LooksLikeJSON reports whether text that was stored as text reads like a number
 // or a yes or no, which an app may want as that.
-func looksLikeJSON(value client.JSON) bool {
+func LooksLikeJSON(value client.JSON) bool {
 	var (
 		inner any
-		text  = showValue(value)
+		text  = ShowValue(value)
 	)
 
 	if string(value) == text || json.Unmarshal([]byte(text), &inner) != nil {

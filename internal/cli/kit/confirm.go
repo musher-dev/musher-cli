@@ -1,4 +1,4 @@
-package main
+package kit
 
 import (
 	"strings"
@@ -8,8 +8,8 @@ import (
 	"github.com/musher-dev/musher-cli/internal/prompt"
 )
 
-// confirmation is what is asked before something is destroyed.
-type confirmation struct {
+// Confirmation is what is asked before something is destroyed.
+type Confirmation struct {
 	// Question says what will happen, as a question.
 	Question string
 	// TypeName is the name to type instead of yes, for what cannot be made again:
@@ -33,7 +33,7 @@ func newConfirmPrompter(out *output.Writer) confirmPrompter {
 
 // confirm asks the question, and fails unless the answer is yes. Without a
 // terminal to ask on it refuses, because nobody said yes: --yes says it.
-func confirm(prompter confirmPrompter, asked confirmation) error {
+func confirm(prompter confirmPrompter, asked Confirmation) error {
 	if !prompter.CanPrompt() {
 		return &clierrors.CLIError{
 			Message:   "Confirmation needed: " + asked.Question,

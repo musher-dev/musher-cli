@@ -1,7 +1,6 @@
-package main
+package kit
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"strings"
@@ -9,40 +8,15 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	"github.com/musher-dev/musher-cli/internal/client"
-	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/platform"
 )
 
-// execute runs one command without the root, and returns what it wrote.
-func execute(t *testing.T, cmd *cobra.Command, asJSON bool, args ...string) (stdout, stderr string, err error) {
-	t.Helper()
-
-	out, stdoutBuf, stderrBuf := testWriter(false, asJSON)
-
-	cmd.SilenceErrors, cmd.SilenceUsage = true, true
-	cmd.SetArgs(args)
-	cmd.SetOut(&bytes.Buffer{})
-	cmd.SetErr(&bytes.Buffer{})
-	cmd.SetContext(out.WithContext(t.Context()))
-
-	err = cmd.Execute()
-
-	return stdoutBuf.String(), stderrBuf.String(), err
-}
-
-func exitError(t *testing.T, err error, code int) *clierrors.CLIError {
-	t.Helper()
-
-	var cliErr *clierrors.CLIError
-	if !clierrors.As(err, &cliErr) || cliErr.Code != code {
-		t.Fatalf("err = %v, want exit code %d", err, code)
-	}
-
-	return cliErr
-}
+// signedOut is a program that nobody is signed in to.
+var signedOut = Factory{Service: func(context.Context) (*platform.Service, error) { return nil, clierrors.NotAuthenticated() }}
 
 type widget struct {
 	Name string `json:"name"`
@@ -50,16 +24,16 @@ type widget struct {
 }
 
 // widgets lists what fetch returns. It is Local, so nobody has to be signed in.
-func widgets(page *client.Page[widget]) *listSpec[widget] {
-	return &listSpec[widget]{
+func widgets(page *client.Page[widget]) *ListSpec[widget] {
+	return &ListSpec[widget]{
 		Use: "list", Local: true,
 		Things: "widgets",
 		Empty:  "No widgets yet.",
-		Columns: []column[widget]{
+		Columns: []Column[widget]{
 			{Title: "NAME", Value: func(w *widget) string { return w.Name }},
 			{Title: "SIZE", Value: func(w *widget) string { return w.Size }},
 		},
-		Fetch: func(context.Context, *call, platform.PageInput) (*client.Page[widget], error) { return page, nil },
+		Fetch: func(context.Context, *Call, platform.PageInput) (*client.Page[widget], error) { return page, nil },
 	}
 }
 
@@ -68,7 +42,7 @@ func TestListPrintsATable(t *testing.T) {
 
 	page := &client.Page[widget]{Data: []widget{{Name: "one", Size: "big"}, {Name: "another"}}}
 
-	stdout, stderr, err := execute(t, newListCmd(widgets(page)), false)
+	stdout, stderr, err := clitest.Execute(t, NewListCmd(signedOut, widgets(page)), false)
 	if err != nil || stderr != "" {
 		t.Fatalf("err = %v, stderr = %q", err, stderr)
 	}
@@ -81,14 +55,14 @@ func TestListPrintsATable(t *testing.T) {
 func TestListSaysWhenItIsEmptyOrCutShort(t *testing.T) {
 	t.Parallel()
 
-	stdout, stderr, err := execute(t, newListCmd(widgets(&client.Page[widget]{})), false)
+	stdout, stderr, err := clitest.Execute(t, NewListCmd(signedOut, widgets(&client.Page[widget]{})), false)
 	if err != nil || stdout != "" || !strings.Contains(stderr, "No widgets yet.") {
 		t.Errorf("stdout = %q, stderr = %q, err = %v, want the hint on stderr", stdout, stderr, err)
 	}
 
 	cut := &client.Page[widget]{Data: []widget{{Name: "one"}}, Meta: client.PageMeta{HasMore: true, NextCursor: "abc"}}
 
-	stdout, stderr, err = execute(t, newListCmd(widgets(cut)), false)
+	stdout, stderr, err = clitest.Execute(t, NewListCmd(signedOut, widgets(cut)), false)
 	if err != nil || strings.Contains(stdout, "more") {
 		t.Errorf("stdout = %q, err = %v, want only the table", stdout, err)
 	}
@@ -105,7 +79,7 @@ func TestListJSONIsAnEnvelopeOnOneLine(t *testing.T) {
 
 	page := &client.Page[widget]{Data: []widget{{Name: "one"}}, Meta: client.PageMeta{HasMore: true, NextCursor: "abc"}}
 
-	stdout, stderr, err := execute(t, newListCmd(widgets(page)), true)
+	stdout, stderr, err := clitest.Execute(t, NewListCmd(signedOut, widgets(page)), true)
 	if err != nil || stderr != "" {
 		t.Fatalf("err = %v, stderr = %q", err, stderr)
 	}
@@ -123,7 +97,7 @@ func TestListPagingFlags(t *testing.T) {
 
 	spec := widgets(&client.Page[widget]{})
 	spec.Local = false
-	cmd := newListCmd(spec)
+	cmd := NewListCmd(signedOut, spec)
 
 	for _, flag := range []string{"limit", "all", "cursor"} {
 		if cmd.Flags().Lookup(flag) == nil {
@@ -131,19 +105,19 @@ func TestListPagingFlags(t *testing.T) {
 		}
 	}
 
-	_, _, err := execute(t, cmd, false, "--limit", "0")
-	exitError(t, err, clierrors.ExitUsage)
+	_, _, err := clitest.Execute(t, cmd, false, "--limit", "0")
+	clitest.ExitError(t, err, clierrors.ExitUsage)
 
-	if newListCmd(widgets(&client.Page[widget]{})).Flags().Lookup("all") != nil {
+	if NewListCmd(signedOut, widgets(&client.Page[widget]{})).Flags().Lookup("all") != nil {
 		t.Error("a Local list offers --all, and it has no pages")
 	}
 }
 
-func getWidget(fetched *call) *cobra.Command {
-	return newGetCmd(&getSpec[widget]{
+func getWidget(fetched *Call) *cobra.Command {
+	return NewGetCmd(signedOut, &GetSpec[widget]{
 		Use: "get [name]", Local: true,
 		Default: func(*output.Writer) (string, error) { return "here", nil },
-		Fetch: func(_ context.Context, c *call) (widget, error) {
+		Fetch: func(_ context.Context, c *Call) (widget, error) {
 			*fetched = *c
 
 			return widget{Name: c.Name}, nil
@@ -155,31 +129,31 @@ func getWidget(fetched *call) *cobra.Command {
 func TestGet(t *testing.T) {
 	t.Parallel()
 
-	fetched := &call{}
+	fetched := &Call{}
 
-	stdout, _, err := execute(t, getWidget(fetched), false, " one ")
+	stdout, _, err := clitest.Execute(t, getWidget(fetched), false, " one ")
 	if err != nil || stdout != "widget one\n" || fetched.Name != "one" {
 		t.Errorf("stdout = %q, name = %q, err = %v", stdout, fetched.Name, err)
 	}
 
-	stdout, _, err = execute(t, getWidget(fetched), true)
+	stdout, _, err = clitest.Execute(t, getWidget(fetched), true)
 	if err != nil || stdout != `{"name":"here","size":""}`+"\n" {
 		t.Errorf("stdout = %q, err = %v, want the default as one object", stdout, err)
 	}
 
-	_, _, err = execute(t, getWidget(fetched), false, "one", "two")
-	if cliErr := exitError(t, err, clierrors.ExitUsage); !strings.Contains(cliErr.Message, "at most one argument") {
+	_, _, err = clitest.Execute(t, getWidget(fetched), false, "one", "two")
+	if cliErr := clitest.ExitError(t, err, clierrors.ExitUsage); !strings.Contains(cliErr.Message, "at most one argument") {
 		t.Errorf("message = %q", cliErr.Message)
 	}
 }
 
 func deleteWidget(ran *bool) *cobra.Command {
-	return newActionCmd(&actionSpec[widget]{
+	return NewActionCmd(signedOut, &ActionSpec[widget]{
 		Use: "delete <name>", Local: true,
-		Confirm: func(_ context.Context, c *call) (confirmation, error) {
-			return confirmation{Question: "Delete " + c.Name + "?"}, nil
+		Confirm: func(_ context.Context, c *Call) (Confirmation, error) {
+			return Confirmation{Question: "Delete " + c.Name + "?"}, nil
 		},
-		Run: func(_ context.Context, c *call) (widget, error) {
+		Run: func(_ context.Context, c *Call) (widget, error) {
 			*ran = true
 
 			return widget{Name: c.Name}, nil
@@ -193,12 +167,12 @@ func TestActionNeedsConfirmation(t *testing.T) {
 
 	ran := false
 
-	_, _, err := execute(t, deleteWidget(&ran), false, "one")
-	if cliErr := exitError(t, err, clierrors.ExitConfirmation); !strings.Contains(cliErr.Hint, "--yes") || ran {
+	_, _, err := clitest.Execute(t, deleteWidget(&ran), false, "one")
+	if cliErr := clitest.ExitError(t, err, clierrors.ExitConfirmation); !strings.Contains(cliErr.Hint, "--yes") || ran {
 		t.Errorf("hint = %q, ran = %v, want nothing done and --yes named", cliErr.Hint, ran)
 	}
 
-	stdout, _, err := execute(t, deleteWidget(&ran), true, "one", "--yes")
+	stdout, _, err := clitest.Execute(t, deleteWidget(&ran), true, "one", "--yes")
 	if err != nil || !ran {
 		t.Fatalf("err = %v, ran = %v", err, ran)
 	}
@@ -208,8 +182,8 @@ func TestActionNeedsConfirmation(t *testing.T) {
 		t.Errorf("stdout = %q, want what was deleted", stdout)
 	}
 
-	_, _, err = execute(t, deleteWidget(&ran), false)
-	exitError(t, err, clierrors.ExitUsage)
+	_, _, err = clitest.Execute(t, deleteWidget(&ran), false)
+	clitest.ExitError(t, err, clierrors.ExitUsage)
 }
 
 // scriptedPrompter answers with what a person would type.
@@ -227,13 +201,13 @@ func (s scriptedPrompter) Input(string, string) (string, error) { return s.typed
 func TestConfirm(t *testing.T) {
 	t.Parallel()
 
-	question := confirmation{Question: "Delete it?"}
-	typed := confirmation{Question: "Delete it?", TypeName: "api"}
+	question := Confirmation{Question: "Delete it?"}
+	typed := Confirmation{Question: "Delete it?", TypeName: "api"}
 
 	tests := []struct {
 		name     string
 		prompter scriptedPrompter
-		asked    confirmation
+		asked    Confirmation
 		code     int
 	}{
 		{name: "yes", prompter: scriptedPrompter{terminal: true, yes: true}, asked: question},
@@ -263,7 +237,7 @@ func TestConfirm(t *testing.T) {
 				return
 			}
 
-			exitError(t, err, tt.code)
+			clitest.ExitError(t, err, tt.code)
 		})
 	}
 }
@@ -271,76 +245,9 @@ func TestConfirm(t *testing.T) {
 func TestWriteJSONLineRejectsUnencodableValues(t *testing.T) {
 	t.Parallel()
 
-	out, _, _ := testWriter(false, true)
+	out, _, _ := clitest.Writer(false, true)
 
-	if err := writeJSONLine(out, make(chan int)); err == nil {
+	if err := WriteJSONLine(out, make(chan int)); err == nil {
 		t.Fatal("expected an encode error")
-	}
-}
-
-// TestDeploymentFlagDefaultsToTheProject checks --deployment, which a command for
-// something inside a deployment takes.
-func TestDeploymentFlagDefaultsToTheProject(t *testing.T) {
-	owner := ""
-	build := func() *cobra.Command {
-		return newGetCmd(&getSpec[widget]{
-			Use: "get <name>", Local: true, OfDeployment: true,
-			Fetch: func(_ context.Context, c *call) (widget, error) {
-				owner = c.Deployment
-
-				return widget{Name: c.Name}, nil
-			},
-			Text: func(*output.Writer, widget) {},
-		})
-	}
-
-	inProject(t, map[string]string{})
-
-	if _, _, err := execute(t, build(), false, "data"); err != nil || owner != "shop" {
-		t.Errorf("deployment = %q, %v, want the project's", owner, err)
-	}
-
-	if _, _, err := execute(t, build(), false, "data", "--deployment", "api"); err != nil || owner != "api" {
-		t.Errorf("deployment = %q, %v, want the flag's", owner, err)
-	}
-
-	t.Chdir(t.TempDir())
-
-	_, _, err := execute(t, build(), false, "data")
-	exitError(t, err, clierrors.ExitUsage)
-}
-
-func TestSignInStateSaysWhetherTheNextCommandWorks(t *testing.T) {
-	t.Setenv("MUSHER_HOME", t.TempDir())
-	t.Setenv("MUSHER_API_KEY", "")
-
-	if state := signInStateOf(config.Load(), false); state.SignedIn || state.Stored || state.Profile != config.DefaultProfile {
-		t.Errorf("state = %+v, want signed out", state)
-	}
-
-	t.Setenv("MUSHER_API_KEY", "key")
-
-	if state := signInStateOf(config.Load(), false); !state.SignedIn || state.Stored {
-		t.Errorf("state = %+v, want signed in by the variable", state)
-	}
-}
-
-func TestDoctorAnswersWithJSON(t *testing.T) {
-	t.Setenv("MUSHER_HOME", t.TempDir())
-	t.Setenv("MUSHER_API_URL", "http://127.0.0.1:1")
-	t.Setenv("MUSHER_API_KEY", "")
-
-	stdout, stderr, err := execute(t, newDoctorCmd(), true)
-	if err != nil || stderr != "" {
-		t.Fatalf("err = %v, stderr = %q", err, stderr)
-	}
-
-	var report struct {
-		Checks []struct{ Name, Status, Message string }
-		Passed int
-		Failed int
-	}
-	if err = json.Unmarshal([]byte(stdout), &report); err != nil || len(report.Checks) == 0 || report.Failed == 0 {
-		t.Errorf("report = %+v, %v, want the checks, with the API unreachable", report, err)
 	}
 }

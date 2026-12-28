@@ -1,4 +1,4 @@
-package main
+package kit
 
 import (
 	"context"
@@ -13,8 +13,8 @@ import (
 // What deploy and the deployment commands share about following a deployment: how its
 // failure is written, and what Ctrl-C does.
 
-// deployErrorPayload is the machine-readable form of a deployment failure.
-type deployErrorPayload struct {
+// DeployErrorPayload is the machine-readable form of a deployment failure.
+type DeployErrorPayload struct {
 	Code        string `json:"code"`
 	Title       string `json:"title"`
 	Detail      string `json:"detail"`
@@ -28,13 +28,13 @@ type deployErrorPayload struct {
 // to be graceful".
 const doubleInterruptWindow = 2 * time.Second
 
-// deployInterrupt turns Ctrl-C into a detach instead of a cancellation.
+// DeployInterrupt turns Ctrl-C into a detach instead of a cancellation.
 //
 // A deployment is server-side work: canceling the CLI does not and must not
 // cancel it. The first interrupt therefore stops watching and says so; only a
 // second, deliberate one within a couple of seconds gives up on the process
 // itself.
-type deployInterrupt struct {
+type DeployInterrupt struct {
 	mu    sync.Mutex
 	first time.Time
 	hard  bool
@@ -43,17 +43,17 @@ type deployInterrupt struct {
 	building bool
 }
 
-// setBuilding records whether a local build is running.
-func (d *deployInterrupt) setBuilding(building bool) {
+// SetBuilding records whether a local build is running.
+func (d *DeployInterrupt) SetBuilding(building bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
 	d.building = building
 }
 
-// cancelBuild reports whether a build was running, and if so turns the
+// CancelBuild reports whether a build was running, and if so turns the
 // interrupt into an abort.
-func (d *deployInterrupt) cancelBuild() bool {
+func (d *DeployInterrupt) CancelBuild() bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
@@ -65,7 +65,7 @@ func (d *deployInterrupt) cancelBuild() bool {
 }
 
 // record notes an interrupt and reports whether it was the deliberate second.
-func (d *deployInterrupt) record(now time.Time) bool {
+func (d *DeployInterrupt) record(now time.Time) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
@@ -80,29 +80,29 @@ func (d *deployInterrupt) record(now time.Time) bool {
 	return false
 }
 
-// interrupted reports whether the watch was detached by a first interrupt.
-func (d *deployInterrupt) interrupted() bool {
+// Interrupted reports whether the watch was detached by a first interrupt.
+func (d *DeployInterrupt) Interrupted() bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
 	return !d.first.IsZero() && !d.hard
 }
 
-// aborted reports whether a second interrupt asked the process to give up.
-func (d *deployInterrupt) aborted() bool {
+// Aborted reports whether a second interrupt asked the process to give up.
+func (d *DeployInterrupt) Aborted() bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
 	return d.hard
 }
 
-// watchWithInterrupt derives a watch context that a SIGINT detaches from.
-func watchWithInterrupt(
+// WatchWithInterrupt derives a watch context that a SIGINT detaches from.
+func WatchWithInterrupt(
 	ctx context.Context,
 	out *output.Writer,
 	name string,
-) (context.Context, *deployInterrupt, func()) {
-	guard := &deployInterrupt{}
+) (context.Context, *DeployInterrupt, func()) {
+	guard := &DeployInterrupt{}
 	watchCtx, cancel := context.WithCancel(ctx)
 
 	signals := make(chan os.Signal, 2)
@@ -116,7 +116,7 @@ func watchWithInterrupt(
 			case <-done:
 				return
 			case <-signals:
-				if guard.cancelBuild() {
+				if guard.CancelBuild() {
 					out.Errorln()
 					out.Warning("Build canceled. Nothing was deployed.")
 					signal.Stop(signals)

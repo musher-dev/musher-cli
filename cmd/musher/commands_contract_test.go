@@ -15,6 +15,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	"github.com/musher-dev/musher-cli/internal/config"
 	"github.com/musher-dev/musher-cli/internal/env"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
@@ -159,18 +160,18 @@ func describeCommand(c *cobra.Command) commandEntry {
 		Aliases:   append([]string{}, c.Aliases...),
 		// A command that holds others prints its help. Only `musher` itself opens a screen.
 		Runnable:   !c.HasSubCommands() || !c.HasParent(),
-		Audience:   audienceUser,
+		Audience:   meta.AudienceUser,
 		Lifecycle:  "one-shot",
-		Offerings:  append([]string{}, strings.Fields(inherited(c, annotationOfferings))...),
-		Operations: append([]string{}, strings.Fields(c.Annotations[annotationOperations])...),
+		Offerings:  append([]string{}, strings.Fields(meta.Inherited(c, meta.AnnotationOfferings))...),
+		Operations: append([]string{}, strings.Fields(c.Annotations[meta.AnnotationOperations])...),
 		Flags:      []flagEntry{},
 	}
 
-	if inherited(c, annotationAudience) == audienceMachine {
-		entry.Audience = audienceMachine
+	if meta.Inherited(c, meta.AnnotationAudience) == meta.AudienceMachine {
+		entry.Audience = meta.AudienceMachine
 	}
 
-	if lifecycleOf(c).Service {
+	if meta.LifecycleOf(c).Service {
 		entry.Lifecycle = "service"
 	}
 
@@ -201,7 +202,7 @@ func describeCommand(c *cobra.Command) commandEntry {
 			Default:    f.DefValue,
 			Usage:      f.Usage,
 			Persistent: persistent.Lookup(f.Name) != nil,
-			Offerings:  append([]string{}, f.Annotations[annotationOfferings]...),
+			Offerings:  append([]string{}, f.Annotations[meta.AnnotationOfferings]...),
 		})
 	})
 

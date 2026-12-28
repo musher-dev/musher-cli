@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -329,58 +328,7 @@ func TestVariableThatExists(t *testing.T) {
 	wantAll(t, exitError(t, err, clierrors.ExitConflict).Hint, "musher variable update db.port")
 }
 
-// fakeValuePrompter types an answer.
-type fakeValuePrompter struct {
-	answer string
-	failed error
-	hidden bool
-}
-
-func (*fakeValuePrompter) CanPrompt() bool { return true }
-
-func (f *fakeValuePrompter) Input(string, string) (string, error) { return f.answer, f.failed }
-
-func (f *fakeValuePrompter) Password(string) (string, error) {
-	f.hidden = true
-
-	return f.answer, f.failed
-}
-
-func TestAskForAValue(t *testing.T) {
-	prompter := &fakeValuePrompter{answer: "x y"}
-
-	value, err := (&valueSource{What: "The password"}).read(prompter)
-	if err != nil || value != "x y" || prompter.hidden {
-		t.Errorf("read() = %q, %v, hidden %v", value, err, prompter.hidden)
-	}
-
-	value, err = (&valueSource{What: "The password", Secret: true}).read(prompter)
-	if err != nil || value != "x y" || !prompter.hidden {
-		t.Errorf("read() = %q, %v, hidden %v", value, err, prompter.hidden)
-	}
-
-	prompter.answer = " "
-	_, err = (&valueSource{What: "The password", Secret: true}).read(prompter)
-	exitError(t, err, clierrors.ExitUsage)
-
-	prompter.failed = errors.New("no terminal")
-	_, err = (&valueSource{What: "The password", Secret: true}).read(prompter)
-	exitError(t, err, clierrors.ExitGeneral)
-}
-
-func TestShowValue(t *testing.T) {
-	for value, want := range map[client.JSON]string{`"a b"`: "a b", "5432": "5432", `{"a":1}`: `{"a":1}`} {
-		if got := showValue(value); got != want {
-			t.Errorf("showValue(%s) = %q, want %q", value, got, want)
-		}
-	}
-
-	for value, want := range map[client.JSON]bool{`"5432"`: true, `"true"`: true, `"eu"`: false, "5432": false, `"[1]"`: false} {
-		if got := looksLikeJSON(value); got != want {
-			t.Errorf("looksLikeJSON(%s) = %v, want %v", value, got, want)
-		}
-	}
-
+func TestCellOf(t *testing.T) {
 	if got := cellOf("first\nsecond"); got != "first..." {
 		t.Errorf("cellOf() = %q", got)
 	}

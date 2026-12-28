@@ -20,9 +20,9 @@ still showed the notice.
 ## Decision
 
 1. **There is one program.** A command that keeps running is a command like any other, under the noun it belongs to.
-2. **A command declares how it runs**, with `withLifecycle` in `cmd/musher/lifecycle.go`: whether it is a service, reads no
-   config, leaves updates alone, or may be run as root. These are separate properties, because they vary separately: the
-   reporter reads the config and never updates, and runner mode reads none and ends by itself.
+2. **A command declares how it runs**, with `meta.WithLifecycle` in `internal/cli/meta/lifecycle.go`: whether it is a
+   service, reads no config, leaves updates alone, or may be run as root. These are separate properties, because they
+   vary separately: the reporter reads the config and never updates, and runner mode reads none and ends by itself.
 3. **What declares nothing is ordinary.** A command under another takes its parent's declaration unless it has its own.
 4. **A service runs in the foreground.** The CLI installs no service and starts nothing again. The machine's own supervisor does.
 

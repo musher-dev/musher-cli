@@ -14,6 +14,7 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/spf13/cobra"
 
+	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
@@ -320,7 +321,7 @@ func pathOf(cmd *cobra.Command) string {
 }
 
 func operationsOf(cmd *cobra.Command) []string {
-	return strings.Fields(cmd.Annotations[annotationOperations])
+	return strings.Fields(cmd.Annotations[meta.AnnotationOperations])
 }
 
 // walkPublic visits every command below root that the standard applies to.
@@ -427,7 +428,7 @@ func countArguments(cmd *cobra.Command) int {
 }
 
 func operationViolations(operations *coverage, cmd *cobra.Command) []string {
-	if _, named := cmd.Annotations[annotationOperations]; !named {
+	if _, named := cmd.Annotations[meta.AnnotationOperations]; !named {
 		return []string{"does not name the API operations it calls; give it Annotations: calls(...)"}
 	}
 
@@ -615,7 +616,7 @@ func TestCommandPolicyRegistries(t *testing.T) {
 // standard asks, and every command names get_deployment.
 func policyTree(paths ...string) *cobra.Command {
 	help := func(cmd *cobra.Command, _ []string) error { return cmd.Help() }
-	root := &cobra.Command{Use: "musher", Args: groupArgs, RunE: help}
+	root := &cobra.Command{Use: "musher", Args: meta.GroupArgs, RunE: help}
 	root.AddGroup(
 		&cobra.Group{ID: groupProject, Title: "Project:"},
 		&cobra.Group{ID: groupRun, Title: "Run:"},
@@ -628,7 +629,7 @@ func policyTree(paths ...string) *cobra.Command {
 		for word := range strings.FieldsSeq(path) {
 			next := childNamed(parent, word)
 			if next == nil {
-				next = &cobra.Command{Use: word, Args: groupArgs, RunE: help, Annotations: calls("get_deployment")}
+				next = &cobra.Command{Use: word, Args: meta.GroupArgs, RunE: help, Annotations: meta.Calls("get_deployment")}
 				parent.AddCommand(next)
 			}
 
@@ -712,15 +713,15 @@ func TestCommandPolicyRejects(t *testing.T) {
 		},
 		{
 			name: "unmapped operation", path: "deployment get", want: `calls "make_coffee", which coverage.json does not list`,
-			change: func(leaf *cobra.Command) { leaf.Annotations = calls("make_coffee") },
+			change: func(leaf *cobra.Command) { leaf.Annotations = meta.Calls("make_coffee") },
 		},
 		{
 			name: "excluded operation", path: "deployment get", want: `calls "change_password", which coverage.json excludes`,
-			change: func(leaf *cobra.Command) { leaf.Annotations = calls("change_password") },
+			change: func(leaf *cobra.Command) { leaf.Annotations = meta.Calls("change_password") },
 		},
 		{
 			name: "operation still planned", path: "deployment delete", want: "still marks planned",
-			change: func(leaf *cobra.Command) { leaf.Annotations = calls("delete_deployment") },
+			change: func(leaf *cobra.Command) { leaf.Annotations = meta.Calls("delete_deployment") },
 		},
 		{
 			name: "no operations named", path: "deployment get", want: "does not name the API operations",
@@ -825,7 +826,7 @@ func TestMistypedCommandIsAUsageError(t *testing.T) {
 func TestMovedCommandsNameTheirNewForm(t *testing.T) {
 	t.Setenv("MUSHER_CONFIG_HOME", t.TempDir())
 
-	for old, replacement := range movedCommands {
+	for old, replacement := range meta.MovedCommands {
 		args := strings.Fields(old)[1:]
 
 		for _, args := range [][]string{args, append(slices.Clone(args), "--limit", "5")} {

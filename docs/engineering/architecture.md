@@ -51,7 +51,7 @@ There is no second program for the long-running jobs
 ## Command lifecycles
 
 Most commands run once and answer. Some run until they are stopped, and some must not touch a person's settings. Each
-command that is not ordinary says so with `withLifecycle`, in `cmd/musher/lifecycle.go`.
+command that is not ordinary says so with `meta.WithLifecycle`, in `internal/cli/meta/lifecycle.go`.
 
 | Property | Meaning |
 | --- | --- |
@@ -88,12 +88,12 @@ An arrow means "may import". Every layer may import the foundation, and none may
 
 ```mermaid
 flowchart TD
-    cmd["<b>Commands</b><br/>cmd/musher"]
+    cmd["<b>Commands</b><br/>cmd/musher, internal/cli/kit,<br/>internal/cli/meta, internal/cli/source,<br/>internal/cli/clitest"]
     front["<b>Presentation</b><br/>output, prompt, tui, doctor"]
     cases["<b>Use cases</b><br/>platform, workflow, runner,<br/>deskwork, mcpserver, agenthealth"]
     docs["<b>Documents</b><br/>project, document, valueschema,<br/>deployspec, markdown"]
-    engines["<b>Engines and state</b><br/>client, build, oauth,<br/>auth, config, update"]
-    base["<b>Foundation</b><br/>errors, env, paths, safeio, terminal,<br/>validate, observability, buildinfo, service"]
+    engines["<b>Engines and state</b><br/>client, build, oauth,<br/>auth, session, config, update"]
+    base["<b>Foundation</b><br/>errors, env, paths, safeio, terminal,<br/>validate, observability, buildinfo, service, wording"]
 
     cmd --> front
     cmd --> cases
@@ -136,6 +136,10 @@ All are under `internal/`.
 
 | Package | Holds |
 | --- | --- |
+| `cli/kit` | What the commands are made with: the constructors, asking, values from a flag or a file, and following a deployment |
+| `cli/meta` | What a command says about itself: its arguments, how it runs, the operations it calls, the offering it needs |
+| `cli/source` | The project a command works on: finding it, reading it and saying what is wrong with it |
+| `cli/clitest` | What the tests of the commands share |
 | `platform` | The use cases of the platform's resources, one file each: lookup, paging, waiting, what a failure means |
 | `workflow` | Deploying and building a project, and what `init` writes |
 | `runner` | Runner mode. `runner/api` is generated from the platform's contract |
@@ -149,12 +153,14 @@ All are under `internal/`.
 | `client` | The HTTP client of the public API, written by hand and held to the released contract. `client/stream` follows an event stream |
 | `build` | Local image builds: BuildKit, Buildpacks, registries and recipe detection |
 | `oauth`, `auth` | Signing in with a browser, and keeping credentials |
+| `session` | The credential and API client a command signs in with, and renewing a sign-in that expired |
 | `config` | Settings, profiles and what overrides them |
 | `update` | Self-update from GitHub Releases |
 | `output`, `prompt`, `tui`, `doctor` | Printing, asking, the interactive UI and the diagnostic checks |
 | `service` | What every long-running command needs, below |
 | `errors`, `env`, `paths` | Exit codes, every environment variable, and where files go |
 | `safeio`, `terminal`, `observability`, `buildinfo` | Safe file access, terminal detection, logs, and the build's version |
+| `wording` | How values and texts read on a terminal: ages, sizes, a stranger's text |
 | `policy`, `testutil` | Tests of the architecture, and helpers for tests |
 
 `observability` also has an OpenTelemetry setup. No command calls it, so the CLI sends no telemetry.
@@ -211,7 +217,7 @@ The package prints nothing, reads no credential, restarts nothing and chooses no
 
 To add a service command:
 
-1. **Declare it** with `withLifecycle` and `Service`, and with `NoUpdates`, because a binary in use must not look for its replacement. Add
+1. **Declare it** with `meta.WithLifecycle` and `Service`, and with `NoUpdates`, because a binary in use must not look for its replacement. Add
    `NoConfig` when it has a credential of its own.
 2. **Write the loop** in a package of its own under `internal/`. Give it the calls it may make as functions, as
    `agenthealth.Run` is given `send`. It then needs no client and is easy to test.
@@ -229,8 +235,9 @@ the rollout going.
 
 ## Known tangles
 
-- **`cmd/musher` is one large package.** The commands, their constructors, signing in, reading secret values and the
-  adapters of the interactive UI are all in `package main`, so nothing keeps them apart. Put new logic in `internal/`.
+- **`cmd/musher` is one large package.** The commands and the adapters of the interactive UI are all in `package main`, so
+  nothing keeps them apart. What they share has packages of its own under `internal/cli`, and `cmd/musher/shared.go` gives
+  those the names used here. Put new logic in `internal/`.
 - **Two things are called work.** `musher work` is the local worklist, and `musher desk work` is the desk's worklist on
   the platform. They share no code and are not synchronized.
 - **Every copy carries the build engine.** BuildKit, Buildpacks and the Docker client are linked into the one binary, so

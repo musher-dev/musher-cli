@@ -156,7 +156,7 @@ func registerDeployFlags(cmd *cobra.Command, flags *deployFlags) {
 	set.StringVar(&flags.listing, "listing", "", "App in the catalog to deploy, such as n8n")
 	set.StringVar(&flags.blueprint, "blueprint", "", "Blueprint of the organization to deploy")
 	set.IntVar(&flags.revision, "revision", 0, "Version of the blueprint (default: the newest that is published)")
-	flags.register(set)
+	flags.Register(set)
 	set.StringVar(&flags.name, "name", "", "Deployment name (defaults to the positional argument, or the project)")
 	set.StringVar(&flags.repository, "repository", "", "Image repository to push the built image to (overrides the project)")
 	set.StringVar(&flags.environment, "environment", "", "Environment to deploy into (default: the default STANDARD one)")
@@ -237,7 +237,7 @@ func executeDeploy(
 
 	result, err := workflow.Deploy(watchCtx, api, reporter, *input, opts)
 
-	if guard.interrupted() && result != nil {
+	if guard.Interrupted() && result != nil {
 		// A caller who pressed Ctrl-C asked to stop watching, not to stop
 		// deploying. That is a detach, and a detach is a success.
 		result.Detached = true
@@ -245,7 +245,7 @@ func executeDeploy(
 		return writeDeployAnswer(out, result)
 	}
 
-	if guard.aborted() {
+	if guard.Aborted() {
 		return &clierrors.CLIError{
 			Message: "Interrupted",
 			Code:    exitInterrupted,
@@ -282,7 +282,7 @@ func resolveDeployInput(
 		return nil, err
 	}
 
-	if found.project == "" {
+	if found.Project == "" {
 		return nil, &clierrors.CLIError{
 			Message: "Nothing to deploy",
 			Hint:    "Run 'musher init' to write a project here, or pass --image",
@@ -290,9 +290,9 @@ func resolveDeployInput(
 		}
 	}
 
-	found.warn(out)
+	found.Warn(out)
 
-	return resolveProjectInput(out, found.project, args, flags, cfg)
+	return resolveProjectInput(out, found.Project, args, flags, cfg)
 }
 
 // resolveImageInput is the request to deploy an image that exists, as the
@@ -308,8 +308,8 @@ func resolveImageInput(
 		}
 	}
 
-	if found, err := findSource("."); err == nil && found.project != "" {
-		out.Warning("Not using the project in %s: --image deploys an image without its documents", shown(found.project))
+	if found, err := findSource("."); err == nil && found.Project != "" {
+		out.Warning("Not using the project in %s: --image deploys an image without its documents", shown(found.Project))
 	}
 
 	input := newDeployInput(cfg)
@@ -680,7 +680,7 @@ type buildAwareReporter struct {
 func (b *buildAwareReporter) Step(id, state, note string) {
 	if id == workflow.StepBuild || id == workflow.StepPush {
 		finished := state == workflow.StateFailed || (id == workflow.StepPush && state != workflow.StateRunning)
-		b.guard.setBuilding(!finished)
+		b.guard.SetBuilding(!finished)
 	}
 
 	b.Reporter.Step(id, state, note)

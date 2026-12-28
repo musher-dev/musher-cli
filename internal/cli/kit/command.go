@@ -1,4 +1,15 @@
-package main
+// Package kit is what the commands are made with.
+//
+// Its constructors make every command for a resource. They own what must
+// be the same everywhere: signing in, counting arguments, paging, asking before
+// something is destroyed, and what --json prints. A command adds its words, its
+// use case and how a person reads the result.
+//
+//	NewListCmd    X list: a table, or {"data", "meta"}
+//	NewGetCmd     X get, and a view: one object
+//	NewActionCmd  anything that changes something: one object, confirmed first if it destroys
+//	NewRunCmd     the base of the three, for a command that streams
+package kit
 
 import (
 	"context"
@@ -9,28 +20,21 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/musher-dev/musher-cli/internal/cli/meta"
+	"github.com/musher-dev/musher-cli/internal/cli/source"
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/platform"
+	"github.com/musher-dev/musher-cli/internal/wording"
 )
-
-// The constructors every command for a resource is made with. They own what must
-// be the same everywhere: signing in, counting arguments, paging, asking before
-// something is destroyed, and what --json prints. A command adds its words, its
-// use case and how a person reads the result.
-//
-//	newListCmd    X list: a table, or {"data", "meta"}
-//	newGetCmd     X get, and a view: one object
-//	newActionCmd  anything that changes something: one object, confirmed first if it destroys
-//	newRunCmd     the base of the three, for a command that streams
 
 // listPageSize is how many items a list shows unless --limit or --all says
 // otherwise: a screenful and then some.
 const listPageSize = 50
 
-// commandSpec is what every command says about itself.
-type commandSpec struct {
+// CommandSpec is what every command says about itself.
+type CommandSpec struct {
 	// Use is the usage line. Its words give the arguments: each <name> is
 	// required, and one [name] is not.
 	Use     string
@@ -62,8 +66,17 @@ type commandSpec struct {
 	Local bool
 }
 
-// call is one run of a command.
-type call struct {
+// Factory gives the commands what they need of the program they are in. Every
+// constructor of a command that runs takes it.
+type Factory struct {
+	// Service returns the use cases of the platform's resources, signed in and in the
+	// organization and environment the command acts in. A command that is not Local
+	// calls it once, when its command line is right.
+	Service func(ctx context.Context) (*platform.Service, error)
+}
+
+// Call is one run of a command.
+type Call struct {
 	// Service has the platform's use cases. It is nil for a Local command.
 	*platform.Service
 
@@ -81,15 +94,15 @@ type call struct {
 	Args []string
 }
 
-// newRunCmd builds a command that writes its own output.
-func newRunCmd(spec *commandSpec, run func(ctx context.Context, c *call) error) *cobra.Command {
-	return newNamedRunCmd(spec, nil, run)
+// NewRunCmd builds a command that writes its own output.
+func NewRunCmd(factory Factory, spec *CommandSpec, run func(ctx context.Context, c *Call) error) *cobra.Command {
+	return newNamedRunCmd(factory, spec, nil, run)
 }
 
-// newNamedRunCmd is newRunCmd for a command that must not guess what it acts on
+// newNamedRunCmd is NewRunCmd for a command that must not guess what it acts on
 // while mustName says so.
 func newNamedRunCmd(
-	spec *commandSpec, mustName func() bool, run func(ctx context.Context, c *call) error,
+	factory Factory, spec *CommandSpec, mustName func() bool, run func(ctx context.Context, c *Call) error,
 ) *cobra.Command {
 	var (
 		deployment string
@@ -101,16 +114,16 @@ func newNamedRunCmd(
 		Short:       spec.Short,
 		Long:        spec.Long,
 		Example:     spec.Example,
-		Args:        argumentsOf(spec.Use),
-		Annotations: calls(spec.Operations...),
+		Args:        meta.ArgumentsOf(spec.Use),
+		Annotations: meta.Calls(spec.Operations...),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 
 			if spec.Rolls && wait.Timeout <= 0 {
-				return usageFailure("--timeout must be more than 0", "Use --no-wait to not wait at all")
+				return clierrors.UsageFailure("--timeout must be more than 0", "Use --no-wait to not wait at all")
 			}
 
-			current, err := newCall(ctx, spec, args, deployment, mustName != nil && mustName())
+			current, err := newCall(ctx, factory, spec, args, deployment, mustName != nil && mustName())
 			if err != nil {
 				return err
 			}
@@ -143,9 +156,9 @@ func newNamedRunCmd(
 // newCall checks the command line, signs in and looks up what the command acts
 // on, in that order: a typo is worth saying before "not authenticated" is.
 func newCall(
-	ctx context.Context, spec *commandSpec, args []string, deployment string, mustName bool,
-) (*call, error) {
-	current := &call{Out: output.FromContext(ctx), Args: args, Deployment: strings.TrimSpace(deployment)}
+	ctx context.Context, factory Factory, spec *CommandSpec, args []string, deployment string, mustName bool,
+) (*Call, error) {
+	current := &Call{Out: output.FromContext(ctx), Args: args, Deployment: strings.TrimSpace(deployment)}
 
 	if spec.Check != nil {
 		if err := spec.Check(); err != nil {
@@ -165,7 +178,7 @@ func newCall(
 		return current, nil
 	}
 
-	service, err := platformService(ctx)
+	service, err := factory.Service(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -188,23 +201,23 @@ func newCall(
 
 // namesID reports whether what to act on is given by its ID, which says more than a
 // deployment does.
-func (c *call) namesID(spec *commandSpec) bool {
+func (c *Call) namesID(spec *CommandSpec) bool {
 	return spec.ByID && c.Deployment == "" && platform.IsID(c.Name)
 }
 
 // fillIn completes a command line that leaves out what the command acts on. With
 // mustName it refuses to: a person who is not asked must have said what they mean.
-func (c *call) fillIn(spec *commandSpec, mustName bool) error {
+func (c *Call) fillIn(spec *CommandSpec, mustName bool) error {
 	otherwise := spec.Default
 	if otherwise == nil && spec.OnDeployment && !spec.OfDeployment {
-		otherwise = projectDeployment
+		otherwise = source.ProjectDeployment
 	}
 
 	missing, target := c.Name == "" && otherwise != nil, &c.Name
 	how := "Give its name before --yes"
 
 	if spec.OfDeployment && c.Deployment == "" && !c.namesID(spec) {
-		missing, target, otherwise = true, &c.Deployment, projectDeployment
+		missing, target, otherwise = true, &c.Deployment, source.ProjectDeployment
 		how = "Name the deployment with --deployment"
 	}
 
@@ -213,7 +226,7 @@ func (c *call) fillIn(spec *commandSpec, mustName bool) error {
 	}
 
 	if mustName {
-		return usageFailure("--yes does not guess the deployment from the project here", how)
+		return clierrors.UsageFailure("--yes does not guess the deployment from the project here", how)
 	}
 
 	name, err := otherwise(c.Out)
@@ -226,10 +239,10 @@ func (c *call) fillIn(spec *commandSpec, mustName bool) error {
 	return nil
 }
 
-// newNounCmd builds a command that only holds others.
-func newNounCmd(use, short, long string, commands ...*cobra.Command) *cobra.Command {
+// NewNounCmd builds a command that only holds others.
+func NewNounCmd(use, short, long string, commands ...*cobra.Command) *cobra.Command {
 	cmd := &cobra.Command{
-		Use: use, Short: short, Long: long, Args: groupArgs,
+		Use: use, Short: short, Long: long, Args: meta.GroupArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 
@@ -238,15 +251,15 @@ func newNounCmd(use, short, long string, commands ...*cobra.Command) *cobra.Comm
 	return cmd
 }
 
-// column is one column of a list's table.
-type column[T any] struct {
+// Column is one column of a list's table.
+type Column[T any] struct {
 	Title string
 	Value func(*T) string
 }
 
-// listSpec describes a list of T. With --json an item is T itself.
-type listSpec[T any] struct {
-	commandSpec
+// ListSpec describes a list of T. With --json an item is T itself.
+type ListSpec[T any] struct {
+	CommandSpec
 
 	// Things are the items in the plural, for the messages.
 	Things string
@@ -254,13 +267,13 @@ type listSpec[T any] struct {
 	Whole bool
 	// Empty tells a person what to do about having none.
 	Empty   string
-	Columns []column[T]
-	Fetch   func(ctx context.Context, c *call, page platform.PageInput) (*client.Page[T], error)
+	Columns []Column[T]
+	Fetch   func(ctx context.Context, c *Call, page platform.PageInput) (*client.Page[T], error)
 }
 
-// newListCmd builds a command that lists T. One that reads the platform gets
+// NewListCmd builds a command that lists T. One that reads the platform gets
 // --limit, --all and --cursor.
-func newListCmd[T any](spec *listSpec[T]) *cobra.Command {
+func NewListCmd[T any](factory Factory, spec *ListSpec[T]) *cobra.Command {
 	var (
 		page platform.PageInput
 		all  bool
@@ -268,10 +281,10 @@ func newListCmd[T any](spec *listSpec[T]) *cobra.Command {
 
 	paged := !spec.Local && !spec.Whole
 
-	base := spec.commandSpec
+	base := spec.CommandSpec
 	base.Check = func() error {
 		if page.Limit < 1 {
-			return usageFailure("--limit must be at least 1", "Use --all to list every one")
+			return clierrors.UsageFailure("--limit must be at least 1", "Use --all to list every one")
 		}
 
 		if spec.Check != nil {
@@ -281,7 +294,7 @@ func newListCmd[T any](spec *listSpec[T]) *cobra.Command {
 		return nil
 	}
 
-	cmd := newRunCmd(&base, func(ctx context.Context, c *call) error {
+	cmd := NewRunCmd(factory, &base, func(ctx context.Context, c *Call) error {
 		if all || !paged {
 			page.Limit = 0
 		}
@@ -296,7 +309,7 @@ func newListCmd[T any](spec *listSpec[T]) *cobra.Command {
 		}
 
 		if c.Out.JSON {
-			return writeJSONLine(c.Out, items)
+			return WriteJSONLine(c.Out, items)
 		}
 
 		renderTable(c.Out, spec, items)
@@ -318,7 +331,7 @@ func newListCmd[T any](spec *listSpec[T]) *cobra.Command {
 
 // renderTable writes the table to stdout, and says on stderr when it is not the
 // whole list. With --json, meta says so.
-func renderTable[T any](out *output.Writer, spec *listSpec[T], page *client.Page[T]) {
+func renderTable[T any](out *output.Writer, spec *ListSpec[T], page *client.Page[T]) {
 	if len(page.Data) == 0 && !page.Meta.HasMore {
 		out.Muted("%s", spec.Empty)
 
@@ -336,7 +349,7 @@ func renderTable[T any](out *output.Writer, spec *listSpec[T], page *client.Page
 
 	for row := range page.Data {
 		for index := range spec.Columns {
-			cells[index] = orDash(spec.Columns[index].Value(&page.Data[row]))
+			cells[index] = wording.OrDash(spec.Columns[index].Value(&page.Data[row]))
 		}
 
 		fmt.Fprintln(writer, strings.Join(cells, "\t"))
@@ -350,46 +363,46 @@ func renderTable[T any](out *output.Writer, spec *listSpec[T], page *client.Page
 	}
 }
 
-// getSpec describes a command that answers with one T. With --json the answer is
+// GetSpec describes a command that answers with one T. With --json the answer is
 // T itself.
-type getSpec[T any] struct {
-	commandSpec
+type GetSpec[T any] struct {
+	CommandSpec
 
-	Fetch func(ctx context.Context, c *call) (T, error)
+	Fetch func(ctx context.Context, c *Call) (T, error)
 	// Text writes T for a person: what a script would capture to stdout and the
 	// rest to stderr.
 	Text func(out *output.Writer, item T)
 }
 
-// newGetCmd builds a command that reads one T.
-func newGetCmd[T any](spec *getSpec[T]) *cobra.Command {
-	return newRunCmd(&spec.commandSpec, func(ctx context.Context, c *call) error {
+// NewGetCmd builds a command that reads one T.
+func NewGetCmd[T any](factory Factory, spec *GetSpec[T]) *cobra.Command {
+	return NewRunCmd(factory, &spec.CommandSpec, func(ctx context.Context, c *Call) error {
 		item, err := spec.Fetch(ctx, c)
 		if err != nil {
 			return err
 		}
 
-		return answer(c.Out, item, spec.Text)
+		return Answer(c.Out, item, spec.Text)
 	})
 }
 
-// actionSpec describes a command that changes something and answers with what it
+// ActionSpec describes a command that changes something and answers with what it
 // did.
-type actionSpec[T any] struct {
-	commandSpec
+type ActionSpec[T any] struct {
+	CommandSpec
 
 	// Confirm says what to ask before the change, and adds --yes. It can refuse a
 	// change that cannot happen instead of asking. Nil asks nothing.
-	Confirm func(ctx context.Context, c *call) (confirmation, error)
-	Run     func(ctx context.Context, c *call) (T, error)
+	Confirm func(ctx context.Context, c *Call) (Confirmation, error)
+	Run     func(ctx context.Context, c *Call) (T, error)
 	Text    func(out *output.Writer, done T)
 }
 
-// newActionCmd builds a command that changes something.
-func newActionCmd[T any](spec *actionSpec[T]) *cobra.Command {
+// NewActionCmd builds a command that changes something.
+func NewActionCmd[T any](factory Factory, spec *ActionSpec[T]) *cobra.Command {
 	yes := false
 
-	cmd := newNamedRunCmd(&spec.commandSpec, func() bool { return yes }, func(ctx context.Context, c *call) error {
+	cmd := newNamedRunCmd(factory, &spec.CommandSpec, func() bool { return yes }, func(ctx context.Context, c *Call) error {
 		if spec.Confirm != nil {
 			asked, err := spec.Confirm(ctx, c)
 			if err != nil {
@@ -408,7 +421,7 @@ func newActionCmd[T any](spec *actionSpec[T]) *cobra.Command {
 			return err
 		}
 
-		return answer(c.Out, done, spec.Text)
+		return Answer(c.Out, done, spec.Text)
 	})
 
 	if spec.Confirm != nil {
@@ -418,10 +431,10 @@ func newActionCmd[T any](spec *actionSpec[T]) *cobra.Command {
 	return cmd
 }
 
-// answer writes one result: an object with --json, or text for a person.
-func answer[T any](out *output.Writer, item T, text func(*output.Writer, T)) error {
+// Answer writes one result: an object with --json, or text for a person.
+func Answer[T any](out *output.Writer, item T, text func(*output.Writer, T)) error {
 	if out.JSON {
-		return writeJSONLine(out, item)
+		return WriteJSONLine(out, item)
 	}
 
 	text(out, item)
@@ -429,8 +442,8 @@ func answer[T any](out *output.Writer, item T, text func(*output.Writer, T)) err
 	return nil
 }
 
-// writeJSONLine writes one compact JSON value to stdout, and nothing else.
-func writeJSONLine(out *output.Writer, value any) error {
+// WriteJSONLine writes one compact JSON value to stdout, and nothing else.
+func WriteJSONLine(out *output.Writer, value any) error {
 	if err := out.PrintJSON(value); err != nil {
 		return clierrors.Wrap(clierrors.ExitGeneral, "Failed to encode the result", err)
 	}
@@ -438,26 +451,26 @@ func writeJSONLine(out *output.Writer, value any) error {
 	return nil
 }
 
-// writeFields writes names and their values to stdout, one on each line.
-func writeFields(out *output.Writer, fields [][2]string) {
+// WriteFields writes names and their values to stdout, one on each line.
+func WriteFields(out *output.Writer, fields [][2]string) {
 	writer := tabwriter.NewWriter(out.Out, 0, 0, 2, ' ', 0)
 	for _, field := range fields {
-		fmt.Fprintf(writer, "%s:\t%s\n", field[0], orDash(field[1]))
+		fmt.Fprintf(writer, "%s:\t%s\n", field[0], wording.OrDash(field[1]))
 	}
 
 	_ = writer.Flush() //nolint:errcheck // a failed stdout flush is reported by the shell, not by us
 }
 
-// waitsHelp ends the help of a command that rolls something out.
-const waitsHelp = `
+// WaitsHelp ends the help of a command that rolls something out.
+const WaitsHelp = `
 
 It waits until the change is done and fails if the change does. --no-wait returns
 at once. Stopping the command does not stop the change.`
 
-// findsDeployment are the operations that looking up a command's deployment calls.
-var findsDeployment = []string{"list_organizations", "get_deployment_by_name", "get_deployment", "list_environments"}
+// FindsDeployment are the operations that looking up a command's deployment calls.
+var FindsDeployment = []string{"list_organizations", "get_deployment_by_name", "get_deployment", "list_environments"}
 
-// also adds operations to a shared list, such as the one above.
-func also(shared []string, operations ...string) []string {
+// Also adds operations to a shared list, such as the one above.
+func Also(shared []string, operations ...string) []string {
 	return append(append([]string{}, shared...), operations...)
 }

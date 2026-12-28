@@ -8,11 +8,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/spf13/pflag"
-
 	"github.com/musher-dev/musher-cli/internal/auth"
 	"github.com/musher-dev/musher-cli/internal/client"
-	"github.com/musher-dev/musher-cli/internal/env"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/oauth"
 	"github.com/musher-dev/musher-cli/internal/platform"
@@ -33,41 +30,6 @@ const (
 	// ownClientName is what the platform calls this program.
 	ownClientName = "Musher CLI"
 )
-
-// agentAsked reads who `auth login` signs in: the agent that --agent names, or nil
-// for a person. A flag that is given but empty is refused, since an unset variable
-// in a script must not sign the agent in as a person.
-func agentAsked(flags *pflag.FlagSet, name, title string) (*oauth.Agent, error) {
-	if !flags.Changed(flagAgent) {
-		if flags.Changed(flagTitle) {
-			return nil, usageFailure("--title needs --agent", "Give the agent's name with --agent")
-		}
-
-		return nil, nil //nolint:nilnil // a person signs in
-	}
-
-	if env.Get(env.APIKey) != "" {
-		return nil, usageFailure("--agent cannot be used while MUSHER_API_KEY is set",
-			"Commands would use that key instead of the agent's sign-in. Unset it and try again")
-	}
-
-	asked := &oauth.Agent{Name: strings.TrimSpace(name), Title: strings.TrimSpace(title)}
-
-	if !isOneLine(asked.Name, agentNameLimit) {
-		return nil, notOneLine(flagAgent, agentNameLimit)
-	}
-
-	if flags.Changed(flagTitle) && !isOneLine(asked.Title, agentTitleLimit) {
-		return nil, notOneLine(flagTitle, agentTitleLimit)
-	}
-
-	return asked, nil
-}
-
-func notOneLine(flag string, limit int) error {
-	return usageFailure(fmt.Sprintf("--%s must be one line of 1 to %d characters", flag, limit),
-		"Leave out line breaks and invisible characters")
-}
 
 // isOneLine is the platform's rule for a name that is shown to people.
 func isOneLine(text string, limit int) bool {

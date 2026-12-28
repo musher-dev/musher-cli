@@ -421,8 +421,8 @@ func TestPrepareApp(t *testing.T) {
 	service := platform.New(aLibrary(), platform.Scope{})
 
 	flags := func(listing, blueprint string, params ...string) *deployFlags {
-		made := &deployFlags{listing: listing, blueprint: blueprint, params: params, paramFiles: []string{"password=" + secret}}
-		if err := made.check(); err != nil {
+		made := &deployFlags{listing: listing, blueprint: blueprint, Params: params, ParamFiles: []string{"password=" + secret}}
+		if err := made.Check(); err != nil {
 			t.Fatal(err)
 		}
 
@@ -448,7 +448,7 @@ func TestPrepareApp(t *testing.T) {
 	}
 
 	_, err = prepareApp(t.Context(), out, service, nil, &deployFlags{
-		listing: "memos", given: map[string]string{"password": "hunter2"},
+		listing: "memos", Given: map[string]string{"password": "hunter2"},
 	})
 	if failure := exitError(t, err, clierrors.ExitUsage); strings.Contains(failure.Error()+failure.Hint, "hunter2") {
 		t.Errorf("err = %v repeats the secret", err)
