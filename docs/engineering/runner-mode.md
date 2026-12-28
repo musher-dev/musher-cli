@@ -40,7 +40,7 @@ agree.
   `runner_open_source_snapshot_archive_upload`, `runner_report_source_snapshot_fetch`,
   `runner_get_image_build_assignment`, `runner_grant_image_build_push_access`, `runner_report_image_build_result` and
   `runner_create_image_build_log_lines`. They go through the client generated from the vendored `runner.json`
-  (`contracts/vendor/platform-api/`, platform-api 24.0.0). It makes no `/v1` call and no update check. `internal/policy`
+  (`contracts/vendor/platform-api/`, platform-api 51.0.1). It makes no `/v1` call and no update check. `internal/policy`
   fails the build if `internal/runner` can reach `internal/client`, `auth`, `config`, `update` or `workflow`.
 - **Other hosts get no token.** The forge download carries only the fetch token. The presigned upload and download
   carry only what the API signed. The registry gets only the push grant.

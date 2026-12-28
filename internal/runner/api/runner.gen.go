@@ -486,6 +486,25 @@ type SourceSnapshotFetchResponse struct {
 	Status *string `json:"status,omitempty"`
 }
 
+// ValidationErrorItem One field-level failure of a refused request.
+//
+// Open to members a route adds (a “code“, say): the four declared here are
+// the ones a client can rely on when present.
+type ValidationErrorItem struct {
+	// Field The offending field as a dotted path (body.name, query.limit), or null when the failure names none.
+	Field *string `json:"field,omitempty"`
+
+	// Message Why the value was refused, or null when the failure gives no reason.
+	Message *string `json:"message,omitempty"`
+
+	// Pointer RFC 6901 JSON pointer to the offending value in what the client sent: the request body over HTTP, the tool's arguments over MCP. Null when the failure is not inside that document, such as a query parameter.
+	Pointer *string `json:"pointer,omitempty"`
+
+	// Type The kind of failure (string_too_short, missing), or null when unclassified.
+	Type                 *string                `json:"type,omitempty"`
+	AdditionalProperties map[string]interface{} `json:"-"`
+}
+
 // ValidationErrorResponse Response schema for a request that failed validation (422 “validation-error“).
 //
 // Extends ProblemDetail with field-level error information.
@@ -493,8 +512,8 @@ type ValidationErrorResponse struct {
 	// Detail Human-readable explanation specific to this particular occurrence of the problem.
 	Detail string `json:"detail"`
 
-	// Errors Field-level validation failures, each naming the offending field (a dotted path), the reason, and the failure's type, or null when absent.
-	Errors *[]map[string]interface{} `json:"errors,omitempty"`
+	// Errors Field-level validation failures, each naming the offending field (a dotted path), a JSON pointer to it in the body, the reason, and the failure's type, or null when absent.
+	Errors *[]ValidationErrorItem `json:"errors,omitempty"`
 
 	// Instance URI reference for this specific occurrence, usually the request path, or null when not set.
 	Instance *string `json:"instance,omitempty"`
@@ -542,6 +561,119 @@ type RunnerOpenSourceSnapshotArchiveUploadJSONRequestBody = OpenArchiveUploadReq
 
 // RunnerReportSourceSnapshotFetchJSONRequestBody defines body for RunnerReportSourceSnapshotFetch for application/json ContentType.
 type RunnerReportSourceSnapshotFetchJSONRequestBody RunnerReportSourceSnapshotFetchJSONBody
+
+// Getter for additional properties for ValidationErrorItem. Returns the specified
+// element and whether it was found
+func (a ValidationErrorItem) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for ValidationErrorItem
+func (a *ValidationErrorItem) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for ValidationErrorItem to handle AdditionalProperties
+func (a *ValidationErrorItem) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["field"]; found {
+		err = json.Unmarshal(raw, &a.Field)
+		if err != nil {
+			return fmt.Errorf("error reading 'field': %w", err)
+		}
+		delete(object, "field")
+	}
+
+	if raw, found := object["message"]; found {
+		err = json.Unmarshal(raw, &a.Message)
+		if err != nil {
+			return fmt.Errorf("error reading 'message': %w", err)
+		}
+		delete(object, "message")
+	}
+
+	if raw, found := object["pointer"]; found {
+		err = json.Unmarshal(raw, &a.Pointer)
+		if err != nil {
+			return fmt.Errorf("error reading 'pointer': %w", err)
+		}
+		delete(object, "pointer")
+	}
+
+	if raw, found := object["type"]; found {
+		err = json.Unmarshal(raw, &a.Type)
+		if err != nil {
+			return fmt.Errorf("error reading 'type': %w", err)
+		}
+		delete(object, "type")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for ValidationErrorItem to handle AdditionalProperties
+func (a ValidationErrorItem) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Field != nil {
+		object["field"], err = json.Marshal(a.Field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'field': %w", err)
+		}
+	}
+
+	if a.Message != nil {
+		object["message"], err = json.Marshal(a.Message)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'message': %w", err)
+		}
+	}
+
+	if a.Pointer != nil {
+		object["pointer"], err = json.Marshal(a.Pointer)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'pointer': %w", err)
+		}
+	}
+
+	if a.Type != nil {
+		object["type"], err = json.Marshal(a.Type)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'type': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
 
 // AsPushedReport returns the union data inside the RunnerReportImageBuildResultJSONBody as a PushedReport
 func (t RunnerReportImageBuildResultJSONBody) AsPushedReport() (PushedReport, error) {
