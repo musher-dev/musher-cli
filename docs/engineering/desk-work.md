@@ -6,7 +6,7 @@ MCP server. People read it with `musher work`, and steer it where the work comes
 Nobody has to be signed in, and nothing is sent anywhere. What an item is and how it may change is
 [desk v2 §13](https://github.com/musher-dev/specifications/blob/main/specifications/desk/v2/spec.md#worklist) in the
 specifications. Why the CLI works this way is in
-[decision 0002](decisions/0002-agents-change-a-local-worklist-over-mcp.md).
+[decision 0002](../decisions/0002-agents-change-a-local-worklist-over-mcp.md).
 
 `musher desk work` is something else: the desk's worklist on the Musher platform, which needs a sign-in. The two are not
 synchronized.

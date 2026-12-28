@@ -111,7 +111,7 @@ document to `--results-file` (or `MUSHER_RESULTS_FILE`) and to stdout. It exits 
 document, even when a check failed, because the verdicts are in the document. It exits non-zero only when it
 cannot run or cannot write the file.
 
-The schema is [`contracts/runner/self-test.schema.json`](../contracts/runner/self-test.schema.json), and
+The schema is [`contracts/runner/self-test.schema.json`](../../contracts/runner/self-test.schema.json), and
 `TestSelfTestDocumentMatchesItsSchema` holds the code to it. The shape was fixed with host-agent's canary
 parser, so the keys are camelCase and every check is `{ok, detail}`. `schemaVersion` changes only when a key
 is removed or changes meaning. `detail` is for a person: it names the target, says what happened and how long

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/musher-dev/musher-cli/contracts/cli/vocabulary.schema.json",
   "title": "musher CLI vocabulary",
-  "description": "contracts/cli/vocabulary.json: the closed lists of words a musher command may be made of. docs/command-conventions.md is the standard; cmd/musher/command_policy_test.go enforces it.",
+  "description": "contracts/cli/vocabulary.json: the closed lists of words a musher command may be made of. docs/engineering/command-conventions.md is the standard; cmd/musher/command_policy_test.go enforces it.",
   "type": "object",
   "additionalProperties": false,
   "required": ["$comment", "schemaVersion", "helpGroups", "deferredGroups", "nouns", "standardVerbs", "domainVerbs", "views", "rootShortcuts", "toolCommands", "hiddenCommands", "bannedVerbs", "bannedNouns"],

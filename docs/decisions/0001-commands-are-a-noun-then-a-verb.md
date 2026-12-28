@@ -34,7 +34,7 @@ Cloudflare set out to replace it.
    with no alias. The old names fail with exit code 64 and say what to type. The CLI is before 1.0, so this is the
    cheapest time.
 
-[The command conventions](../command-conventions.md) hold the full rules.
+[The command conventions](../engineering/command-conventions.md) hold the full rules.
 
 ## Alternatives considered
 

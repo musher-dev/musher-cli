@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/musher-dev/musher-cli/contracts/runner/self-test.schema.json",
   "title": "musher runner self-test results",
-  "description": "The document `musher runner self-test` writes to MUSHER_RESULTS_FILE (and stdout) inside an isolation guest. host-agent's deep canary parses it and maps each check to an isolation condition. Keys are camelCase and fixed with the canary; schemaVersion changes only when a key is removed or changes meaning. The command exits 0 whenever it wrote this document, failed checks included. See docs/runner-mode.md.",
+  "description": "The document `musher runner self-test` writes to MUSHER_RESULTS_FILE (and stdout) inside an isolation guest. host-agent's deep canary parses it and maps each check to an isolation condition. Keys are camelCase and fixed with the canary; schemaVersion changes only when a key is removed or changes meaning. The command exits 0 whenever it wrote this document, failed checks included. See docs/engineering/runner-mode.md.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "runnerVersion", "checks"],

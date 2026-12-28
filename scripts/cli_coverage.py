@@ -20,7 +20,7 @@ An operation no table covers stops the script, so a person decides about it. In
 an area whose commands are not designed yet, its tag is enough. A rule that
 matches no operation stops the script too. The command policy test
 (cmd/musher/command_policy_test.go) holds the result to the command tree and to
-contracts/cli/vocabulary.json. docs/command-conventions.md is the standard.
+contracts/cli/vocabulary.json. docs/engineering/command-conventions.md is the standard.
 """
 
 from __future__ import annotations

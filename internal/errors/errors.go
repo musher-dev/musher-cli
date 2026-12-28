@@ -43,7 +43,7 @@ const (
 )
 
 // Exit codes of `musher runner` (runner mode, inside an isolation guest). The
-// host agent reads them; docs/runner-mode.md is their reference. A runner
+// host agent reads them; docs/engineering/runner-mode.md is their reference. A runner
 // command exits 0 only when it reported a success outcome the API accepted.
 const (
 	// ExitRunnerFailureReported: a classified FAILED outcome was reported and

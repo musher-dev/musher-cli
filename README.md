@@ -221,12 +221,12 @@ it. `--file` is gone from `build` and `deploy`: run them in the project's direct
 
 ## Status
 
-The Musher platform moved from a bundle registry to a deployment product. This
-CLI is being rebuilt to match. The bundle and hub commands have been removed:
-their backend endpoints were deleted (platform ADR 0062) and returned `404`.
+The CLI is before 1.0, so a minor version can change or remove a command. The
+[changelog](CHANGELOG.md) marks each such change. It covers building and deploying
+an app, looking after what runs, the catalog, desks and an agent's worklist.
 
-The CLI covers building (`init`, `validate`, `build`), deploying (`deploy`,
-`deployment list`, `status`, `logs`), authentication, configuration, and diagnostics.
+`musher bundle` and `musher hub` are gone, because the platform no longer has a
+bundle registry.
 
 ## Core Concepts
 
@@ -242,7 +242,7 @@ The CLI covers building (`init`, `validate`, `build`), deploying (`deploy`,
 ## Commands
 
 Commands are a noun and then a verb, such as `musher deployment list`. The
-[command conventions](docs/command-conventions.md) say how they are named and how to
+[command conventions](docs/engineering/command-conventions.md) say how they are named and how to
 add one.
 
 ### Project
@@ -411,7 +411,7 @@ profile active` is `musher config profile get`. The old names fail and say so.
 
 An agent's MCP client starts this one, and no person types it. It gives the agent
 tools to keep a desk's worklist, a file on this machine that works signed out.
-[docs/desk-work.md](docs/desk-work.md) says how to set it up.
+[docs/engineering/desk-work.md](docs/engineering/desk-work.md) says how to set it up.
 
 | Command | Description |
 |---------|-------------|
@@ -455,7 +455,7 @@ All paths follow XDG conventions. Override with `MUSHER_CONFIG_HOME`, `MUSHER_DA
 | `--api-url` | Override the API endpoint |
 | `--api-key` | Provide an API key directly (overrides keyring) |
 | `--org` | Organization to act in, by name, handle or ID (or set `MUSHER_ORG`) |
-| `--json` | Output results as JSON. A list is `{"data": [...], "meta": {...}}`, and an error is an object on stderr ([shapes and exit codes](docs/command-conventions.md#behaviour)) |
+| `--json` | Output results as JSON. A list is `{"data": [...], "meta": {...}}`, and an error is an object on stderr ([shapes and exit codes](docs/engineering/command-conventions.md#behaviour)) |
 | `--quiet` | Minimal output (for CI) |
 | `--no-color` | Disable colored output |
 | `--no-input` | Disable interactive prompts |
