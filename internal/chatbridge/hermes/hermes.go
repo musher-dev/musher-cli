@@ -13,6 +13,7 @@ import (
 
 	"github.com/musher-dev/musher-cli/internal/backoff"
 	"github.com/musher-dev/musher-cli/internal/chatbridge/link"
+	"github.com/musher-dev/musher-cli/internal/chatbridge/loose"
 	"github.com/musher-dev/musher-cli/internal/chatbridge/wire"
 )
 
@@ -62,7 +63,7 @@ type turn struct {
 	wire.Turn
 
 	// before is the session as it was. A turn's own usage is what it added.
-	before object
+	before loose.Object
 }
 
 // approval is a run that waits for a person.
@@ -189,7 +190,7 @@ func (h *Hermes) become(ready bool) (changed bool) {
 }
 
 // call makes a request of a command.
-func (h *Hermes) call(ctx context.Context, request *request) (object, error) {
+func (h *Hermes) call(ctx context.Context, request *request) (loose.Object, error) {
 	answer, err := h.api.call(ctx, request)
 	if isUnreachable(err) {
 		h.doubted()
@@ -205,8 +206,8 @@ func (h *Hermes) CreateThread(ctx context.Context) (threadID string, err error) 
 		return "", err
 	}
 
-	for _, row := range []object{answer.object("session"), answer} {
-		if id := row.text("id"); id != nil {
+	for _, row := range []loose.Object{answer.Object("session"), answer} {
+		if id := row.Text("id"); id != nil {
 			return *id, nil
 		}
 	}
@@ -221,7 +222,7 @@ func (h *Hermes) ListThreads(ctx context.Context) ([]wire.ThreadSummary, error) 
 		return nil, err
 	}
 
-	rows := answer.rows("data", "sessions")
+	rows := answer.Rows("data", "sessions")
 	threads := make([]wire.ThreadSummary, 0, len(rows))
 
 	for _, row := range rows {
@@ -305,7 +306,7 @@ func (h *Hermes) Send(ctx context.Context, threadID, text, commandID string) (tu
 		return "", err
 	}
 
-	id := answer.text("run_id")
+	id := answer.Text("run_id")
 	if id == nil {
 		return "", wire.Refuse(wire.HarnessError, "POST /v1/runs returned no run id")
 	}
@@ -326,7 +327,7 @@ func (h *Hermes) Send(ctx context.Context, threadID, text, commandID string) (tu
 
 // own is the row of a session that the API server made. The sessions of a messaging
 // platform are none of the chat's threads.
-func (h *Hermes) own(ctx context.Context, threadID string) (object, error) {
+func (h *Hermes) own(ctx context.Context, threadID string) (loose.Object, error) {
 	row, err := h.session(ctx, threadID)
 
 	var known *wire.CommandError
@@ -334,7 +335,7 @@ func (h *Hermes) own(ctx context.Context, threadID string) (object, error) {
 		return nil, err
 	}
 
-	source := row.text("source")
+	source := row.Text("source")
 	if row == nil || (source != nil && *source != "api_server") {
 		return nil, wire.Refuse(wire.NotFound, "no such thread")
 	}
@@ -342,7 +343,7 @@ func (h *Hermes) own(ctx context.Context, threadID string) (object, error) {
 	return row, nil
 }
 
-func (h *Hermes) session(ctx context.Context, threadID string) (object, error) {
+func (h *Hermes) session(ctx context.Context, threadID string) (loose.Object, error) {
 	answer, err := h.call(ctx, &request{method: http.MethodGet, path: sessionPath(threadID)})
 	if err != nil {
 		return nil, err
@@ -361,7 +362,7 @@ func (h *Hermes) session(ctx context.Context, threadID string) (object, error) {
 func (h *Hermes) discardLost(ctx context.Context, threadID string) error {
 	var (
 		queued []string
-		lost   = map[string]object{}
+		lost   = map[string]loose.Object{}
 	)
 
 	for _, turnID := range h.runs.of(threadID) {
@@ -378,7 +379,7 @@ func (h *Hermes) discardLost(ctx context.Context, threadID string) error {
 			return err
 		}
 
-		status := run.text("status")
+		status := run.Text("status")
 		if status == nil {
 			continue
 		}
