@@ -5,7 +5,7 @@ env MUSHER_API_URL=http://127.0.0.1:1
 stderr '--title needs --agent'
 
 ! exec $MUSHER_BIN --no-color --no-input auth login --no-browser --agent ''
-stderr '--agent must be one line of 1 to 64 characters'
+stderr '--agent must be one line of 1 to 200 characters'
 
 ! exec $MUSHER_BIN --no-color --no-input auth login --agent Balto --password
 stderr 'agent password'

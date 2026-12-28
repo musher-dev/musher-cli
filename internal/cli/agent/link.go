@@ -204,7 +204,7 @@ func signInAs(ctx context.Context, out *output.Writer, spec *project.Agent, appr
 
 // askToSignIn signs the agent in with a person's approval.
 func askToSignIn(ctx context.Context, out *output.Writer, spec *project.Agent, approve approval) error {
-	// A spec allows longer ones than a sign-in does.
+	// A spec may hold a line break or an invisible character, which a sign-in may not.
 	for _, stated := range []struct {
 		field, value string
 		limit        int
