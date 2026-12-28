@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.11](https://github.com/musher-dev/musher-cli/compare/v0.8.10...v0.8.11) (2026-12-28)
+
+
+### Features
+
+* **cli:** keep in the worklist what a later sync needs ([#249](https://github.com/musher-dev/musher-cli/issues/249)) ([0bcadb9](https://github.com/musher-dev/musher-cli/commit/0bcadb95ff12c8430b12b9372667d95bd2269d45))
+
 ## [0.8.10](https://github.com/musher-dev/musher-cli/compare/v0.8.9...v0.8.10) (2026-12-28)
 
 
