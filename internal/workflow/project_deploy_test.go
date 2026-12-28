@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/musher-dev/musher-cli/internal/build"
+	"github.com/musher-dev/musher-cli/internal/build/core"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/project"
 	"github.com/musher-dev/musher-cli/internal/workflow"
@@ -115,12 +115,12 @@ func projectInput(loaded *project.Project, env map[string]string) workflow.Deplo
 // checkout gets.
 type contentBuilder struct {
 	content  string
-	requests []build.Request
+	requests []core.Request
 	log      func(string)
 }
 
-//nolint:gocritic // hugeParam: implements build.Builder.
-func (b *contentBuilder) Build(_ context.Context, req build.Request, _ chan<- build.Event) (build.Result, error) {
+//nolint:gocritic // hugeParam: implements core.Builder.
+func (b *contentBuilder) Build(_ context.Context, req core.Request, _ chan<- core.Event) (core.Result, error) {
 	b.requests = append(b.requests, req)
 
 	if b.log != nil {
@@ -131,14 +131,14 @@ func (b *contentBuilder) Build(_ context.Context, req build.Request, _ chan<- bu
 	digest := "sha256:" + hex.EncodeToString(sum[:])
 	tag := fmt.Sprintf("build.%d", len(b.requests))
 
-	return build.Result{
+	return core.Result{
 		Ref: req.Recipe.Repository + ":" + tag + "@" + digest, Repository: req.Recipe.Repository, Tag: tag, Digest: digest,
 	}, nil
 }
 
 func (b *contentBuilder) options() workflow.DeployOptions {
 	return workflow.DeployOptions{Detach: true, Build: &workflow.DeployBuild{
-		Engine:    func(build.Recipe) (build.Builder, error) { return b, nil },
+		Engine:    func(core.Recipe) (core.Builder, error) { return b, nil },
 		LookupEnv: func(name string) (string, bool) { return buildToken, name == "NPM_TOKEN" },
 	}}
 }

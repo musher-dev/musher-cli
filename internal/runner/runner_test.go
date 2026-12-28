@@ -18,7 +18,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/musher-dev/musher-cli/internal/backoff"
-	"github.com/musher-dev/musher-cli/internal/build"
+	"github.com/musher-dev/musher-cli/internal/build/core"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/runner"
 	"github.com/musher-dev/musher-cli/internal/runner/api"
@@ -273,7 +273,7 @@ func (e *fakeEngine) Build(ctx context.Context, b *runner.EngineBuild, auth runn
 	}
 
 	if e.refused {
-		renewer, ok := auth.(build.CredentialRenewer)
+		renewer, ok := auth.(core.CredentialRenewer)
 		if !ok {
 			return "", &runner.EngineError{Kind: runner.KindPushFailed, Err: errors.New("the grant cannot be renewed on a refusal")}
 		}
@@ -294,7 +294,7 @@ func (e *fakeEngine) Build(ctx context.Context, b *runner.EngineBuild, auth runn
 	if e.waitCtx {
 		<-ctx.Done()
 
-		return "", build.AtStage(build.StageBuild, ctx.Err()) //nolint:wrapcheck // staged as the engine stages
+		return "", core.AtStage(core.StageBuild, ctx.Err()) //nolint:wrapcheck // staged as the engine stages
 	}
 
 	if e.renewed {
@@ -348,7 +348,7 @@ func TestBuildPushesAndReports(t *testing.T) {
 	}
 
 	b := engine.build
-	if b.Kind != build.KindDockerfile || b.Dockerfile != "Dockerfile" || b.Repository != "registry.musher.test/org-1/src-42" ||
+	if b.Kind != core.KindDockerfile || b.Dockerfile != "Dockerfile" || b.Repository != "registry.musher.test/org-1/src-42" ||
 		b.Tag != imageTag || string(b.Secrets["NPM_TOKEN"]) != "s3cr3t-value" || b.Arguments["A"] != "1" {
 		t.Fatalf("engine got %+v", b)
 	}
@@ -406,13 +406,13 @@ func TestBuildClassifiesEveryFailure(t *testing.T) {
 		}, runner.KindRecipeInvalid, "not pinned"},
 		{"secret without value", func(f *fakeAPI, _ *fakeEngine) { f.secrets = map[string]string{} }, runner.KindRecipeInvalid, "NPM_TOKEN"},
 		{"engine recipe error", func(_ *fakeAPI, e *fakeEngine) {
-			e.err = build.AtStage(build.StageRecipe, errors.New("dockerfile parse error"))
+			e.err = core.AtStage(core.StageRecipe, errors.New("dockerfile parse error"))
 		}, runner.KindRecipeInvalid, "parse error"},
 		{"RUN step fails", func(_ *fakeAPI, e *fakeEngine) {
-			e.err = build.AtStage(build.StageBuild, errors.New("process exited 1 with s3cr3t-value"))
+			e.err = core.AtStage(core.StageBuild, errors.New("process exited 1 with s3cr3t-value"))
 		}, runner.KindBuildFailed, "[REDACTED]"},
 		{"registry refuses", func(_ *fakeAPI, e *fakeEngine) {
-			e.err = build.AtStage(build.StagePush, errors.New("push access denied"))
+			e.err = core.AtStage(core.StagePush, errors.New("push access denied"))
 		}, runner.KindPushFailed, "denied"},
 		{"engine lost", func(_ *fakeAPI, e *fakeEngine) { e.err = errors.New("buildkitd went away") }, runner.KindInfrastructure, "went away"},
 		{"no digest", func(_ *fakeAPI, e *fakeEngine) { e.digest = "" }, runner.KindPushFailed, "no manifest digest"},

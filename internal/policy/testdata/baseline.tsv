@@ -4,9 +4,8 @@ internal/build/cnb/cnb.go:solve	85
 internal/client/deployments.go	746
 internal/client/stream/stream.go	521
 internal/deskwork/action.go	986
-internal/doctor/doctor.go	687
+internal/doctor/doctor.go	653
 internal/doctor/doctor.go:checkDirectoryStructure	92
-internal/observability/telemetry.go:SetupTelemetry	91
 internal/platform/library.go	659
 internal/platform/operate.go	579
 internal/platform/variable.go	541

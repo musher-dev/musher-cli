@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/musher-dev/musher-cli/internal/build"
+	"github.com/musher-dev/musher-cli/internal/build/core"
 	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	"github.com/musher-dev/musher-cli/internal/cli/source"
 	"github.com/musher-dev/musher-cli/internal/config"
@@ -47,7 +47,7 @@ func TestResolveBuildsPrecedence(t *testing.T) {
 	})
 
 	recipe := input.Recipe
-	if recipe.Kind() != build.KindBuildpacks || recipe.Dockerfile != "" || recipe.Repository != "ghcr.io/acme/other" ||
+	if recipe.Kind() != core.KindBuildpacks || recipe.Dockerfile != "" || recipe.Repository != "ghcr.io/acme/other" ||
 		recipe.Arguments["NODE_ENV"] != "development" || recipe.Arguments["EXTRA"] != "1" || recipe.Secrets["CERT"].File != "ca.pem" ||
 		input.Platform != "linux/arm64" || input.Tag != "v2" {
 		t.Errorf("input = %+v, want the flags to win", input)
@@ -72,7 +72,7 @@ func TestResolveBuildsNeverGuesses(t *testing.T) {
 	clitest.WantCLIError(t, err, clierrors.ExitUsage, "No image repository to push to")
 
 	builds, err := resolve(&buildFlags{dockerfile: "Dockerfile", repository: "ghcr.io/acme/web"})
-	if err != nil || len(builds) != 1 || builds[0].component != "" || builds[0].input.Recipe.Kind() != build.KindDockerfile {
+	if err != nil || len(builds) != 1 || builds[0].component != "" || builds[0].input.Recipe.Kind() != core.KindDockerfile {
 		t.Fatalf("one-off build = %+v, %v", builds, err)
 	}
 
@@ -90,7 +90,7 @@ func TestResolveBuildsNeverGuesses(t *testing.T) {
 func TestParseBuildSecret(t *testing.T) {
 	t.Parallel()
 
-	valid := map[string]build.SecretSource{
+	valid := map[string]core.SecretSource{
 		"id=TOKEN,env=NPM_TOKEN":   {Env: "NPM_TOKEN"},
 		"id=CERT,src=certs/ca.pem": {File: "certs/ca.pem"},
 		"id=CERT, source=/abs/ca":  {File: "/abs/ca"},
@@ -116,7 +116,7 @@ func testBuildInput(t *testing.T) workflow.BuildInput {
 	t.Helper()
 
 	return workflow.BuildInput{
-		Recipe: build.Recipe{Repository: "ghcr.io/acme/web", Dockerfile: "Dockerfile"},
+		Recipe: core.Recipe{Repository: "ghcr.io/acme/web", Dockerfile: "Dockerfile"},
 		Root:   t.TempDir(),
 		Tag:    "v1",
 	}
@@ -220,7 +220,7 @@ func TestBuildEngineSilencesProgress(t *testing.T) {
 		t.Fatalf("buildEngine() error = %v", err)
 	}
 
-	if _, err := engine(build.Recipe{Repository: "ghcr.io/acme/web", Dockerfile: "Dockerfile"}); err != nil {
+	if _, err := engine(core.Recipe{Repository: "ghcr.io/acme/web", Dockerfile: "Dockerfile"}); err != nil {
 		t.Errorf("engine() error = %v", err)
 	}
 }

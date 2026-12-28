@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/musher-dev/musher-cli/internal/build"
+	"github.com/musher-dev/musher-cli/internal/build/core"
 	"github.com/musher-dev/musher-cli/internal/deployspec"
 	"github.com/musher-dev/musher-cli/internal/document"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
@@ -40,7 +40,7 @@ type ProjectInput struct {
 type ComponentBuild struct {
 	// Name is the component file's name, without its ending.
 	Name   string
-	Recipe build.Recipe
+	Recipe core.Recipe
 }
 
 // ProjectBuilds lists what a project builds, in the order of its files: each
@@ -55,7 +55,7 @@ type ComponentBuild struct {
 // An error about where an image goes comes with the builds, for a caller that
 // asks for the repository.
 func ProjectBuilds(
-	source *project.Project, repository, defaultRepository string, adjust func(*build.Recipe) error,
+	source *project.Project, repository, defaultRepository string, adjust func(*core.Recipe) error,
 ) ([]ComponentBuild, error) {
 	var builds []ComponentBuild
 
@@ -143,11 +143,11 @@ func buildNames(builds []ComponentBuild) string {
 }
 
 // recipeOf reads a component's build. The structural phase has checked it.
-func recipeOf(written map[string]any) build.Recipe {
-	recipe := build.Recipe{Context: text(written, "context"), Dockerfile: text(written, "dockerfile")}
+func recipeOf(written map[string]any) core.Recipe {
+	recipe := core.Recipe{Context: text(written, "context"), Dockerfile: text(written, "dockerfile")}
 
 	if buildpacks := object(written, "buildpacks"); buildpacks != nil {
-		recipe.Buildpacks = &build.Buildpacks{BuilderImage: text(buildpacks, "builderImage")}
+		recipe.Buildpacks = &core.Buildpacks{BuilderImage: text(buildpacks, "builderImage")}
 	}
 
 	if arguments := object(written, "arguments"); len(arguments) > 0 {
@@ -158,9 +158,9 @@ func recipeOf(written map[string]any) build.Recipe {
 	}
 
 	if secrets := object(written, fieldSecrets); len(secrets) > 0 {
-		recipe.Secrets = make(map[string]build.SecretSource, len(secrets))
+		recipe.Secrets = make(map[string]core.SecretSource, len(secrets))
 		for id := range secrets {
-			recipe.Secrets[id] = build.SecretSource{Env: id, Input: text(object(secrets[id]), fieldInput)}
+			recipe.Secrets[id] = core.SecretSource{Env: id, Input: text(object(secrets[id]), fieldInput)}
 		}
 	}
 
@@ -200,7 +200,7 @@ type projectComponent struct {
 	document   map[string]any
 	nodes      []string
 	// recipe is nil when nothing is built for the component.
-	recipe *build.Recipe
+	recipe *core.Recipe
 	built  bool
 }
 

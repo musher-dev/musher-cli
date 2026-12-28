@@ -16,7 +16,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/musher-dev/musher-cli/internal/build"
+	"github.com/musher-dev/musher-cli/internal/build/core"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/runner/api"
 )
@@ -354,12 +354,12 @@ func grantCovers(g *PushGrant, repository string) error {
 	return nil
 }
 
-func engineKind(kind string) build.Kind {
+func engineKind(kind string) core.Kind {
 	if kind == RecipeBuildpacks {
-		return build.KindBuildpacks
+		return core.KindBuildpacks
 	}
 
-	return build.KindDockerfile
+	return core.KindDockerfile
 }
 
 func secretBytes(a *BuildAssignment) map[string][]byte {

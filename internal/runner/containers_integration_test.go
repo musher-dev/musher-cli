@@ -19,7 +19,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/musher-dev/musher-cli/internal/build"
+	"github.com/musher-dev/musher-cli/internal/build/guest"
 )
 
 // The registry production runs (infra services/zot, upstream 2.1.23) and the
@@ -140,7 +140,7 @@ func startBuildkitd(t *testing.T, registryHost string) (addr, name string) {
 		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 		defer cancel()
 
-		workers, err := build.ProbeWorkers(ctx, addr)
+		workers, err := guest.ProbeWorkers(ctx, addr)
 
 		return err == nil && len(workers) > 0
 	}, func() string { return docker(t, "logs", name) })

@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/musher-dev/musher-cli/internal/build"
+	"github.com/musher-dev/musher-cli/internal/build/core"
 	"github.com/musher-dev/musher-cli/internal/cli/source"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
@@ -56,7 +56,7 @@ func resolveProjectBuilds(
 	}
 
 	found, err := workflow.ProjectBuilds(loaded, flags.repository, cfg.BuildRepository(),
-		func(recipe *build.Recipe) error { return applyBuildFlags(recipe, flags) })
+		func(recipe *core.Recipe) error { return applyBuildFlags(recipe, flags) })
 	if err != nil {
 		return nil, workflow.ExplainBuild(err, "build") //nolint:wrapcheck // it says what failed
 	}
@@ -102,7 +102,7 @@ func resolveOneOffBuild(root string, none error, flags *buildFlags, cfg *config.
 		return nil, none
 	}
 
-	recipe := &build.Recipe{}
+	recipe := &core.Recipe{}
 	if err := applyBuildFlags(recipe, flags); err != nil {
 		return nil, err
 	}
@@ -128,7 +128,7 @@ func changesRecipe(flags *buildFlags) bool {
 }
 
 // buildInputFor is the request to build a finished recipe.
-func buildInputFor(recipe *build.Recipe, root string, flags *buildFlags, cfg *config.Config) workflow.BuildInput {
+func buildInputFor(recipe *core.Recipe, root string, flags *buildFlags, cfg *config.Config) workflow.BuildInput {
 	platform := strings.TrimSpace(flags.platform)
 	if platform == "" {
 		platform = cfg.BuildPlatform()
@@ -143,7 +143,7 @@ func buildInputFor(recipe *build.Recipe, root string, flags *buildFlags, cfg *co
 }
 
 // applyBuildFlags overlays the command line onto the recipe.
-func applyBuildFlags(recipe *build.Recipe, flags *buildFlags) error {
+func applyBuildFlags(recipe *core.Recipe, flags *buildFlags) error {
 	dockerfile := strings.TrimSpace(flags.dockerfile)
 	builder := strings.TrimSpace(flags.builder)
 
@@ -158,7 +158,7 @@ func applyBuildFlags(recipe *build.Recipe, flags *buildFlags) error {
 		recipe.Dockerfile = dockerfile
 		recipe.Buildpacks = nil
 	case builder != "":
-		recipe.Buildpacks = &build.Buildpacks{BuilderImage: builder}
+		recipe.Buildpacks = &core.Buildpacks{BuilderImage: builder}
 		recipe.Dockerfile = ""
 	}
 
@@ -186,7 +186,7 @@ func applyBuildFlags(recipe *build.Recipe, flags *buildFlags) error {
 
 	if len(secrets) > 0 {
 		if recipe.Secrets == nil {
-			recipe.Secrets = map[string]build.SecretSource{}
+			recipe.Secrets = map[string]core.SecretSource{}
 		}
 
 		maps.Copy(recipe.Secrets, secrets)
@@ -216,8 +216,8 @@ func parseBuildArgs(pairs []string) (map[string]string, error) {
 }
 
 // parseBuildSecrets reads repeated --secret id=ID,env=VAR|src=PATH values.
-func parseBuildSecrets(specs []string) (map[string]build.SecretSource, error) {
-	secrets := make(map[string]build.SecretSource, len(specs))
+func parseBuildSecrets(specs []string) (map[string]core.SecretSource, error) {
+	secrets := make(map[string]core.SecretSource, len(specs))
 
 	for _, spec := range specs {
 		id, src, ok := parseBuildSecret(spec)
@@ -236,13 +236,13 @@ func parseBuildSecrets(specs []string) (map[string]build.SecretSource, error) {
 }
 
 // parseBuildSecret parses one --secret value. Exactly one source is required.
-func parseBuildSecret(spec string) (id string, src build.SecretSource, ok bool) {
+func parseBuildSecret(spec string) (id string, src core.SecretSource, ok bool) {
 	for field := range strings.SplitSeq(spec, ",") {
 		key, value, found := strings.Cut(strings.TrimSpace(field), "=")
 		value = strings.TrimSpace(value)
 
 		if !found || value == "" {
-			return "", build.SecretSource{}, false
+			return "", core.SecretSource{}, false
 		}
 
 		switch strings.ToLower(key) {
@@ -253,12 +253,12 @@ func parseBuildSecret(spec string) (id string, src build.SecretSource, ok bool) 
 		case "src", "source":
 			src.File = value
 		default:
-			return "", build.SecretSource{}, false
+			return "", core.SecretSource{}, false
 		}
 	}
 
 	if id == "" || (src.Env == "") == (src.File == "") {
-		return "", build.SecretSource{}, false
+		return "", core.SecretSource{}, false
 	}
 
 	return id, src, true

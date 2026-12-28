@@ -1,9 +1,7 @@
 // Package core holds the types shared by the build engine and its drivers.
 //
-// It exists so internal/build can choose a driver (internal/build/buildkit or
-// internal/build/buildpacks) without an import cycle: the drivers depend on
-// these types, and internal/build re-exports them under its own name. Code
-// outside internal/build should use the internal/build aliases.
+// It links no builder, so whoever only describes a build, checks one or is given a
+// Builder imports this package and not internal/build.
 package core
 
 import (

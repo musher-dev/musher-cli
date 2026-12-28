@@ -48,29 +48,16 @@ var waits = map[string]string{
 	"internal/workflow/deploy.go":      "asks again how a rollout is",
 }
 
-// linksBuildEngine are the packages that may import internal/build itself, which
-// links BuildKit, Buildpacks and Docker into whatever imports it.
-var linksBuildEngine = map[string]string{
-	"internal/cli/project": "builds images on this machine",
-	"internal/doctor":      "checks that a build can run here",
-	"internal/runner":      "builds inside the guest",
-	"internal/workflow":    "only its types; to import internal/build/core instead",
-}
-
-// TestNamedUsers holds the three lists above to the code, both ways.
+// TestNamedUsers holds the two lists above to the code, both ways.
 func TestNamedUsers(t *testing.T) {
 	t.Parallel()
 
-	http, engine := map[string]bool{}, map[string]bool{}
+	http := map[string]bool{}
 
 	for _, pkg := range loadAllPackages(t) {
 		name := strings.TrimPrefix(pkg.ImportPath, moduleRoot+"/")
 		if slices.Contains(pkg.Imports, "net/http") {
 			http[name] = true
-		}
-
-		if slices.Contains(pkg.Imports, moduleRoot+"/internal/build") {
-			engine[name] = true
 		}
 	}
 
@@ -93,9 +80,8 @@ func TestNamedUsers(t *testing.T) {
 		allowed map[string]string
 		used    map[string]bool
 	}{
-		"import net/http":         {mayTalk, http},
-		"make a timer":            {waits, timers},
-		"import the build engine": {linksBuildEngine, engine},
+		"import net/http": {mayTalk, http},
+		"make a timer":    {waits, timers},
 	} {
 		for _, problem := range compareUsers(what, list.allowed, list.used) {
 			t.Error(problem)
@@ -108,7 +94,7 @@ func compareUsers(what string, allowed map[string]string, used map[string]bool) 
 
 	for _, name := range slices.Sorted(maps.Keys(used)) {
 		if allowed[name] == "" {
-			found = append(found, name+" is not on the list of what may "+what+" (internal/policy/limits_test.go)")
+			found = append(found, name+" is not on the list of what may "+what+" (internal/policy)")
 		}
 	}
 

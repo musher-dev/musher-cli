@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/musher-dev/musher-cli/internal/build"
+	"github.com/musher-dev/musher-cli/internal/build/core"
 	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	"github.com/musher-dev/musher-cli/internal/cli/source"
 	"github.com/musher-dev/musher-cli/internal/client"
@@ -412,8 +412,8 @@ func TestBuildProjectWithSeveralImages(t *testing.T) {
 	}
 
 	// The second build cannot work, so the first is not pushed.
-	builds[1].input.Recipe.Secrets = map[string]build.SecretSource{"NOPE": {Env: "MUSHER_TEST_UNSET_SECRET"}}
-	builder.Request = build.Request{}
+	builds[1].input.Recipe.Secrets = map[string]core.SecretSource{"NOPE": {Env: "MUSHER_TEST_UNSET_SECRET"}}
+	builder.Request = core.Request{}
 
 	err = executeBuilds(t.Context(), clitest.DiscardWriter(), builds, builder.Engine())
 	clitest.WantCLIError(t, err, clierrors.ExitUsage, "worker: ", "MUSHER_TEST_UNSET_SECRET")

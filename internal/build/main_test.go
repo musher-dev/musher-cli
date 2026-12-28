@@ -7,7 +7,7 @@ import (
 
 // TestMain drops the variables that point git at a repository: a git hook
 // (pre-push runs these tests) sets them, and the tests' own throwaway
-// repositories, and DefaultTag reading them, must not resolve to the
+// repositories, and core.DefaultTag reading them, must not resolve to the
 // repository being pushed.
 func TestMain(m *testing.M) {
 	for _, key := range []string{

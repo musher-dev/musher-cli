@@ -4,20 +4,19 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/musher-dev/musher-cli/internal/build/buildkit"
 	"github.com/musher-dev/musher-cli/internal/build/buildpacks"
+	"github.com/musher-dev/musher-cli/internal/build/core"
 	"github.com/musher-dev/musher-cli/internal/build/daemon"
 )
 
 func TestNewChoosesDriverFromRecipe(t *testing.T) {
 	t.Parallel()
 
-	builder, err := New(Recipe{Repository: "ghcr.io/acme/web", Dockerfile: "Dockerfile"}, Options{ProgressMode: "plain", Progress: &bytes.Buffer{}})
+	builder, err := New(core.Recipe{Repository: "ghcr.io/acme/web", Dockerfile: "Dockerfile"}, Options{ProgressMode: "plain", Progress: &bytes.Buffer{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +25,7 @@ func TestNewChoosesDriverFromRecipe(t *testing.T) {
 		t.Errorf("dockerfile recipe got %T", builder)
 	}
 
-	builder, err = New(Recipe{Repository: "ghcr.io/acme/web", Buildpacks: &Buildpacks{BuilderImage: "paketobuildpacks/builder-jammy-base"}}, Options{})
+	builder, err = New(core.Recipe{Repository: "ghcr.io/acme/web", Buildpacks: &core.Buildpacks{BuilderImage: "paketobuildpacks/builder-jammy-base"}}, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,27 +38,13 @@ func TestNewChoosesDriverFromRecipe(t *testing.T) {
 func TestNewRejectsInvalidInput(t *testing.T) {
 	t.Parallel()
 
-	if _, err := New(Recipe{Repository: "ghcr.io/acme/web"}, Options{}); err == nil {
+	if _, err := New(core.Recipe{Repository: "ghcr.io/acme/web"}, Options{}); err == nil {
 		t.Error("a recipe naming no builder must be rejected, never inferred")
 	}
 
-	_, err := New(Recipe{Repository: "ghcr.io/acme/web", Dockerfile: "Dockerfile"}, Options{ProgressMode: "fancy"})
+	_, err := New(core.Recipe{Repository: "ghcr.io/acme/web", Dockerfile: "Dockerfile"}, Options{ProgressMode: "fancy"})
 	if err == nil || !strings.Contains(err.Error(), "progress mode") {
 		t.Errorf("err = %v", err)
-	}
-}
-
-func TestResolveSecretsAlias(t *testing.T) {
-	t.Parallel()
-
-	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "s"), []byte("v"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	got, err := ResolveSecrets(map[string]SecretSource{"S": {File: "s"}}, root, nil)
-	if err != nil || string(got["S"]) != "v" {
-		t.Errorf("ResolveSecrets = %v, %v", got, err)
 	}
 }
 

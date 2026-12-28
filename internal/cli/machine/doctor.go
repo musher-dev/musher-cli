@@ -21,8 +21,8 @@ type doctorReport struct {
 	RetiredKeys []string `json:"retiredKeys"`
 }
 
-// NewDoctor makes `musher doctor`.
-func NewDoctor(factory kit.Factory) *cobra.Command {
+// NewDoctor makes `musher doctor`. The program adds the checks of what it alone can do.
+func NewDoctor(factory kit.Factory, added ...doctor.NamedCheck) *cobra.Command {
 	return kit.NewGetCmd(factory, &kit.GetSpec[*doctorReport]{
 		Use:   "doctor",
 		Short: "Diagnose common issues",
@@ -42,7 +42,7 @@ Checks performed:
 		Local: true,
 		Fetch: func(ctx context.Context, _ *kit.Call) (*doctorReport, error) {
 			report := &doctorReport{
-				Checks:      doctor.New().Run(ctx),
+				Checks:      doctor.New(added...).Run(ctx),
 				RetiredKeys: append([]string{}, config.FromContext(ctx).UnrecognizedKeys()...),
 			}
 			report.Passed, report.Failed, report.Warnings = doctor.Summary(report.Checks)

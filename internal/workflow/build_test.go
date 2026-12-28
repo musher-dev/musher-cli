@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/musher-dev/musher-cli/internal/build"
+	"github.com/musher-dev/musher-cli/internal/build/core"
 	"github.com/musher-dev/musher-cli/internal/client"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/workflow"
@@ -19,14 +19,14 @@ const builtRef = "ghcr.io/acme/api:v1@sha256:0123456789abcdef0123456789abcdef012
 // fakeBuilder emits scripted events and returns a scripted result.
 type fakeBuilder struct {
 	mu     sync.Mutex
-	events []build.Event
+	events []core.Event
 	err    error
-	req    build.Request
+	req    core.Request
 	calls  int
 }
 
-//nolint:gocritic // hugeParam: implements build.Builder.
-func (f *fakeBuilder) Build(ctx context.Context, req build.Request, events chan<- build.Event) (build.Result, error) {
+//nolint:gocritic // hugeParam: implements core.Builder.
+func (f *fakeBuilder) Build(ctx context.Context, req core.Request, events chan<- core.Event) (core.Result, error) {
 	f.mu.Lock()
 	f.req = req
 	f.calls++
@@ -36,15 +36,15 @@ func (f *fakeBuilder) Build(ctx context.Context, req build.Request, events chan<
 		select {
 		case events <- f.events[i]:
 		case <-ctx.Done():
-			return build.Result{}, repoerrors.Errorf("build failed: %w", ctx.Err())
+			return core.Result{}, repoerrors.Errorf("build failed: %w", ctx.Err())
 		}
 	}
 
 	if f.err != nil {
-		return build.Result{}, f.err
+		return core.Result{}, f.err
 	}
 
-	return build.Result{
+	return core.Result{
 		Ref:        req.Ref() + "@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
 		Repository: req.Recipe.Repository,
 		Tag:        req.Tag,
@@ -54,11 +54,11 @@ func (f *fakeBuilder) Build(ctx context.Context, req build.Request, events chan<
 }
 
 func (f *fakeBuilder) engine() workflow.BuildEngine {
-	return func(build.Recipe) (build.Builder, error) { return f, nil }
+	return func(core.Recipe) (core.Builder, error) { return f, nil }
 }
 
-func dockerRecipe() build.Recipe {
-	return build.Recipe{Repository: "ghcr.io/acme/api", Context: ".", Dockerfile: "Dockerfile"}
+func dockerRecipe() core.Recipe {
+	return core.Recipe{Repository: "ghcr.io/acme/api", Context: ".", Dockerfile: "Dockerfile"}
 }
 
 func TestBuildDrainsAndForwardsEvents(t *testing.T) {
@@ -66,14 +66,14 @@ func TestBuildDrainsAndForwardsEvents(t *testing.T) {
 
 	builder := &fakeBuilder{}
 	for range 200 { // more than the channel holds: the drain must keep up
-		builder.events = append(builder.events, build.Event{Kind: build.EventLog, Message: "line"})
+		builder.events = append(builder.events, core.Event{Kind: core.EventLog, Message: "line"})
 	}
 
 	var seen int
 
 	result, err := workflow.Build(t.Context(), workflow.BuildInput{
 		Recipe: dockerRecipe(), Root: t.TempDir(), Tag: "v1",
-	}, workflow.BuildOptions{Engine: builder.engine(), Events: func(build.Event) { seen++ }})
+	}, workflow.BuildOptions{Engine: builder.engine(), Events: func(core.Event) { seen++ }})
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
@@ -86,7 +86,7 @@ func TestBuildDrainsAndForwardsEvents(t *testing.T) {
 		t.Errorf("ref = %q", result.Ref)
 	}
 
-	if builder.req.Platform != build.DefaultPlatform || builder.req.Tag != "v1" {
+	if builder.req.Platform != core.DefaultPlatform || builder.req.Tag != "v1" {
 		t.Errorf("request = %+v, want the default platform and the given tag", builder.req)
 	}
 }
@@ -102,7 +102,7 @@ func TestBuildPreflightIsAUsageError(t *testing.T) {
 	}{
 		{
 			name:  "invalid recipe",
-			input: workflow.BuildInput{Recipe: build.Recipe{Repository: "ghcr.io/acme/api"}},
+			input: workflow.BuildInput{Recipe: core.Recipe{Repository: "ghcr.io/acme/api"}},
 			want:  "neither dockerfile nor buildpacks",
 		},
 		{
@@ -112,16 +112,16 @@ func TestBuildPreflightIsAUsageError(t *testing.T) {
 		},
 		{
 			name: "missing secret",
-			input: workflow.BuildInput{Recipe: build.Recipe{
+			input: workflow.BuildInput{Recipe: core.Recipe{
 				Repository: "ghcr.io/acme/api", Dockerfile: "Dockerfile",
-				Secrets: map[string]build.SecretSource{"TOKEN": {Env: "MUSHER_TEST_UNSET_SECRET"}},
+				Secrets: map[string]core.SecretSource{"TOKEN": {Env: "MUSHER_TEST_UNSET_SECRET"}},
 			}, Tag: "v1"},
 			want: "MUSHER_TEST_UNSET_SECRET is not set",
 		},
 		{
 			name:   "engine refuses",
 			input:  workflow.BuildInput{Recipe: dockerRecipe(), Tag: "v1"},
-			engine: func(build.Recipe) (build.Builder, error) { return nil, repoerrors.Errorf("unknown progress mode") },
+			engine: func(core.Recipe) (core.Builder, error) { return nil, repoerrors.Errorf("unknown progress mode") },
 			want:   "unknown progress mode",
 		},
 	}
@@ -250,18 +250,18 @@ func TestDeployBuildsThenDeploysTheDigest(t *testing.T) {
 
 	api := baseAPI()
 	rep := &captureReporter{}
-	builder := &fakeBuilder{events: []build.Event{
-		{Kind: build.EventVertexStarted, VertexID: "a", Name: "[1/2] FROM docker.io/library/alpine"},
-		{Kind: build.EventLog, VertexID: "a", Message: "compiling"},
-		{Kind: build.EventWarning, Message: "FromAsCasing"},
-		{Kind: build.EventVertexStarted, VertexID: "b", Name: "exporting to image"},
-		{Kind: build.EventProgress, VertexID: "b", ProgressID: "pushing layers"},
+	builder := &fakeBuilder{events: []core.Event{
+		{Kind: core.EventVertexStarted, VertexID: "a", Name: "[1/2] FROM docker.io/library/alpine"},
+		{Kind: core.EventLog, VertexID: "a", Message: "compiling"},
+		{Kind: core.EventWarning, Message: "FromAsCasing"},
+		{Kind: core.EventVertexStarted, VertexID: "b", Name: "exporting to image"},
+		{Kind: core.EventProgress, VertexID: "b", ProgressID: "pushing layers"},
 	}}
 
 	var raw int
 
 	opts := detached()
-	opts.Build = &workflow.DeployBuild{Engine: builder.engine(), Tag: "v1", Events: func(build.Event) { raw++ }}
+	opts.Build = &workflow.DeployBuild{Engine: builder.engine(), Tag: "v1", Events: func(core.Event) { raw++ }}
 
 	result, err := workflow.Deploy(t.Context(), api, rep, buildInput(t), opts)
 	if err != nil {
@@ -302,9 +302,9 @@ func TestDeployBuildFailureWritesNothing(t *testing.T) {
 	api := baseAPI()
 	rep := &captureReporter{}
 	builder := &fakeBuilder{
-		events: []build.Event{
-			{Kind: build.EventLog, Phase: "build", Message: "npm ERR! missing script"},
-			{Kind: build.EventVertexErrored, Error: "exit code 1"},
+		events: []core.Event{
+			{Kind: core.EventLog, Phase: "build", Message: "npm ERR! missing script"},
+			{Kind: core.EventVertexErrored, Error: "exit code 1"},
 		},
 		err: repoerrors.Errorf("buildpacks build failed: exit 1"),
 	}
@@ -338,7 +338,7 @@ func TestDeployPushFailureFailsThePushStep(t *testing.T) {
 
 	rep := &captureReporter{}
 	builder := &fakeBuilder{
-		events: []build.Event{{Kind: build.EventLog, Phase: "export", Message: "pushing"}},
+		events: []core.Event{{Kind: core.EventLog, Phase: "export", Message: "pushing"}},
 		err:    repoerrors.Errorf("unauthorized: authentication required"),
 	}
 

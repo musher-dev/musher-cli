@@ -12,7 +12,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/musher-dev/musher-cli/internal/build"
+	"github.com/musher-dev/musher-cli/internal/build/core"
 	"github.com/musher-dev/musher-cli/internal/deployspec"
 	"github.com/musher-dev/musher-cli/internal/document"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
@@ -55,7 +55,7 @@ func ConvertApp(app *deployspec.App) (*ConvertedProject, error) {
 func convertApp(app *deployspec.App) (*projectDocuments, error) {
 	input := inputOfApp(app)
 
-	var recipe *build.Recipe
+	var recipe *core.Recipe
 	if app.Spec.Workload.Build != nil {
 		recipe = new(recipeOfApp(app.Spec.Workload.Build))
 	}
@@ -104,8 +104,8 @@ func inputOfApp(app *deployspec.App) *DeployInput {
 }
 
 // recipeOfApp maps a musher.yaml build block onto the engine's recipe.
-func recipeOfApp(app *deployspec.AppBuild) build.Recipe {
-	recipe := build.Recipe{
+func recipeOfApp(app *deployspec.AppBuild) core.Recipe {
+	recipe := core.Recipe{
 		Repository: strings.TrimSpace(app.Repository),
 		Context:    strings.TrimSpace(app.Context),
 		Dockerfile: strings.TrimSpace(app.Dockerfile),
@@ -113,13 +113,13 @@ func recipeOfApp(app *deployspec.AppBuild) build.Recipe {
 	}
 
 	if app.Buildpacks != nil {
-		recipe.Buildpacks = &build.Buildpacks{BuilderImage: strings.TrimSpace(app.Buildpacks.BuilderImage)}
+		recipe.Buildpacks = &core.Buildpacks{BuilderImage: strings.TrimSpace(app.Buildpacks.BuilderImage)}
 	}
 
 	if len(app.Secrets) > 0 {
-		recipe.Secrets = make(map[string]build.SecretSource, len(app.Secrets))
+		recipe.Secrets = make(map[string]core.SecretSource, len(app.Secrets))
 		for id, src := range app.Secrets {
-			recipe.Secrets[id] = build.SecretSource{Env: src.Env, File: src.File}
+			recipe.Secrets[id] = core.SecretSource{Env: src.Env, File: src.File}
 		}
 	}
 
@@ -144,7 +144,7 @@ func (d *projectDocuments) askFor(name, label string) {
 
 // newProjectDocuments writes a deploy's intent as a project's documents. With a
 // recipe the component is built, and otherwise it runs the input's image.
-func newProjectDocuments(input *DeployInput, recipe *build.Recipe) (*projectDocuments, error) {
+func newProjectDocuments(input *DeployInput, recipe *core.Recipe) (*projectDocuments, error) {
 	plan, err := compile(input)
 	if err != nil {
 		return nil, &UsageError{Err: err}
@@ -239,7 +239,7 @@ func generic(typed any) (map[string]any, error) {
 // convertBuild puts the recipe in the component in place of an image. A build
 // secret becomes a sensitive input that only the build reads, bound to a
 // parameter: a deploy that builds here drops all three.
-func convertBuild(recipe *build.Recipe, component, blueprint map[string]any, slug string) error {
+func convertBuild(recipe *core.Recipe, component, blueprint map[string]any, slug string) error {
 	written := map[string]any{}
 
 	for name, value := range map[string]string{"context": recipe.Context, "dockerfile": recipe.Dockerfile} {

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/musher-dev/musher-cli/internal/build"
+	"github.com/musher-dev/musher-cli/internal/build/core"
 	"github.com/musher-dev/musher-cli/internal/deployspec"
 	"github.com/musher-dev/musher-cli/internal/testutil"
 	"github.com/musher-dev/musher-cli/internal/workflow"
@@ -173,7 +173,7 @@ func deployedFromFile(t *testing.T, app *deployspec.App, builder *contentBuilder
 	}
 
 	if workload.Build != nil {
-		built, err := builder.Build(t.Context(), build.Request{Recipe: build.Recipe{Repository: workload.Build.Repository}}, nil)
+		built, err := builder.Build(t.Context(), core.Request{Recipe: core.Recipe{Repository: workload.Build.Repository}}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

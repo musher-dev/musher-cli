@@ -3,7 +3,7 @@ package workflow
 import (
 	"strings"
 
-	"github.com/musher-dev/musher-cli/internal/build"
+	"github.com/musher-dev/musher-cli/internal/build/core"
 	"github.com/musher-dev/musher-cli/internal/client"
 )
 
@@ -23,7 +23,7 @@ type ScaffoldInput struct {
 	// Port is the endpoint's target port. Zero writes no endpoint.
 	Port int
 	// Recipe is how the image is built. Its Repository is not used.
-	Recipe build.Recipe
+	Recipe core.Recipe
 }
 
 // scaffold writes the documents of a new app.
@@ -36,7 +36,7 @@ func scaffold(slug, repository string, input *ScaffoldInput) (*projectDocuments,
 	recipe := input.Recipe
 	recipe.Repository = repository
 
-	if recipe.Context == build.DefaultContext {
+	if recipe.Context == core.DefaultContext {
 		recipe.Context = ""
 	}
 

@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/musher-dev/musher-cli/internal/build"
+	"github.com/musher-dev/musher-cli/internal/build/core"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/client/stream"
 	"github.com/musher-dev/musher-cli/internal/deployspec"
@@ -210,7 +210,7 @@ type DeployResult struct {
 	Unchanged bool
 	// Built is the image this deploy built and pushed, or nil when it built
 	// none or several.
-	Built *build.Result
+	Built *core.Result
 	// Components are what a project's deploy published, one for each of its
 	// component documents. A deploy of anything else has none.
 	Components []DeployedComponent

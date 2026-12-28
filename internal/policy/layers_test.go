@@ -111,7 +111,7 @@ var musher = architecture{
 	},
 	siblings: map[string][]string{
 		"internal/errors":        {"internal/env"},
-		"internal/observability": {"internal/env", "internal/errors", "internal/paths"},
+		"internal/observability": {"internal/errors", "internal/paths"},
 		"internal/paths":         {"internal/env", "internal/errors"},
 		"internal/safeio":        {"internal/errors"},
 		"internal/terminal":      {"internal/env"},
