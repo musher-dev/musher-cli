@@ -1,0 +1,966 @@
+{
+ "create": {
+  "command": {
+   "type": "thread.create"
+  },
+  "answers": {
+   "sessions.create": [
+    {
+     "ok": true,
+     "payload": {
+      "key": "agent:main:dashboard:new"
+     }
+    }
+   ]
+  }
+ },
+ "create-by-session-key": {
+  "known": [
+   "mine"
+  ],
+  "command": {
+   "type": "thread.create"
+  },
+  "answers": {
+   "sessions.create": [
+    {
+     "ok": true,
+     "payload": {
+      "key": "",
+      "sessionKey": "agent:main:dashboard:new"
+     }
+    }
+   ]
+  }
+ },
+ "create-without-key": {
+  "command": {
+   "type": "thread.create"
+  }
+ },
+ "create-while-starting": {
+  "command": {
+   "type": "thread.create"
+  },
+  "answers": {
+   "sessions.create": [
+    {
+     "ok": false,
+     "error": {
+      "code": "UNAVAILABLE",
+      "message": "sessions.create unavailable during gateway startup",
+      "retryable": true,
+      "details": {
+       "reason": "startup-sidecars"
+      }
+     }
+    },
+    {
+     "ok": false,
+     "error": {
+      "code": "UNAVAILABLE",
+      "message": "sessions.create unavailable during gateway startup",
+      "retryable": true,
+      "details": {
+       "reason": "startup-sidecars"
+      }
+     }
+    },
+    {
+     "ok": true,
+     "payload": {
+      "key": "k1"
+     }
+    }
+   ]
+  }
+ },
+ "create-refused": {
+  "command": {
+   "type": "thread.create"
+  },
+  "answers": {
+   "sessions.create": [
+    {
+     "ok": false,
+     "error": {
+      "code": "INTERNAL",
+      "message": "boom"
+     }
+    }
+   ]
+  }
+ },
+ "create-refused-silently": {
+  "command": {
+   "type": "thread.create"
+  },
+  "answers": {
+   "sessions.create": [
+    {
+     "ok": false
+    }
+   ]
+  }
+ },
+ "threads": {
+  "known": [
+   "mine"
+  ],
+  "command": {
+   "type": "thread.list"
+  },
+  "answers": {
+   "sessions.list": [
+    {
+     "ok": true,
+     "payload": {
+      "sessions": [
+       {
+        "key": "agent:main:dashboard:a8b059df-8edd-4133-b60e-d85957cedc70",
+        "category": "musher-chat",
+        "createdAt": 1796599348536,
+        "updatedAt": 1796599498138
+       },
+       {
+        "key": "mine",
+        "label": "a label",
+        "title": "a title",
+        "createdAt": 1796600000,
+        "updatedAt": "2026-12-06T00:00:00.000Z"
+       },
+       {
+        "key": "agent:main:dashboard:ui",
+        "title": "another's"
+       },
+       {
+        "key": "t3",
+        "category": "musher-chat",
+        "label": "",
+        "title": "a title"
+       },
+       {
+        "key": "t4",
+        "category": "musher-chat",
+        "label": null,
+        "derivedTitle": "derived"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "threads-by-rows": {
+  "command": {
+   "type": "thread.list"
+  },
+  "answers": {
+   "sessions.list": [
+    {
+     "ok": true,
+     "payload": {
+      "rows": [
+       {
+        "key": "t1",
+        "category": "musher-chat"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "threads-none": {
+  "command": {
+   "type": "thread.list"
+  }
+ },
+ "messages": {
+  "known": [
+   "mine"
+  ],
+  "command": {
+   "type": "thread.messages",
+   "threadId": "mine"
+  },
+  "answers": {
+   "chat.history": [
+    {
+     "ok": true,
+     "payload": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Third turn: please use a TOOL to read a file.",
+        "timestamp": 1796599495203,
+        "idempotencyKey": "3a44e247-74e3-483e-903d-71031d7f9c75:user",
+        "provenance": {
+         "kind": "external_user"
+        },
+        "__openclaw": {
+         "transport": {
+          "clients": [
+           {
+            "id": "gateway-client",
+            "mode": "backend"
+           }
+          ]
+         },
+         "chatRequestIdentity": "63aaf50e6ca7d83c38d5886763ed3edf91fb1435cb82bbaac0698be7dc399306",
+         "modelPromptProjection": {
+          "version": 1,
+          "text": "Third turn: please use a TOOL to read a file."
+         },
+         "id": "8109654e-14a2-4615-a48d-dd85a05d4a17",
+         "idempotencyKey": "3a44e247-74e3-483e-903d-71031d7f9c75:user",
+         "recordTimestampMs": 1796599495262,
+         "transcriptPosition": {
+          "source": "RRC_h4A3P5TKxU7vDXXc0gWI8EW3kXazh24oePd6tx4",
+          "rawSeq": 12
+         },
+         "seq": 5
+        }
+       },
+       {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "toolCall",
+          "id": "call_2",
+          "name": "read",
+          "arguments": {
+           "path": "/etc/hostname"
+          }
+         }
+        ],
+        "api": "openai-completions",
+        "provider": "llm",
+        "model": "stub/model",
+        "usage": {
+         "input": 16962,
+         "output": 12,
+         "totalTokens": 16974,
+         "cacheRead": 0,
+         "cacheWrite": 0,
+         "usageReport": {
+          "state": "available"
+         },
+         "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+         }
+        },
+        "stopReason": "toolUse",
+        "timestamp": 1796599496303,
+        "responseId": "chatcmpl-stub-2",
+        "__openclaw": {
+         "runId": "3a44e247-74e3-483e-903d-71031d7f9c75",
+         "id": "3912cddf-8a78-4b7d-9465-9b907e30b746",
+         "recordTimestampMs": 1796599497374,
+         "transcriptPosition": {
+          "source": "RRC_h4A3P5TKxU7vDXXc0gWI8EW3kXazh24oePd6tx4",
+          "rawSeq": 14
+         },
+         "seq": 6
+        }
+       },
+       {
+        "role": "toolResult",
+        "toolCallId": "call_2",
+        "toolName": "read",
+        "content": [
+         {
+          "type": "text",
+          "text": "0ac999fc3c6d\n"
+         }
+        ],
+        "isError": false,
+        "timestamp": 1796599497599,
+        "__openclaw": {
+         "runId": "3a44e247-74e3-483e-903d-71031d7f9c75",
+         "id": "901b6272-7f3e-4217-a9ec-b1dd3bd6d9bb",
+         "recordTimestampMs": 1796599497600,
+         "transcriptPosition": {
+          "source": "RRC_h4A3P5TKxU7vDXXc0gWI8EW3kXazh24oePd6tx4",
+          "rawSeq": 15
+         },
+         "seq": 7
+        }
+       },
+       {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "I read the file. The stub says: done reading."
+         }
+        ],
+        "api": "openai-completions",
+        "provider": "llm",
+        "model": "stub/model",
+        "usage": {
+         "input": 17017,
+         "output": 12,
+         "totalTokens": 17029,
+         "cacheRead": 0,
+         "cacheWrite": 0,
+         "usageReport": {
+          "state": "available"
+         },
+         "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+         }
+        },
+        "stopReason": "stop",
+        "timestamp": 1796599497652,
+        "responseId": "chatcmpl-stub-3",
+        "__openclaw": {
+         "runId": "3a44e247-74e3-483e-903d-71031d7f9c75",
+         "id": "f095ddee-f5ba-4021-a826-72d1b7f3b0e2",
+         "recordTimestampMs": 1796599497957,
+         "transcriptPosition": {
+          "source": "RRC_h4A3P5TKxU7vDXXc0gWI8EW3kXazh24oePd6tx4",
+          "rawSeq": 17
+         },
+         "seq": 8
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "messages-after-a-restart": {
+  "known": [
+   "mine"
+  ],
+  "command": {
+   "type": "thread.messages",
+   "threadId": "mine"
+  },
+  "answers": {
+   "chat.history": [
+    {
+     "ok": true,
+     "payload": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Run the shell command `sleep 120 && echo finished` with your exec tool, wait for it to end, then tell me in one sentence what it printed.",
+        "timestamp": 1798086674538,
+        "idempotencyKey": "e677604b-adf7-5daf-8488-c348bd8685d7:user",
+        "provenance": {
+         "kind": "external_user"
+        },
+        "__openclaw": {
+         "transport": {
+          "clients": [
+           {
+            "id": "gateway-client",
+            "mode": "backend"
+           }
+          ]
+         },
+         "chatRequestIdentity": "50f90ce7cbee1eeb59b2a3191dd580e712f6a0c73b8e02173211767b59cee467",
+         "modelPromptProjection": {
+          "version": 1,
+          "text": "Run the shell command `sleep 120 && echo finished` with your exec tool, wait for it to end, then tell me in one sentence what it printed."
+         },
+         "id": "264f5222-9fc4-47da-aa39-4318e5b9fba5",
+         "idempotencyKey": "e677604b-adf7-5daf-8488-c348bd8685d7:user",
+         "recordTimestampMs": 1798086676534,
+         "transcriptPosition": {
+          "source": "yqN4QkMjg1oX7CLHtx5pGCxoA2AaN9Q_6UcQ2nqIO68",
+          "rawSeq": 1
+         },
+         "seq": 1
+        }
+       },
+       {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "toolCall",
+          "id": "toolu_01ScBMByGN5RcQy4RnpdJjBa",
+          "name": "exec",
+          "arguments": {
+           "command": "sleep 120 && echo finished",
+           "yieldMs": 150000,
+           "title": "Run sleep 120 then echo finished"
+          }
+         }
+        ],
+        "api": "openai-completions",
+        "provider": "llm",
+        "model": "anthropic/claude-haiku-5-5",
+        "usage": {
+         "input": 23872,
+         "output": 115,
+         "totalTokens": 23987,
+         "cacheRead": 0,
+         "cacheWrite": 0,
+         "usageReport": {
+          "state": "available"
+         },
+         "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+         }
+        },
+        "stopReason": "toolUse",
+        "timestamp": 1798086698226,
+        "responseId": "chatcmpl-01a2a651-b6cc-7341-b6d1-28865dbfcc28",
+        "__openclaw": {
+         "runId": "e677604b-adf7-5daf-8488-c348bd8685d7",
+         "id": "78f0735b-ebdf-4bec-b856-7bcf52de22f8",
+         "recordTimestampMs": 1798086704208,
+         "transcriptPosition": {
+          "source": "yqN4QkMjg1oX7CLHtx5pGCxoA2AaN9Q_6UcQ2nqIO68",
+          "rawSeq": 6
+         },
+         "seq": 2
+        }
+       },
+       {
+        "role": "user",
+        "content": "[System] Your previous turn was interrupted while OpenClaw was waiting on tool/model work. This can happen after a Gateway restart or a tool execution timeout. Treat tool results marked interrupted, missing, or aborted as having an unknown outcome from the interruption, not proof of tool failure. Verify what happened before repeating an action. The restart did not cancel the user's task. Continue from the existing transcript: check the current state, recover interrupted work, and finish the task without asking the user to repeat the request. Interrupted subagents are not automatically relaunched. Reconcile every listed unfinished child against its saved history, current status, and the user's requested outcome. Prefer a follow-up in the same retained child session when its task is still needed; confirm the previous execution has stopped and verify uncertain tool effects before continuing it. Do not duplicate running work or blindly replay commands. If retained work already satisfies the task, use its result; otherwise continue it, assign replacement work, or finish it yourself. A restart interruption alone is not a blocker. Finish the original task or report the specific remaining blocker that requires user input or unavailable authority. If a tool failed, say so; never claim completion or success.",
+        "timestamp": 1798087087644,
+        "idempotencyKey": "93d0475d-5d09-4909-ae29-2f37046d4b70:user",
+        "provenance": {
+         "kind": "internal_system",
+         "sourceSessionKey": "agent:main:dashboard:d8b01c27-063c-48f8-9ce6-2d71b8aa1d75",
+         "sourceTool": "main_session_restart_recovery"
+        },
+        "__openclaw": {
+         "senderIsOwner": false,
+         "modelPromptProjection": {
+          "version": 1,
+          "text": "[System] Your previous turn was interrupted while OpenClaw was waiting on tool/model work. This can happen after a Gateway restart or a tool execution timeout. Treat tool results marked interrupted, missing, or aborted as having an unknown outcome from the interruption, not proof of tool failure. Verify what happened before repeating an action. The restart did not cancel the user's task. Continue from the existing transcript: check the current state, recover interrupted work, and finish the task without asking the user to repeat the request. Interrupted subagents are not automatically relaunched. Reconcile every listed unfinished child against its saved history, current status, and the user's requested outcome. Prefer a follow-up in the same retained child session when its task is still needed; confirm the previous execution has stopped and verify uncertain tool effects before continuing it. Do not duplicate running work or blindly replay commands. If retained work already satisfies the task, use its result; otherwise continue it, assign replacement work, or finish it yourself. A restart interruption alone is not a blocker. Finish the original task or report the specific remaining blocker that requires user input or unavailable authority. If a tool failed, say so; never claim completion or success."
+         },
+         "id": "19018d42-cfa0-4d85-a2b6-82461dd1eaa2",
+         "idempotencyKey": "93d0475d-5d09-4909-ae29-2f37046d4b70:user",
+         "recordTimestampMs": 1798087107231,
+         "transcriptPosition": {
+          "source": "yqN4QkMjg1oX7CLHtx5pGCxoA2AaN9Q_6UcQ2nqIO68",
+          "rawSeq": 7
+         },
+         "seq": 3
+        }
+       },
+       {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "The earlier run was interrupted before it returned a result, and `sleep 120 && echo finished` has no side effects, so I'm rerunning it."
+         },
+         {
+          "type": "toolCall",
+          "id": "toolu_01EvFNcPsapyReNbiNwsybnJ",
+          "name": "exec",
+          "arguments": {
+           "command": "sleep 120 && echo finished",
+           "yieldMs": 150000,
+           "title": "Rerun sleep 120 then echo finished"
+          }
+         }
+        ],
+        "api": "openai-completions",
+        "provider": "llm",
+        "model": "anthropic/claude-haiku-5-5",
+        "usage": {
+         "input": 23814,
+         "output": 212,
+         "totalTokens": 24026,
+         "cacheRead": 0,
+         "cacheWrite": 0,
+         "usageReport": {
+          "state": "available"
+         },
+         "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+         }
+        },
+        "stopReason": "toolUse",
+        "timestamp": 1798087109316,
+        "responseId": "chatcmpl-01a2a657-f003-7de1-8d1f-6426805d0bcc",
+        "__openclaw": {
+         "runId": "93d0475d-5d09-4909-ae29-2f37046d4b70",
+         "id": "48c9c46b-9a26-4cb0-b685-b08c0f4d986f",
+         "recordTimestampMs": 1798087113197,
+         "transcriptPosition": {
+          "source": "yqN4QkMjg1oX7CLHtx5pGCxoA2AaN9Q_6UcQ2nqIO68",
+          "rawSeq": 11
+         },
+         "seq": 4
+        }
+       },
+       {
+        "role": "toolResult",
+        "toolCallId": "toolu_01EvFNcPsapyReNbiNwsybnJ",
+        "toolName": "exec",
+        "content": [
+         {
+          "type": "text",
+          "text": "Command still running (session keen-breeze, pid 646). Use process (list/poll/log/write/send-keys/submit/paste/kill/clear/remove) for follow-up. Completion wakes this conversation on output or failure; empty successful jobs are silent (tools.exec.notifyOnExitEmptySuccess=false). Arrange continuation or collect the result before ending the turn if empty success matters."
+         }
+        ],
+        "details": {
+         "cwd": "/home/node/.openclaw/workspace"
+        },
+        "isError": false,
+        "timestamp": 1798087233670,
+        "__openclaw": {
+         "runId": "93d0475d-5d09-4909-ae29-2f37046d4b70",
+         "id": "ae72bf0d-157f-436b-9f22-999d3b1a061e",
+         "recordTimestampMs": 1798087233673,
+         "transcriptPosition": {
+          "source": "yqN4QkMjg1oX7CLHtx5pGCxoA2AaN9Q_6UcQ2nqIO68",
+          "rawSeq": 12
+         },
+         "seq": 5
+        }
+       },
+       {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "toolCall",
+          "id": "toolu_01MkMWLYsVpCZYXBYqFbbUyz",
+          "name": "process",
+          "arguments": {
+           "action": "poll",
+           "sessionId": "keen-breeze",
+           "timeout": 130000
+          }
+         }
+        ],
+        "api": "openai-completions",
+        "provider": "llm",
+        "model": "anthropic/claude-haiku-5-5",
+        "usage": {
+         "input": 306,
+         "output": 99,
+         "totalTokens": 24215,
+         "cacheRead": 23810,
+         "cacheWrite": 0,
+         "usageReport": {
+          "state": "available"
+         },
+         "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+         }
+        },
+        "stopReason": "toolUse",
+        "timestamp": 1798087233985,
+        "responseId": "chatcmpl-01a2a659-dbd2-7ae3-9088-6fec7c39e2f7",
+        "__openclaw": {
+         "runId": "93d0475d-5d09-4909-ae29-2f37046d4b70",
+         "id": "bc0ab88f-938e-4d56-8ee6-da87f4a6e12f",
+         "recordTimestampMs": 1798087237860,
+         "transcriptPosition": {
+          "source": "yqN4QkMjg1oX7CLHtx5pGCxoA2AaN9Q_6UcQ2nqIO68",
+          "rawSeq": 14
+         },
+         "seq": 6
+        }
+       },
+       {
+        "role": "toolResult",
+        "toolCallId": "toolu_01MkMWLYsVpCZYXBYqFbbUyz",
+        "toolName": "process",
+        "content": [
+         {
+          "type": "text",
+          "text": "finished\n\nProcess exited with code 0."
+         }
+        ],
+        "details": {
+         "exitCode": 0
+        },
+        "isError": false,
+        "timestamp": 1798087237916,
+        "__openclaw": {
+         "runId": "93d0475d-5d09-4909-ae29-2f37046d4b70",
+         "id": "200f8ae1-43f6-46b3-ba35-a4e1ba8d5dbc",
+         "recordTimestampMs": 1798087237918,
+         "transcriptPosition": {
+          "source": "yqN4QkMjg1oX7CLHtx5pGCxoA2AaN9Q_6UcQ2nqIO68",
+          "rawSeq": 15
+         },
+         "seq": 7
+        }
+       },
+       {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "The command printed \"finished\" and exited with code 0."
+         }
+        ],
+        "api": "openai-completions",
+        "provider": "llm",
+        "model": "anthropic/claude-haiku-5-5",
+        "usage": {
+         "input": 118,
+         "output": 18,
+         "totalTokens": 24250,
+         "cacheRead": 24114,
+         "cacheWrite": 0,
+         "usageReport": {
+          "state": "available"
+         },
+         "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+         }
+        },
+        "stopReason": "stop",
+        "timestamp": 1798087238035,
+        "responseId": "chatcmpl-01a2a659-e284-7e31-b87b-89704ac3ed36",
+        "__openclaw": {
+         "runId": "93d0475d-5d09-4909-ae29-2f37046d4b70",
+         "id": "12ab7369-0afa-4d3b-b317-4e9b299dce7e",
+         "recordTimestampMs": 1798087239690,
+         "transcriptPosition": {
+          "source": "yqN4QkMjg1oX7CLHtx5pGCxoA2AaN9Q_6UcQ2nqIO68",
+          "rawSeq": 17
+         },
+         "seq": 8
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "messages-edges": {
+  "known": [
+   "mine"
+  ],
+  "command": {
+   "type": "thread.messages",
+   "threadId": "mine"
+  },
+  "answers": {
+   "chat.history": [
+    {
+     "ok": true,
+     "payload": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "x",
+        "timestamp": 1796600001,
+        "__openclaw": {
+         "id": "r1"
+        }
+       },
+       {
+        "role": "user",
+        "content": "x",
+        "timestamp": 1796600002,
+        "__openclaw": {
+         "id": "r2"
+        },
+        "provenance": {
+         "kind": "inter_session",
+         "sourceTool": "sessions_send"
+        }
+       },
+       {
+        "role": "user",
+        "content": "x",
+        "timestamp": 1796600003,
+        "__openclaw": {
+         "id": "r3"
+        },
+        "provenance": {
+         "kind": "internal_system"
+        }
+       },
+       {
+        "role": "user",
+        "content": "x",
+        "timestamp": 1796600004,
+        "__openclaw": {
+         "id": "r4"
+        },
+        "provenance": {
+         "kind": "external_user",
+         "sourceTool": "x"
+        }
+       },
+       {
+        "role": "user",
+        "content": "x",
+        "timestamp": 1796600005,
+        "__openclaw": {
+         "id": "r5"
+        },
+        "provenance": {
+         "kind": "something_new"
+        }
+       },
+       {
+        "role": "user",
+        "content": "",
+        "timestamp": 1796600006,
+        "__openclaw": {
+         "id": "r6"
+        },
+        "provenance": {
+         "kind": "internal_system",
+         "sourceTool": "main_session_restart_recovery"
+        }
+       },
+       {
+        "role": "user",
+        "id": "own",
+        "content": [
+         {
+          "type": "text",
+          "text": "é😀 <a>"
+         },
+         {
+          "type": "image"
+         }
+        ],
+        "timestamp": "2026-12-06T00:00:00.000Z"
+       },
+       {
+        "role": "assistant",
+        "id": 7,
+        "content": "a"
+       },
+       {
+        "role": "assistant",
+        "content": ""
+       },
+       {
+        "role": "assistant"
+       },
+       {
+        "role": "tool",
+        "name": "by name",
+        "content": "t"
+       },
+       {
+        "role": "toolResult",
+        "toolName": "by tool name",
+        "name": "x"
+       },
+       {
+        "role": "toolResult",
+        "content": []
+       },
+       {
+        "role": "system",
+        "content": "private"
+       },
+       {
+        "content": "no role"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "messages-none": {
+  "known": [
+   "mine"
+  ],
+  "command": {
+   "type": "thread.messages",
+   "threadId": "mine"
+  }
+ },
+ "messages-of-another": {
+  "command": {
+   "type": "thread.messages",
+   "threadId": "mine"
+  }
+ },
+ "send-without-run": {
+  "known": [
+   "mine"
+  ],
+  "command": {
+   "type": "message.send",
+   "threadId": "mine",
+   "text": " a\nb "
+  }
+ },
+ "send-to-another": {
+  "command": {
+   "type": "message.send",
+   "threadId": "mine",
+   "text": "a"
+  }
+ },
+ "abort": {
+  "known": [
+   "mine"
+  ],
+  "command": {
+   "type": "turn.abort",
+   "threadId": "mine",
+   "turnId": "r1"
+  }
+ },
+ "abort-of-another": {
+  "command": {
+   "type": "turn.abort",
+   "threadId": "mine",
+   "turnId": "r1"
+  }
+ },
+ "approval-looked-up": {
+  "known": [
+   "mine"
+  ],
+  "command": {
+   "type": "approval.resolve",
+   "approvalId": "p-1",
+   "choice": "deny"
+  },
+  "answers": {
+   "exec.approval.list": [
+    {
+     "ok": true,
+     "payload": [
+      {
+       "id": "other",
+       "request": {
+        "command": "rm -r x",
+        "sessionKey": "ui",
+        "runId": "run-1"
+       },
+       "createdAtMs": 1,
+       "expiresAtMs": 2
+      }
+     ]
+    }
+   ],
+   "plugin.approval.list": [
+    {
+     "ok": true,
+     "payload": [
+      {
+       "id": "p-1",
+       "request": {
+        "command": "rm -r x",
+        "sessionKey": "mine",
+        "runId": "run-1"
+       },
+       "createdAtMs": 1,
+       "expiresAtMs": 2
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "approval-looked-up-in-a-member": {
+  "known": [
+   "mine"
+  ],
+  "command": {
+   "type": "approval.resolve",
+   "approvalId": "e-1",
+   "choice": "always"
+  },
+  "answers": {
+   "exec.approval.list": [
+    {
+     "ok": true,
+     "payload": {
+      "approvals": [
+       {
+        "id": "e-1",
+        "request": {
+         "command": "rm -r x",
+         "sessionKey": "mine",
+         "runId": "run-1"
+        },
+        "createdAtMs": 1,
+        "expiresAtMs": 2
+       }
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "approval-of-another": {
+  "known": [
+   "mine"
+  ],
+  "command": {
+   "type": "approval.resolve",
+   "approvalId": "e-1",
+   "choice": "always"
+  },
+  "answers": {
+   "exec.approval.list": [
+    {
+     "ok": true,
+     "payload": [
+      {
+       "id": "e-1",
+       "request": {
+        "command": "rm -r x",
+        "sessionKey": "ui",
+        "runId": "run-1"
+       },
+       "createdAtMs": 1,
+       "expiresAtMs": 2
+      }
+     ]
+    }
+   ],
+   "plugin.approval.list": [
+    {
+     "ok": true,
+     "payload": []
+    }
+   ]
+  }
+ },
+ "approval-unknown": {
+  "known": [
+   "mine"
+  ],
+  "command": {
+   "type": "approval.resolve",
+   "approvalId": "e-1",
+   "choice": "once"
+  }
+ }
+}

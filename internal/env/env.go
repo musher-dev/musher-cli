@@ -68,6 +68,10 @@ const (
 	ChatKeyFile = "MUSHER_CHAT_KEY_FILE"
 	// HermesHome is where a Hermes agent keeps its files.
 	HermesHome = "HERMES_HOME"
+	// OpenClawStateDir is where an OpenClaw agent keeps its files, and OpenClawPassword
+	// the password of its gateway.
+	OpenClawStateDir = "OPENCLAW_STATE_DIR"
+	OpenClawPassword = "OPENCLAW_GATEWAY_PASSWORD"
 	// TmpDir is the process's scratch directory; the guest points it at /scratch.
 	TmpDir = "TMPDIR"
 

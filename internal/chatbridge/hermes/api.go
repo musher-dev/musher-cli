@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/musher-dev/musher-cli/internal/chatbridge/loose"
 	"github.com/musher-dev/musher-cli/internal/chatbridge/wire"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/safeio"
@@ -163,7 +164,7 @@ func isUnreachable(err error) bool {
 }
 
 // call makes a request and reads its JSON.
-func (a *api) call(ctx context.Context, asked *request) (object, error) {
+func (a *api) call(ctx context.Context, asked *request) (loose.Object, error) {
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
 
@@ -185,10 +186,10 @@ func (a *api) call(ctx context.Context, asked *request) (object, error) {
 	}
 
 	if len(text) == 0 {
-		return object{}, nil
+		return loose.Object{}, nil
 	}
 
-	answer, ok := parse(text)
+	answer, ok := loose.Parse(text)
 	if !ok {
 		return nil, wire.Refuse(wire.HarnessError, asked.method+" "+asked.path+" did not answer with JSON")
 	}
@@ -218,80 +219,4 @@ func (a *api) check(ctx context.Context) error {
 	_, err := a.call(ctx, &request{method: http.MethodGet, path: "/v1/capabilities"})
 
 	return err
-}
-
-// object is a JSON object of Hermes. What it has is up to Hermes, so each member is
-// looked at before it is used, and one of another type counts as missing.
-type object map[string]any
-
-func parse(text []byte) (object, bool) {
-	decoder := json.NewDecoder(bytes.NewReader(text))
-	// A generation goes back as it came, and a time keeps its digits.
-	decoder.UseNumber()
-
-	var members map[string]any
-	if err := decoder.Decode(&members); err != nil || members == nil {
-		return nil, false
-	}
-
-	return members, true
-}
-
-// text is a member that is a text and not empty.
-func (o object) text(name string) *string {
-	if value, ok := o[name].(string); ok && value != "" {
-		return &value
-	}
-
-	return nil
-}
-
-func (o object) object(name string) object {
-	members, ok := o[name].(map[string]any)
-	if !ok {
-		return nil
-	}
-
-	return members
-}
-
-// rows are the objects in the first of these members that is a list.
-func (o object) rows(names ...string) []object {
-	for _, name := range names {
-		items, ok := o[name].([]any)
-		if !ok {
-			continue
-		}
-
-		var rows []object
-
-		for _, item := range items {
-			if row, ok := item.(map[string]any); ok {
-				rows = append(rows, row)
-			}
-		}
-
-		return rows
-	}
-
-	return nil
-}
-
-// whole is a member that is a whole number.
-func (o object) whole(name string) *int64 {
-	number, ok := o[name].(json.Number)
-	if !ok {
-		return nil
-	}
-
-	if value, err := number.Int64(); err == nil {
-		return &value
-	}
-
-	value, err := number.Float64()
-	if err != nil || value != float64(int64(value)) {
-		return nil
-	}
-
-	return new(int64(value))
 }

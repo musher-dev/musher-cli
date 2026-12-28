@@ -189,7 +189,7 @@ All are under `internal/`.
 | `runner` | Runner mode. `runner/api` is generated from the platform's contract |
 | `deskwork` | The local worklist: every rule, in one `Service`. `sqlitestore` keeps it |
 | `mcpserver` | The worklist's MCP tools, by role |
-| `chatbridge` | The chat bridge of a hosted agent: running it, and each command it gets once. `chatbridge/relay` is the client of Musher's relay, `chatbridge/wire` its contract, `chatbridge/hermes` drives a Hermes agent, and `chatbridge/link` what the relay and an agent's harness have in common |
+| `chatbridge` | The chat bridge of a hosted agent: running it, and each command it gets once. `chatbridge/relay` is the client of Musher's relay, `chatbridge/wire` its contract, `chatbridge/hermes` and `chatbridge/openclaw` drive an agent, `chatbridge/loose` reads what they say, and `chatbridge/link` is what the relay and an agent's harness have in common |
 | `agenthealth` | How the agent on this machine is, and the loop that reports it |
 | `project`, `document`, `valueschema` | Finding a `.musher/` project, and checking its documents against the specifications |
 | `deployspec` | Reading the retired `musher.yaml` for `init`, and checking image references |

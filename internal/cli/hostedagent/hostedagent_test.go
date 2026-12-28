@@ -1,6 +1,7 @@
 package hostedagent
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,7 +19,7 @@ const (
 func configure(t *testing.T, variables map[string]string) {
 	t.Helper()
 
-	for _, name := range []string{"MUSHER_CHAT_RELAY_URL", "MUSHER_CHAT_KEY", "MUSHER_CHAT_KEY_FILE", "HERMES_HOME"} {
+	for _, name := range []string{"MUSHER_CHAT_RELAY_URL", "MUSHER_CHAT_KEY", "MUSHER_CHAT_KEY_FILE", "HERMES_HOME", "OPENCLAW_STATE_DIR", "OPENCLAW_GATEWAY_PASSWORD"} {
 		t.Setenv(name, variables[name])
 	}
 }
@@ -50,7 +51,7 @@ func TestTheKeyComesFromTheFileThatIsNamed(t *testing.T) {
 		configure(t, test.variables)
 
 		got, err := (&bridgeFlags{harness: "hermes", keyFile: test.flag}).settings()
-		if err != nil || got == nil || *got != (settings{base: address, key: test.want, home: "/home/hermes"}) {
+		if err != nil || got == nil || *got != (settings{base: address, key: test.want, harness: "hermes", home: "/home/hermes"}) {
 			t.Errorf("%s: %+v, %v", name, got, err)
 		}
 	}
@@ -74,8 +75,30 @@ func TestChatIsOffWithoutAnAddressOrAKey(t *testing.T) {
 	}
 }
 
+func TestEachHarnessHasItsDriver(t *testing.T) {
+	configure(t, map[string]string{
+		"MUSHER_CHAT_RELAY_URL": address, "MUSHER_CHAT_KEY": secret, "HERMES_HOME": t.TempDir(),
+		"OPENCLAW_STATE_DIR": t.TempDir(), "OPENCLAW_GATEWAY_PASSWORD": " as it is ",
+	})
+
+	for name, want := range map[string]string{"hermes": "*hermes.Hermes", "openclaw": "*openclaw.OpenClaw", "OpenClaw": "*openclaw.OpenClaw"} {
+		got, err := (&bridgeFlags{harness: name}).settings()
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if driver := fmt.Sprintf("%T", got.driver(nil, nil)); driver != want || !strings.EqualFold(got.harness, name) {
+			t.Errorf("%s is driven by %s as %s", name, driver, got.harness)
+		}
+
+		if isOpenClaw := got.harness == "openclaw"; isOpenClaw != (got.password == " as it is ") {
+			t.Errorf("%s has the password %q", name, got.password)
+		}
+	}
+}
+
 func TestWrongSettingsHaveAnExitCode(t *testing.T) {
-	sound := map[string]string{"MUSHER_CHAT_RELAY_URL": address, "MUSHER_CHAT_KEY": secret, "HERMES_HOME": "/home/hermes"}
+	sound := map[string]string{"MUSHER_CHAT_RELAY_URL": address, "MUSHER_CHAT_KEY": secret, "HERMES_HOME": "/home/hermes", "OPENCLAW_STATE_DIR": "/data", "OPENCLAW_GATEWAY_PASSWORD": secret}
 
 	for name, test := range map[string]struct {
 		harness         string
@@ -87,6 +110,8 @@ func TestWrongSettingsHaveAnExitCode(t *testing.T) {
 		"another harness": {"other", "", "", clierrors.ExitUsage, "--harness does not take other"},
 		"no https":        {"hermes", "MUSHER_CHAT_RELAY_URL", "http://a.test/b", clierrors.ExitConfig, "MUSHER_CHAT_RELAY_URL must use https"},
 		"no home":         {"hermes", "HERMES_HOME", "", clierrors.ExitConfig, "HERMES_HOME is not set"},
+		"no state":        {"openclaw", "OPENCLAW_STATE_DIR", "", clierrors.ExitConfig, "OPENCLAW_STATE_DIR is not set"},
+		"no password":     {"openclaw", "OPENCLAW_GATEWAY_PASSWORD", "", clierrors.ExitConfig, "OPENCLAW_GATEWAY_PASSWORD is not set"},
 		"no such file":    {"hermes", "MUSHER_CHAT_KEY_FILE", "/nowhere/key", clierrors.ExitConfig, "Cannot read the key"},
 	} {
 		configure(t, sound)

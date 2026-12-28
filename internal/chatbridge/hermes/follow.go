@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/musher-dev/musher-cli/internal/chatbridge/link"
+	"github.com/musher-dev/musher-cli/internal/chatbridge/loose"
 	"github.com/musher-dev/musher-cli/internal/chatbridge/wire"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 )
@@ -86,7 +87,7 @@ func (h *Hermes) events(ctx context.Context, run turn) error {
 			return explained(watched, err)
 		}
 
-		event, ok := parse([]byte(data))
+		event, ok := loose.Parse([]byte(data))
 		if !ok {
 			continue
 		}
@@ -98,7 +99,7 @@ func (h *Hermes) events(ctx context.Context, run turn) error {
 }
 
 // pass sends what one event means, and reports whether it was the last.
-func (h *Hermes) pass(ctx context.Context, run turn, event object, idle *link.Idle) (over bool) {
+func (h *Hermes) pass(ctx context.Context, run turn, event loose.Object, idle *link.Idle) (over bool) {
 	meant := mapEvent(event, run.Turn)
 
 	if meant.approval != nil {

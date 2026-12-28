@@ -18,7 +18,10 @@ import (
 	"time"
 )
 
-const chatKey = "chat-key-hunter2"
+const (
+	chatKey         = "chat-key-hunter2"
+	gatewayPassword = "gateway-hunter3"
+)
 
 // chatRelay is a relay that sends no command. It passes on each batch it is sent.
 func chatRelay(t *testing.T, status int) (url, certificate string, batches <-chan string) {
@@ -86,35 +89,40 @@ func TestChatBridge(t *testing.T) {
 
 	forEachEdition(t, func(t *testing.T, _, binary string) {
 		t.Helper()
-		t.Run("stops when told to", func(t *testing.T) { bridgeStops(t, binary) })
+
+		for _, harness := range []string{"hermes", "openclaw"} {
+			t.Run("stops when told to by "+harness, func(t *testing.T) { bridgeStops(t, binary, harness) })
+		}
+
 		t.Run("ends by itself", func(t *testing.T) { bridgeEnds(t, binary) })
 	})
 }
 
 // bridgeCommand has a proxy that nothing answers, which the bridge must not ask.
-func bridgeCommand(t *testing.T, binary string, stderr io.Writer, variables ...string) *exec.Cmd {
+func bridgeCommand(t *testing.T, binary, harness string, stderr io.Writer, variables ...string) *exec.Cmd {
 	t.Helper()
 
 	home := t.TempDir()
 
-	bridge := exec.CommandContext(t.Context(), binary, "hosted-agent", "chat-bridge", "run", "--harness", "hermes")
+	bridge := exec.CommandContext(t.Context(), binary, "hosted-agent", "chat-bridge", "run", "--harness", harness)
 	bridge.Stderr = stderr
 
 	bridge.Env = append([]string{
-		"HOME=" + home, "HERMES_HOME=" + home, "HTTPS_PROXY=http://127.0.0.1:1", "HTTP_PROXY=http://127.0.0.1:1",
+		"HOME=" + home, "HERMES_HOME=" + home, "OPENCLAW_STATE_DIR=" + home, "OPENCLAW_GATEWAY_PASSWORD=" + gatewayPassword,
+		"HTTPS_PROXY=http://127.0.0.1:1", "HTTP_PROXY=http://127.0.0.1:1",
 	}, variables...)
 
 	return bridge
 }
 
-func bridgeStops(t *testing.T, binary string) {
+func bridgeStops(t *testing.T, binary, harness string) {
 	t.Helper()
 
 	url, certificate, batches := chatRelay(t, http.StatusOK)
 
 	var stdout, stderr bytes.Buffer
 
-	bridge := bridgeCommand(t, binary, &stderr, "MUSHER_CHAT_RELAY_URL="+url, "MUSHER_CHAT_KEY="+chatKey, "SSL_CERT_FILE="+certificate)
+	bridge := bridgeCommand(t, binary, harness, &stderr, "MUSHER_CHAT_RELAY_URL="+url, "MUSHER_CHAT_KEY="+chatKey, "SSL_CERT_FILE="+certificate)
 	bridge.Stdout = &stdout
 
 	if err := bridge.Start(); err != nil {
@@ -123,7 +131,7 @@ func bridgeStops(t *testing.T, binary string) {
 
 	select {
 	case batch := <-batches:
-		if !strings.Contains(batch, `"type":"bridge.status"`) || !strings.Contains(batch, `"state":"harness-unavailable"`) {
+		if !strings.Contains(batch, `"harness":"`+harness+`"`) || !strings.Contains(batch, `"type":"bridge.status"`) || !strings.Contains(batch, `"state":"harness-unavailable"`) {
 			t.Errorf("sent %s", batch)
 		}
 	case <-time.After(30 * time.Second):
@@ -151,7 +159,7 @@ func bridgeStops(t *testing.T, binary string) {
 		t.Errorf("it took %s to stop", took)
 	}
 
-	if stdout.Len() > 0 || strings.Contains(stderr.String(), chatKey) || !strings.Contains(stderr.String(), "Connected to Musher's relay") {
+	if stdout.Len() > 0 || strings.Contains(stderr.String(), chatKey) || strings.Contains(stderr.String(), gatewayPassword) || !strings.Contains(stderr.String(), "Connected to Musher's relay") {
 		t.Errorf("printed %q and %q", &stdout, &stderr)
 	}
 }
@@ -162,17 +170,23 @@ func bridgeEnds(t *testing.T, binary string) {
 	url, certificate, _ := chatRelay(t, http.StatusGone)
 
 	for name, test := range map[string]struct {
+		harness   string
 		variables []string
 		exit      int
 		says      string
 	}{
-		"nothing is set": {nil, 0, ""},
-		"chat is off":    {[]string{"MUSHER_CHAT_RELAY_URL=" + url, "MUSHER_CHAT_KEY=" + chatKey, "SSL_CERT_FILE=" + certificate}, 0, "Chat is off"},
-		"no https":       {[]string{"MUSHER_CHAT_RELAY_URL=http://a.test/b", "MUSHER_CHAT_KEY=" + chatKey}, 4, "must use https"},
+		"nothing is set": {"openclaw", nil, 0, ""},
+		"chat is off":    {"openclaw", []string{"MUSHER_CHAT_RELAY_URL=" + url, "MUSHER_CHAT_KEY=" + chatKey, "SSL_CERT_FILE=" + certificate}, 0, "Chat is off"},
+		"no https":       {"hermes", []string{"MUSHER_CHAT_RELAY_URL=http://a.test/b", "MUSHER_CHAT_KEY=" + chatKey}, 4, "must use https"},
+		"no password": {
+			harness:   "openclaw",
+			variables: []string{"MUSHER_CHAT_RELAY_URL=" + url, "MUSHER_CHAT_KEY=" + chatKey, "OPENCLAW_GATEWAY_PASSWORD="},
+			exit:      4, says: "OPENCLAW_GATEWAY_PASSWORD is not set",
+		},
 	} {
 		var stderr bytes.Buffer
 
-		bridge := bridgeCommand(t, binary, &stderr, test.variables...)
+		bridge := bridgeCommand(t, binary, test.harness, &stderr, test.variables...)
 
 		var exit *exec.ExitError
 		if err := bridge.Run(); err != nil && !errors.As(err, &exit) {
