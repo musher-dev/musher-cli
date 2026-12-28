@@ -1,4 +1,4 @@
-# documented subcommand groups exist with expected verbs (README Commands tables)
+# documented subcommand groups exist with expected verbs
 
 # auth subcommands
 exec $MUSHER_BIN --no-color --no-input auth --help

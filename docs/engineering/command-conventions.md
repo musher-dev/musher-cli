@@ -261,7 +261,7 @@ This adds `musher deployment restart [name]`.
    A command that runs until it is stopped, or that must not read the config, also declares its lifecycle
    ([Architecture](architecture.md#commands-that-keep-running)).
 5. **Mark the operation mapped.** Move it from `COMMANDS` to `MAPPED` in the script and run `task contracts:coverage`.
-6. **Update the command list** with `task contracts:generate`, and the tables in the README.
+6. **Update the command list** with `task contracts:generate`. The product docs are made from it.
 7. **Check it** with `task contracts:check`. Each failure names the command and what to change.
 
 ## What the test checks
