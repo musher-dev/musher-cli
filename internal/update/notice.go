@@ -1,5 +1,7 @@
 package update
 
+import "time"
+
 // NoticeKind describes the type of update notice to display.
 type NoticeKind int
 
@@ -10,9 +12,15 @@ const (
 	NoticeUpdateAvailable
 	// NoticeStagedPending indicates a staged update will apply on a future run.
 	NoticeStagedPending
-	// NoticeHomebrewUpgrade indicates the user should use brew upgrade.
-	NoticeHomebrewUpgrade
+	// NoticeManagedUpgrade indicates the program that installed musher updates it.
+	NoticeManagedUpgrade
+	// NoticeUpdated indicates musher updated itself since the last notice.
+	NoticeUpdated
 )
+
+// applyGrace is how long a background update may take before the notice asks the
+// user to run it instead.
+const applyGrace = 15 * time.Minute
 
 // Notice holds information for an update notice display.
 type Notice struct {
@@ -30,22 +38,36 @@ func CheckNotice(currentVersion string) *Notice {
 	}
 
 	state, err := LoadState()
-	if err != nil || !state.HasUpdate(currentVersion) {
+	if err != nil {
+		return nil
+	}
+
+	if state.HasUpdated(currentVersion) {
+		return &Notice{
+			Kind:           NoticeUpdated,
+			CurrentVersion: state.UpdatedFrom,
+			LatestVersion:  currentVersion,
+		}
+	}
+
+	if !state.HasUpdate(currentVersion) {
 		return nil
 	}
 
 	source := InstallSource(state.InstallSource)
 
-	if source == InstallSourceHomebrew {
+	if hint := UpgradeHint(source); hint != "" {
 		return &Notice{
-			Kind:           NoticeHomebrewUpgrade,
+			Kind:           NoticeManagedUpgrade,
 			CurrentVersion: currentVersion,
 			LatestVersion:  state.LatestVersion,
-			UpgradeHint:    UpgradeHint(source),
+			UpgradeHint:    hint,
 		}
 	}
 
-	if state.HasStagedUpdate(currentVersion) && state.AutoApplyBlockedReason == "" {
+	attemptFailed := !state.LastApplyAttemptAt.IsZero() && time.Since(state.LastApplyAttemptAt) > applyGrace
+
+	if state.HasStagedUpdate(currentVersion) && state.AutoApplyBlockedReason == "" && !attemptFailed {
 		return &Notice{
 			Kind:           NoticeStagedPending,
 			CurrentVersion: currentVersion,
@@ -58,4 +80,16 @@ func CheckNotice(currentVersion string) *Notice {
 		CurrentVersion: currentVersion,
 		LatestVersion:  state.LatestVersion,
 	}
+}
+
+// AcknowledgeUpdated records that the user was told musher updated itself.
+func AcknowledgeUpdated() error {
+	state, err := LoadState()
+	if err != nil {
+		return err
+	}
+
+	state.UpdatedFrom = ""
+
+	return SaveState(state)
 }

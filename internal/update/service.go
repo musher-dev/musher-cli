@@ -51,12 +51,18 @@ func EnsureWritable(ctx InstallContext) (bool, error) {
 func SaveCheckResult(current, latest, releaseURL string) error {
 	install := CurrentInstallContext()
 
+	previous, err := LoadState()
+	if err != nil {
+		previous = &State{}
+	}
+
 	state := &State{
 		LastCheckedAt:  time.Now(),
 		LatestVersion:  latest,
 		CurrentVersion: current,
 		ReleaseURL:     releaseURL,
 		InstallSource:  string(install.Source),
+		UpdatedFrom:    previous.UpdatedFrom,
 	}
 
 	return SaveState(state)

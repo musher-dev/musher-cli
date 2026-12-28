@@ -52,6 +52,10 @@ func NewUpdater() (*Updater, error) {
 		return nil, repoerrors.Errorf("create github source: %w", err)
 	}
 
+	return newUpdaterFrom(source)
+}
+
+func newUpdaterFrom(source selfupdate.Source) (*Updater, error) {
 	updater, err := selfupdate.NewUpdater(selfupdate.Config{
 		Source:    source,
 		Validator: &selfupdate.ChecksumValidator{UniqueFilename: "checksums.txt"},
@@ -127,15 +131,29 @@ func (u *Updater) Apply(ctx context.Context, release *selfupdate.Release) error 
 	return nil
 }
 
-// ApplyVersion downloads and installs a specific version.
-func (u *Updater) ApplyVersion(ctx context.Context, version string) (*selfupdate.Release, error) {
-	release, found, err := u.updater.DetectVersion(ctx, selfupdate.ParseSlug(repoSlug), version)
+// FindVersion looks up a specific version, given with or without the "v" of its
+// tag.
+func (u *Updater) FindVersion(ctx context.Context, version string) (*selfupdate.Release, error) {
+	// The library compares the whole tag, and every release is tagged vX.Y.Z.
+	tag := "v" + strings.TrimPrefix(version, "v")
+
+	release, found, err := u.updater.DetectVersion(ctx, selfupdate.ParseSlug(repoSlug), tag)
 	if err != nil {
 		return nil, repoerrors.Errorf("detect version %s: %w", version, err)
 	}
 
 	if !found {
 		return nil, repoerrors.Errorf("version %s not found", version)
+	}
+
+	return release, nil
+}
+
+// ApplyVersion downloads and installs a specific version.
+func (u *Updater) ApplyVersion(ctx context.Context, version string) (*selfupdate.Release, error) {
+	release, err := u.FindVersion(ctx, version)
+	if err != nil {
+		return nil, err
 	}
 
 	if err := u.Apply(ctx, release); err != nil {

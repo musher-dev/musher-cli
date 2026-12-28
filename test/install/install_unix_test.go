@@ -277,6 +277,17 @@ func TestHelperFunctions(t *testing.T) {
 	})
 }
 
+func readReceipt(t *testing.T, dataHome string) string {
+	t.Helper()
+
+	data, err := os.ReadFile(filepath.Join(dataHome, "install-receipt"))
+	if err != nil {
+		t.Fatalf("read install receipt: %v", err)
+	}
+
+	return strings.TrimSpace(string(data))
+}
+
 func TestEndToEnd(t *testing.T) {
 	t.Run("happy path with explicit version", func(t *testing.T) {
 		archive, checksum := makeFakeArchive(t)
@@ -286,7 +297,9 @@ func TestEndToEnd(t *testing.T) {
 		defer server.Close()
 
 		prefix := filepath.Join(t.TempDir(), "install-root")
+		dataHome := t.TempDir()
 		result := runScript(t, []string{"--version", "0.1.0", "--prefix", prefix, "--yes"}, []string{
+			"MUSHER_DATA_HOME=" + dataHome,
 			"MUSHER_INSTALL_BASE_URL=" + server.URL,
 			"MUSHER_INSTALL_INSECURE=1",
 		})
@@ -309,6 +322,10 @@ func TestEndToEnd(t *testing.T) {
 		if info.Mode()&0o111 == 0 {
 			t.Fatalf("binary is not executable: mode %o", info.Mode())
 		}
+
+		if got := readReceipt(t, dataHome); got != "" {
+			t.Fatalf("receipt = %q, want none for a version somebody chose", got)
+		}
 	})
 
 	t.Run("resolves latest version via redirect", func(t *testing.T) {
@@ -318,7 +335,10 @@ func TestEndToEnd(t *testing.T) {
 		server := newMockGitHub(t, "0.3.2", archive, fmt.Sprintf("%s  %s\n", checksum, archiveName))
 		defer server.Close()
 
-		result := runScript(t, []string{"--prefix", t.TempDir(), "--yes"}, []string{
+		prefix, dataHome := t.TempDir(), t.TempDir()
+
+		result := runScript(t, []string{"--prefix", prefix, "--yes"}, []string{
+			"MUSHER_DATA_HOME=" + dataHome,
 			"MUSHER_INSTALL_BASE_URL=" + server.URL,
 			"MUSHER_INSTALL_INSECURE=1",
 		})
@@ -329,6 +349,10 @@ func TestEndToEnd(t *testing.T) {
 
 		if !strings.Contains(result.stdout, "Version:  v0.3.2") {
 			t.Fatalf("stdout missing resolved version: %s", result.stdout)
+		}
+
+		if got, want := readReceipt(t, dataHome), filepath.Join(prefix, "bin", "musher"); got != want {
+			t.Fatalf("receipt = %q, want %q", got, want)
 		}
 	})
 

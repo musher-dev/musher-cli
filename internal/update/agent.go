@@ -5,8 +5,6 @@ import (
 	"errors"
 	"strings"
 	"time"
-
-	selfupdate "github.com/creativeprojects/go-selfupdate"
 )
 
 // AgentConfig controls background update behavior.
@@ -49,7 +47,7 @@ func RunAgent(cfg AgentConfig) error {
 }
 
 func resolveExecPath() (string, bool) {
-	execPath, execErr := selfupdate.ExecutablePath()
+	execPath, execErr := executablePath()
 	available := execErr == nil && strings.TrimSpace(execPath) != ""
 
 	return execPath, available
@@ -63,7 +61,7 @@ func updateInstallSource(state *State, execPath string, execPathAvailable bool) 
 
 	state.InstallSource = string(source)
 
-	allowed := AutoApplyAllowed(source)
+	allowed := AutoApplyAllowed(source, execPath)
 	if !allowed {
 		state.AutoApplyBlockedReason = blockedReasonManagedInstall
 	} else if state.AutoApplyBlockedReason == blockedReasonManagedInstall {
@@ -78,15 +76,21 @@ func tryStagedApply(cfg AgentConfig, state *State, execPath string, execPathAvai
 		return false
 	}
 
-	if execPathAvailable {
-		return applyStaged(state, execPath) == nil
+	if !execPathAvailable {
+		state.LastApplyAttemptAt = time.Now()
+		state.LastApplyError = "background apply skipped: executable path unavailable"
+		state.AutoApplyBlockedReason = "exec_path_unavailable"
+
+		return false
 	}
 
-	state.LastApplyAttemptAt = time.Now()
-	state.LastApplyError = "background apply skipped: executable path unavailable"
-	state.AutoApplyBlockedReason = "exec_path_unavailable"
+	// One attempt per check interval: a download that keeps failing must not run
+	// beside every command.
+	if !state.ShouldApply(cfg.CheckInterval) {
+		return false
+	}
 
-	return false
+	return applyStaged(cfg, state, execPath) == nil
 }
 
 func checkForUpdate(cfg AgentConfig, state *State, allowedBySource bool) error {
@@ -130,49 +134,33 @@ func stageUpdate(cfg AgentConfig, state *State, info *Info, now time.Time, allow
 	}
 }
 
-func applyStaged(state *State, execPath string) error {
-	if execPath == "" {
-		return errors.New("executable path unavailable")
-	}
-
-	if NeedsElevation(execPath) {
-		state.LastApplyAttemptAt = time.Now()
-		state.LastApplyError = "background apply requires elevated permissions"
-		state.AutoApplyBlockedReason = "elevation_required"
-		_ = SaveState(state) //nolint:errcheck // best-effort state persistence
-
-		return errApplyBlocked
-	}
-
-	applyCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-
-	updater, err := NewUpdater()
-	if err != nil {
-		state.LastApplyAttemptAt = time.Now()
-		state.LastApplyError = err.Error()
-		state.AutoApplyBlockedReason = "apply_error"
-		_ = SaveState(state) //nolint:errcheck // best-effort state persistence
-
-		return errApplyBlocked
-	}
-
-	_, err = updater.ApplyVersion(applyCtx, state.StagedVersion)
+func applyStaged(cfg AgentConfig, state *State, execPath string) error {
 	state.LastApplyAttemptAt = time.Now()
 
-	if err != nil {
-		state.LastApplyError = err.Error()
-		state.AutoApplyBlockedReason = "apply_error"
-		_ = SaveState(state) //nolint:errcheck // best-effort state persistence
-
-		return errApplyBlocked
+	if NeedsElevation(execPath) {
+		return blockApply(state, "elevation_required", "background apply requires elevated permissions")
 	}
 
 	state.LastApplyError = ""
-	state.CurrentVersion = state.StagedVersion
-	state.LatestVersion = state.StagedVersion
 	state.AutoApplyBlockedReason = ""
-	state.ClearStaged()
+	state.UpdatedFrom = cfg.CurrentVersion
 
-	return SaveState(state)
+	// Saved first: the update writes the same file when it is done.
+	if err := SaveState(state); err != nil {
+		return err
+	}
+
+	if err := startUpdate(execPath); err != nil {
+		return blockApply(state, "apply_error", err.Error())
+	}
+
+	return nil
+}
+
+func blockApply(state *State, reason, message string) error {
+	state.LastApplyError = message
+	state.AutoApplyBlockedReason = reason
+	_ = SaveState(state) //nolint:errcheck // best-effort state persistence
+
+	return errApplyBlocked
 }

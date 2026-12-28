@@ -14,7 +14,8 @@ import (
 
 const (
 	lockFileName = "update-agent.lock"
-	lockStaleTTL = 15 * time.Minute
+	// A check takes 5 seconds at most. A command that ends first leaves its lock.
+	lockStaleTTL = 10 * time.Second
 )
 
 func lockPath() (string, error) {
