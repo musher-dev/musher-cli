@@ -10,6 +10,10 @@ To move to another platform-api release:
 
   git -C <platform-api> show vX.Y.Z:platform-api/contracts/openapi/public.json > public.json
   python3 scripts/public_contract.py public.json X.Y.Z
+
+testdata/desk-work-contract.json is the same for the desk work routes that 52.0.0
+removed, cut from 51.0.1 with a third argument, `desk-work`. It goes with
+internal/client/work_records.go.
 """
 
 import hashlib
@@ -19,6 +23,12 @@ import sys
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / "internal/client/testdata/public-contract.json"
+RECORDS_OUT = OUT.with_name("desk-work-contract.json")
+RECORDS_OPERATIONS = [
+    "GET /v1/organizations/{}/desks/{}/work",
+    "POST /v1/organizations/{}/desks/{}/work",
+    "POST /v1/organizations/{}/desks/{}/work/{}:end",
+]
 LIBRARIES = ("components", "blueprints")
 OPERATIONS = [
     "GET /v1/organizations",
@@ -63,9 +73,12 @@ OPERATIONS = [
     "POST /v1/organizations/{}/desks/{}/staffings",
     "POST /v1/organizations/{}/desks/{}/staffings/{}:end",
     "GET /v1/organizations/{}/desk-staffings/mine",
-    "GET /v1/organizations/{}/desks/{}/work",
-    "POST /v1/organizations/{}/desks/{}/work",
-    "POST /v1/organizations/{}/desks/{}/work/{}:end",
+    "GET /v1/organizations/{}/desks/{}/worklist",
+    "POST /v1/organizations/{}/desks/{}/worklist",
+    "GET /v1/organizations/{}/desks/{}/worklist/{}",
+    "PATCH /v1/organizations/{}/desks/{}/worklist/{}",
+    "POST /v1/organizations/{}/desks/{}/worklist/{}:take",
+    "POST /v1/organizations/{}/desks/{}/worklist/{}:close",
     "GET /v1/deployments/{}",
     "POST /v1/deployments/{}:update",
     "DELETE /v1/deployments/{}",
@@ -160,12 +173,15 @@ def body(content: dict, found: set[str]) -> dict:
 
 def main() -> None:
     source, version = Path(sys.argv[1]).read_bytes(), sys.argv[2]
+    out, operations = OUT, OPERATIONS
+    if sys.argv[3:] == ["desk-work"]:
+        out, operations = RECORDS_OUT, RECORDS_OPERATIONS
     spec = json.loads(source)
     schemas = spec["components"]["schemas"]
     paths = {re.sub(r"\{[^}]*\}", "{}", path): item for path, item in spec["paths"].items()}
     found: set[str] = set()
     kept_paths: dict[str, dict] = {}
-    for name in OPERATIONS:
+    for name in operations:
         method, path = name.split(" ")
         operation = paths[path][method.lower()]
         status, answer = next((code, r) for code, r in operation["responses"].items() if code.startswith("2"))
@@ -191,7 +207,7 @@ def main() -> None:
         "paths": kept_paths,
         "components": {"schemas": kept_schemas},
     }
-    OUT.write_text(json.dumps(contract, indent=1, sort_keys=True) + "\n")
+    out.write_text(json.dumps(contract, indent=1, sort_keys=True) + "\n")
 
 
 if __name__ == "__main__":

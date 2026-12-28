@@ -51,8 +51,14 @@ type publicContract struct {
 func loadContract(t *testing.T) *publicContract {
 	t.Helper()
 
+	return loadContractFile(t, "public-contract.json")
+}
+
+func loadContractFile(t *testing.T, name string) *publicContract {
+	t.Helper()
+
 	contract := &publicContract{}
-	readJSON(t, filepath.Join("testdata", "public-contract.json"), contract)
+	readJSON(t, filepath.Join("testdata", name), contract)
 
 	return contract
 }
@@ -106,9 +112,12 @@ func TestTypesMatchThePublicContract(t *testing.T) {
 		"POST /v1/organizations/{}/desks/{}/staffings":           {staffDeskInput{}, Staffing{}},
 		"POST /v1/organizations/{}/desks/{}/staffings/{}:end":    {response: Staffing{}},
 		"GET /v1/organizations/{}/desk-staffings/mine":           {response: Page[Staffing]{}},
-		"GET /v1/organizations/{}/desks/{}/work":                 {response: Page[WorkRecord]{}},
-		"POST /v1/organizations/{}/desks/{}/work":                {TakeWorkInput{}, WorkRecord{}},
-		"POST /v1/organizations/{}/desks/{}/work/{}:end":         {EndWorkInput{}, WorkRecord{}},
+		"GET /v1/organizations/{}/desks/{}/worklist":             {response: Page[WorkItem]{}},
+		"POST /v1/organizations/{}/desks/{}/worklist":            {AddWorkItemInput{}, WorkItem{}},
+		"GET /v1/organizations/{}/desks/{}/worklist/{}":          {response: WorkItem{}},
+		"PATCH /v1/organizations/{}/desks/{}/worklist/{}":        {workLinksInput{}, WorkItem{}},
+		"POST /v1/organizations/{}/desks/{}/worklist/{}:take":    {takeWorkItemInput{}, WorkItem{}},
+		"POST /v1/organizations/{}/desks/{}/worklist/{}:close":   {CloseWorkItemInput{}, WorkItem{}},
 		"GET /v1/deployments/{}":                                 {response: Deployment{}},
 		"POST /v1/deployments/{}:update":                         {DeploymentUpdateInput{}, Deployment{}},
 		"DELETE /v1/deployments/{}":                              {requiredReasonInput{}, Deployment{}},
@@ -249,6 +258,40 @@ func TestTypesMatchThePublicContract(t *testing.T) {
 				check := typeCheck{t: t, contract: contract, where: name + " response"}
 				check.value(reflect.TypeOf(types.response), response.Content[jsonBody].Schema)
 			}
+		}
+	}
+}
+
+// TestWorkRecordsMatchTheOlderContract holds work_records.go to platform-api 51.0.1,
+// the last one with those routes.
+func TestWorkRecordsMatchTheOlderContract(t *testing.T) {
+	t.Parallel()
+
+	contract := loadContractFile(t, "desk-work-contract.json")
+
+	const work = "/v1/organizations/{}/desks/{}/work"
+
+	for _, operation := range []struct {
+		method, path      string
+		request, response any
+	}{
+		{"get", work, nil, Page[WorkRecord]{}},
+		{"post", work, TakeWorkRecordInput{}, WorkRecord{}},
+		{"post", work + "/{}:end", EndWorkRecordInput{}, WorkRecord{}},
+	} {
+		served, ok := contract.Paths[operation.path][operation.method]
+		if !ok {
+			t.Fatalf("%s %s is not in the contract file", operation.method, operation.path)
+		}
+
+		if operation.request != nil {
+			check := typeCheck{t: t, contract: contract, where: operation.path + " request", sending: true}
+			check.value(reflect.TypeOf(operation.request), served.RequestBody.Content[jsonBody].Schema)
+		}
+
+		for _, response := range served.Responses {
+			check := typeCheck{t: t, contract: contract, where: operation.path + " response"}
+			check.value(reflect.TypeOf(operation.response), response.Content[jsonBody].Schema)
 		}
 	}
 }
@@ -492,6 +535,10 @@ func TestConstantsMatchThePublicContract(t *testing.T) {
 		"ReportedHarnessKind":                            {HarnessClaudeCode},
 		"ReporterOperatingSystem":                        {SystemLinux, SystemMacOS, SystemWindows},
 		"AgentWorkingState":                              {AgentWorks, AgentWaits, AgentIdle, AgentUnknown},
+		"WorkItemPhase":                                  {WorkBacklog, WorkReady, WorkInProgress, WorkClosed},
+		"WorkOutcome":                                    {OutcomeCompleted, OutcomeNotPlanned, OutcomeDuplicate, OutcomeHandedOff},
+		"WorkCheckState":                                 {CheckOpen, CheckMet, CheckDropped},
+		"/v1/organizations/{}/desks/{}/worklist phase":   {WorkInProgress, WorkBacklog, WorkReady, WorkClosed},
 		"ConditionStatus":                                {ConditionTrue, ConditionFalse, ConditionUnknown},
 		"/v1/organizations/{}/environments status":       {EnvironmentStatusActive, EnvironmentStatusAll},
 		"/v1/deployments/{}/log-entries stream":          {LogStreamRuntime, LogStreamSystem, LogStreamBuild},

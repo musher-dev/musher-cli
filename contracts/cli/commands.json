@@ -2722,7 +2722,7 @@
     },
     {
       "path": "musher desk work",
-      "short": "List, take and end work at a desk",
+      "short": "List, get, take and end work at a desk",
       "usage": "musher desk work [flags]",
       "aliases": [],
       "group": "",
@@ -2775,7 +2775,7 @@
           "shorthand": "",
           "type": "stringArray",
           "default": "[]",
-          "usage": "URL of something the work produced; repeat for more, up to ten",
+          "usage": "https URL of something the work produced; repeat for more",
           "persistent": false
         },
         {
@@ -2783,7 +2783,7 @@
           "shorthand": "",
           "type": "string",
           "default": "",
-          "usage": "What came of it, up to 2,000 characters",
+          "usage": "What came of it, up to 2,000 characters, or 1,985 with --unfinished blocked",
           "persistent": false
         },
         {
@@ -2797,8 +2797,34 @@
       ]
     },
     {
+      "path": "musher desk work get",
+      "short": "Get a piece of a desk's work and its checks",
+      "usage": "musher desk work get <work-id> [flags]",
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "flags": [
+        {
+          "name": "desk",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Desk the work is at, by handle, name or id (required)",
+          "persistent": false
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for get",
+          "persistent": false
+        }
+      ]
+    },
+    {
       "path": "musher desk work list",
-      "short": "List a desk's work, in progress first",
+      "short": "List a desk's work, open work first",
       "usage": "musher desk work list [flags]",
       "aliases": [],
       "group": "",
@@ -2849,7 +2875,7 @@
           "shorthand": "",
           "type": "string",
           "default": "",
-          "usage": "Only work that is in-progress, done or unfinished",
+          "usage": "Only work that is backlog, ready, in-progress, done or unfinished",
           "persistent": false
         }
       ]
@@ -2883,7 +2909,7 @@
           "shorthand": "",
           "type": "string",
           "default": "",
-          "usage": "URL of where the work lives",
+          "usage": "https URL of where the work lives",
           "persistent": false
         },
         {

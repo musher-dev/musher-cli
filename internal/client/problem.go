@@ -44,6 +44,7 @@ const (
 	SlugImmutableState      = "immutable-state"
 	SlugManagementLocked    = "management-locked"
 	SlugDeskNotReady        = "desk-not-ready"
+	SlugWorkItemRefused     = "work-item-refused"
 	SlugSpecDocumentInvalid = "spec-document-invalid"
 	SlugResolutionInvalid   = "resolution-invalid"
 	SlugValidationError     = "validation-error"
@@ -58,6 +59,8 @@ const (
 	ExtComponentID      = "componentId"
 	ExtBlueprintID      = "blueprintId"
 	ExtOpenDraftVersion = "openDraftVersion"
+	// ExtRefusal says why a worklist refused an action, on work-item-refused.
+	ExtRefusal = "refusal"
 )
 
 // ProblemItem is one entry of an RFC 9457 document's "errors" member.

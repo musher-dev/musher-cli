@@ -3,17 +3,7 @@ package client_test
 import (
 	"net/http"
 	"testing"
-
-	"github.com/musher-dev/musher-cli/internal/client"
 )
-
-const workRecordJSON = `{
-	"id": "work-1", "deskId": "desk-1", "workKey": null, "kindOfWorkName": null, "agentId": null,
-	"holder": {"kind": "MEMBER", "id": "user-1"},
-	"title": "Keep filters", "workLink": "https://example.com/12", "phase": "IN_PROGRESS",
-	"unfinishedReason": null, "summary": null, "resultLinks": [],
-	"takenAt": "2026-12-23T10:00:00Z", "endedAt": null
-}`
 
 func TestListDesks(t *testing.T) {
 	t.Parallel()
@@ -128,57 +118,5 @@ func TestOwnStaffings(t *testing.T) {
 
 	if seen.method != http.MethodPost || seen.path != "/v1/organizations/org-1/desks/desk-1/staffings/staffing-1:end" {
 		t.Errorf("request = %s %s", seen.method, seen.path)
-	}
-}
-
-func TestListWork(t *testing.T) {
-	t.Parallel()
-
-	api, seen := recordingMock(t, http.StatusOK,
-		`{"data": [`+workRecordJSON+`], "meta": {"hasMore": false}}`)
-
-	page, err := api.ListWork(t.Context(), "org-1", "desk-1", client.WorkInProgress, 20, "")
-	if err != nil {
-		t.Fatalf("ListWork() error = %v", err)
-	}
-
-	if seen.path != "/v1/organizations/org-1/desks/desk-1/work" || seen.query != "limit=20&phase=IN_PROGRESS" {
-		t.Errorf("request = %s?%s", seen.path, seen.query)
-	}
-
-	if len(page.Data) != 1 || page.Data[0].TakenAt.IsZero() || !page.Data[0].EndedAt.IsZero() {
-		t.Errorf("page = %+v", page)
-	}
-}
-
-func TestTakeAndEndWork(t *testing.T) {
-	t.Parallel()
-
-	api, seen := recordingMock(t, http.StatusCreated, workRecordJSON)
-
-	record, err := api.TakeWork(t.Context(), "org-1", "desk-1", client.TakeWorkInput{
-		Title: "Keep filters", WorkLink: "https://example.com/12",
-	})
-	if err != nil {
-		t.Fatalf("TakeWork() error = %v", err)
-	}
-
-	want := `{"title":"Keep filters","workLink":"https://example.com/12"}`
-	if seen.body != want {
-		t.Errorf("take body = %s", seen.body)
-	}
-
-	if _, err := api.EndWork(t.Context(), "org-1", "desk-1", record.ID, &client.EndWorkInput{
-		EndsAs: client.WorkUnfinished, UnfinishedReason: "BLOCKED",
-	}); err != nil {
-		t.Fatalf("EndWork() error = %v", err)
-	}
-
-	if seen.path != "/v1/organizations/org-1/desks/desk-1/work/work-1:end" {
-		t.Errorf("end path = %q", seen.path)
-	}
-
-	if seen.body != `{"endsAs":"UNFINISHED","unfinishedReason":"BLOCKED"}` {
-		t.Errorf("end body = %s", seen.body)
 	}
 }

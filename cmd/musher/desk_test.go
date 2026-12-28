@@ -12,7 +12,10 @@ import (
 	"github.com/musher-dev/musher-cli/internal/platform"
 )
 
-const testDeskID = "01a2910d-84a0-7600-86ec-9db963a0661f"
+const (
+	testDeskID = "01a2910d-84a0-7600-86ec-9db963a0661f"
+	testWorkID = "01a2910d-84a0-7600-86ec-9db963a06620"
+)
 
 // runAgainst runs a whole command line against a scripted API, without what the
 // root sets up for a real one.
@@ -36,12 +39,12 @@ func runAgainst(t *testing.T, api platform.API, args ...string) (stdout, stderr 
 type fakeDesks struct {
 	platform.API
 
-	desk   client.Desk
-	record client.WorkRecord
+	desk client.Desk
+	// items is the desk's worklist.
+	items  []client.WorkItem
 	limit  int
 	phase  string
-	taken  client.TakeWorkInput
-	ended  *client.EndWorkInput
+	closed client.CloseWorkItemInput
 }
 
 func (*fakeDesks) ListOrganizations(context.Context) ([]client.Organization, error) {
@@ -72,30 +75,54 @@ func (*fakeDesks) EndStaffing(context.Context, string, string, string) (*client.
 	return &client.Staffing{ID: "staffing-1", Phase: "ENDED"}, nil
 }
 
-func (f *fakeDesks) ListWork(
+func (f *fakeDesks) ListWorkItems(
 	_ context.Context, _, _, phase string, limit int, _ string,
-) (*client.Page[client.WorkRecord], error) {
+) (*client.Page[client.WorkItem], error) {
 	f.phase, f.limit = phase, limit
 
-	return &client.Page[client.WorkRecord]{
-		Data: []client.WorkRecord{f.record}, Meta: client.PageMeta{HasMore: true, NextCursor: "next"},
-	}, nil
+	page := &client.Page[client.WorkItem]{Data: f.items}
+	if limit == 1 {
+		page.Meta = client.PageMeta{HasMore: true, NextCursor: "next"}
+	}
+
+	return page, nil
 }
 
-func (f *fakeDesks) TakeWork(
-	_ context.Context, _, _ string, input client.TakeWorkInput,
-) (*client.WorkRecord, error) {
-	f.taken = input
-
-	return &f.record, nil
+func (f *fakeDesks) GetWorkItem(context.Context, string, string, string) (*client.WorkItem, error) {
+	return &f.items[0], nil
 }
 
-func (f *fakeDesks) EndWork(
-	_ context.Context, _, _, _ string, input *client.EndWorkInput,
-) (*client.WorkRecord, error) {
-	f.ended = input
+func (f *fakeDesks) AddWorkItem(
+	_ context.Context, _, _, _ string, input client.AddWorkItemInput,
+) (*client.WorkItem, error) {
+	f.items = []client.WorkItem{{
+		ID: testWorkID, Ref: "w-7k3f", Title: input.Title, Links: input.Links, Phase: client.WorkBacklog,
+	}}
 
-	return &f.record, nil
+	return &f.items[0], nil
+}
+
+func (f *fakeDesks) TakeWorkItem(context.Context, string, string, string) (*client.WorkItem, error) {
+	f.items[0].Phase = client.WorkInProgress
+
+	return &f.items[0], nil
+}
+
+func (f *fakeDesks) SetWorkItemLinks(
+	_ context.Context, _, _, _ string, links []client.WorkItemLink,
+) (*client.WorkItem, error) {
+	f.items[0].Links = links
+
+	return &f.items[0], nil
+}
+
+func (f *fakeDesks) CloseWorkItem(
+	_ context.Context, _, _, _ string, input client.CloseWorkItemInput,
+) (*client.WorkItem, error) {
+	f.closed = input
+	f.items[0].Phase, f.items[0].Outcome, f.items[0].Result = client.WorkClosed, input.Outcome, input.Result
+
+	return &f.items[0], nil
 }
 
 // wantAll checks that a text has every part.
@@ -190,32 +217,81 @@ func TestDeskStaffAndLeave(t *testing.T) {
 }
 
 func TestDeskWorkTakePrintsOnlyTheID(t *testing.T) {
-	api := &fakeDesks{record: client.WorkRecord{ID: "work-1", Title: "Keep filters"}}
+	api := &fakeDesks{}
 
 	stdout, _, err := runAgainst(t, api, "desk", "work", "take", "--desk", "support",
 		"--title", "Keep filters", "--link", "https://example.com/12")
-	if err != nil || stdout != "work-1\n" {
+	if err != nil || stdout != testWorkID+"\n" {
 		t.Errorf("stdout = %q, err = %v", stdout, err)
 	}
 
-	if api.taken != (client.TakeWorkInput{Title: "Keep filters", WorkLink: "https://example.com/12"}) {
-		t.Errorf("taken = %+v", api.taken)
+	if item := api.items[0]; item.Title != "Keep filters" || item.Links[0].Link != "https://example.com/12" {
+		t.Errorf("item = %+v", item)
 	}
 }
 
+// inProgress is a desk with one item, which the caller holds.
+func inProgress() *fakeDesks {
+	return &fakeDesks{items: []client.WorkItem{{
+		ID: testWorkID, Ref: "w-7k3f", Title: "Keep filters", Phase: client.WorkInProgress,
+		Links:     []client.WorkItemLink{{Link: "https://example.com/12", Label: "Where the work lives"}},
+		StartedAt: client.APITime{Time: time.Now().Add(-2 * time.Hour)},
+	}}}
+}
+
 func TestDeskWorkList(t *testing.T) {
-	api := &fakeDesks{record: client.WorkRecord{
-		ID: "work-1", Title: "Keep filters", Phase: client.WorkInProgress,
-		TakenAt: client.APITime{Time: time.Now().Add(-2 * time.Hour)},
-	}}
+	api := inProgress()
 
 	stdout, stderr, err := runAgainst(t, api, "desk", "work", "list", "--desk", "support", "--phase", "in-progress", "--limit", "1")
 	if err != nil || api.phase != client.WorkInProgress || api.limit != 1 {
 		t.Fatalf("phase = %q, limit = %d, err = %v", api.phase, api.limit, err)
 	}
 
-	wantAll(t, stdout, "work-1", "in progress", "2h", "Keep filters")
+	wantAll(t, stdout, testWorkID, "w-7k3f", "in progress", "2h", "Keep filters")
 	wantAll(t, stderr, "there are more", "--cursor next")
+}
+
+// The Musher development container's desk command reads these fields of --json.
+func TestDeskWorkListKeepsTheFieldsScriptsRead(t *testing.T) {
+	stdout, _, err := runAgainst(t, inProgress(), "desk", "work", "list", "--desk", "support",
+		"--phase", "in-progress", "--all", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	wantAll(t, stdout, `{"data":[{"id":"`+testWorkID+`"`, `"title":"Keep filters"`, `"workLink":"https://example.com/12"`,
+		`"phase":"IN_PROGRESS"`, `"resultLinks":[]`, `"takenAt":"2`, `"meta":{"hasMore":false`)
+}
+
+func TestDeskWorkGet(t *testing.T) {
+	api := inProgress()
+	item := &api.items[0]
+	item.Summary, item.Standing, item.Notes = "Filters stay", "In review", "Ask \x1b[31mDesign"
+	item.Checks = []client.WorkItemCheck{
+		{ID: "c-1", Sentence: "Filters stay after a reload", State: client.CheckOpen},
+		{ID: "c-2", Sentence: "A test covers it", State: client.CheckMet, Evidence: "Ran it"},
+	}
+	item.Blocks = []client.WorkItemBlock{{Reason: "INPUT", Note: "Which tabs?", Link: "https://example.com/q"}}
+
+	stdout, _, err := runAgainst(t, api, "desk", "work", "get", "w-7k3f", "--desk", "support")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	wantAll(t, stdout, "w-7k3f, in progress\nKeep filters", "What will be different\n  Filters stay", "In review",
+		"- open: Filters stay after a reload", "- met: A test covers it\n    Ran it", "- Which tabs? https://example.com/q",
+		"- Where the work lives: https://example.com/12")
+
+	if strings.Contains(stdout, "\x1b") {
+		t.Errorf("stdout = %q, want nothing that steers a terminal", stdout)
+	}
+
+	stdout, _, err = runAgainst(t, api, "desk", "work", "get", "w-7k3f", "--desk", "support", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	wantAll(t, stdout, `"ref":"w-7k3f"`, `"state":"OPEN"`)
 }
 
 func TestEndFlags(t *testing.T) {
@@ -228,11 +304,13 @@ func TestEndFlags(t *testing.T) {
 		reason     string
 		wantErrFor string
 	}{
-		{name: "done", flags: endFlags{done: true, summary: "Shipped"}, endsAs: client.WorkDone},
-		{name: "unfinished", flags: endFlags{unfinished: "handed-back"}, endsAs: client.WorkUnfinished, reason: "HANDED_BACK"},
+		{name: "done", flags: endFlags{done: true, summary: "Shipped"}, endsAs: platform.WorkDone},
+		{name: "unfinished", flags: endFlags{unfinished: "handed-back"}, endsAs: platform.WorkUnfinished, reason: "HANDED_BACK"},
 		{name: "neither", wantErrFor: "Say how the work ended"},
 		{name: "both", flags: endFlags{done: true, unfinished: "blocked"}, wantErrFor: "Say how the work ended"},
 		{name: "unknown reason", flags: endFlags{unfinished: "bored"}, wantErrFor: "does not take bored"},
+		{name: "http result", flags: endFlags{done: true, links: []string{"http://example.com"}}, wantErrFor: "has to be an https URL"},
+		{name: "long summary", flags: endFlags{done: true, summary: strings.Repeat("é", 2001)}, wantErrFor: "1 characters too long"},
 	}
 
 	for _, test := range tests {
@@ -258,13 +336,16 @@ func TestEndFlags(t *testing.T) {
 }
 
 func TestDeskWorkEnd(t *testing.T) {
-	api := &fakeDesks{record: client.WorkRecord{
-		Title: "Keep filters", Phase: client.WorkUnfinished, UnfinishedReason: "HANDED_BACK",
-	}}
+	api := inProgress()
 
-	_, stderr, err := runAgainst(t, api, "desk", "work", "end", "work-1", "--desk", "support", "--unfinished", "handed-back")
-	if err != nil || api.ended == nil || api.ended.UnfinishedReason != "HANDED_BACK" {
-		t.Fatalf("ended = %+v, err = %v", api.ended, err)
+	_, stderr, err := runAgainst(t, api, "desk", "work", "end", testWorkID, "--desk", "support",
+		"--unfinished", "handed-back", "--summary", "Growth has it", "--result", "https://example.com/14")
+	if err != nil || api.closed != (client.CloseWorkItemInput{Outcome: client.OutcomeHandedOff, Result: "Growth has it"}) {
+		t.Fatalf("closed = %+v, err = %v", api.closed, err)
+	}
+
+	if links := api.items[0].Links; len(links) != 2 || links[1].Link != "https://example.com/14" {
+		t.Errorf("links = %+v", links)
 	}
 
 	wantAll(t, stderr, "Ended Keep filters: unfinished, handed back")
@@ -284,6 +365,8 @@ func TestDeskCommandsRefuseABadCommandLine(t *testing.T) {
 		{"desk", "work", "take", "--title", "Keep filters", "--link", "https://example.com/12"},
 		{"desk", "work", "take", "--desk", "support", "--title", "Keep filters"},
 		{"desk", "work", "list", "--desk", "support", "--limit", "0"},
+		{"desk", "work", "take", "--desk", "support", "--title", "Keep filters", "--link", "http://example.com/12"},
+		{"desk", "work", "get", "w-7k3f"},
 		{"desk", "work", "end", "--desk", "support", "--done"},
 		{"desk", "work", "end", "work-1", "--done"},
 		{"desk", "work", "end", "work-1", "--desk", "support"},

@@ -124,7 +124,7 @@ func newDeskLeaveCmd() *cobra.Command {
 		Short: "Stop staffing a desk",
 		Long: `Stop staffing a desk, so that you take no more work there.
 
-You can still end the work you took. Staff the desk again to take more.`,
+End the work you hold first. What you still hold goes back to the desk's worklist.`,
 		Example:    `  musher desk leave product-engineering`,
 		Operations: []string{"list_organizations", "list_desks", "list_own_desk_staffings", "end_staffing"},
 		Run:        func(ctx context.Context, c *call) (*platform.DeskStaffing, error) { return c.LeaveDesk(ctx, c.Name) },

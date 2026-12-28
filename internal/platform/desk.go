@@ -17,9 +17,15 @@ type DeskAPI interface {
 	StaffDesk(ctx context.Context, orgID, deskID, doneThrough string) (*client.Staffing, error)
 	ListOwnStaffings(ctx context.Context, orgID string, limit int, cursor string) (*client.Page[client.Staffing], error)
 	EndStaffing(ctx context.Context, orgID, deskID, staffingID string) (*client.Staffing, error)
-	ListWork(ctx context.Context, orgID, deskID, phase string, limit int, cursor string) (*client.Page[client.WorkRecord], error)
-	TakeWork(ctx context.Context, orgID, deskID string, input client.TakeWorkInput) (*client.WorkRecord, error)
-	EndWork(ctx context.Context, orgID, deskID, workID string, input *client.EndWorkInput) (*client.WorkRecord, error)
+	ListWorkItems(ctx context.Context, orgID, deskID, phase string, limit int, cursor string) (*client.Page[client.WorkItem], error)
+	GetWorkItem(ctx context.Context, orgID, deskID, ref string) (*client.WorkItem, error)
+	AddWorkItem(ctx context.Context, orgID, deskID, key string, input client.AddWorkItemInput) (*client.WorkItem, error)
+	TakeWorkItem(ctx context.Context, orgID, deskID, ref string) (*client.WorkItem, error)
+	SetWorkItemLinks(ctx context.Context, orgID, deskID, ref string, links []client.WorkItemLink) (*client.WorkItem, error)
+	ListWorkRecords(ctx context.Context, orgID, deskID, phase string, limit int, cursor string) (*client.Page[client.WorkRecord], error)
+	TakeWorkRecord(ctx context.Context, orgID, deskID string, input client.TakeWorkRecordInput) (*client.WorkRecord, error)
+	EndWorkRecord(ctx context.Context, orgID, deskID, recordID string, input *client.EndWorkRecordInput) (*client.WorkRecord, error)
+	CloseWorkItem(ctx context.Context, orgID, deskID, ref string, input client.CloseWorkItemInput) (*client.WorkItem, error)
 }
 
 // DeskStaffing is the caller's staffing of a desk.
@@ -48,11 +54,7 @@ func (s *Service) ListDesks(ctx context.Context, input PageInput) (*client.Page[
 	case err == nil:
 		return page, nil
 	case IsNotFound(err):
-		return nil, &clierrors.CLIError{
-			Message: "This organization has no desks to show",
-			Hint:    "Desks may not be turned on for it yet. Choose another with --org, or with 'musher config set context.organization <handle>'",
-			Code:    clierrors.ExitNotFound,
-		}
+		return nil, noDesks(nil)
 	default:
 		return nil, Failure("Could not list desks", err)
 	}
@@ -98,6 +100,17 @@ func (s *Service) desk(ctx context.Context, wanted string) (deskPlace, error) {
 	place.id = found.ID
 
 	return place, nil
+}
+
+// noDesks is what a 404 of every desk route means: desks are switched off for the
+// organization.
+func noDesks(cause error) error {
+	return &clierrors.CLIError{
+		Message: "This organization has no desks to show",
+		Hint:    "Desks may not be turned on for it, or are off for a moment while Musher is updated. Choose another organization with --org, or with 'musher config set context.organization <handle>'",
+		Code:    clierrors.ExitNotFound,
+		Cause:   cause,
+	}
 }
 
 func noSuchDesk(wanted string) error {
@@ -255,78 +268,4 @@ func (s *Service) LeaveDesk(ctx context.Context, wanted string) (*DeskStaffing, 
 	}
 
 	return &DeskStaffing{Staffing: ended, Desk: place.wanted}, nil
-}
-
-// ListWorkInput selects the work at a desk.
-type ListWorkInput struct {
-	PageInput
-
-	Desk string
-	// Phase is client.WorkInProgress, WorkDone or WorkUnfinished. Empty is any.
-	Phase string
-}
-
-// ListWork lists the work at a desk, in progress first.
-func (s *Service) ListWork(ctx context.Context, input ListWorkInput) (*client.Page[client.WorkRecord], error) {
-	place, err := s.desk(ctx, input.Desk)
-	if err != nil {
-		return nil, err
-	}
-
-	page, err := client.Collect(ctx, input.Limit, input.Cursor,
-		func(ctx context.Context, limit int, cursor string) (*client.Page[client.WorkRecord], error) {
-			return s.api.ListWork(ctx, place.orgID, place.id, input.Phase, limit, cursor)
-		})
-	if err != nil {
-		return nil, deskFailure("Could not list the desk's work", place.wanted, err)
-	}
-
-	return page, nil
-}
-
-// TakeWork records that the caller took a piece of work at a desk they staff.
-func (s *Service) TakeWork(
-	ctx context.Context, wanted string, input client.TakeWorkInput,
-) (*client.WorkRecord, error) {
-	place, err := s.desk(ctx, wanted)
-	if err != nil {
-		return nil, err
-	}
-
-	record, err := s.api.TakeWork(ctx, place.orgID, place.id, input)
-
-	switch {
-	case err == nil:
-		return record, nil
-	case IsNotFound(err):
-		return nil, noStaffing(place.wanted, err)
-	default:
-		return nil, Failure("Could not take the work", err)
-	}
-}
-
-// EndWork records how a piece of work the caller took ended.
-func (s *Service) EndWork(
-	ctx context.Context, wanted, workID string, input *client.EndWorkInput,
-) (*client.WorkRecord, error) {
-	place, err := s.desk(ctx, wanted)
-	if err != nil {
-		return nil, err
-	}
-
-	record, err := s.api.EndWork(ctx, place.orgID, place.id, workID, input)
-
-	switch {
-	case err == nil:
-		return record, nil
-	case IsNotFound(err):
-		return nil, &clierrors.CLIError{
-			Message: "You took no work with the id " + workID + " at " + place.wanted,
-			Hint:    "See the desk's work with 'musher desk work list --desk " + place.wanted + "'",
-			Code:    clierrors.ExitNotFound,
-			Cause:   err,
-		}
-	default:
-		return nil, Failure("Could not end the work", err)
-	}
 }
