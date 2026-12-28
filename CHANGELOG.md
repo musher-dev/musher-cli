@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.9](https://github.com/musher-dev/musher-cli/compare/v0.8.8...v0.8.9) (2026-12-28)
+
+
+### Features
+
+* **cli:** add the chat bridge of hosted agents, for Hermes ([#244](https://github.com/musher-dev/musher-cli/issues/244)) ([15cd06b](https://github.com/musher-dev/musher-cli/commit/15cd06b56afe4dc0a8f54504619099abe60a1b40))
+
 ## [0.8.8](https://github.com/musher-dev/musher-cli/compare/v0.8.7...v0.8.8) (2026-12-28)
 
 
