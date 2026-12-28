@@ -5,7 +5,6 @@ import (
 	"context"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/client/stream"
@@ -93,23 +92,6 @@ func (f *fakeReader) DeploymentLogs(string) (stream.Minter, stream.Opener) { ret
 
 func oneOrg() []client.Organization {
 	return []client.Organization{{ID: "org-1", Name: "Acme", Handle: "acme"}}
-}
-
-func TestOrDashAndFormatTimestamp(t *testing.T) {
-	t.Parallel()
-
-	if orDash("  ") != emptyCell || orDash("x") != "x" {
-		t.Error("orDash is wrong")
-	}
-
-	if formatTimestamp(time.Time{}) != "" {
-		t.Error("the zero time must render as empty")
-	}
-
-	when := time.Date(2026, 4, 1, 10, 0, 0, 0, time.UTC)
-	if formatTimestamp(when) != "2026-04-01T10:00:00Z" {
-		t.Errorf("formatTimestamp() = %q", formatTimestamp(when))
-	}
 }
 
 // TestReadCommandsRequireCredentials pins the first thing every read command

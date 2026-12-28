@@ -133,6 +133,12 @@ func actingAgent(ctx context.Context, api *client.Client, unchecked string) (*cl
 	return acting, nil
 }
 
+func exitsWith(err error, code int) bool {
+	var cliErr *clierrors.CLIError
+
+	return clierrors.As(err, &cliErr) && cliErr.Code == code
+}
+
 // callerAgent finds the agent this credential acts as, or nil when it acts as a
 // person.
 func callerAgent(ctx context.Context, api *client.Client, organizationID string) (*client.Agent, error) {

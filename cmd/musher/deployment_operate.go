@@ -14,23 +14,11 @@ import (
 	"github.com/musher-dev/musher-cli/internal/platform"
 )
 
-// The operations that finding a deployment and following a change of it call.
+// The operations that following a change of a deployment calls.
 var (
-	findsDeployment = []string{"list_organizations", "get_deployment_by_name", "get_deployment", "list_environments"}
-	followsRollout  = append([]string{"list_deployment_replicas"}, findsDeployment...)
-	followsRelease  = append([]string{"list_deployment_activity"}, followsRollout...)
+	followsRollout = append([]string{"list_deployment_replicas"}, findsDeployment...)
+	followsRelease = append([]string{"list_deployment_activity"}, followsRollout...)
 )
-
-// also adds operations to one of the lists above.
-func also(shared []string, operations ...string) []string {
-	return append(append([]string{}, shared...), operations...)
-}
-
-// waitsHelp ends the help of a command that rolls something out.
-const waitsHelp = `
-
-It waits until the change is done and fails if the change does. --no-wait returns
-at once. Stopping the command does not stop the change.`
 
 func addReasonFlag(set *pflag.FlagSet, reason *string) {
 	set.StringVar(reason, "reason", "", "Why, for the deployment's timeline")

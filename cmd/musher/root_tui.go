@@ -8,6 +8,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/musher-dev/musher-cli/internal/auth"
+	"github.com/musher-dev/musher-cli/internal/buildinfo"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	"github.com/musher-dev/musher-cli/internal/env"
@@ -107,7 +108,7 @@ func buildHomeDeps(ctx context.Context) *tui.HomeDeps {
 	cfg := config.FromContext(ctx)
 
 	deps := &tui.HomeDeps{
-		Version: version,
+		Version: buildinfo.Version,
 		Config:  cfg,
 		Environment: tui.EnvironmentInfo{
 			APIURL:       cfg.APIURL(),

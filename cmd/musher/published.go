@@ -1,6 +1,8 @@
 package main
 
 import (
+	"strings"
+
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
@@ -31,6 +33,18 @@ func annotate(cmd *cobra.Command, name, value string) *cobra.Command {
 	cmd.Annotations[name] = value
 
 	return cmd
+}
+
+// annotationOperations names the public API operations a command calls, by
+// operationId and separated by spaces. Every command that runs carries it, empty
+// when it calls none, and command_policy_test.go checks it against
+// contracts/cli/coverage.json.
+const annotationOperations = "musher.dev/operations"
+
+// calls is the annotation of a command that calls these operations itself. The
+// renewal of an expired sign-in is the client's and is not listed.
+func calls(operations ...string) map[string]string {
+	return map[string]string{annotationOperations: strings.Join(operations, " ")}
 }
 
 // needsOffering says that cmd and all below it work only with the offering.

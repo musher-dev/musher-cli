@@ -13,18 +13,10 @@ import (
 )
 
 func newDeploymentCredentialCmd() *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "credential",
-		Short: "Manage the passwords Musher made for a deployment",
-		Long: `List, reveal and rotate a deployment's generated credentials, such as the first
+	return newNounCmd("credential", "Manage the passwords Musher made for a deployment",
+		`List, reveal and rotate a deployment's generated credentials, such as the first
 password of an app from the catalog. Musher makes them when an app is deployed.`,
-		Args: groupArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
-	}
-
-	cmd.AddCommand(newCredentialListCmd(), newCredentialRevealCmd(), newCredentialRotateCmd())
-
-	return cmd
+		newCredentialListCmd(), newCredentialRevealCmd(), newCredentialRotateCmd())
 }
 
 func newCredentialListCmd() *cobra.Command {
@@ -48,17 +40,6 @@ func newCredentialListCmd() *cobra.Command {
 			return c.ListCredentials(ctx, c.Target)
 		},
 	})
-}
-
-// yesText is what a table says of a thing that is so.
-const yesText = "yes"
-
-func yesOrNo(value bool) string {
-	if value {
-		return yesText
-	}
-
-	return "no"
 }
 
 func newCredentialRevealCmd() *cobra.Command {

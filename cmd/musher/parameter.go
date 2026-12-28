@@ -170,3 +170,30 @@ func readValue(path string) (string, error) {
 
 	return strings.TrimSuffix(strings.TrimSuffix(string(data), "\n"), "\r"), nil
 }
+
+// runningParts are the parts of an app that run on Musher.
+func runningParts(cost *client.ListingCost) []string {
+	var parts []string
+
+	for index := range cost.Nodes {
+		if !cost.Nodes[index].External {
+			parts = append(parts, cost.Nodes[index].Node)
+		}
+	}
+
+	return parts
+}
+
+func priceText(cost *client.ListingCost) string {
+	price := "about " + cost.EstimatedMonthlyRate + " " + strings.ToUpper(cost.Currency) + " a month for compute (" +
+		cost.HourlyRate + " an hour) for each replica"
+
+	switch {
+	case !cost.Complete:
+		price = "at least " + strings.TrimPrefix(price, "about ") + "; part of it has no price yet"
+	case cost.RateStatus == client.RatePlaceholder:
+		price += "; the price may change"
+	}
+
+	return price
+}

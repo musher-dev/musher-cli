@@ -1,7 +1,6 @@
 package main
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
@@ -10,40 +9,6 @@ import (
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 )
-
-// TestArgumentsComeFromTheUsageLine pins that a wrong number of arguments is a
-// usage error everywhere. Cobra's own checks exit 1.
-func TestArgumentsComeFromTheUsageLine(t *testing.T) {
-	tests := []struct {
-		use     string
-		accepts []int
-		wants   string
-	}{
-		{use: "list", accepts: []int{0}, wants: "takes no arguments"},
-		{use: "get <name>", accepts: []int{1}, wants: "takes exactly one argument"},
-		{use: "status [name]", accepts: []int{0, 1}, wants: "takes at most one argument"},
-		{use: "set <key> <value>", accepts: []int{2}, wants: "takes exactly 2 arguments"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.use, func(t *testing.T) {
-			cmd := &cobra.Command{Use: tt.use}
-
-			for count := range 4 {
-				err := argumentsOf(tt.use)(cmd, make([]string, count))
-				if slices.Contains(tt.accepts, count) {
-					if err != nil {
-						t.Errorf("%d arguments: %v", count, err)
-					}
-
-					continue
-				}
-
-				wantExit(t, err, clierrors.ExitUsage, tt.wants)
-			}
-		})
-	}
-}
 
 func newOverridesCmd() *cobra.Command {
 	cmd := &cobra.Command{Use: "test"}

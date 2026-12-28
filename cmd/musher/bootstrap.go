@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
 
+	"github.com/musher-dev/musher-cli/internal/buildinfo"
 	"github.com/musher-dev/musher-cli/internal/env"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/observability"
@@ -64,8 +65,8 @@ func configureRootRuntime(cmd *cobra.Command, out *output.Writer, flags *rootFla
 		InteractiveTTY: launchTUI,
 		SessionID:      uuid.NewString(),
 		CommandPath:    cmd.CommandPath(),
-		Version:        version,
-		Commit:         commit,
+		Version:        buildinfo.Version,
+		Commit:         buildinfo.Commit,
 	}
 
 	logger, cleanup, err := observability.NewLogger(&logCfg)
@@ -121,32 +122,4 @@ func wrapPostRunCleanup(postRun func(*cobra.Command, []string) error, cleanup fu
 
 		return nil
 	}
-}
-
-func pickBoolFlagOrEnv(flagValue bool, envKeys ...string) bool {
-	if flagValue {
-		return true
-	}
-
-	for _, envKey := range envKeys {
-		v := strings.ToLower(strings.TrimSpace(env.Get(envKey)))
-		if v == "1" || v == "true" || v == "yes" {
-			return true
-		}
-	}
-
-	return false
-}
-
-func pickFlagOrEnv(flagValue, envKey, fallback string) string {
-	trimmed := strings.TrimSpace(flagValue)
-	if trimmed != "" {
-		return trimmed
-	}
-
-	if envValue := strings.TrimSpace(env.Get(envKey)); envValue != "" {
-		return envValue
-	}
-
-	return fallback
 }

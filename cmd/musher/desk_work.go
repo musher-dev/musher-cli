@@ -15,20 +15,12 @@ import (
 )
 
 func newDeskWorkCmd() *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "work",
-		Short: "List, get, take and end work at a desk",
-		Long: `List the work on a desk's worklist, take a piece of it, and say how it ended.
+	return newNounCmd("work", "List, get, take and end work at a desk",
+		`List the work on a desk's worklist, take a piece of it, and say how it ended.
 
 What the worklist says is what the desk's staff reported. Musher does not check
 it.`,
-		Args: groupArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
-	}
-
-	cmd.AddCommand(newDeskWorkListCmd(), newDeskWorkGetCmd(), newDeskWorkTakeCmd(), newDeskWorkEndCmd())
-
-	return cmd
+		newDeskWorkListCmd(), newDeskWorkGetCmd(), newDeskWorkTakeCmd(), newDeskWorkEndCmd())
 }
 
 // addDeskFlag names the desk whose work a command is about.
@@ -311,32 +303,6 @@ func takenAge(record *platform.WorkRecord) string {
 	}
 
 	return relativeAge(record.TakenAt.Time, time.Now())
-}
-
-// wireWord turns a flag's word, such as "handed-back", into the API's. A blank
-// one stays blank.
-func wireWord(flag, typed string, allowed ...string) (string, error) {
-	if typed == "" {
-		return "", nil
-	}
-
-	wire := strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(typed), "-", "_"))
-	words := make([]string, 0, len(allowed))
-
-	for _, word := range allowed {
-		if wire == word {
-			return word, nil
-		}
-
-		words = append(words, plainWord(word))
-	}
-
-	return "", usageFailure(flag+" does not take "+typed, "Use one of: "+strings.Join(words, ", "))
-}
-
-// plainWord is an API word as the command line spells it.
-func plainWord(wire string) string {
-	return strings.ToLower(strings.ReplaceAll(wire, "_", "-"))
 }
 
 // workState says where a piece of work stands, with the reason if it ended
