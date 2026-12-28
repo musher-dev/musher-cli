@@ -129,9 +129,10 @@ table does not allow, on a package it does not name, on an entry nothing uses, a
 it. Other tests in `internal/policy` walk the import graph for the three parts that are cut off, so they also catch a path
 through another package. depguard, in `.golangci.yml`, only keeps other people's libraries behind their one door.
 
-`internal/policy/limits_test.go` names who may use `net/http`, make a timer or link the build engine, each with its
-reason. It also limits the length of a file, a function and a package of commands. What was longer already is in
-`internal/policy/testdata/baseline.tsv`, and may only shrink.
+`internal/policy/engine_test.go` names what may link the build engine, itself or through what it imports. The commands
+`agent`, `auth`, `desk` and `mcp`, and the worklist, never may. `internal/policy/limits_test.go` names who may use
+`net/http` or make a timer, each with its reason. It also limits the length of a file, a function and a package of
+commands. What was longer already is in `internal/policy/testdata/baseline.tsv`, and may only shrink.
 
 ### Package map
 
@@ -168,7 +169,7 @@ All are under `internal/`.
 | `markdown` | What a Markdown text uses: images, HTML, links |
 | `validate` | Checks of what a person types into the configuration |
 | `client` | The HTTP client of the public API, written by hand and held to the released contract. `client/stream` follows an event stream |
-| `build` | Local image builds: BuildKit, Buildpacks, registries and recipe detection |
+| `build` | Local image builds: BuildKit, Buildpacks, registries and recipe detection. `build/core` has the types and the checks of a request and links no builder; `build/guest` is the runner's engine |
 | `oauth`, `auth` | Signing in with a browser, and keeping credentials |
 | `session` | The credential and API client a command signs in with, and renewing a sign-in that expired |
 | `config` | Settings, profiles and what overrides them |

@@ -62,7 +62,8 @@ a `git` source itself where that is switched on, and it refuses an `upload` sour
   The recipe is **never sent**: the platform gets `source.image: repo:tag@sha256:…` and no `build`.
 - A recipe is **never guessed at build time** (COMP-BUILD-007). `musher init` detects one and *writes* it.
 - Only `internal/build` may import BuildKit, pack, Docker or go-containerregistry. Drivers sit behind `core.Builder`, so a
-  driver that builds elsewhere can replace them without changing the commands.
+  driver that builds elsewhere can replace them without changing the commands. Code that only describes a build, or is
+  given a builder, imports `internal/build/core`: importing `internal/build` links the whole engine.
 - The default platform is `linux/amd64`, which the compute hosts are.
 - The digest deployed is the pushed **manifest** digest, never an image ID.
 - From a clean checkout an image's times are the commit's (`Request.SourceDate`, `SOURCE_DATE_EPOCH` first), so that a
@@ -81,6 +82,7 @@ depend on its environment, exit codes and documents.
 - **A 401 or 404 fences**: stop and report nothing. **Never work past `deadlineAt`** or the token's expiry.
 - Use the generated `...JSONBody` union types with the `WithBody` calls for `:reportFetch` and `:reportResult`. The
   generated `...JSONRequestBody` aliases marshal to `{}`.
+- Builds go through `internal/build/guest`, never `internal/build`, which also links pack.
 - Buildpacks run on BuildKit (`internal/build/cnb`) in OCI layout mode, and the runner pushes the layout. No registry
   credential is ever inside the build, and no cache crosses builds.
 
