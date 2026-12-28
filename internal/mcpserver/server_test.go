@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -34,7 +35,14 @@ func newService(t *testing.T) *deskwork.Service {
 func connect(t *testing.T, service *deskwork.Service, caller deskwork.Caller) *mcp.ClientSession {
 	t.Helper()
 
-	server, err := mcpserver.New(service, &mcpserver.Options{Desk: desk, Caller: caller, Version: "test"})
+	return connectAt(t, service, caller, nil)
+}
+
+// connectAt is connect with a clock.
+func connectAt(t *testing.T, service *deskwork.Service, caller deskwork.Caller, now func() time.Time) *mcp.ClientSession {
+	t.Helper()
+
+	server, err := mcpserver.New(service, &mcpserver.Options{Desk: desk, Caller: caller, Version: "test", Now: now})
 	if err != nil {
 		t.Fatal(err)
 	}

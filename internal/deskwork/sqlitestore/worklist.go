@@ -16,6 +16,8 @@ import (
 type worklist struct {
 	tx   *sql.Tx
 	desk string
+	// version is the file's, as this transaction has it.
+	version int
 }
 
 func (w *worklist) Item(ctx context.Context, ref string) (item *deskwork.Item, found bool, err error) {

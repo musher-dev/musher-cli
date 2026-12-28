@@ -183,15 +183,22 @@ func raceChild(ctx context.Context, path string, arguments ...string) *exec.Cmd 
 	return exec.CommandContext(ctx, os.Args[0], append([]string{"-test.run=^TestRaceChild$", "--", path}, arguments...)...)
 }
 
-// TestRaceChild is what the processes of TestProcessesRace run.
+// TestRaceChild is what the other processes of these tests run.
 func TestRaceChild(t *testing.T) {
 	if flag.NArg() == 0 {
-		t.Skip("run by TestProcessesRace")
+		t.Skip("run by other tests")
 	}
 
 	path, job, name, shared := flag.Arg(0), flag.Arg(1), flag.Arg(2), flag.Arg(3)
-	service := deskwork.New(openStore(t, path), deskwork.Mint{})
+	store := openStore(t, path)
+	service := deskwork.New(store, deskwork.Mint{})
 	caller := deskwork.Caller{Name: name, Role: deskwork.RoleCoordinator}
+
+	if job == "connect" {
+		connectAndHang(t, store)
+
+		return
+	}
 
 	if job == "move" {
 		moveForever(t, service, caller, shared)

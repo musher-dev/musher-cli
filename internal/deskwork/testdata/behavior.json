@@ -11571,6 +11571,83 @@
     }
   },
   {
+    "id": "worklist-reopen-and-close-again-keeps-every-record",
+    "suite": "worklist",
+    "operation": "apply",
+    "requirements": ["DESK-LIST-008", "DESK-ITEM-010"],
+    "input": {
+      "worklist": {
+        "desk": "product-engineering",
+        "items": [
+          {
+            "id": "0195f2a0-0000-7000-8000-000000000001",
+            "ref": "w-7k3f",
+            "title": "Fix the export that drops rows",
+            "phase": "BACKLOG",
+            "addedBy": {"name": "dagger", "role": "COORDINATOR"},
+            "addedAt": "2026-03-02T09:01:00Z",
+            "updatedAt": "2026-03-02T09:01:00Z",
+            "generation": 1
+          }
+        ]
+      },
+      "steps": [
+        {
+          "action": "close",
+          "ref": "w-7k3f",
+          "outcome": "COMPLETED",
+          "result": "The export writes every row.",
+          "actor": {"name": "dagger", "role": "COORDINATOR"},
+          "at": "2026-03-02T09:30:00Z"
+        },
+        {
+          "action": "reopen",
+          "ref": "w-7k3f",
+          "actor": {"name": "dagger", "role": "COORDINATOR"},
+          "at": "2026-03-02T09:40:00Z"
+        },
+        {
+          "action": "close",
+          "ref": "w-7k3f",
+          "outcome": "COMPLETED",
+          "result": "The export writes every row, empty ones too.",
+          "actor": {"name": "dagger", "role": "COORDINATOR"},
+          "at": "2026-03-02T09:50:00Z"
+        }
+      ]
+    },
+    "expect": {
+      "/results": [
+        {"status": "DONE", "ref": "w-7k3f"},
+        {"status": "DONE", "ref": "w-7k3f"},
+        {"status": "DONE", "ref": "w-7k3f"}
+      ],
+      "/worklist": {
+        "desk": "product-engineering",
+        "items": [
+          {
+            "id": "0195f2a0-0000-7000-8000-000000000001",
+            "ref": "w-7k3f",
+            "title": "Fix the export that drops rows",
+            "phase": "CLOSED",
+            "addedBy": {"name": "dagger", "role": "COORDINATOR"},
+            "addedAt": "2026-03-02T09:01:00Z",
+            "updatedAt": "2026-03-02T09:50:00Z",
+            "generation": 4,
+            "outcome": "COMPLETED",
+            "result": "The export writes every row, empty ones too.",
+            "closedAt": "2026-03-02T09:50:00Z"
+          }
+        ]
+      },
+      "/changes": [
+        {"ref": "w-7k3f", "actor": {"name": "dagger", "role": "COORDINATOR"}, "at": "2026-03-02T09:30:00Z"},
+        {"ref": "w-7k3f", "actor": {"name": "dagger", "role": "COORDINATOR"}, "at": "2026-03-02T09:40:00Z"},
+        {"ref": "w-7k3f", "actor": {"name": "dagger", "role": "COORDINATOR"}, "at": "2026-03-02T09:50:00Z"}
+      ]
+    }
+  },
+  {
     "id": "worklist-reopen-an-item-in-the-backlog",
     "suite": "worklist",
     "operation": "apply",

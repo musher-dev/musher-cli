@@ -19,6 +19,8 @@ type Store interface {
 
 // Reader reads one desk's worklist.
 type Reader interface {
+	CopyReader
+
 	Item(ctx context.Context, ref string) (item *Item, found bool, err error)
 	ItemBySource(ctx context.Context, system, externalID string) (item *Item, found bool, err error)
 	// Open lists the open items in order.
@@ -35,6 +37,7 @@ type Reader interface {
 // Writer changes one desk's worklist.
 type Writer interface {
 	Reader
+	CopyWriter
 
 	// Insert adds an open item at a place.
 	Insert(ctx context.Context, item *Item, place Place) error

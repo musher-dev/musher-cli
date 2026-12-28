@@ -7,6 +7,9 @@ deciders: ["@justinmerrell"]
 
 # 0002 — Agents change a local worklist over MCP, and people only read it
 
+Superseded in part by [0006](0006-the-worklist-is-local-first-and-a-separate-program-syncs-it.md): `musher mcp serve` still
+reaches no network, but a worklist may leave the machine when an agent claims its desk on Musher.
+
 ## Context
 
 Agents that staff a desk need one place that says what to do next, who does it and when it is done. What they had were

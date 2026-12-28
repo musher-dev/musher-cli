@@ -8,6 +8,11 @@ import (
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
+// unconnected is the version a file has until a desk of it is connected to Musher.
+// Opening one never goes further, because an older musher on the same machine
+// would refuse the file from then on, and may be serving an agent.
+const unconnected = 2
+
 // migrations bring a file from one version to the next. The file's user_version
 // is how many it has had. They only add: what is on the list outlives the binary
 // that wrote it. Never edit one that has shipped; append another.
@@ -15,7 +20,8 @@ import (
 // An item's columns are what the store finds and orders it by. The rest of it is
 // in document, as the contract writes it. Adding a field to an item also takes a
 // migration, an empty one if need be: a binary that does not know the field
-// would drop it when it saves the item, and the version is what stops that.
+// would drop it when it saves the item, and the version is what stops that. Such a
+// migration is for every file, so it also has to move unconnected.
 var migrations = []string{
 	`CREATE TABLE worklists (
 		desk           TEXT PRIMARY KEY,
@@ -63,6 +69,39 @@ var migrations = []string{
 
 	// An item's source has a title.
 	`SELECT 1`,
+
+	// What is known of the copy Musher keeps: one row for a desk that was
+	// connected to one there, and one for each of its items that needs it. A change
+	// that Musher made is a line of the log with the role HOST. An older musher
+	// would change items without knowing which are frozen, so it has to refuse.
+	`CREATE TABLE copies (
+		desk                 TEXT PRIMARY KEY REFERENCES worklists (desk),
+		api_url              TEXT NOT NULL,
+		organization_id      TEXT NOT NULL,
+		desk_id              TEXT NOT NULL,
+		list_id              TEXT NOT NULL UNIQUE,
+		writer_number        INTEGER,
+		first_seq            INTEGER,
+		applied_seq          INTEGER,
+		applied_operation_id TEXT,
+		changes_cursor       TEXT,
+		synced_at            INTEGER
+	) STRICT;
+
+	CREATE TABLE item_copies (
+		item_id             TEXT PRIMARY KEY REFERENCES items (id),
+		generation          INTEGER,
+		closed_seq          INTEGER,
+		musher_id           TEXT,
+		musher_ref          TEXT,
+		stays_here          INTEGER NOT NULL DEFAULT 0,
+		not_applied_reason  TEXT,
+		not_applied_detail  TEXT,
+		not_applied_version TEXT,
+		not_applied_seq     INTEGER
+	) STRICT;
+
+	CREATE INDEX operations_desk ON operations (desk, seq);`,
 }
 
 // VersionError is a file that a newer musher has written.

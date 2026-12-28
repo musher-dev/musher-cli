@@ -161,7 +161,7 @@ func (s *Store) migrate(ctx context.Context) error {
 		version, err = s.checkVersion(ctx, tx)
 
 		return err
-	}); err != nil || version == len(migrations) {
+	}); err != nil || version >= unconnected {
 		return err
 	}
 
@@ -171,18 +171,28 @@ func (s *Store) migrate(ctx context.Context) error {
 			return err
 		}
 
-		for _, migration := range migrations[done:] {
-			if _, err := tx.ExecContext(ctx, migration); err != nil {
-				return repoerrors.Errorf("prepare the worklist file: %w", err)
-			}
-		}
+		return raise(ctx, tx, done, unconnected)
+	})
+}
 
-		if _, err := tx.ExecContext(ctx, "PRAGMA user_version = "+strconv.Itoa(len(migrations))); err != nil {
+// raise brings the file from one version to another. A file that has it already,
+// or a later one, stays as it is.
+func raise(ctx context.Context, tx *sql.Tx, from, target int) error {
+	if from >= target {
+		return nil
+	}
+
+	for _, migration := range migrations[from:target] {
+		if _, err := tx.ExecContext(ctx, migration); err != nil {
 			return repoerrors.Errorf("prepare the worklist file: %w", err)
 		}
+	}
 
-		return nil
-	})
+	if _, err := tx.ExecContext(ctx, "PRAGMA user_version = "+strconv.Itoa(target)); err != nil {
+		return repoerrors.Errorf("prepare the worklist file: %w", err)
+	}
+
+	return nil
 }
 
 // transact runs work in a transaction. One that only reads does not take the
@@ -235,18 +245,20 @@ func (s *Store) Desks(ctx context.Context) ([]string, error) {
 // Read implements deskwork.Store.
 func (s *Store) Read(ctx context.Context, desk string, view func(deskwork.Reader) error) error {
 	return s.transact(ctx, true, func(tx *sql.Tx) error {
-		if _, err := s.checkVersion(ctx, tx); err != nil {
+		version, err := s.checkVersion(ctx, tx)
+		if err != nil {
 			return err
 		}
 
-		return view(&worklist{tx: tx, desk: desk})
+		return view(&worklist{tx: tx, desk: desk, version: version})
 	})
 }
 
 // Write implements deskwork.Store.
 func (s *Store) Write(ctx context.Context, desk string, change func(deskwork.Writer) error) error {
 	return s.transact(ctx, false, func(tx *sql.Tx) error {
-		if _, err := s.checkVersion(ctx, tx); err != nil {
+		version, err := s.checkVersion(ctx, tx)
+		if err != nil {
 			return err
 		}
 
@@ -254,7 +266,7 @@ func (s *Store) Write(ctx context.Context, desk string, change func(deskwork.Wri
 			return repoerrors.Errorf("open the worklist: %w", err)
 		}
 
-		return change(&worklist{tx: tx, desk: desk})
+		return change(&worklist{tx: tx, desk: desk, version: version})
 	})
 }
 
