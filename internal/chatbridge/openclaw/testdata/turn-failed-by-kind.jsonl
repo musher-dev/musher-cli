@@ -1,0 +1,2 @@
+{"frame":{"type":"event","event":"chat","payload":{"runId":"run 1/é","sessionKey":"agent:main:dashboard:edges","state":"delta","deltaText":"so far"}}}
+{"frame":{"type":"event","event":"chat","payload":{"runId":"run 1/é","sessionKey":"agent:main:dashboard:edges","state":"error","errorMessage":null,"errorKind":"timeout"}}}

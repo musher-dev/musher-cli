@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+
+	"github.com/musher-dev/musher-cli/internal/testutil/bridgetest"
 )
 
 const password = "test-password"
@@ -33,7 +35,8 @@ type client struct {
 // fake is an OpenClaw. It serves real WebSockets, over pipes, so that a test in a bubble
 // has the time to itself.
 type fake struct {
-	t *testing.T
+	t   *testing.T
+	log bridgetest.Log
 
 	// answer makes the members of an answer: ok, payload and error. It runs on a
 	// goroutine of its own. No answer is given for nil.
@@ -49,6 +52,7 @@ type fake struct {
 	calls   []call
 	greeted []call
 	clients []*client
+	tries   int
 }
 
 func (f *fake) with(change func()) {
@@ -83,7 +87,7 @@ func (f *fake) carrier() http.RoundTripper {
 	carrier := &http.Transport{DialContext: func(ctx context.Context, _, address string) (net.Conn, error) {
 		var down error
 
-		f.with(func() { down = f.down })
+		f.with(func() { f.tries++; down = f.down })
 
 		if address != "127.0.0.1:18789" {
 			f.t.Errorf("dialed %s", address)
@@ -253,4 +257,11 @@ func (f *fake) connected() *client {
 	}
 
 	return f.clients[len(f.clients)-1]
+}
+
+// tried is how often the bridge dialed.
+func (f *fake) tried() (times int) {
+	f.with(func() { times = f.tries })
+
+	return times
 }

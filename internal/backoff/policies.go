@@ -55,6 +55,10 @@ var (
 	// least.
 	BridgeRefused = Policy{Base: 500 * time.Millisecond, Max: 5 * time.Minute, Spread: Near}
 
+	// BridgeStarting is for a request that a harness refuses because it is still
+	// starting. How often it is made again is up to the caller, who has a deadline.
+	BridgeStarting = Policy{Base: 500 * time.Millisecond, Max: 500 * time.Millisecond}
+
 	// BridgeEvents is for posting events that the relay did not take.
 	BridgeEvents = Policy{Base: 2 * time.Second, Max: time.Minute, Spread: Near}
 )

@@ -1,0 +1,43 @@
+{"frame":{"type":"event","event":"chat","payload":{"runId":"run 1/é","sessionKey":"agent:main:dashboard:edges","state":"status"}}}
+{"frame":{"type":"event","event":"chat","payload":{"runId":"run 1/é","sessionKey":"agent:main:dashboard:edges","state":"delta","deltaText":""}}}
+{"frame":{"type":"event","event":"chat","payload":{"runId":"run 1/é","sessionKey":"agent:main:dashboard:edges","state":"delta","deltaText":7}}}
+{"frame":{"type":"event","event":"chat","payload":{"runId":"run 1/é","sessionKey":"agent:main:dashboard:edges","state":"delta"}}}
+{"frame":{"type":"event","event":"chat","payload":{"runId":"run 1/é","sessionKey":"agent:main:dashboard:edges","state":"delta","deltaText":"é😀 <a> &  "}}}
+{"frame":{"type":"event","event":"chat","payload":{"runId":"run 1/é","sessionKey":"agent:main:dashboard:edges","state":"delta","deltaText":"all of it","replace":true}}}
+{"frame":{"type":"event","event":"chat","payload":{"runId":"run 1/é","sessionKey":"agent:main:dashboard:edges","state":"delta","deltaText":"","replace":true}}}
+{"frame":{"type":"event","event":"chat","payload":{"runId":"run 1/é","sessionKey":"agent:main:dashboard:edges","state":"something new","deltaText":"x"}}}
+{"frame":{"type":"event","event":"chat","payload":{"runId":"run 1/é","sessionKey":"agent:main:dashboard:ui","state":"delta","deltaText":"another's"}}}
+{"frame":{"type":"event","event":"chat","payload":{"runId":"run 1/é","state":"delta","deltaText":"nobody's"}}}
+{"frame":{"type":"event","event":"chat","payload":{"runId":null,"sessionKey":"agent:main:dashboard:edges","state":"delta","deltaText":"no turn"}}}
+{"frame":{"type":"event","event":"tick","payload":{"ts":1}}}
+{"frame":{"type":"event","event":"presence","payload":{}}}
+{"frame":{"type":"event","event":"chat"}}
+{"frame":{"type":"event"}}
+{"frame":{"type":"something new"}}
+{"frame":{"type":"res","id":"nobody asked","ok":true}}
+{"frame":{"type":"event","event":"agent","payload":{"runId":"run 1/é","sessionKey":"agent:main:dashboard:edges","stream":"tool","data":{"phase":"start"}}}}
+{"frame":{"type":"event","event":"agent","payload":{"runId":"run 1/é","sessionKey":"agent:main:dashboard:edges","stream":"tool","data":{"phase":"start","id":"c1","tool":"read","name":"","toolCallId":null}}}}
+{"frame":{"type":"event","event":"agent","payload":{"runId":"run 1/é","sessionKey":"agent:main:dashboard:edges","stream":"tool","data":{"phase":"update","toolCallId":"c1","name":"read"}}}}
+{"frame":{"type":"event","event":"agent","payload":{"runId":"run 1/é","sessionKey":"agent:main:dashboard:edges","stream":"tool","data":{"phase":"end","toolCallId":"c1","name":"read"}}}}
+{"frame":{"type":"event","event":"agent","payload":{"runId":"run 1/é","sessionKey":"agent:main:dashboard:edges","stream":"tool","data":{"phase":"result","toolCallId":"c2","name":"exec","error":"it broke"}}}}
+{"frame":{"type":"event","event":"agent","payload":{"runId":"run 1/é","sessionKey":"agent:main:dashboard:edges","stream":"tool","data":{"phase":"result","toolCallId":"c3","name":"exec","isError":true}}}}
+{"frame":{"type":"event","event":"agent","payload":{"runId":"run 1/é","sessionKey":"agent:main:dashboard:edges","stream":"tool","data":{"phase":"result","toolCallId":"c4","name":"exec","isError":false,"error":""}}}}
+{"frame":{"type":"event","event":"agent","payload":{"sessionKey":"agent:main:dashboard:edges","stream":"tool","data":{"phase":"start","toolCallId":"c5","name":"no turn"}}}}
+{"frame":{"type":"event","event":"agent","payload":{"runId":"run 1/é","sessionKey":"agent:main:dashboard:edges","stream":"tool"}}}
+{"frame":{"type":"event","event":"agent","payload":{"runId":"run 1/é","sessionKey":"agent:main:dashboard:ui","stream":"tool","data":{"phase":"start"}}}}
+{"frame":{"type":"event","event":"agent","payload":{"runId":"run 1/é","sessionKey":"agent:main:dashboard:edges","stream":"item","data":{"phase":"start","name":"x"}}}}
+{"frame":{"type":"event","event":"exec.approval.requested","payload":{"request":{"command":"no id","sessionKey":"agent:main:dashboard:edges"}}}}
+{"frame":{"type":"event","event":"exec.approval.requested","payload":{"id":"a0","request":{"command":"another's","sessionKey":"agent:main:dashboard:ui"}}}}
+{"frame":{"type":"event","event":"exec.approval.requested","payload":{"id":"a1","request":{"command":"ls","sessionKey":"agent:main:dashboard:edges","runId":"run 1/é"},"expiresAtMs":1796600680176}}}
+{"frame":{"type":"event","event":"exec.approval.requested","payload":{"approvalId":"a2","sessionKey":"agent:main:dashboard:edges","runId":"run 1/é","request":{"command":"ls","allowedDecisions":["deny","allow-always","session"]}}}}
+{"frame":{"type":"event","event":"exec.approval.requested","payload":{"id":"a3","request":{"sessionKey":"agent:main:dashboard:edges","title":"of the request","allowedDecisions":["something new"]},"expiresAtMs":"soon"}}}
+{"frame":{"type":"event","event":"plugin.approval.requested","payload":{"id":"p1","title":"of the plugin","request":{"sessionKey":"agent:main:dashboard:edges","title":"of the request"}}}}
+{"frame":{"type":"event","event":"plugin.approval.requested","payload":{"id":"p2","request":{"sessionKey":"agent:main:dashboard:edges","command":"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"}}}}
+{"frame":{"type":"event","event":"exec.approval.resolved","payload":{"id":"a0","decision":"deny"}}}
+{"frame":{"type":"event","event":"exec.approval.resolved","payload":{"decision":"deny"}}}
+{"frame":{"type":"event","event":"exec.approval.resolved","payload":{"approvalId":"a1","decision":"allow-always"}}}
+{"frame":{"type":"event","event":"exec.approval.resolved","payload":{"id":"a1","decision":"deny"}}}
+{"frame":{"type":"event","event":"exec.approval.resolved","payload":{"id":"a2","decision":"session"}}}
+{"frame":{"type":"event","event":"plugin.approval.resolved","payload":{"id":"p1"}}}
+{"frame":{"type":"event","event":"chat","payload":{"runId":"run 1/é","sessionKey":"agent:main:dashboard:edges","state":"final"}}}
+{"history":{"messages":[{"role":"assistant","usage":{"input":1000,"output":1000}},{"role":"user","content":"hi"},{"role":"assistant","usage":{"input":10,"output":2,"cacheRead":4}},{"role":"user","provenance":{"kind":"internal_system"}},{"role":"assistant"},{"role":"toolResult","usage":{"input":5}},{"role":"assistant","usage":{"input":20,"output":3,"cacheRead":5,"cacheWrite":"x"}}]}}

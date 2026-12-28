@@ -62,6 +62,7 @@ func TestPolicies(t *testing.T) {
 			},
 			0.8, 1.2, 5 * minute,
 		},
+		"BridgeStarting": {backoff.BridgeStarting, 0, []time.Duration{500 * ms, 500 * ms}, 1, 1, 500 * ms},
 		"BridgeEvents": {
 			backoff.BridgeEvents, 0,
 			[]time.Duration{2 * second, 4 * second, 8 * second, 16 * second, 32 * second, minute, minute},
