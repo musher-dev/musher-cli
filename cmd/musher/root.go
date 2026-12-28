@@ -84,10 +84,7 @@ terminal to open the interactive UI.`,
 
 			launchTUI = state.launchTUI
 
-			// Runner mode reads only the guest's environment, and a server for
-			// an agent only its flags: no config file, no profile, no keyring,
-			// and no update check.
-			if isRunnerMode(cmd) || isAgentServer(cmd) {
+			if !loadsConfig(cmd) {
 				return nil
 			}
 
@@ -95,10 +92,7 @@ terminal to open the interactive UI.`,
 			cfg := config.LoadWithOverrides(overrides)
 			cmd.SetContext(config.WithContext(cmd.Context(), cfg))
 
-			// Checking documents and looking at a worklist are local work, and
-			// nobody watches the health reporter, so they look for no update
-			// either.
-			if !isRootCommand(cmd, cmdNameValidate) && !isUnder(cmd, cmdNameWork) && !isAgentReporter(cmd) {
+			if startsUpdater(cmd) {
 				maybeStartAgent(buildinfo.Version)
 			}
 
@@ -161,7 +155,7 @@ func isRootCommand(cmd *cobra.Command, name string) bool {
 }
 
 func warnIfRoot(cmd *cobra.Command, out *output.Writer) {
-	if os.Geteuid() == 0 && !isRootCommand(cmd, cmdNameUpdate) {
+	if os.Geteuid() == 0 && warnsAsRoot(cmd) {
 		out.Warning("Running as root is not recommended. Files created will be owned by root.")
 
 		if env.Get(env.SudoUser) != "" {
