@@ -17,6 +17,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/cli/mcp"
 	"github.com/musher-dev/musher-cli/internal/cli/project"
 	"github.com/musher-dev/musher-cli/internal/cli/runner"
+	versioncmd "github.com/musher-dev/musher-cli/internal/cli/version"
 	"github.com/musher-dev/musher-cli/internal/output"
 )
 
@@ -69,12 +70,13 @@ func newProgram() *cli.Program {
 			{ID: groupOrganization, Title: "Organization:", Commands: []*cobra.Command{desk.New(factory)}},
 			{ID: groupMachine, Title: "This machine:", Commands: []*cobra.Command{
 				newWorkCmd(), auth.New(factory), configcmd.New(factory), machine.NewDoctor(factory, project.EngineChecks()...),
-				machine.NewUpdate(), machine.NewVersion(factory), machine.NewCompletion(),
+				machine.NewUpdate(), versioncmd.New(factory), machine.NewCompletion(),
 			}},
 			{ID: groupAgents, Title: "For agents:", Commands: []*cobra.Command{mcp.New()}},
 		},
 		// Runner mode: the host agent runs it inside an isolation guest.
-		Hidden: []*cobra.Command{runner.New()},
-		Home:   home.New(project.Engine),
+		Hidden:  []*cobra.Command{runner.New()},
+		Updates: machine.Updates{},
+		Home:    home.New(project.Engine),
 	}
 }

@@ -97,6 +97,7 @@ var musher = architecture{
 		"internal/cli/runner":     commands,
 		"internal/cli/signin":     commands,
 		"internal/cli/source":     commands,
+		"internal/cli/version":    commands,
 
 		"internal/policy":   testSupport,
 		"internal/testutil": testSupport,
@@ -145,6 +146,7 @@ var musher = architecture{
 			"internal/cli/meta",
 			"internal/cli/project",
 			"internal/cli/runner",
+			"internal/cli/version",
 		},
 		"internal/cli":            {"internal/cli/meta"},
 		"internal/cli/agent":      {"internal/cli/kit", "internal/cli/meta", "internal/cli/signin", "internal/cli/source"},
@@ -160,6 +162,7 @@ var musher = architecture{
 		"internal/cli/mcp":        {"internal/cli/kit", "internal/cli/meta"},
 		"internal/cli/project":    {"internal/cli/kit", "internal/cli/meta", "internal/cli/source"},
 		"internal/cli/runner":     {"internal/cli/meta"},
+		"internal/cli/version":    {"internal/cli/kit"},
 	},
 }
 

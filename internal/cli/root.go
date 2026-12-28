@@ -11,7 +11,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/musher-dev/musher-cli/internal/buildinfo"
 	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	"github.com/musher-dev/musher-cli/internal/config"
 	"github.com/musher-dev/musher-cli/internal/env"
@@ -30,6 +29,8 @@ type Program struct {
 	Groups []Group
 	// Hidden are the commands that no help lists.
 	Hidden []*cobra.Command
+	// Updates looks for a new version of the program. Without it nothing does.
+	Updates Updates
 	// Home is what the program opens when it is run on its own. Without one it prints help.
 	Home Home
 }
@@ -39,6 +40,14 @@ type Group struct {
 	ID       string
 	Title    string
 	Commands []*cobra.Command
+}
+
+// Updates runs beside every command that leaves room for it (meta.Lifecycle).
+type Updates interface {
+	// Look starts looking for a new version, and does not wait for the answer.
+	Look()
+	// Tell says that there is one.
+	Tell(out *output.Writer)
 }
 
 // Home is an interactive UI.
@@ -51,6 +60,7 @@ type Home interface {
 // root is the state of the root command while a command line runs.
 type root struct {
 	out       *output.Writer
+	updates   Updates
 	home      Home
 	flags     rootFlags
 	apiURL    string
@@ -60,7 +70,7 @@ type root struct {
 
 // NewRoot returns the root command of a program, which writes to out.
 func NewRoot(out *output.Writer, program *Program) *cobra.Command {
-	r := &root{out: out, home: program.Home}
+	r := &root{out: out, updates: program.Updates, home: program.Home}
 
 	rootCmd := &cobra.Command{
 		Use:   "musher",
@@ -155,17 +165,17 @@ func (r *root) before(cmd *cobra.Command, _ []string) error {
 	cfg := config.LoadWithOverrides(overrides)
 	cmd.SetContext(config.WithContext(cmd.Context(), cfg))
 
-	if !runs.NoUpdates {
-		maybeStartAgent(buildinfo.Version)
+	if r.updates != nil && !runs.NoUpdates {
+		r.updates.Look()
 	}
 
 	return nil
 }
 
 // after runs after every command that did not fail.
-func (*root) after(cmd *cobra.Command, _ []string) error {
-	if runs := meta.LifecycleOf(cmd); !runs.NoConfig && !runs.NoUpdates {
-		renderUpdateNotice(output.FromContext(cmd.Context()), buildinfo.Version)
+func (r *root) after(cmd *cobra.Command, _ []string) error {
+	if runs := meta.LifecycleOf(cmd); r.updates != nil && !runs.NoConfig && !runs.NoUpdates {
+		r.updates.Tell(output.FromContext(cmd.Context()))
 	}
 
 	return nil

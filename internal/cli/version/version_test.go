@@ -1,4 +1,4 @@
-package machine
+package version
 
 import (
 	"bytes"
@@ -25,7 +25,7 @@ func TestVersionCmdTextOutput(t *testing.T) {
 	out := output.NewWriter(&stdout, &bytes.Buffer{}, &terminal.Info{})
 	ctx := out.WithContext(t.Context())
 
-	cmd := NewVersion(kit.Factory{})
+	cmd := New(kit.Factory{})
 	cmd.SetContext(ctx)
 	cmd.SetArgs(nil)
 
@@ -62,7 +62,7 @@ func TestVersionCmdJSONOutput(t *testing.T) {
 	out.JSON = true
 	ctx := out.WithContext(t.Context())
 
-	cmd := NewVersion(kit.Factory{})
+	cmd := New(kit.Factory{})
 	cmd.SetContext(ctx)
 	cmd.SetArgs(nil)
 
@@ -86,7 +86,7 @@ func TestVersionCmdJSONOutput(t *testing.T) {
 }
 
 func TestVersionCmdRejectsArgs(t *testing.T) {
-	cmd := NewVersion(kit.Factory{})
+	cmd := New(kit.Factory{})
 	cmd.SilenceErrors = true
 	cmd.SilenceUsage = true
 	cmd.SetArgs([]string{"extra"})

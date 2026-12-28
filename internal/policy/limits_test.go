@@ -35,17 +35,17 @@ var timerCalls = []string{"Sleep", "After", "AfterFunc", "NewTimer", "NewTicker"
 // waits are the files that may make a timer, and why. Trying again has one home,
 // internal/backoff, so what is new here is a wait for something else.
 var waits = map[string]string{
-	"cmd/musher/work.go":               "redraws a list that is watched",
-	"internal/backoff/backoff.go":      "waits before anything is tried again",
-	"internal/cli/update_hooks.go":     "how long an update check may hold up the end of a command",
-	"internal/client/stream/stream.go": "the clock of a follower: its waits and its idle limit",
-	"internal/mcpserver/stdio.go":      "how long the last answers may take",
-	"internal/platform/deployment.go":  "asks again how a deployment is",
-	"internal/runner/logs.go":          "sends log lines in batches",
-	"internal/safeio/safeio.go":        "replaces a file that Windows holds open",
-	"internal/service/service.go":      "waits between the tries of a service",
-	"internal/terminal/browser.go":     "how long a browser may take to open",
-	"internal/workflow/deploy.go":      "asks again how a rollout is",
+	"cmd/musher/work.go":                   "redraws a list that is watched",
+	"internal/backoff/backoff.go":          "waits before anything is tried again",
+	"internal/cli/machine/update_hooks.go": "how long an update check may hold up the end of a command",
+	"internal/client/stream/stream.go":     "the clock of a follower: its waits and its idle limit",
+	"internal/mcpserver/stdio.go":          "how long the last answers may take",
+	"internal/platform/deployment.go":      "asks again how a deployment is",
+	"internal/runner/logs.go":              "sends log lines in batches",
+	"internal/safeio/safeio.go":            "replaces a file that Windows holds open",
+	"internal/service/service.go":          "waits between the tries of a service",
+	"internal/terminal/browser.go":         "how long a browser may take to open",
+	"internal/workflow/deploy.go":          "asks again how a rollout is",
 }
 
 // TestNamedUsers holds the two lists above to the code, both ways.

@@ -91,7 +91,7 @@ An arrow means "may import". Every layer may import the foundation, and none may
 
 ```mermaid
 flowchart TD
-    cmd["<b>Commands</b><br/>cmd/musher, internal/cli, internal/cli/kit, internal/cli/meta,<br/>internal/cli/source, internal/cli/signin, internal/cli/clitest,<br/>internal/cli/agent, internal/cli/auth, internal/cli/catalog,<br/>internal/cli/config, internal/cli/configure, internal/cli/deployment,<br/>internal/cli/desk, internal/cli/home, internal/cli/machine,<br/>internal/cli/mcp, internal/cli/project, internal/cli/runner"]
+    cmd["<b>Commands</b><br/>cmd/musher, internal/cli, internal/cli/kit, internal/cli/meta,<br/>internal/cli/source, internal/cli/signin, internal/cli/clitest,<br/>internal/cli/agent, internal/cli/auth, internal/cli/catalog,<br/>internal/cli/config, internal/cli/configure, internal/cli/deployment,<br/>internal/cli/desk, internal/cli/home, internal/cli/machine,<br/>internal/cli/mcp, internal/cli/project, internal/cli/runner,<br/>internal/cli/version"]
     front["<b>Presentation</b><br/>output, prompt, tui, doctor"]
     cases["<b>Use cases</b><br/>platform, workflow, runner,<br/>deskwork, mcpserver, agenthealth"]
     docs["<b>Documents</b><br/>project, document, valueschema,<br/>deployspec, markdown"]
@@ -148,7 +148,8 @@ All are under `internal/`.
 | `cli/catalog` | `musher listing`, `musher blueprint` and `musher component` |
 | `cli/configure` | `musher environment`, `variable`, `custom-domain`, `endpoint`, `volume`, `shared-volume` and `registry-credential` |
 | `cli/runner` | `musher runner`, which reads only the guest's environment |
-| `cli/machine` | `musher doctor`, `update`, `version` and `completion` |
+| `cli/machine` | `musher doctor`, `update` and `completion`, and looking for a new version beside other commands |
+| `cli/version` | `musher version` |
 | `cli/mcp` | `musher mcp`, and the worklist file it opens at the first call that needs it |
 | `cli/desk` | `musher desk`, and the worklist a desk keeps on the platform |
 | `cli/signin` | Signing in: in the browser or with a password, as a person or as an agent, and which agent a sign-in acts as |
