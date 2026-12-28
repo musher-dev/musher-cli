@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/musher-dev/musher-cli/internal/transport"
 )
 
 // retryableStatuses are the statuses worth re-attempting. Everything else is a
@@ -39,7 +41,7 @@ func isRetryableResponse(resp *http.Response) bool {
 		return isRetryableStatus(resp.StatusCode)
 	}
 
-	head, err := io.ReadAll(io.LimitReader(resp.Body, maxProblemBody))
+	head, err := io.ReadAll(io.LimitReader(resp.Body, transport.MaxErrorBody))
 	resp.Body = struct {
 		io.Reader
 		io.Closer

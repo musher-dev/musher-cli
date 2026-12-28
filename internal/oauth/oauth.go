@@ -22,8 +22,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/musher-dev/musher-cli/internal/buildinfo"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/transport"
 )
 
 // ClientID is what the authorization server knows this program as. It proves
@@ -405,7 +405,7 @@ func getJSON(ctx context.Context, httpClient *http.Client, address string, into 
 	}
 
 	request.Header.Set("Accept", "application/json")
-	request.Header.Set("User-Agent", userAgent())
+	request.Header.Set("User-Agent", transport.UserAgent(transport.Musher))
 
 	response, err := httpClient.Do(request)
 	if err != nil {
@@ -438,7 +438,7 @@ func post(ctx context.Context, httpClient *http.Client, address string, form url
 
 	request.Header.Set("Accept", "application/json")
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	request.Header.Set("User-Agent", userAgent())
+	request.Header.Set("User-Agent", transport.UserAgent(transport.Musher))
 
 	direct := *httpClient
 	direct.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
@@ -450,5 +450,3 @@ func post(ctx context.Context, httpClient *http.Client, address string, form url
 
 	return response, nil
 }
-
-func userAgent() string { return "musher/" + buildinfo.Version }

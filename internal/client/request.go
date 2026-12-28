@@ -13,9 +13,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/musher-dev/musher-cli/internal/backoff"
-	"github.com/musher-dev/musher-cli/internal/buildinfo"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/observability"
+	"github.com/musher-dev/musher-cli/internal/transport"
 	"go.opentelemetry.io/otel/trace"
 )
 
@@ -160,7 +160,7 @@ func (c *Client) setRequestHeaders(req *http.Request, r *request, hasBody bool) 
 	}
 
 	req.Header.Set("Accept", acceptHeader)
-	req.Header.Set("User-Agent", "musher/"+buildinfo.Version)
+	req.Header.Set("User-Agent", transport.UserAgent(transport.Musher))
 }
 
 // do executes r and decodes a JSON response body into T.
@@ -335,7 +335,7 @@ func drainBody(body io.Reader) {
 		return
 	}
 
-	_, _ = io.Copy(io.Discard, io.LimitReader(body, maxProblemBody)) //nolint:errcheck // draining is best-effort
+	_ = transport.Drain(body) //nolint:errcheck // draining is best-effort
 }
 
 // rewindBody restores a consumed request body before a retry.

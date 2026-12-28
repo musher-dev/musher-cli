@@ -12,13 +12,10 @@ import (
 	"unicode/utf8"
 
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/transport"
 )
 
 const (
-	// maxProblemBody bounds how much of an error body is read. A misbehaving
-	// proxy can stream megabytes of HTML; the CLI only ever needs the head.
-	maxProblemBody = 64 << 10
-
 	// maxSnippetBytes bounds the non-JSON fallback snippet. Error bodies that
 	// are not problem documents (proxy HTML, captive portals, plain text) are
 	// truncated to this many bytes before being sanitized for terminal output.
@@ -161,12 +158,10 @@ type Problem struct {
 
 // problemWire is the on-the-wire shape of the standard RFC 9457 members.
 type problemWire struct {
-	Type     string        `json:"type"`
-	Title    string        `json:"title"`
+	transport.Problem
+
 	Status   int           `json:"status"`
-	Detail   string        `json:"detail"`
 	Instance string        `json:"instance"`
-	TraceID  string        `json:"traceId"`
 	Errors   []ProblemItem `json:"errors"`
 
 	Deferred         []SpecDeferredObligation `json:"deferred"`
@@ -381,7 +376,7 @@ func decodeProblem(resp *http.Response) *Problem {
 		TraceID: responseTraceID(resp),
 	}
 
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxProblemBody))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, transport.MaxErrorBody))
 	if err != nil || len(body) == 0 {
 		return prob
 	}

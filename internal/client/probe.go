@@ -14,6 +14,7 @@ import (
 
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/safeio"
+	"github.com/musher-dev/musher-cli/internal/transport"
 )
 
 const tlsCertError = "TLS certificate error"
@@ -74,7 +75,7 @@ func buildProbeHTTPClient(baseURL string, caCertFile ...string) (*http.Client, *
 		}
 	}
 
-	transport, ok := http.DefaultTransport.(*http.Transport)
+	defaultTransport, ok := http.DefaultTransport.(*http.Transport)
 	if !ok {
 		return nil, &ProbeResult{
 			Host:  host,
@@ -82,7 +83,7 @@ func buildProbeHTTPClient(baseURL string, caCertFile ...string) (*http.Client, *
 		}
 	}
 
-	cloned := transport.Clone()
+	cloned := defaultTransport.Clone()
 
 	if len(caCertFile) > 0 {
 		caPath := strings.TrimSpace(caCertFile[0])
@@ -221,25 +222,18 @@ func summarizeNetworkError(err error) string {
 	return msg
 }
 
-// buildProbeTLSConfig creates a TLS config that appends custom CA certs
-// to the system pool — mirroring what NewInstrumentedHTTPClient does.
+// buildProbeTLSConfig trusts what a CA file holds, as NewInstrumentedHTTPClient
+// does, and says in its errors that it was for the probe.
 func buildProbeTLSConfig(caPath string) (*tls.Config, error) {
 	pemData, err := safeio.ReadFile(caPath)
 	if err != nil {
 		return nil, repoerrors.Errorf("read probe CA cert: %w", err)
 	}
 
-	pool, err := x509.SystemCertPool()
-	if err != nil || pool == nil {
-		pool = x509.NewCertPool()
-	}
-
-	if ok := pool.AppendCertsFromPEM(pemData); !ok {
+	trusting, ok := transport.TLSTrusting(pemData)
+	if !ok {
 		return nil, repoerrors.Errorf("parse probe CA cert %q: no certificates found", caPath)
 	}
 
-	return &tls.Config{
-		MinVersion: tls.VersionTLS12,
-		RootCAs:    pool,
-	}, nil
+	return trusting, nil
 }
