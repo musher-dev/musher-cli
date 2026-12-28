@@ -169,13 +169,12 @@ jobs:
           args: check
 
   # ---------------------------------------------------------------------------
-  # NilAway — nil-safety analysis (advisory, does not block other jobs)
+  # NilAway — nil-safety analysis: no more findings than there are today
   # ---------------------------------------------------------------------------
   nilaway:
     name: NilAway
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    continue-on-error: true
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -93,16 +93,6 @@ func configItemDefs() []configItem {
 	}
 }
 
-// RunConfig launches the configuration screen as a standalone TUI program.
-// It is the entry point a `musher config` command wires up; the screen itself
-// is reusable inside a larger stack via newConfigScreen.
-func RunConfig(config ConfigManager) (*Result, error) {
-	sty := newStyles(true)
-	keys := defaultKeyMap()
-
-	return Run(newConfigScreen(config, &sty, &keys))
-}
-
 func newConfigScreen(config ConfigManager, sty *styles, keys *keyMap) *configScreen {
 	items := configItemDefs()
 

@@ -173,14 +173,6 @@ func (s *LogShipper) Run(ctx, flushCtx context.Context) {
 // Wait blocks until Run has returned.
 func (s *LogShipper) Wait() { <-s.done }
 
-// Sent returns the next sequence number, i.e. how many lines were queued.
-func (s *LogShipper) Sent() int {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	return s.seq
-}
-
 func (s *LogShipper) flushAll(ctx context.Context) {
 	for {
 		batch := s.take()
