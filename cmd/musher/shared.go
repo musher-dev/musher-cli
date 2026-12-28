@@ -34,7 +34,6 @@ var (
 	orDash          = wording.OrDash
 	paragraph       = wording.Paragraph
 	phrase          = wording.Phrase
-	plainWord       = wording.PlainWord
 	printable       = wording.Printable
 	relativeAge     = wording.RelativeAge
 	yesOrNo         = wording.YesOrNo
@@ -61,7 +60,6 @@ var (
 	pickBoolFlagOrEnv = meta.PickBoolFlagOrEnv
 	pickFlagOrEnv     = meta.PickFlagOrEnv
 	usageFailure      = clierrors.UsageFailure
-	wireWord          = meta.WireWord
 	withLifecycle     = meta.WithLifecycle
 )
 

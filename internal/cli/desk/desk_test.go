@@ -1,12 +1,12 @@
-package main
+package desk
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/platform"
@@ -16,24 +16,6 @@ const (
 	testDeskID = "01a2910d-84a0-7600-86ec-9db963a0661f"
 	testWorkID = "01a2910d-84a0-7600-86ec-9db963a06620"
 )
-
-// runAgainst runs a whole command line against a scripted API, without what the
-// root sets up for a real one.
-func runAgainst(t *testing.T, api platform.API, args ...string) (stdout, stderr string, err error) {
-	t.Helper()
-
-	out, stdoutBuf, stderrBuf := testWriter(false, slices.Contains(args, "--json"))
-
-	root := newRootCmd()
-	root.PersistentPreRunE, root.PersistentPostRunE = nil, nil
-	root.SilenceErrors, root.SilenceUsage = true, true
-	root.SetArgs(args)
-
-	service := platform.New(api, platform.Scope{})
-	err = root.ExecuteContext(context.WithValue(out.WithContext(t.Context()), serviceKey{}, service))
-
-	return stdoutBuf.String(), stderrBuf.String(), err
-}
 
 // fakeDesks is an organization with one desk, which the caller staffs already.
 type fakeDesks struct {
@@ -148,7 +130,7 @@ func TestDeskGet(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout,
+	clitest.WantAll(t, stdout,
 		"Product engineering (product-engineering), ready to staff", "Ship planned changes",
 		"Going well when\n  - Fewer reopened bugs", "Staff never\n  Merge their own work\n  Skip review",
 		"- Slack, #product: Questions", "https://example.com/desks/1",
@@ -162,14 +144,14 @@ func TestDeskListIsAnEnvelope(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout, `{"data":[{"id":"`+testDeskID+`"`, `"meta":{"hasMore":false`)
+	clitest.WantAll(t, stdout, `{"data":[{"id":"`+testDeskID+`"`, `"meta":{"hasMore":false`)
 
 	stdout, _, err = runAgainst(t, &fakeDesks{}, "desk", "list")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout, "HANDLE", "setting up", "Answer tickets")
+	clitest.WantAll(t, stdout, "HANDLE", "setting up", "Answer tickets")
 }
 
 func TestDeskStaffAndLeave(t *testing.T) {
@@ -178,31 +160,31 @@ func TestDeskStaffAndLeave(t *testing.T) {
 		t.Fatalf("stdout = %q, err = %v", stdout, err)
 	}
 
-	wantAll(t, stderr, "You staff support already")
+	clitest.WantAll(t, stderr, "You staff support already")
 
 	stdout, _, err = runAgainst(t, &fakeDesks{}, "desk", "staff", "support", "--json")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout, `{"id":"staffing-1","deskId":"`+testDeskID+`"`)
+	clitest.WantAll(t, stdout, `{"id":"staffing-1","deskId":"`+testDeskID+`"`)
 
 	_, stderr, err = runAgainst(t, &fakeDesks{}, "desk", "staff", "support", "--through", "Claude Code")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stderr, "You staff support already", "--through was not changed", "musher desk leave support")
+	clitest.WantAll(t, stderr, "You staff support already", "--through was not changed", "musher desk leave support")
 
 	_, stderr, err = runAgainst(t, &fakeDesks{}, "desk", "leave", "support")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stderr, "You no longer staff support")
+	clitest.WantAll(t, stderr, "You no longer staff support")
 
 	_, _, err = runAgainst(t, &fakeDesks{}, "desk", "leave", "nowhere")
-	wantExit(t, err, clierrors.ExitNotFound, "No desk with")
+	clitest.WantExit(t, err, clierrors.ExitNotFound, "No desk with")
 }
 
 func TestDeskWorkTakePrintsOnlyTheID(t *testing.T) {
@@ -236,8 +218,8 @@ func TestDeskWorkList(t *testing.T) {
 		t.Fatalf("phase = %q, limit = %d, err = %v", api.phase, api.limit, err)
 	}
 
-	wantAll(t, stdout, testWorkID, "w-7k3f", "in progress", "2h", "Keep filters")
-	wantAll(t, stderr, "there are more", "--cursor next")
+	clitest.WantAll(t, stdout, testWorkID, "w-7k3f", "in progress", "2h", "Keep filters")
+	clitest.WantAll(t, stderr, "there are more", "--cursor next")
 }
 
 // The Musher development container's desk command reads these fields of --json.
@@ -248,7 +230,7 @@ func TestDeskWorkListKeepsTheFieldsScriptsRead(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout, `{"data":[{"id":"`+testWorkID+`"`, `"title":"Keep filters"`, `"workLink":"https://example.com/12"`,
+	clitest.WantAll(t, stdout, `{"data":[{"id":"`+testWorkID+`"`, `"title":"Keep filters"`, `"workLink":"https://example.com/12"`,
 		`"phase":"IN_PROGRESS"`, `"resultLinks":[]`, `"takenAt":"2`, `"meta":{"hasMore":false`)
 }
 
@@ -267,7 +249,7 @@ func TestDeskWorkGet(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout, "w-7k3f, in progress\nKeep filters", "What will be different\n  Filters stay", "In review",
+	clitest.WantAll(t, stdout, "w-7k3f, in progress\nKeep filters", "What will be different\n  Filters stay", "In review",
 		"- open: Filters stay after a reload", "- met: A test covers it\n    Ran it", "- Which tabs? https://example.com/q",
 		"- Where the work lives: https://example.com/12")
 
@@ -280,7 +262,7 @@ func TestDeskWorkGet(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout, `"ref":"w-7k3f"`, `"state":"OPEN"`)
+	clitest.WantAll(t, stdout, `"ref":"w-7k3f"`, `"state":"OPEN"`)
 }
 
 func TestEndFlags(t *testing.T) {
@@ -308,7 +290,7 @@ func TestEndFlags(t *testing.T) {
 
 			input, err := test.flags.input()
 			if test.wantErrFor != "" {
-				wantExit(t, err, clierrors.ExitUsage, test.wantErrFor)
+				clitest.WantExit(t, err, clierrors.ExitUsage, test.wantErrFor)
 
 				return
 			}
@@ -337,13 +319,10 @@ func TestDeskWorkEnd(t *testing.T) {
 		t.Errorf("links = %+v", links)
 	}
 
-	wantAll(t, stderr, "Ended Keep filters: unfinished, handed back")
+	clitest.WantAll(t, stderr, "Ended Keep filters: unfinished, handed back")
 }
 
 func TestDeskCommandsRefuseABadCommandLine(t *testing.T) {
-	t.Setenv("MUSHER_API_KEY", "")
-	t.Setenv("MUSHER_API_URL", "http://127.0.0.1:1")
-
 	for _, args := range [][]string{
 		{"desk", "get"},
 		{"desk", "staff", "one", "two"},
@@ -360,7 +339,8 @@ func TestDeskCommandsRefuseABadCommandLine(t *testing.T) {
 		{"desk", "work", "end", "work-1", "--done"},
 		{"desk", "work", "end", "work-1", "--desk", "support"},
 	} {
-		_, _, err := executeCmd(t, args...)
-		wantExit(t, err, clierrors.ExitUsage, "")
+		// There is no API to ask: the command line alone is refused.
+		_, _, err := runAgainst(t, nil, args...)
+		clitest.WantExit(t, err, clierrors.ExitUsage, "")
 	}
 }

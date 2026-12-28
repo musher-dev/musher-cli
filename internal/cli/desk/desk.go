@@ -1,4 +1,6 @@
-package main
+// Package desk makes the commands of the desks an organization staffs, and of the
+// worklist each keeps on the platform.
+package desk
 
 import (
 	"context"
@@ -8,15 +10,19 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
+	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/platform"
+	"github.com/musher-dev/musher-cli/internal/wording"
 )
 
 // deskPhaseOpen is the phase of a desk that takes work.
 const deskPhaseOpen = "OPEN"
 
-func newDeskCmd() *cobra.Command {
+// New makes `musher desk`.
+func New(factory kit.Factory) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "desk",
 		Short: "Staff a desk and do its work",
@@ -32,17 +38,17 @@ under the account it is signed in with.`,
   musher desk work take --desk product-engineering \
     --title "Keep filters when switching tabs" --link https://github.com/acme/app/issues/12
   musher desk leave product-engineering`,
-		Args: groupArgs,
+		Args: meta.GroupArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 
-	cmd.AddCommand(newDeskListCmd(), newDeskGetCmd(), newDeskStaffCmd(), newDeskLeaveCmd(), newDeskWorkCmd())
+	cmd.AddCommand(newDeskListCmd(factory), newDeskGetCmd(factory), newDeskStaffCmd(factory), newDeskLeaveCmd(factory), newDeskWorkCmd(factory))
 
-	return needsOffering(cmd, offeringDesks)
+	return meta.NeedsOffering(cmd, meta.OfferingDesks)
 }
 
-func newDeskListCmd() *cobra.Command {
-	return newListCmd(&listSpec[client.DeskSummary]{
+func newDeskListCmd(factory kit.Factory) *cobra.Command {
+	return kit.NewListCmd(factory, &kit.ListSpec[client.DeskSummary]{
 		Use:   "list",
 		Short: "List the organization's desks",
 		Example: `  musher desk list
@@ -50,20 +56,20 @@ func newDeskListCmd() *cobra.Command {
 		Operations: []string{"list_organizations", "list_desks"},
 		Things:     "desks",
 		Empty:      "No desks yet. Create one in the Console, under Desks.",
-		Columns: []column[client.DeskSummary]{
+		Columns: []kit.Column[client.DeskSummary]{
 			{Title: "HANDLE", Value: func(d *client.DeskSummary) string { return d.Handle }},
 			{Title: "NAME", Value: func(d *client.DeskSummary) string { return d.Name }},
 			{Title: "STATE", Value: func(d *client.DeskSummary) string { return deskState(d.Phase, d.Readiness) }},
 			{Title: "PURPOSE", Value: func(d *client.DeskSummary) string { return d.Purpose }},
 		},
-		Fetch: func(ctx context.Context, c *call, page platform.PageInput) (*client.Page[client.DeskSummary], error) {
+		Fetch: func(ctx context.Context, c *kit.Call, page platform.PageInput) (*client.Page[client.DeskSummary], error) {
 			return c.ListDesks(ctx, page)
 		},
 	})
 }
 
-func newDeskGetCmd() *cobra.Command {
-	return newGetCmd(&getSpec[*client.Desk]{
+func newDeskGetCmd(factory kit.Factory) *cobra.Command {
+	return kit.NewGetCmd(factory, &kit.GetSpec[*client.Desk]{
 		Use:   "get <desk>",
 		Short: "Get what a desk is for and what its staff do",
 		Long: `Get a desk: its charter, its channels and what its staff must be able to reach.
@@ -71,15 +77,15 @@ func newDeskGetCmd() *cobra.Command {
 Name the desk by its handle, its name or its id.`,
 		Example:    `  musher desk get product-engineering`,
 		Operations: []string{"list_organizations", "list_desks", "get_desk"},
-		Fetch:      func(ctx context.Context, c *call) (*client.Desk, error) { return c.GetDesk(ctx, c.Name) },
+		Fetch:      func(ctx context.Context, c *kit.Call) (*client.Desk, error) { return c.GetDesk(ctx, c.Name) },
 		Text:       renderDesk,
 	})
 }
 
-func newDeskStaffCmd() *cobra.Command {
+func newDeskStaffCmd(factory kit.Factory) *cobra.Command {
 	var through string
 
-	return newActionCmd(&actionSpec[*platform.DeskStaffing]{
+	return kit.NewActionCmd(factory, &kit.ActionSpec[*platform.DeskStaffing]{
 		Use:   "staff <desk>",
 		Short: "Staff a desk as the account you are signed in with",
 		Long: `Staff a desk, so that you can take work there.
@@ -98,7 +104,7 @@ Musher does not check it. To change it, leave the desk and staff it again.`,
 		Flags: func(set *pflag.FlagSet) {
 			set.StringVar(&through, "through", "", "What you do the work through, in up to 80 characters")
 		},
-		Run: func(ctx context.Context, c *call) (*platform.DeskStaffing, error) {
+		Run: func(ctx context.Context, c *kit.Call) (*platform.DeskStaffing, error) {
 			return c.StaffDesk(ctx, c.Name, through)
 		},
 		Text: func(out *output.Writer, done *platform.DeskStaffing) {
@@ -118,8 +124,8 @@ Musher does not check it. To change it, leave the desk and staff it again.`,
 	})
 }
 
-func newDeskLeaveCmd() *cobra.Command {
-	return newActionCmd(&actionSpec[*platform.DeskStaffing]{
+func newDeskLeaveCmd(factory kit.Factory) *cobra.Command {
+	return kit.NewActionCmd(factory, &kit.ActionSpec[*platform.DeskStaffing]{
 		Use:   "leave <desk>",
 		Short: "Stop staffing a desk",
 		Long: `Stop staffing a desk, so that you take no more work there.
@@ -127,7 +133,9 @@ func newDeskLeaveCmd() *cobra.Command {
 End the work you hold first. What you still hold goes back to the desk's worklist.`,
 		Example:    `  musher desk leave product-engineering`,
 		Operations: []string{"list_organizations", "list_desks", "list_own_desk_staffings", "end_staffing"},
-		Run:        func(ctx context.Context, c *call) (*platform.DeskStaffing, error) { return c.LeaveDesk(ctx, c.Name) },
+		Run: func(ctx context.Context, c *kit.Call) (*platform.DeskStaffing, error) {
+			return c.LeaveDesk(ctx, c.Name)
+		},
 		Text: func(out *output.Writer, done *platform.DeskStaffing) {
 			out.Success("You no longer staff %s", done.Desk)
 		},
@@ -138,7 +146,7 @@ End the work you hold first. What you still hold goes back to the desk's worklis
 func deskState(phase string, readiness client.DeskReadiness) string {
 	switch {
 	case phase != deskPhaseOpen:
-		return strings.ToLower(orDash(phase))
+		return strings.ToLower(wording.OrDash(phase))
 	case readiness.Ready:
 		return "ready to staff"
 	default:

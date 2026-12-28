@@ -1,4 +1,4 @@
-package main
+package desk
 
 import (
 	"context"
@@ -9,18 +9,22 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
+	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	"github.com/musher-dev/musher-cli/internal/client"
+	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/platform"
+	"github.com/musher-dev/musher-cli/internal/wording"
 )
 
-func newDeskWorkCmd() *cobra.Command {
-	return newNounCmd("work", "List, get, take and end work at a desk",
+func newDeskWorkCmd(factory kit.Factory) *cobra.Command {
+	return kit.NewNounCmd("work", "List, get, take and end work at a desk",
 		`List the work on a desk's worklist, take a piece of it, and say how it ended.
 
 What the worklist says is what the desk's staff reported. Musher does not check
 it.`,
-		newDeskWorkListCmd(), newDeskWorkGetCmd(), newDeskWorkTakeCmd(), newDeskWorkEndCmd())
+		newDeskWorkListCmd(factory), newDeskWorkGetCmd(factory), newDeskWorkTakeCmd(factory), newDeskWorkEndCmd(factory))
 }
 
 // addDeskFlag names the desk whose work a command is about.
@@ -34,13 +38,13 @@ func needFlag(name, value, verb string) error {
 		return nil
 	}
 
-	return usageFailure("--"+name+" is needed to "+verb+" work", "See 'musher desk work "+verb+" --help'")
+	return clierrors.UsageFailure("--"+name+" is needed to "+verb+" work", "See 'musher desk work "+verb+" --help'")
 }
 
-func newDeskWorkListCmd() *cobra.Command {
+func newDeskWorkListCmd(factory kit.Factory) *cobra.Command {
 	var desk, phase, wire string
 
-	return newListCmd(&listSpec[platform.WorkRecord]{
+	return kit.NewListCmd(factory, &kit.ListSpec[platform.WorkRecord]{
 		Use:   "list",
 		Short: "List the work taken at a desk, in progress first",
 		Long: `List the work that somebody took at a desk: what is in progress, in the order of the
@@ -60,7 +64,7 @@ shaped, and --phase ready, after.`,
 				return err
 			}
 
-			word, err := wireWord("--phase", phase,
+			word, err := meta.WireWord("--phase", phase,
 				client.WorkBacklog, client.WorkReady, platform.WorkInProgress, platform.WorkDone, platform.WorkUnfinished)
 			wire = word
 
@@ -68,23 +72,23 @@ shaped, and --phase ready, after.`,
 		},
 		Things: "records of work",
 		Empty:  "No work to show.",
-		Columns: []column[platform.WorkRecord]{
+		Columns: []kit.Column[platform.WorkRecord]{
 			{Title: "ID", Value: func(r *platform.WorkRecord) string { return r.ID }},
 			{Title: "REF", Value: func(r *platform.WorkRecord) string { return r.Ref }},
 			{Title: "STATE", Value: workState},
 			{Title: "TAKEN", Value: takenAge},
-			{Title: "TITLE", Value: func(r *platform.WorkRecord) string { return oneLine(r.Title) }},
+			{Title: "TITLE", Value: func(r *platform.WorkRecord) string { return wording.OneLine(r.Title) }},
 		},
-		Fetch: func(ctx context.Context, c *call, page platform.PageInput) (*client.Page[platform.WorkRecord], error) {
+		Fetch: func(ctx context.Context, c *kit.Call, page platform.PageInput) (*client.Page[platform.WorkRecord], error) {
 			return c.ListWork(ctx, platform.ListWorkInput{PageInput: page, Desk: desk, Phase: wire})
 		},
 	})
 }
 
-func newDeskWorkGetCmd() *cobra.Command {
+func newDeskWorkGetCmd(factory kit.Factory) *cobra.Command {
 	var desk string
 
-	return newGetCmd(&getSpec[*client.WorkItem]{
+	return kit.NewGetCmd(factory, &kit.GetSpec[*client.WorkItem]{
 		Use:   "get <work-id>",
 		Short: "Get a piece of a desk's work and its checks",
 		Long: `Get a piece of work by its id or its ref: what it is, where it stands, and the checks
@@ -95,7 +99,7 @@ that say when it is done.
 		Operations: []string{"list_organizations", "list_desks", "list_work_items", "get_work_item"},
 		Flags:      func(set *pflag.FlagSet) { addDeskFlag(set, &desk) },
 		Check:      func() error { return needFlag("desk", desk, "get") },
-		Fetch:      func(ctx context.Context, c *call) (*client.WorkItem, error) { return c.GetWork(ctx, desk, c.Name) },
+		Fetch:      func(ctx context.Context, c *kit.Call) (*client.WorkItem, error) { return c.GetWork(ctx, desk, c.Name) },
 		Text:       renderDeskWork,
 	})
 }
@@ -104,19 +108,19 @@ that say when it is done.
 func renderDeskWork(out *output.Writer, item *client.WorkItem) {
 	record := platform.WorkRecordOf(item)
 
-	fmt.Fprintf(out.Out, "%s, %s\n%s\n", item.Ref, workState(record), oneLine(item.Title))
+	fmt.Fprintf(out.Out, "%s, %s\n%s\n", item.Ref, workState(record), wording.OneLine(item.Title))
 
-	renderText(out, "What will be different", paragraph(item.Summary))
-	renderText(out, "Where it stands", paragraph(item.Standing))
+	renderText(out, "What will be different", wording.Paragraph(item.Summary))
+	renderText(out, "Where it stands", wording.Paragraph(item.Standing))
 
 	checks := make([]string, len(item.Checks))
 	for index := range item.Checks {
 		check := &item.Checks[index]
-		checks[index] = phrase(check.State) + ": " + oneLine(check.Sentence)
+		checks[index] = wording.Phrase(check.State) + ": " + wording.OneLine(check.Sentence)
 
 		for _, said := range []string{check.Evidence, check.EvidenceLink, check.Reason} {
 			if said != "" {
-				checks[index] += "\n  " + oneLine(said)
+				checks[index] += "\n  " + wording.OneLine(said)
 			}
 		}
 	}
@@ -126,31 +130,31 @@ func renderDeskWork(out *output.Writer, item *client.WorkItem) {
 	blocks := make([]string, len(item.Blocks))
 	for index := range item.Blocks {
 		block := &item.Blocks[index]
-		blocks[index] = strings.TrimSpace(oneLine(block.Note) + " " + oneLine(block.Link+" "+block.Item))
+		blocks[index] = strings.TrimSpace(wording.OneLine(block.Note) + " " + wording.OneLine(block.Link+" "+block.Item))
 	}
 
 	renderList(out, "Waits for", blocks)
 
 	links := make([]string, len(item.Links))
 	for index, link := range item.Links {
-		links[index] = oneLine(link.Link)
+		links[index] = wording.OneLine(link.Link)
 		if link.Label != "" {
-			links[index] = oneLine(link.Label) + ": " + links[index]
+			links[index] = wording.OneLine(link.Label) + ": " + links[index]
 		}
 	}
 
 	renderList(out, "Links", links)
-	renderText(out, "Notes", paragraph(item.Notes))
-	renderText(out, "What came of it", paragraph(record.Summary))
+	renderText(out, "Notes", wording.Paragraph(item.Notes))
+	renderText(out, "What came of it", wording.Paragraph(record.Summary))
 }
 
-func newDeskWorkTakeCmd() *cobra.Command {
+func newDeskWorkTakeCmd(factory kit.Factory) *cobra.Command {
 	var (
 		desk  string
 		input platform.TakeWorkInput
 	)
 
-	return newActionCmd(&actionSpec[*platform.WorkRecord]{
+	return kit.NewActionCmd(factory, &kit.ActionSpec[*platform.WorkRecord]{
 		Use:   "take",
 		Short: "Take a piece of work at a desk you staff",
 		Long: `Record that you took a piece of work, and print its id on stdout.
@@ -183,9 +187,11 @@ more.`,
 
 			return needHTTPS("--link", input.WorkLink)
 		},
-		Run: func(ctx context.Context, c *call) (*platform.WorkRecord, error) { return c.TakeWork(ctx, desk, input) },
+		Run: func(ctx context.Context, c *kit.Call) (*platform.WorkRecord, error) {
+			return c.TakeWork(ctx, desk, input)
+		},
 		Text: func(out *output.Writer, record *platform.WorkRecord) {
-			out.Success("Took %s", oneLine(record.Title))
+			out.Success("Took %s", wording.OneLine(record.Title))
 			fmt.Fprintln(out.Out, record.ID)
 		},
 	})
@@ -200,12 +206,12 @@ type endFlags struct {
 	links      []string
 }
 
-func newDeskWorkEndCmd() *cobra.Command {
+func newDeskWorkEndCmd(factory kit.Factory) *cobra.Command {
 	var input *platform.EndWorkInput
 
 	flags := &endFlags{}
 
-	return newActionCmd(&actionSpec[*platform.WorkRecord]{
+	return kit.NewActionCmd(factory, &kit.ActionSpec[*platform.WorkRecord]{
 		Use:   "end <work-id>",
 		Short: "Say how a piece of work you took ended",
 		Long: `End a piece of work you took. It cannot be changed afterwards.
@@ -240,11 +246,11 @@ blocked and dropped as NOT_PLANNED. The links of --result join the item's own.`,
 
 			return err
 		},
-		Run: func(ctx context.Context, c *call) (*platform.WorkRecord, error) {
+		Run: func(ctx context.Context, c *kit.Call) (*platform.WorkRecord, error) {
 			return c.EndWork(ctx, flags.desk, c.Name, input)
 		},
 		Text: func(out *output.Writer, record *platform.WorkRecord) {
-			out.Success("Ended %s: %s", oneLine(record.Title), workState(record))
+			out.Success("Ended %s: %s", wording.OneLine(record.Title), workState(record))
 		},
 	})
 }
@@ -252,7 +258,7 @@ blocked and dropped as NOT_PLANNED. The links of --result join the item's own.`,
 // input turns the flags into what the API takes.
 func (f *endFlags) input() (*platform.EndWorkInput, error) {
 	if f.done == (f.unfinished != "") {
-		return nil, usageFailure(
+		return nil, clierrors.UsageFailure(
 			"Say how the work ended: --done, or --unfinished with a reason",
 			"The reasons are blocked, handed-back and dropped")
 	}
@@ -268,7 +274,7 @@ func (f *endFlags) input() (*platform.EndWorkInput, error) {
 		return validEnd(input)
 	}
 
-	reason, err := wireWord("--unfinished", f.unfinished,
+	reason, err := meta.WireWord("--unfinished", f.unfinished,
 		platform.UnfinishedBlocked, platform.UnfinishedHandedBack, platform.UnfinishedDropped)
 	if err != nil {
 		return nil, err
@@ -293,7 +299,7 @@ func needHTTPS(flag, link string) error {
 		return nil
 	}
 
-	return usageFailure(flag+" has to be an https URL, and "+link+" is not", "A desk's worklist takes no other links")
+	return clierrors.UsageFailure(flag+" has to be an https URL, and "+link+" is not", "A desk's worklist takes no other links")
 }
 
 // takenAge is how long ago work was first taken, or "" for work nobody has taken.
@@ -302,16 +308,16 @@ func takenAge(record *platform.WorkRecord) string {
 		return ""
 	}
 
-	return relativeAge(record.TakenAt.Time, time.Now())
+	return wording.RelativeAge(record.TakenAt.Time, time.Now())
 }
 
 // workState says where a piece of work stands, with the reason if it ended
 // unfinished.
 func workState(record *platform.WorkRecord) string {
-	state := strings.ReplaceAll(plainWord(record.Phase), "-", " ")
+	state := strings.ReplaceAll(wording.PlainWord(record.Phase), "-", " ")
 	if record.UnfinishedReason == "" {
 		return state
 	}
 
-	return state + ", " + strings.ReplaceAll(plainWord(record.UnfinishedReason), "-", " ")
+	return state + ", " + strings.ReplaceAll(wording.PlainWord(record.UnfinishedReason), "-", " ")
 }

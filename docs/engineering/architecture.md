@@ -88,7 +88,7 @@ An arrow means "may import". Every layer may import the foundation, and none may
 
 ```mermaid
 flowchart TD
-    cmd["<b>Commands</b><br/>cmd/musher, internal/cli/kit, internal/cli/meta,<br/>internal/cli/source, internal/cli/clitest, internal/cli/catalog,<br/>internal/cli/config, internal/cli/configure, internal/cli/machine,<br/>internal/cli/mcp, internal/cli/runner"]
+    cmd["<b>Commands</b><br/>cmd/musher, internal/cli/kit, internal/cli/meta,<br/>internal/cli/source, internal/cli/clitest, internal/cli/catalog,<br/>internal/cli/config, internal/cli/configure, internal/cli/desk,<br/>internal/cli/machine, internal/cli/mcp, internal/cli/runner"]
     front["<b>Presentation</b><br/>output, prompt, tui, doctor"]
     cases["<b>Use cases</b><br/>platform, workflow, runner,<br/>deskwork, mcpserver, agenthealth"]
     docs["<b>Documents</b><br/>project, document, valueschema,<br/>deployspec, markdown"]
@@ -145,6 +145,7 @@ All are under `internal/`.
 | `cli/runner` | `musher runner`, which reads only the guest's environment |
 | `cli/machine` | `musher doctor`, `update`, `version` and `completion` |
 | `cli/mcp` | `musher mcp`, and the worklist file it opens at the first call that needs it |
+| `cli/desk` | `musher desk`, and the worklist a desk keeps on the platform |
 | `cli/clitest` | What the tests of the commands share |
 | `platform` | The use cases of the platform's resources, one file each: lookup, paging, waiting, what a failure means |
 | `workflow` | Deploying and building a project, and what `init` writes |
