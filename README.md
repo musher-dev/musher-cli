@@ -44,6 +44,10 @@ From source, with the Go version that `go.mod` names:
 go install github.com/musher-dev/musher-cli/cmd/musher@latest
 ```
 
+For an image in which an agent works there is a **slim edition**, for Linux: `musher_<version>_linux_<arch>_slim.tar.gz`
+in [each release](https://github.com/musher-dev/musher-cli/releases). It has `mcp`, `desk`, `agent`, `auth` and
+`version`, does not build images, and never updates itself: pin its version, and check it against `checksums.txt`.
+
 ## Quick start
 
 You need a [Musher account](https://console.musher.dev), Docker, and a container registry you can push to.

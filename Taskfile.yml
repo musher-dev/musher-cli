@@ -13,9 +13,10 @@ vars:
   LEFTHOOK_VERSION: v2.1.5
   OAPI_CODEGEN_VERSION: v2.8.2
   DEADCODE_VERSION: v0.54.0
-  # The size `check:size` allows the linux/amd64 program, in MB (10^6 bytes).
-  # It may only come down.
+  # The size `check:size` allows the linux/amd64 program of each edition, in MB
+  # (10^6 bytes). It may only come down.
   MAX_BINARY_MB: '62'
+  MAX_SLIM_BINARY_MB: '25'
   # The total coverage floor `check:coverage:floor` enforces, locally and in CI.
   # Override one run with `task check:coverage:floor COVERAGE_THRESHOLD=90`.
   COVERAGE_THRESHOLD: '85'
@@ -73,6 +74,11 @@ tasks:
     desc: Build the musher binary
     cmds:
       - go build -ldflags '{{.LDFLAGS}}' -o {{.BINARY}} ./cmd/musher
+
+  build:slim:
+    desc: Build the slim edition, for images in which agents work
+    cmds:
+      - go build -tags slim -ldflags '{{.LDFLAGS}}' -o {{.BINARY}}-slim ./cmd/musher
 
   build:all:
     desc: Build for all platforms
@@ -307,18 +313,25 @@ tasks:
         fi
 
   check:size:
-    desc: Fail when the released linux/amd64 program would be larger than MAX_BINARY_MB
+    desc: Fail when a released linux/amd64 program would be larger than MAX_BINARY_MB, or the slim one than MAX_SLIM_BINARY_MB
     cmds:
       - |
         tmp=$(mktemp -d)
         trap 'rm -rf "$tmp"' EXIT
-        CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags '-s -w' -o "$tmp/musher" ./cmd/musher
-        bytes=$(wc -c < "$tmp/musher")
-        if [ "$bytes" -gt $(({{.MAX_BINARY_MB}} * 1000000)) ]; then
-          echo "FAIL: the program is $bytes bytes, and {{.MAX_BINARY_MB}} MB is the limit"
-          exit 1
-        fi
-        echo "OK: the program is $bytes bytes of {{.MAX_BINARY_MB}} MB"
+        fail=0
+        check() { # edition, its limit in MB, its build tag
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -tags "$3" -ldflags '-s -w' -o "$tmp/musher" ./cmd/musher || exit 1
+          bytes=$(wc -c < "$tmp/musher")
+          if [ "$bytes" -gt $(($2 * 1000000)) ]; then
+            echo "FAIL: the $1 edition is $bytes bytes, and $2 MB is the limit"
+            fail=1
+          else
+            echo "OK: the $1 edition is $bytes bytes of $2 MB"
+          fi
+        }
+        check full {{.MAX_BINARY_MB}} ""
+        check slim {{.MAX_SLIM_BINARY_MB}} slim
+        exit $fail
 
   check:coverage:floor:
     desc: Enforce minimum test coverage
@@ -556,6 +569,8 @@ tasks:
       - GOOS=linux   GOARCH=arm64 go build ./cmd/musher
       - GOOS=windows GOARCH=amd64 go build ./cmd/musher
       - GOOS=windows GOARCH=arm64 go build ./cmd/musher
+      - GOOS=linux   GOARCH=amd64 go vet -tags slim ./cmd/musher
+      - GOOS=linux   GOARCH=arm64 go build -tags slim ./cmd/musher
 
   check:pre-push:
     desc: Run the pre-push verification suite

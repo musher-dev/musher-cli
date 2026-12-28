@@ -32,8 +32,28 @@ builds:
       - -X main.commit={{.Commit}}
       - -X main.date={{.Date}}
 
+  # The slim edition, for images in which agents work (docs/decisions/0007).
+  - id: musher-slim
+    main: ./cmd/musher
+    binary: musher
+    env:
+      - CGO_ENABLED=0
+    tags:
+      - slim
+    goos:
+      - linux
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w
+      - -X main.version={{.Version}}
+      - -X main.commit={{.Commit}}
+      - -X main.date={{.Date}}
+
 archives:
   - id: default
+    ids: [ musher ]
     formats: [ 'tar.gz' ]
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     format_overrides:
@@ -43,6 +63,16 @@ archives:
       - README.md
       - LICENSE*
       - completions/*
+
+  # `_slim` stays after the architecture: older copies update themselves to the
+  # first asset that ends in the platform.
+  - id: slim
+    ids: [ musher-slim ]
+    formats: [ 'tar.gz' ]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}_slim"
+    files:
+      - README.md
+      - LICENSE*
 
 checksum:
   name_template: "checksums.txt"
