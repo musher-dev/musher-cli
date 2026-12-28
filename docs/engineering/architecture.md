@@ -230,7 +230,10 @@ To add a service command:
    it does on 16. A code never changes its meaning.
 6. **Limit what it can reach** with its entry in the layer table and a test in `internal/policy`.
 
-Other code waits and tries again with rules of its own, and stays apart on purpose. The runner never works past its
+Every wait that grows from one try to the next, here and elsewhere, comes from a named policy in `internal/backoff`.
+`internal/policy/backoff_test.go` refuses a policy, a growing wait or an import of `math/rand` anywhere else.
+
+Other loops that try again have rules of their own, and stay apart on purpose. The runner never works past its
 deadline. An event stream needs a new ticket for each connection. A deploy detaches at the first Ctrl-C and leaves
 the rollout going.
 
@@ -245,8 +248,8 @@ the rollout going.
   an agent that needs only `mcp serve` downloads them too.
 - **There are two API clients.** `client` is written by hand and `runner/api` is generated. This keeps runner mode off
   `/v1`, and is not to be merged.
-- **There are two backoff policies**, in `client` and in `client/stream`. They spread their waits differently, and tests
-  hold each to its own.
+- **Requests and event streams spread their waits differently**, and nobody wrote down why. Both policies are in
+  `internal/backoff`, and its tests hold each to its own numbers.
 
 ## Planned: the chat bridge
 
