@@ -11,6 +11,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/platform"
+	"github.com/musher-dev/musher-cli/internal/workflow"
 )
 
 // fakeApps has the blueprint shop with a published version 2 and a draft version 3,
@@ -120,5 +121,73 @@ func TestPrepareApp(t *testing.T) {
 		if _, err = prepareApp(t.Context(), out, service, nil, refused); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("err = %v, want %q", err, want)
 		}
+	}
+}
+
+func TestCostLines(t *testing.T) {
+	t.Parallel()
+
+	cost := &client.ListingCost{
+		HourlyRate: "0.072000", EstimatedMonthlyRate: "52.56", Currency: "usd", Complete: true, RateStatus: "FINAL",
+		Nodes: []client.NodeCost{{Node: "app"}, {Node: "store", External: true}, {Node: "worker"}},
+	}
+
+	lines := strings.Join(costLines(cost), "\n")
+	if !strings.Contains(lines, "app, worker") || !strings.Contains(lines, "about 52.56 USD a month") {
+		t.Errorf("lines = %s", lines)
+	}
+
+	cost.Complete = false
+
+	lines = strings.Join(costLines(cost), "\n")
+	if !strings.Contains(lines, "at least 52.56 USD") {
+		t.Errorf("lines = %s", lines)
+	}
+
+	lines = strings.Join(costLines(nil), "\n")
+	if !strings.Contains(lines, "could not be read") {
+		t.Errorf("lines = %s", lines)
+	}
+}
+
+func TestExecuteDeployOfAnApp(t *testing.T) {
+	t.Parallel()
+
+	out, stdout, _ := testWriter(false, false)
+	input := &workflow.DeployInput{Name: "api", App: &workflow.AppInput{ListingID: "listing-1", Name: "n8n"}}
+
+	if err := executeDeploy(t.Context(), out, settledAPI(), input, watchOptions()); err != nil {
+		t.Fatal(err)
+	}
+
+	if stdout.String() != "https://api.acme.dev\n" {
+		t.Errorf("stdout = %q", stdout.String())
+	}
+
+	api := settledAPI()
+	api.existing = &client.Deployment{Metadata: client.DeploymentMetadata{ID: "dep-0", Name: "api"}}
+
+	err := executeDeploy(t.Context(), out, api, input, watchOptions())
+	wantExit(t, err, clierrors.ExitConflict, `A deployment named "api" exists already`)
+}
+
+func TestDeployAppRefusesABadCommandLine(t *testing.T) {
+	t.Setenv("MUSHER_API_KEY", "")
+	t.Setenv("MUSHER_API_URL", "http://127.0.0.1:1")
+
+	for _, args := range [][]string{
+		{"deploy", "--listing", "n8n", "--image", "ghcr.io/acme/api:v1"},
+		{"deploy", "--listing", "n8n", "--env", "KEY=VALUE"},
+		{"deploy", "--listing", "n8n", "--param", "novalue"},
+		{"deploy", "--param", "a=b"},
+		{"deploy", "--param-file", "a=b"},
+		{"deploy", "--revision", "2"},
+		{"deploy", "--blueprint", "shop", "--revision", "-1"},
+		{"deploy", "--blueprint", "shop", "--listing", "n8n"},
+		{"deploy", "--blueprint", "shop", "--size", "small"},
+		{"deploy", "--blueprint", "shop", "--param", "a=b", "--param-file", "a=c"},
+	} {
+		_, _, err := executeCmd(t, args...)
+		wantExit(t, err, clierrors.ExitUsage, "")
 	}
 }
