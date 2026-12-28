@@ -1,34 +1,17 @@
 package main
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/musher-dev/musher-cli/internal/runner"
 )
 
-func TestRunnerModeIsTheRunnerSubtreeOnly(t *testing.T) {
-	root := newRootCmd()
-
-	for args, want := range map[string]bool{
-		"runner":              true,
-		"runner build":        true,
-		"runner fetch-source": true,
-		"runner self-test":    true,
-		"build":               false,
-		"deploy":              false,
-	} {
-		cmd, _, err := root.Find(splitArgs(args))
-		if err != nil {
-			t.Fatalf("find %q: %v", args, err)
-		}
-
-		if got := isRunnerMode(cmd); got != want {
-			t.Errorf("isRunnerMode(%q) = %v, want %v", args, got, want)
-		}
+func TestRunnerModeIsHidden(t *testing.T) {
+	runnerCmd, _, err := newRootCmd().Find([]string{"runner"})
+	if err != nil {
+		t.Fatal(err)
 	}
 
-	runnerCmd, _, _ := root.Find([]string{"runner"})
 	if !runnerCmd.Hidden {
 		t.Error("musher runner is listed in help; it is for the host agent only")
 	}
@@ -52,5 +35,3 @@ func TestRunnerBuildKitHostIgnoresTheGenericVariable(t *testing.T) {
 		t.Fatalf("runnerBuildKitHost = %q, want the flag", got)
 	}
 }
-
-func splitArgs(s string) []string { return strings.Fields(s) }

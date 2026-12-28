@@ -7,37 +7,32 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// hooks is what the root command's hooks do around a command.
-type hooks struct {
-	config, updater, notice, rootWarning bool
-}
-
-// TestCommandPolicyLifecycle holds the hooks of every command, the hidden ones
-// included. A command that is not listed here has all four, so a new exception is a
-// line somebody has to add.
+// TestCommandPolicyLifecycle holds the lifecycle of every command, the hidden ones
+// included. A command that is not listed here is an ordinary one, so a new
+// exception is a line somebody has to add.
 func TestCommandPolicyLifecycle(t *testing.T) {
 	t.Parallel()
 
-	ordinary := hooks{config: true, updater: true, notice: true, rootWarning: true}
-	unattended := hooks{rootWarning: true}
-	local := hooks{config: true, rootWarning: true}
+	runnerMode := lifecycle{NoConfig: true, NoUpdates: true}
+	reporter := lifecycle{Service: true, NoUpdates: true}
+	quiet := lifecycle{NoUpdates: true}
 
-	exceptions := map[string]hooks{
-		"runner":              unattended,
-		"runner fetch-source": unattended,
-		"runner build":        unattended,
-		"runner self-test":    unattended,
-		"mcp":                 unattended,
-		"mcp serve":           unattended,
-		"agent report":        local,
-		"agent link":          local,
-		"work":                local,
-		"work list":           local,
-		"work get":            local,
-		"validate":            {config: true, notice: true, rootWarning: true},
-		"update":              {config: true, updater: true},
-		"completion":          {config: true, updater: true, rootWarning: true},
-		"__complete":          {config: true, updater: true, rootWarning: true},
+	exceptions := map[string]lifecycle{
+		"runner":              runnerMode,
+		"runner fetch-source": runnerMode,
+		"runner build":        runnerMode,
+		"runner self-test":    runnerMode,
+		"mcp":                 {NoConfig: true, NoUpdates: true},
+		"mcp serve":           {Service: true, NoConfig: true, NoUpdates: true},
+		"agent report":        reporter,
+		"agent link":          reporter,
+		"work":                quiet,
+		"work list":           quiet,
+		"work get":            quiet,
+		"validate":            quiet,
+		"update":              {NoUpdates: true, RootOK: true},
+		"completion":          quiet,
+		"__complete":          quiet,
 	}
 
 	root := newRootCmd()
@@ -52,17 +47,13 @@ func TestCommandPolicyLifecycle(t *testing.T) {
 		name := strings.TrimPrefix(strings.TrimPrefix(cmd.CommandPath(), "musher"), " ")
 		seen[name] = true
 
-		want, listed := exceptions[name]
-		if !listed {
-			want = ordinary
+		got, want := lifecycleOf(cmd), exceptions[name]
+		if got != want {
+			t.Errorf("musher %s: lifecycle = %+v, want %+v", name, got, want)
 		}
 
-		got := hooks{
-			config: loadsConfig(cmd), updater: startsUpdater(cmd),
-			notice: shouldShowUpdateNotice(cmd), rootWarning: warnsAsRoot(cmd),
-		}
-		if got != want {
-			t.Errorf("musher %s: hooks = %+v, want %+v", name, got, want)
+		if got.Service && !got.NoUpdates {
+			t.Errorf("musher %s is a service that would replace its own binary", name)
 		}
 
 		for _, child := range cmd.Commands() {
@@ -76,5 +67,19 @@ func TestCommandPolicyLifecycle(t *testing.T) {
 		if !seen[name] {
 			t.Errorf("musher %s is listed here and does not exist", name)
 		}
+	}
+}
+
+// A noun's verb can have the name of a root command.
+func TestLifecycleIsNotReadFromAName(t *testing.T) {
+	t.Parallel()
+
+	cmd, _, err := newRootCmd().Find([]string{"deployment", "update"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := lifecycleOf(cmd); got != (lifecycle{}) {
+		t.Errorf("musher deployment update: lifecycle = %+v, want an ordinary command", got)
 	}
 }

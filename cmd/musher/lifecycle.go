@@ -1,18 +1,82 @@
 package main
 
-import "github.com/spf13/cobra"
+import (
+	"slices"
+	"strings"
 
-// loadsConfig reports whether the root's hooks load the config file, the profile
-// and the stored credential. Runner mode reads only the guest's environment, and a
-// server for an agent only its flags.
-func loadsConfig(cmd *cobra.Command) bool { return !isRunnerMode(cmd) && !isAgentServer(cmd) }
+	"github.com/spf13/cobra"
+)
 
-// startsUpdater reports whether the root's hooks look for a new version in the
-// background. Checking documents and looking at a worklist are local work, and
-// nobody watches the health reporter.
-func startsUpdater(cmd *cobra.Command) bool {
-	return loadsConfig(cmd) && !isRootCommand(cmd, cmdNameValidate) && !isUnder(cmd, cmdNameWork) && !isAgentReporter(cmd)
+// lifecycle is how a command runs and what the root's hooks do around it. The zero
+// value is an ordinary command: a person runs it and it ends by itself.
+type lifecycle struct {
+	// Service marks a command that runs until it is stopped, with nobody watching.
+	Service bool
+	// NoConfig marks a command that reads no config file, profile or stored
+	// credential. It does not look for updates either: how often is in the config.
+	NoConfig bool
+	// NoUpdates marks a command that neither looks for a new version of musher nor
+	// says that there is one.
+	NoUpdates bool
+	// RootOK marks a command that may well be run as root, so nobody is warned.
+	RootOK bool
 }
 
-// warnsAsRoot reports whether a person who runs it as root is warned.
-func warnsAsRoot(cmd *cobra.Command) bool { return !isRootCommand(cmd, cmdNameUpdate) }
+// annotationLifecycle holds a command's lifecycle, as the words of lifecycleWords.
+const annotationLifecycle = "musher.dev/lifecycle"
+
+// lifecycleWords names the properties of a lifecycle in its annotation.
+var lifecycleWords = []struct {
+	word  string
+	field func(*lifecycle) *bool
+}{
+	{"service", func(l *lifecycle) *bool { return &l.Service }},
+	{"no-config", func(l *lifecycle) *bool { return &l.NoConfig }},
+	{"no-updates", func(l *lifecycle) *bool { return &l.NoUpdates }},
+	{"root-ok", func(l *lifecycle) *bool { return &l.RootOK }},
+}
+
+// withLifecycle declares how cmd, and each command under it that declares nothing
+// itself, runs. An ordinary command needs none.
+func withLifecycle(cmd *cobra.Command, declared lifecycle) *cobra.Command {
+	var words []string
+
+	for _, property := range lifecycleWords {
+		if *property.field(&declared) {
+			words = append(words, property.word)
+		}
+	}
+
+	if cmd.Annotations == nil {
+		cmd.Annotations = map[string]string{}
+	}
+
+	cmd.Annotations[annotationLifecycle] = strings.Join(words, " ")
+
+	return cmd
+}
+
+// lifecycleOf reads what cmd declares, or else the nearest command above it.
+func lifecycleOf(cmd *cobra.Command) lifecycle {
+	for ; cmd != nil; cmd = cmd.Parent() {
+		// Cobra makes this one while it executes, and it can declare nothing.
+		if cmd.Name() == cobra.ShellCompRequestCmd {
+			return lifecycle{NoUpdates: true}
+		}
+
+		words, declared := cmd.Annotations[annotationLifecycle]
+		if !declared {
+			continue
+		}
+
+		var found lifecycle
+
+		for _, property := range lifecycleWords {
+			*property.field(&found) = slices.Contains(strings.Fields(words), property.word)
+		}
+
+		return found
+	}
+
+	return lifecycle{}
+}

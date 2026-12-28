@@ -34,12 +34,6 @@ const (
 	groupAgents       = "agents"
 )
 
-// Command names referenced in multiple locations.
-const (
-	cmdNameUpdate   = "update"
-	cmdNameValidate = "validate"
-)
-
 func newRootCmd() *cobra.Command {
 	return newRootCmdWithOutput(defaultOutput())
 }
@@ -84,7 +78,8 @@ terminal to open the interactive UI.`,
 
 			launchTUI = state.launchTUI
 
-			if !loadsConfig(cmd) {
+			runs := lifecycleOf(cmd)
+			if runs.NoConfig {
 				return nil
 			}
 
@@ -92,14 +87,14 @@ terminal to open the interactive UI.`,
 			cfg := config.LoadWithOverrides(overrides)
 			cmd.SetContext(config.WithContext(cmd.Context(), cfg))
 
-			if startsUpdater(cmd) {
+			if !runs.NoUpdates {
 				maybeStartAgent(buildinfo.Version)
 			}
 
 			return nil
 		},
 		PersistentPostRunE: func(cmd *cobra.Command, _ []string) error {
-			if shouldShowUpdateNotice(cmd) {
+			if runs := lifecycleOf(cmd); !runs.NoConfig && !runs.NoUpdates {
 				renderUpdateNotice(output.FromContext(cmd.Context()), buildinfo.Version)
 			}
 
@@ -148,14 +143,8 @@ terminal to open the interactive UI.`,
 	return rootCmd
 }
 
-// isRootCommand reports whether cmd is `musher <name>`. A noun has verbs of the
-// same names, such as `musher deployment update`.
-func isRootCommand(cmd *cobra.Command, name string) bool {
-	return cmd.HasParent() && !cmd.Parent().HasParent() && cmd.Name() == name
-}
-
 func warnIfRoot(cmd *cobra.Command, out *output.Writer) {
-	if os.Geteuid() == 0 && warnsAsRoot(cmd) {
+	if os.Geteuid() == 0 && !lifecycleOf(cmd).RootOK {
 		out.Warning("Running as root is not recommended. Files created will be owned by root.")
 
 		if env.Get(env.SudoUser) != "" {

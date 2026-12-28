@@ -128,18 +128,3 @@ func TestAgentReportDryRun(t *testing.T) {
 		}
 	}
 }
-
-func TestAgentReportersSkipTheUpdater(t *testing.T) {
-	root := newRootCmd()
-
-	for _, name := range []string{"report", "link"} {
-		reporter, _, err := root.Find([]string{"agent", name})
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		if !isAgentReporter(reporter) || shouldShowUpdateNotice(reporter) {
-			t.Errorf("musher agent %s looks for updates", name)
-		}
-	}
-}

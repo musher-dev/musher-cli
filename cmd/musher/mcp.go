@@ -18,20 +18,13 @@ import (
 	"github.com/musher-dev/musher-cli/internal/terminal"
 )
 
-// cmdNameMCP is the command tree an agent's MCP client starts. stdout belongs to
-// the protocol there, so the root's hooks treat it apart.
-const cmdNameMCP = "mcp"
-
-// isAgentServer reports whether cmd is `musher mcp` or under it.
-func isAgentServer(cmd *cobra.Command) bool { return isUnder(cmd, cmdNameMCP) }
-
 func newMCPCmd() *cobra.Command {
-	return newNounCmd(cmdNameMCP, "Give an agent the tools to keep a desk's worklist",
+	return withLifecycle(newNounCmd("mcp", "Give an agent the tools to keep a desk's worklist",
 		`Serve a desk's worklist to an agent over the Model Context Protocol.
 
 An agent's MCP client starts this. To see the work yourself, use
 'musher work list'.`,
-		newMCPServeCmd())
+		newMCPServeCmd()), lifecycle{NoConfig: true, NoUpdates: true})
 }
 
 // serveFlags holds the parsed command line for `musher mcp serve`.
@@ -75,7 +68,8 @@ sent anywhere, and any number of sessions can use it at once.
 	set.StringVar(&flags.item, "item", "", "Ref of the one item a worker works on")
 	set.IntVar(&flags.limit, "limit", 0, "How many items the desk means to have in progress at once, up to 100. Going over it only warns")
 
-	return cmd
+	// stdout belongs to the protocol, and the flags say all there is to know.
+	return withLifecycle(cmd, lifecycle{Service: true, NoConfig: true, NoUpdates: true})
 }
 
 func serveWorklist(cmd *cobra.Command, flags *serveFlags) error {

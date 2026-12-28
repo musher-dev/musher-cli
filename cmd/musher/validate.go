@@ -18,8 +18,8 @@ import (
 )
 
 func newValidateCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:   cmdNameValidate + " [path...]",
+	return withLifecycle(&cobra.Command{
+		Use:   "validate [path...]",
 		Short: "Check a project's Musher documents without a network",
 		Long: `Check Musher documents against the specifications this version was built with.
 
@@ -55,7 +55,7 @@ config.yaml, 64 when a path names nothing to check.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runValidate(output.FromContext(cmd.Context()), args)
 		},
-	}
+	}, lifecycle{NoUpdates: true})
 }
 
 func runValidate(out *output.Writer, paths []string) error {

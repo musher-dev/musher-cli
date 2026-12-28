@@ -4,48 +4,11 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
-
-	"github.com/spf13/cobra"
 
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/terminal"
 )
-
-func TestShouldShowUpdateNotice(t *testing.T) {
-	tests := []struct {
-		name    string
-		cmdName string
-		want    bool
-	}{
-		{"version shows notice", "version", true},
-		{"doctor shows notice", "doctor", true},
-		{"auth shows notice", "auth", true},
-		{"update suppressed", "update", false},
-		{"completion suppressed", "completion", false},
-		{"__complete suppressed", "__complete", false},
-		{"a noun's update shows notice", "deployment update", true},
-		{"an agent's server suppressed", "mcp serve", false},
-		{"local work suppressed", "work list", false},
-		{"work on the platform shows notice", "desk work list", true},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			cmd := &cobra.Command{Use: "musher"}
-			for name := range strings.FieldsSeq(tt.cmdName) {
-				child := &cobra.Command{Use: name}
-				cmd.AddCommand(child)
-				cmd = child
-			}
-
-			if got := shouldShowUpdateNotice(cmd); got != tt.want {
-				t.Errorf("shouldShowUpdateNotice(%q) = %v, want %v", tt.cmdName, got, tt.want)
-			}
-		})
-	}
-}
 
 func TestMaybeStartAgent_DevBuild(t *testing.T) {
 	// Should return immediately without starting anything

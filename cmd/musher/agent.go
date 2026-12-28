@@ -21,22 +21,12 @@ import (
 	"github.com/musher-dev/musher-cli/internal/platform"
 )
 
-// The commands that run beside an agent. Nobody watches them, so the root's hooks do
-// not look for an update of a binary that is in use, and print no notice.
-const (
-	cmdNameAgent  = "agent"
-	cmdNameReport = "report"
-	cmdNameLink   = "link"
-)
-
-// isAgentReporter reports whether cmd is `musher agent report` or `musher agent
-// link`, which goes on as a reporter.
-func isAgentReporter(cmd *cobra.Command) bool {
-	return (cmd.Name() == cmdNameReport || cmd.Name() == cmdNameLink) && isUnder(cmd, cmdNameAgent)
-}
+// besideAgent is how the commands that run beside an agent do. Nobody watches them,
+// so they do not look for an update of a binary that is in use.
+var besideAgent = lifecycle{Service: true, NoUpdates: true}
 
 func newAgentCmd() *cobra.Command {
-	return newNounCmd(cmdNameAgent, "Tell Musher how an agent that runs elsewhere is",
+	return newNounCmd("agent", "Tell Musher how an agent that runs elsewhere is",
 		`Tell Musher how an agent is that runs on a machine Musher does not host.
 
 The agent is the one whose key this CLI is signed in with.`,
@@ -57,8 +47,8 @@ func (f *reportFlags) add(set *pflag.FlagSet) {
 func newAgentReportCmd() *cobra.Command {
 	flags := &reportFlags{}
 
-	return newRunCmd(&commandSpec{
-		Use:   cmdNameReport,
+	return withLifecycle(newRunCmd(&commandSpec{
+		Use:   "report",
 		Short: "Report how the agent on this machine is, until stopped",
 		Long: `Report to Musher how the agent on this machine is, about once a minute, until
 stopped with Ctrl-C or SIGTERM. Run it beside the agent, signed in as the agent:
@@ -82,7 +72,7 @@ agent/conditions.d in Musher's runtime directory.`,
 		// It signs in when it first sends, and again when a sign-in is refused.
 		Local: true,
 		Flags: flags.add,
-	}, func(ctx context.Context, c *call) error { return reportAgent(ctx, c.Out, flags) })
+	}, func(ctx context.Context, c *call) error { return reportAgent(ctx, c.Out, flags) }), besideAgent)
 }
 
 func reportAgent(ctx context.Context, out *output.Writer, flags *reportFlags) error {

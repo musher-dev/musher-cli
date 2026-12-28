@@ -1,11 +1,8 @@
 package main
 
 import (
-	"slices"
 	"sync"
 	"time"
-
-	"github.com/spf13/cobra"
 
 	"github.com/musher-dev/musher-cli/internal/config"
 	"github.com/musher-dev/musher-cli/internal/output"
@@ -87,17 +84,4 @@ func renderUpdateNotice(out *output.Writer, currentVersion string) {
 	default:
 		// NoticeNone — should not reach here since CheckNotice returns nil.
 	}
-}
-
-// shouldShowUpdateNotice returns false for commands that should not display
-// an update notice (because they handle their own messaging, produce
-// machine-parseable output, work on this machine only or run with nobody there).
-func shouldShowUpdateNotice(cmd *cobra.Command) bool {
-	if isRunnerMode(cmd) || isAgentServer(cmd) || isAgentReporter(cmd) || isUnder(cmd, cmdNameWork) {
-		return false
-	}
-
-	return !slices.ContainsFunc([]string{cmdNameUpdate, "completion", "__complete"}, func(name string) bool {
-		return isRootCommand(cmd, name)
-	})
 }
