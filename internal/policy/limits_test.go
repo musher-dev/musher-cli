@@ -38,6 +38,7 @@ var talksHTTP = map[string]string{
 var waits = map[string]string{
 	"cmd/musher/update_hooks.go":       "how long an update check may hold up the end of a command",
 	"cmd/musher/work.go":               "redraws a list that is watched",
+	"internal/backoff/backoff.go":      "waits before anything is tried again",
 	"internal/client/retry.go":         "tries a request again",
 	"internal/client/stream/stream.go": "connects to a stream again",
 	"internal/mcpserver/stdio.go":      "how long the last answers may take",

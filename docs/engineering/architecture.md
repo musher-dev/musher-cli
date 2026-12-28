@@ -93,7 +93,7 @@ flowchart TD
     cases["<b>Use cases</b><br/>platform, workflow, runner,<br/>deskwork, mcpserver, agenthealth"]
     docs["<b>Documents</b><br/>project, document, valueschema,<br/>deployspec, markdown"]
     engines["<b>Engines and state</b><br/>client, build, oauth,<br/>auth, session, config, update"]
-    base["<b>Foundation</b><br/>errors, env, paths, safeio, terminal,<br/>validate, observability, buildinfo, service, wording"]
+    base["<b>Foundation</b><br/>errors, env, paths, safeio, terminal,<br/>validate, observability, buildinfo, service, wording, backoff"]
 
     cmd --> front
     cmd --> cases
@@ -158,6 +158,7 @@ All are under `internal/`.
 | `update` | Self-update from GitHub Releases |
 | `output`, `prompt`, `tui`, `doctor` | Printing, asking, the interactive UI and the diagnostic checks |
 | `service` | What every long-running command needs, below |
+| `backoff` | How long to wait before something that failed is tried again: every policy, and its numbers |
 | `errors`, `env`, `paths` | Exit codes, every environment variable, and where files go |
 | `safeio`, `terminal`, `observability`, `buildinfo` | Safe file access, terminal detection, logs, and the build's version |
 | `wording` | How values and texts read on a terminal: ages, sizes, a stranger's text |

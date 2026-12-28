@@ -38,6 +38,7 @@ type architecture struct {
 
 var musher = architecture{
 	layers: map[string]layer{
+		"internal/backoff":       foundation,
 		"internal/buildinfo":     foundation,
 		"internal/env":           foundation,
 		"internal/errors":        foundation,
