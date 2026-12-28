@@ -16,6 +16,8 @@ type Info struct {
 	Version string `json:"version"`
 	Commit  string `json:"commit"`
 	Date    string `json:"date"`
+	// Edition is full or slim.
+	Edition string `json:"edition"`
 }
 
 // New makes `musher version`.
@@ -27,12 +29,13 @@ func New(factory kit.Factory) *cobra.Command {
 		Example: `  musher version`,
 		Local:   true,
 		Fetch: func(context.Context, *kit.Call) (Info, error) {
-			return Info{Version: buildinfo.Version, Commit: buildinfo.Commit, Date: buildinfo.Date}, nil
+			return Info{Version: buildinfo.Version, Commit: buildinfo.Commit, Date: buildinfo.Date, Edition: buildinfo.Edition}, nil
 		},
 		Text: func(out *output.Writer, info Info) {
 			out.Print("musher %s\n", info.Version)
 			out.Print("  commit: %s\n", info.Commit)
 			out.Print("  built:  %s\n", info.Date)
+			out.Print("  edition: %s\n", info.Edition)
 		},
 	})
 }

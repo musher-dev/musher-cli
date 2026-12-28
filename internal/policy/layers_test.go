@@ -111,7 +111,7 @@ var musher = architecture{
 		testSupport:  {presentation, engines, foundation},
 	},
 	siblings: map[string][]string{
-		"internal/errors":        {"internal/env"},
+		"internal/errors":        {"internal/buildinfo", "internal/env"},
 		"internal/observability": {"internal/errors", "internal/paths"},
 		"internal/paths":         {"internal/env", "internal/errors"},
 		"internal/safeio":        {"internal/errors"},

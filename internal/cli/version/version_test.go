@@ -46,6 +46,10 @@ func TestVersionCmdTextOutput(t *testing.T) {
 	if !strings.Contains(got, "2025-01-01") {
 		t.Errorf("output missing date, got %q", got)
 	}
+
+	if !strings.Contains(got, "edition: full") {
+		t.Errorf("output missing edition, got %q", got)
+	}
 }
 
 func TestVersionCmdJSONOutput(t *testing.T) {
@@ -82,6 +86,10 @@ func TestVersionCmdJSONOutput(t *testing.T) {
 
 	if !strings.Contains(got, `"date"`) || !strings.Contains(got, "2025-06-15") {
 		t.Errorf("JSON output missing date field, got %q", got)
+	}
+
+	if !strings.Contains(got, `"edition":"full"`) {
+		t.Errorf("JSON output missing edition field, got %q", got)
 	}
 }
 

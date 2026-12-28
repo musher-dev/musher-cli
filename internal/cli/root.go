@@ -11,6 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/musher-dev/musher-cli/internal/buildinfo"
 	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	"github.com/musher-dev/musher-cli/internal/config"
 	"github.com/musher-dev/musher-cli/internal/env"
@@ -26,9 +27,14 @@ func init() {
 // Program is what one build of the CLI is made of. The root command knows no command:
 // a program gives it them.
 type Program struct {
+	// Long is what its help begins with. Without one it is the full edition's.
+	Long   string
 	Groups []Group
 	// Hidden are the commands that no help lists.
 	Hidden []*cobra.Command
+	// Lacks are the root commands of the full edition that this one has not. Each fails
+	// and says so, or it would read as a typing error.
+	Lacks []string
 	// Updates looks for a new version of the program. Without it nothing does.
 	Updates Updates
 	// Home is what the program opens when it is run on its own. Without one it prints help.
@@ -105,7 +111,36 @@ terminal to open the interactive UI.`,
 
 	rootCmd.AddCommand(program.Hidden...)
 
+	for _, name := range program.Lacks {
+		rootCmd.AddCommand(newLackingCmd(name))
+	}
+
+	if program.Long != "" {
+		rootCmd.Long = program.Long
+	}
+
+	if program.Home == nil {
+		_ = rootCmd.PersistentFlags().MarkHidden("no-tui") //nolint:errcheck // MarkHidden cannot fail for registered flags
+	}
+
 	return rootCmd
+}
+
+// newLackingCmd stands for a command that only the full edition has. It reads no flag, so
+// that its --help fails too. A help text and exit code 0 would say that it is there.
+func newLackingCmd(name string) *cobra.Command {
+	const install = "https://github.com/musher-dev/musher-cli#install"
+
+	refuse := func(*cobra.Command, []string) error {
+		return clierrors.UsageFailure(
+			fmt.Sprintf("This is the %s edition of musher, which has no '%s'", buildinfo.Edition, name),
+			"The full edition has it: "+install)
+	}
+
+	cmd := &cobra.Command{Use: name, Hidden: true, DisableFlagParsing: true, Args: refuse, RunE: refuse}
+	cmd.SetHelpTemplate("Only the full edition of musher has '" + name + "': " + install + "\n") // for `musher help <name>`
+
+	return cmd
 }
 
 func (r *root) addFlags(rootCmd *cobra.Command) {

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/musher-dev/musher-cli/internal/buildinfo"
 	"github.com/musher-dev/musher-cli/internal/env"
 )
 
@@ -282,9 +283,11 @@ func APIKeyEmpty() *CLIError {
 func ConfigFailed(operation string, cause error) *CLIError {
 	return enrichFromCause(&CLIError{
 		Message: "Failed to " + operation,
-		Hint:    "Check file permissions for your Musher config directory or run 'musher doctor'",
-		Cause:   cause,
-		Code:    ExitConfig,
+		Hint: buildinfo.ByEdition(
+			"Check file permissions for your Musher config directory or run 'musher doctor'",
+			"Check file permissions for your Musher config directory"),
+		Cause: cause,
+		Code:  ExitConfig,
 	})
 }
 

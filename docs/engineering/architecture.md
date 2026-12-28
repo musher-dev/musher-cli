@@ -48,6 +48,21 @@ running.
 There is no second program for the long-running jobs
 ([decision 0004](../decisions/0004-one-program-whose-commands-declare-how-they-run.md)).
 
+### Editions
+
+The program is built with one of two lists of commands
+([decision 0007](../decisions/0007-a-slim-edition-for-images-in-which-agents-work.md)):
+
+| Edition | Built with | List | Has |
+| --- | --- | --- | --- |
+| Full | No tag | `cmd/musher/edition_full.go` | Every command |
+| Slim | `-tags slim` | `cmd/musher/slim.go` | `mcp`, `desk`, `agent`, `auth` and `version`. No build engine, interactive UI, self-update or runner |
+
+- **A new root command** goes in the slim list, or its name goes in `slimLacks`. There it fails and says that the full
+  edition has it.
+- **A text that names a command the slim edition lacks** needs `buildinfo.ByEdition` where a slim command prints it.
+- **Nothing else asks for the edition.** What a program does comes from what `cmd/musher` gives to `cli.NewRoot`.
+
 ## Command lifecycles
 
 Most commands run once and answer. Some run until they are stopped, and some must not touch a person's settings. Each
@@ -79,8 +94,8 @@ name or path there. `TestCommandPolicyLifecycle` holds the command tree to the t
 Every command, whatever it declares, gets its output writer and its logger from `internal/cli/bootstrap.go`. The same file
 asks `cli/home` whether a bare `musher` opens the interactive UI.
 
-`internal/cli` knows no command. `cmd/musher/root.go` lists the commands under the headings of the help, and gives the
-list and the home screen to `cli.NewRoot`.
+`internal/cli` knows no command. `cmd/musher` lists the commands under the headings of the help, and gives the list, the
+home screen and the update check to `cli.NewRoot`.
 
 `deployment logs --follow`, `work list --watch` and a deploy that waits are not services. A person waits for them, and
 they have their own rules for Ctrl-C.
@@ -130,7 +145,8 @@ it. Other tests in `internal/policy` walk the import graph for the three parts t
 through another package. depguard, in `.golangci.yml`, only keeps other people's libraries behind their one door.
 
 `internal/policy/engine_test.go` names what may link the build engine, itself or through what it imports. The commands
-`agent`, `auth`, `desk` and `mcp`, and the worklist, never may. `internal/policy/limits_test.go` names who may use
+`agent`, `auth`, `desk` and `mcp`, and the worklist, never may. `internal/policy/slim_test.go` asks the go command what the
+slim edition links, other people's packages included. `internal/policy/limits_test.go` names who may use
 `net/http` or make a timer, each with its reason. It also limits the length of a file, a function and a package of
 commands. What was longer already is in `internal/policy/testdata/baseline.tsv`, and may only shrink.
 
@@ -180,7 +196,7 @@ All are under `internal/`.
 | `backoff` | How long to wait before something that failed is tried again: every policy, and its numbers |
 | `transport` | What every API client does alike: user agent, TLS, custom certificates, how much of a refusal is read |
 | `errors`, `env`, `paths` | Exit codes, every environment variable, and where files go |
-| `safeio`, `terminal`, `observability`, `buildinfo` | Safe file access, terminal detection, logs, and the build's version |
+| `safeio`, `terminal`, `observability`, `buildinfo` | Safe file access, terminal detection, logs, and the build's version and edition |
 | `wording` | How values and texts read on a terminal: ages, sizes, a stranger's text |
 | `policy`, `testutil` | Tests of the architecture, and helpers for tests |
 
@@ -271,8 +287,6 @@ the rollout going.
   `internal/cli`, which may import what the commands share and no other noun.
 - **Two things are called work.** `musher work` is the local worklist, and `musher desk work` is the desk's worklist on
   the platform. They share no code and are not synchronized.
-- **Every copy carries the build engine.** BuildKit, Buildpacks and the Docker client are linked into the one binary, so
-  an agent that needs only `mcp serve` downloads them too.
 - **There are two API clients.** `client` is written by hand and `runner/api` is generated. This keeps runner mode off
   `/v1`, and is not to be merged. What they do alike is in `internal/transport`, and the table below has what they do
   differently.
@@ -314,8 +328,8 @@ that program is a script inside each agent template. The idea is to make it a co
 
 **Still open:**
 
-- How the binary gets into an agent's image, which is somebody else's. The whole CLI is a large download for one small
-  command.
+- How the binary gets into an agent's image, which is somebody else's. The slim edition is made for that, and does not
+  have this command.
 - Whether a template pins a version of the CLI or takes the newest.
 - Which exit codes tell its launcher not to start it again.
 - The platform's design has the bridge ship inside the template. That has to change first.

@@ -127,6 +127,9 @@ depend on its environment, exit codes and documents.
 - **Retired config keys are reported**, never ignored (`config.RetiredKeyReason`).
 - **The interactive UI** declares narrow interfaces, which `internal/cli/home` adapts. Never store a `context.Context` in a
   struct. It does not import `workflow`, so the build engine stays out of its tests.
+- **Two editions.** A new root command joins `newSlimProgram` or `slimLacks` in `cmd/musher/slim.go`. A text of a slim command
+  that names one it lacks goes through `buildinfo.ByEdition`
+  ([decision 0007](docs/decisions/0007-a-slim-edition-for-images-in-which-agents-work.md)).
 - **A new package** gets a layer in `internal/policy/layers_test.go`, or the build fails. Widening that table is an
   architecture change: say why in the pull request.
 

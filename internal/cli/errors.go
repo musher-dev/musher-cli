@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/musher-dev/musher-cli/internal/buildinfo"
 	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
@@ -176,5 +177,7 @@ func renderHealthProbe(out *output.Writer, cliErr *clierrors.CLIError) {
 	out.Failure("  %s is not reachable", result.Host)
 	out.Muted("    %s", result.Error)
 	out.Print("\n")
-	out.Info("The API may be down — try again later or run 'musher doctor'")
+	out.Info("%s", buildinfo.ByEdition(
+		"The API may be down — try again later or run 'musher doctor'",
+		"The API may be down — try again later"))
 }
