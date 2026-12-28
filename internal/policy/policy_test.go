@@ -17,54 +17,6 @@ import (
 
 const moduleRoot = "github.com/musher-dev/musher-cli"
 
-var (
-	featureOrchestration = map[string]bool{
-		moduleRoot + "/internal/doctor": true,
-		moduleRoot + "/internal/output": true,
-		moduleRoot + "/internal/prompt": true,
-		moduleRoot + "/internal/tui":    true,
-	}
-
-	platformCore = map[string]bool{
-		moduleRoot + "/internal/agenthealth":   true,
-		moduleRoot + "/internal/auth":          true,
-		moduleRoot + "/internal/build":         true,
-		moduleRoot + "/internal/buildinfo":     true,
-		moduleRoot + "/internal/client":        true,
-		moduleRoot + "/internal/config":        true,
-		moduleRoot + "/internal/deployspec":    true,
-		moduleRoot + "/internal/deskwork":      true,
-		moduleRoot + "/internal/document":      true,
-		moduleRoot + "/internal/markdown":      true,
-		moduleRoot + "/internal/mcpserver":     true,
-		moduleRoot + "/internal/platform":      true,
-		moduleRoot + "/internal/project":       true,
-		moduleRoot + "/internal/env":           true,
-		moduleRoot + "/internal/errors":        true,
-		moduleRoot + "/internal/oauth":         true,
-		moduleRoot + "/internal/observability": true,
-		moduleRoot + "/internal/paths":         true,
-		moduleRoot + "/internal/runner":        true,
-		moduleRoot + "/internal/safeio":        true,
-		moduleRoot + "/internal/service":       true,
-		moduleRoot + "/internal/terminal":      true,
-		moduleRoot + "/internal/update":        true,
-		moduleRoot + "/internal/validate":      true,
-		moduleRoot + "/internal/valueschema":   true,
-		moduleRoot + "/internal/workflow":      true,
-		moduleRoot + "/internal/policy":        true,
-	}
-
-	testSupport = map[string]bool{
-		moduleRoot + "/internal/testutil": true,
-	}
-
-	presentationPkgs = map[string]bool{
-		moduleRoot + "/internal/output": true,
-		moduleRoot + "/internal/prompt": true,
-	}
-)
-
 func repoRoot(t *testing.T) string {
 	t.Helper()
 
@@ -141,6 +93,10 @@ func parseGoFiles(t *testing.T, dir string) map[string]*ast.File {
 		t.Fatalf("glob %s: %v", dir, err)
 	}
 
+	if len(paths) == 0 {
+		t.Fatalf("%s has no Go file, so nothing would be checked", dir)
+	}
+
 	files := make(map[string]*ast.File, len(paths))
 	fset := token.NewFileSet()
 
@@ -184,22 +140,11 @@ func parseGoTree(t *testing.T, dir string) map[string]*ast.File {
 		t.Fatalf("walk %s: %v", dir, walkErr)
 	}
 
+	if len(files) == 0 {
+		t.Fatalf("%s has no Go file, so nothing would be checked", dir)
+	}
+
 	return files
-}
-
-func isInternal(path string) bool {
-	return strings.HasPrefix(path, moduleRoot+"/internal/")
-}
-
-func internalBase(path string) string {
-	suffix := strings.TrimPrefix(path, moduleRoot+"/internal/")
-	parts := strings.SplitN(suffix, "/", 2)
-
-	base := parts[0]
-	base = strings.TrimSuffix(base, ".test")
-	base = strings.TrimSuffix(base, "_test")
-
-	return moduleRoot + "/internal/" + base
 }
 
 type listedPackage struct {
@@ -261,81 +206,6 @@ func fileContainsIdentifier(file *ast.File, identName string) bool {
 	return found
 }
 
-func TestAllInternalPackagesClassified(t *testing.T) {
-	pkgs := loadAllPackages(t)
-	seen := map[string]bool{}
-
-	for _, pkg := range pkgs {
-		if !isInternal(pkg.ImportPath) {
-			continue
-		}
-
-		base := internalBase(pkg.ImportPath)
-		if seen[base] {
-			continue
-		}
-
-		seen[base] = true
-		if !featureOrchestration[base] && !platformCore[base] && !testSupport[base] {
-			t.Errorf(
-				"internal package %s is not classified in internal/policy; add it to featureOrchestration, platformCore, or testSupport",
-				base,
-			)
-		}
-	}
-}
-
-// TestNoStaleClassifications is the inverse of TestAllInternalPackagesClassified.
-//
-// That test only fails on packages missing from the maps, so an entry naming a
-// package that has since been deleted lingers forever and nothing notices. After
-// a large refactor those stale entries are indistinguishable from live ones, and
-// a future package reusing the name silently inherits the wrong classification.
-func TestNoStaleClassifications(t *testing.T) {
-	root := repoRoot(t)
-
-	maps := map[string]map[string]bool{
-		"featureOrchestration": featureOrchestration,
-		"platformCore":         platformCore,
-		"testSupport":          testSupport,
-		"presentationPkgs":     presentationPkgs,
-	}
-
-	for mapName, classified := range maps {
-		for importPath := range classified {
-			rel := strings.TrimPrefix(importPath, moduleRoot+"/")
-			if rel == importPath {
-				t.Errorf("%s: entry %q is not in this module", mapName, importPath)
-
-				continue
-			}
-
-			if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); err != nil {
-				t.Errorf("%s: entry %q names a package that no longer exists; remove it", mapName, importPath)
-			}
-		}
-	}
-}
-
-func TestPlatformPackagesDoNotImportPresentation(t *testing.T) {
-	for _, pkg := range loadAllPackages(t) {
-		if !isInternal(pkg.ImportPath) || isTestPackage(pkg) {
-			continue
-		}
-
-		base := internalBase(pkg.ImportPath)
-		if !platformCore[base] {
-			continue
-		}
-
-		for _, imp := range pkg.Imports {
-			if presentationPkgs[imp] {
-				t.Errorf("%s imports presentation package %s", pkg.ImportPath, imp)
-			}
-		}
-	}
-}
-
 // TestUseCasesHaveNoFrontEnd keeps internal/platform callable from a command and
 // from a screen alike: it takes no flags, draws nothing and prints nothing.
 func TestUseCasesHaveNoFrontEnd(t *testing.T) {
@@ -368,90 +238,9 @@ func TestUseCasesHaveNoFrontEnd(t *testing.T) {
 	}
 }
 
-func TestInternalPackagesDoNotImportCmd(t *testing.T) {
-	cmdPrefix := moduleRoot + "/cmd/"
-
-	for _, pkg := range loadAllPackages(t) {
-		if !isInternal(pkg.ImportPath) || isTestPackage(pkg) {
-			continue
-		}
-
-		for _, imp := range pkg.Imports {
-			if strings.HasPrefix(imp, cmdPrefix) {
-				t.Errorf("%s imports cmd package %s", pkg.ImportPath, imp)
-			}
-		}
-	}
-}
-
-func TestDoctorDoesNotImportOutput(t *testing.T) {
-	doctorPkg := moduleRoot + "/internal/doctor"
-	outputPkg := moduleRoot + "/internal/output"
-
-	for _, pkg := range loadAllPackages(t) {
-		if pkg.ImportPath != doctorPkg || isTestPackage(pkg) {
-			continue
-		}
-
-		for _, imp := range pkg.Imports {
-			if imp == outputPkg {
-				t.Fatalf("internal/doctor imports internal/output")
-			}
-		}
-	}
-}
-
-func TestTestutilNotImportedByProductionCode(t *testing.T) {
-	testutilPkg := moduleRoot + "/internal/testutil"
-
-	for _, pkg := range loadAllPackages(t) {
-		if isTestPackage(pkg) {
-			continue
-		}
-
-		for _, imp := range pkg.Imports {
-			if imp == testutilPkg {
-				t.Errorf("%s imports internal/testutil", pkg.ImportPath)
-			}
-		}
-	}
-}
-
-func TestNoCrossLayerFeatureImports(t *testing.T) {
-	allowed := map[string]map[string]bool{
-		moduleRoot + "/internal/prompt": {
-			moduleRoot + "/internal/output": true,
-		},
-	}
-
-	for _, pkg := range loadAllPackages(t) {
-		if !isInternal(pkg.ImportPath) || isTestPackage(pkg) {
-			continue
-		}
-
-		base := internalBase(pkg.ImportPath)
-		if !featureOrchestration[base] {
-			continue
-		}
-
-		for _, imp := range pkg.Imports {
-			if !isInternal(imp) {
-				continue
-			}
-
-			impBase := internalBase(imp)
-			if !featureOrchestration[impBase] || impBase == base || allowed[base][impBase] {
-				continue
-			}
-
-			t.Errorf("%s imports sibling feature package %s", pkg.ImportPath, imp)
-		}
-	}
-}
-
 func TestNoOsExitOutsideMain(t *testing.T) {
-	for path, file := range parseGoFiles(t, "cmd/musher") {
-		if strings.HasSuffix(path, "_test.go") || strings.HasSuffix(path, string(filepath.Separator)+"main.go") {
+	for path, file := range commandFiles(t) {
+		if filepath.Base(path) == "main.go" {
 			continue
 		}
 
@@ -462,11 +251,10 @@ func TestNoOsExitOutsideMain(t *testing.T) {
 }
 
 func TestOutputDefaultOnlyUsedByDefaultOutput(t *testing.T) {
-	rootFile := filepath.Join(repoRoot(t), "cmd", "musher", "root.go")
 	allowedCalls := 1
 	actualCalls := 0
 
-	for path, file := range parseGoFiles(t, "cmd/musher") {
+	for path, file := range commandFiles(t) {
 		ast.Inspect(file, func(n ast.Node) bool {
 			call, ok := n.(*ast.CallExpr)
 			if !ok || !selectorMatches(call.Fun, "output", "Default") {
@@ -475,8 +263,8 @@ func TestOutputDefaultOnlyUsedByDefaultOutput(t *testing.T) {
 
 			actualCalls++
 
-			if path != rootFile {
-				t.Errorf("%s uses output.Default outside cmd/musher/root.go", path)
+			if filepath.Base(path) != "root.go" {
+				t.Errorf("%s uses output.Default outside root.go", path)
 			}
 
 			return true
@@ -489,7 +277,7 @@ func TestOutputDefaultOnlyUsedByDefaultOutput(t *testing.T) {
 }
 
 func TestProductionCodeDoesNotUseFmtErrorf(t *testing.T) {
-	for _, dir := range []string{"cmd/musher", "internal"} {
+	for _, dir := range []string{"cmd", "internal"} {
 		for path, file := range parseGoTree(t, dir) {
 			if strings.HasSuffix(path, "_test.go") || strings.HasSuffix(path, string(filepath.Separator)+"policy_test.go") {
 				continue
@@ -503,11 +291,7 @@ func TestProductionCodeDoesNotUseFmtErrorf(t *testing.T) {
 }
 
 func TestConfirmCallersHandleNonInteractiveMode(t *testing.T) {
-	for path, file := range parseGoFiles(t, "cmd/musher") {
-		if strings.HasSuffix(path, "_test.go") {
-			continue
-		}
-
+	for path, file := range commandFiles(t) {
 		if !containsSelectorCall(file, "prompter", "Confirm") && !containsSelectorCall(file, "p", "Confirm") {
 			hasConfirm := false
 
@@ -537,17 +321,13 @@ func TestConfirmCallersHandleNonInteractiveMode(t *testing.T) {
 	}
 }
 
-// TestCmdUsesSafeio asserts that cmd/musher does not call file-I/O functions
+// TestCmdUsesSafeio asserts that a command does not call file-I/O functions
 // on the os package directly — they must go through internal/safeio so that
 // permission, error wrapping, and gosec exemptions live in one place.
 func TestCmdUsesSafeio(t *testing.T) {
 	forbidden := []string{"ReadFile", "WriteFile", "MkdirAll", "Create", "OpenFile"}
 
-	for path, file := range parseGoFiles(t, "cmd/musher") {
-		if strings.HasSuffix(path, "_test.go") {
-			continue
-		}
-
+	for path, file := range commandFiles(t) {
 		for _, name := range forbidden {
 			if containsSelectorCall(file, "os", name) {
 				t.Errorf("%s uses os.%s; use internal/safeio instead", path, name)
@@ -562,7 +342,7 @@ func TestCmdUsesSafeio(t *testing.T) {
 func TestEnvVarsCentralized(t *testing.T) {
 	envPkgPrefix := filepath.Join("internal", "env") + string(filepath.Separator)
 
-	for _, dir := range []string{"cmd/musher", "internal"} {
+	for _, dir := range []string{"cmd", "internal"} {
 		for path, file := range parseGoTree(t, dir) {
 			if strings.HasSuffix(path, "_test.go") {
 				continue
@@ -582,7 +362,7 @@ func TestEnvVarsCentralized(t *testing.T) {
 	}
 }
 
-// TestCmdReturnsCLIError asserts that cmd/musher RunE functions surface
+// TestCmdReturnsCLIError asserts that a command's RunE functions surface
 // errors through internal/errors (CLIError) rather than constructing raw
 // stdlib errors. This is a heuristic check: it forbids errors.New and
 // errors.Unwrap-style construction inside cmd files. errors.Is / errors.As
@@ -591,11 +371,7 @@ func TestEnvVarsCentralized(t *testing.T) {
 // This check is complemented at runtime by the cmd layer always wrapping
 // foreign errors via clierrors.Wrap before returning them from RunE.
 func TestCmdReturnsCLIError(t *testing.T) {
-	for path, file := range parseGoFiles(t, "cmd/musher") {
-		if strings.HasSuffix(path, "_test.go") {
-			continue
-		}
-
+	for path, file := range commandFiles(t) {
 		// Walk function bodies only — package-level `var X = errors.New(...)`
 		// declarations are sentinel errors used with errors.Is checks and are
 		// permitted (they never escape to the user as the *primary* return).
@@ -749,12 +525,7 @@ func TestAgentReportersCallOneOperation(t *testing.T) {
 		"agent.go":      {"ReportAgentHealth"},
 		"agent_link.go": nil,
 	} {
-		file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(repoRoot(t), "cmd", "musher", name), nil, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		ast.Inspect(file, func(node ast.Node) bool {
+		ast.Inspect(commandFile(t, name), func(node ast.Node) bool {
 			call, ok := node.(*ast.SelectorExpr)
 			if !ok {
 				return true
@@ -858,19 +629,14 @@ func assertNeverReaches(t *testing.T, what, start string, deniedPackages []strin
 	}
 }
 
-// TestRunnerCommandsImportOnlyRunnerMode keeps cmd/musher/runner.go off the
+// TestRunnerCommandsImportOnlyRunnerMode keeps runner.go off the
 // /v1 client and the config loader too.
 func TestRunnerCommandsImportOnlyRunnerMode(t *testing.T) {
-	file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(repoRoot(t), "cmd", "musher", "runner.go"), nil, parser.ImportsOnly)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	for _, imp := range file.Imports {
+	for _, imp := range commandFile(t, "runner.go").Imports {
 		path := strings.Trim(imp.Path.Value, `"`)
 		for _, denied := range runnerModeDenied {
 			if path == denied {
-				t.Errorf("cmd/musher/runner.go imports %s", path)
+				t.Errorf("runner.go imports %s", path)
 			}
 		}
 	}

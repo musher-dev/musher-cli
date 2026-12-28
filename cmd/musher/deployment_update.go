@@ -29,7 +29,7 @@ const (
 type updateFlags struct {
 	paramFlags
 
-	clear    []string
+	cleared  []string
 	revision int
 	refresh  []string
 	idleStop string
@@ -83,7 +83,7 @@ app they touch. To deploy a changed project, use 'musher deploy'.` + waitsHelp,
 
 func (f *updateFlags) register(set *pflag.FlagSet) {
 	f.paramFlags.register(set)
-	set.StringArrayVar(&f.clear, "clear", nil, "A value to return to its default, by name; repeat for more")
+	set.StringArrayVar(&f.cleared, "clear", nil, "A value to return to its default, by name; repeat for more")
 	set.IntVar(&f.revision, "revision", 0, "Blueprint revision to move to")
 	set.StringSliceVar(&f.refresh, "refresh", nil, "What to look up again: "+strings.ToLower(strings.Join(refreshScopes, ", ")))
 	set.StringVar(&f.idleStop, "idle-stop", "", "Stop after this long with no request, such as 30m, or on or off")
@@ -93,7 +93,7 @@ func (f *updateFlags) register(set *pflag.FlagSet) {
 // check reads the flags, and refuses to change more than one thing at a time:
 // each is a request of its own, and half a change is worse than none.
 func (f *updateFlags) check() error {
-	values := len(f.params)+len(f.paramFiles)+len(f.clear) > 0
+	values := len(f.params)+len(f.paramFiles)+len(f.cleared) > 0
 	version := f.revision != 0 || len(f.refresh) > 0
 
 	switch asked := []bool{values, version, f.idleStop != ""}; {
@@ -113,13 +113,13 @@ func (f *updateFlags) check() error {
 	}
 
 	for name := range f.files {
-		if slices.Contains(f.clear, name) {
+		if slices.Contains(f.cleared, name) {
 			return usageFailure(name+" is both set and cleared", "Give each value once")
 		}
 	}
 
 	for name := range f.given {
-		if slices.Contains(f.clear, name) {
+		if slices.Contains(f.cleared, name) {
 			return usageFailure(name+" is both set and cleared", "Give each value once")
 		}
 	}
@@ -183,7 +183,7 @@ func (f *updateFlags) run(ctx context.Context, c *call) (*platform.DeploymentCha
 	}
 
 	input := &platform.UpdateDeploymentInput{
-		ChangeInput: changeInput(c, ""), Revision: f.revision, Refresh: f.scopes, Clear: f.clear,
+		ChangeInput: changeInput(c, ""), Revision: f.revision, Refresh: f.scopes, Clear: f.cleared,
 	}
 
 	if len(f.given)+len(f.files) > 0 {

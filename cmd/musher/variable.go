@@ -225,7 +225,7 @@ type variableUpdateFlags struct {
 	valueFlags
 
 	environment string
-	clear       bool
+	cleared     bool
 	secret      bool
 	description string
 	availableIn []string
@@ -261,7 +261,7 @@ number, true, false, a list or an object.`,
 func (f *variableUpdateFlags) register(set *pflag.FlagSet) {
 	f.valueFlags.register(set)
 	set.StringVar(&f.environment, "environment", "", "Change only the value that this environment reads")
-	set.BoolVar(&f.clear, "clear", false, "Take the value away")
+	set.BoolVar(&f.cleared, "clear", false, "Take the value away")
 	set.BoolVar(&f.secret, "secret", false, "Never show the value again; cannot be undone")
 	set.StringVar(&f.description, "description", "", "What it is for")
 	set.StringSliceVar(&f.availableIn, "available-in", nil, "Environments that may read it, or "+everyEnvironment)
@@ -274,7 +274,7 @@ func (f *variableUpdateFlags) settings() bool {
 
 func (f *variableUpdateFlags) check() error {
 	switch {
-	case f.clear && f.given():
+	case f.cleared && f.given():
 		return usageFailure("The value cannot be both given and cleared", "Give a value or --clear")
 	case f.environment != "" && f.settings():
 		return usageFailure("--environment changes only a value, and the other changes are for all environments",
@@ -290,7 +290,7 @@ func (f *variableUpdateFlags) run(ctx context.Context, c *call) (*platform.Varia
 		return nil, err //nolint:wrapcheck // the use case says what failed
 	}
 
-	input := &platform.UpdateVariableInput{Clear: f.clear, Secret: f.secret}
+	input := &platform.UpdateVariableInput{Clear: f.cleared, Secret: f.secret}
 
 	if f.environment != "" {
 		if input.Environment, err = c.ActiveEnvironment(ctx, f.environment); err != nil {
@@ -309,7 +309,7 @@ func (f *variableUpdateFlags) run(ctx context.Context, c *call) (*platform.Varia
 		}
 	}
 
-	if f.given() || (!f.clear && !f.settings()) {
+	if f.given() || (!f.cleared && !f.settings()) {
 		input.Value, err = f.read(newValuePrompter(c.Out), variable.Path, variable.IsSecret || f.secret,
 			variable.ReplacedValue(input.Environment))
 		if err != nil {

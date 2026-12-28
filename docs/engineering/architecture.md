@@ -120,9 +120,11 @@ Three parts are cut off from the rest, whatever their layer allows:
 Some libraries have one door. Only `build` imports BuildKit, Buildpacks and Docker. Only `mcpserver` imports the MCP
 SDK, and only `deskwork/sqlitestore` imports SQLite. `cmd/musher` may not import `net/http`.
 
-Two tools enforce this. depguard, in `.golangci.yml`, refuses a direct import. The tests in `internal/policy` walk the
-import graph, so they also catch a path through another package. A new package must be classified in
-`internal/policy/policy_test.go`, or the build fails.
+The table in `internal/policy/layers_test.go` says which layer each package is in, and it is the only place that does
+([decision 0005](../decisions/0005-one-table-says-what-may-import-what.md)). `task check:policy` fails on an import the
+table does not allow, on a package it does not name, on an entry nothing uses, and when the diagram above differs from
+it. Other tests in `internal/policy` walk the import graph for the three parts that are cut off, so they also catch a path
+through another package. depguard, in `.golangci.yml`, only keeps other people's libraries behind their one door.
 
 ### Package map
 
@@ -215,7 +217,7 @@ To add a service command:
    over. Never print one line for each try.
 5. **Decide what ends it.** Most trouble should be tried again. Add an exit code only when a supervisor must act on it, as
    it does on 16. A code never changes its meaning.
-6. **Limit what it can reach** with a depguard rule and a test in `internal/policy`.
+6. **Limit what it can reach** with its entry in the layer table and a test in `internal/policy`.
 
 Other code waits and tries again with rules of its own, and stays apart on purpose. The runner never works past its
 deadline. An event stream needs a new ticket for each connection. A deploy detaches at the first Ctrl-C and leaves
