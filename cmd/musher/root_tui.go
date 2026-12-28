@@ -9,6 +9,7 @@ import (
 
 	"github.com/musher-dev/musher-cli/internal/auth"
 	"github.com/musher-dev/musher-cli/internal/buildinfo"
+	"github.com/musher-dev/musher-cli/internal/cli/signin"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	"github.com/musher-dev/musher-cli/internal/env"
@@ -69,9 +70,9 @@ func runRootTUI(cmd *cobra.Command, out *output.Writer) error {
 		cmd.Context(),
 		tui.RunHome,
 		func() error {
-			_, err := runBrowserLogin(cmd.Context(), out, true, nil)
+			_, err := signin.InBrowser(cmd.Context(), out, true, nil)
 
-			return err
+			return err //nolint:wrapcheck // it says what failed
 		},
 	)
 }

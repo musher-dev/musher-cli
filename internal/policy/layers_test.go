@@ -76,18 +76,23 @@ var musher = architecture{
 		"internal/prompt": presentation,
 		"internal/tui":    presentation,
 
-		"cmd/musher":             commands,
-		"internal/cli/catalog":   commands,
-		"internal/cli/clitest":   commands,
-		"internal/cli/config":    commands,
-		"internal/cli/configure": commands,
-		"internal/cli/desk":      commands,
-		"internal/cli/kit":       commands,
-		"internal/cli/machine":   commands,
-		"internal/cli/mcp":       commands,
-		"internal/cli/meta":      commands,
-		"internal/cli/runner":    commands,
-		"internal/cli/source":    commands,
+		"cmd/musher":              commands,
+		"internal/cli/agent":      commands,
+		"internal/cli/auth":       commands,
+		"internal/cli/catalog":    commands,
+		"internal/cli/clitest":    commands,
+		"internal/cli/config":     commands,
+		"internal/cli/configure":  commands,
+		"internal/cli/deployment": commands,
+		"internal/cli/desk":       commands,
+		"internal/cli/kit":        commands,
+		"internal/cli/machine":    commands,
+		"internal/cli/mcp":        commands,
+		"internal/cli/meta":       commands,
+		"internal/cli/project":    commands,
+		"internal/cli/runner":     commands,
+		"internal/cli/signin":     commands,
+		"internal/cli/source":     commands,
 
 		"internal/policy":   testSupport,
 		"internal/testutil": testSupport,
@@ -120,25 +125,34 @@ var musher = architecture{
 		"internal/prompt": {"internal/output"},
 
 		"cmd/musher": {
+			"internal/cli/agent",
+			"internal/cli/auth",
 			"internal/cli/catalog",
 			"internal/cli/config",
 			"internal/cli/configure",
+			"internal/cli/deployment",
 			"internal/cli/desk",
 			"internal/cli/kit",
 			"internal/cli/machine",
 			"internal/cli/mcp",
 			"internal/cli/meta",
+			"internal/cli/project",
 			"internal/cli/runner",
+			"internal/cli/signin",
 			"internal/cli/source",
 		},
-		"internal/cli/catalog":   {"internal/cli/kit", "internal/cli/source"},
-		"internal/cli/config":    {"internal/cli/kit", "internal/cli/meta"},
-		"internal/cli/configure": {"internal/cli/kit"},
-		"internal/cli/desk":      {"internal/cli/kit", "internal/cli/meta"},
-		"internal/cli/kit":       {"internal/cli/meta", "internal/cli/source"},
-		"internal/cli/machine":   {"internal/cli/kit", "internal/cli/meta"},
-		"internal/cli/mcp":       {"internal/cli/kit", "internal/cli/meta"},
-		"internal/cli/runner":    {"internal/cli/meta"},
+		"internal/cli/agent":      {"internal/cli/kit", "internal/cli/meta", "internal/cli/signin", "internal/cli/source"},
+		"internal/cli/auth":       {"internal/cli/kit", "internal/cli/meta", "internal/cli/signin"},
+		"internal/cli/catalog":    {"internal/cli/kit", "internal/cli/source"},
+		"internal/cli/config":     {"internal/cli/kit", "internal/cli/meta"},
+		"internal/cli/configure":  {"internal/cli/kit"},
+		"internal/cli/deployment": {"internal/cli/kit", "internal/cli/meta", "internal/cli/source"},
+		"internal/cli/desk":       {"internal/cli/kit", "internal/cli/meta"},
+		"internal/cli/kit":        {"internal/cli/meta", "internal/cli/source"},
+		"internal/cli/machine":    {"internal/cli/kit", "internal/cli/meta"},
+		"internal/cli/mcp":        {"internal/cli/kit", "internal/cli/meta"},
+		"internal/cli/project":    {"internal/cli/kit", "internal/cli/meta", "internal/cli/source"},
+		"internal/cli/runner":     {"internal/cli/meta"},
 	},
 }
 
@@ -310,7 +324,7 @@ func TestLayersRefuse(t *testing.T) {
 }
 
 // sharedByCommands are the packages under internal/cli that a command may import.
-var sharedByCommands = []string{"internal/cli/kit", "internal/cli/meta", "internal/cli/source"}
+var sharedByCommands = []string{"internal/cli/kit", "internal/cli/meta", "internal/cli/signin", "internal/cli/source"}
 
 // TestNounsAreApart keeps one noun from importing another: what two of them need
 // goes to a package they share (docs/decisions/0005).
@@ -431,25 +445,6 @@ func commandFiles(t *testing.T) map[string]*ast.File {
 	}
 
 	return files
-}
-
-// commandFile is the one file of the Commands layer with the name.
-func commandFile(t *testing.T, name string) *ast.File {
-	t.Helper()
-
-	var found []*ast.File
-
-	for path, file := range commandFiles(t) {
-		if filepath.Base(path) == name {
-			found = append(found, file)
-		}
-	}
-
-	if len(found) != 1 {
-		t.Fatalf("%d files of the Commands layer are named %s, want 1", len(found), name)
-	}
-
-	return found[0]
 }
 
 // TestCommandsUseNoHTTP leaves requests to internal/client.

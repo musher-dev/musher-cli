@@ -229,19 +229,18 @@ This adds `musher deployment restart [name]`.
    The result is what `--json` prints, so its fields carry JSON names. A route it calls joins the resource's interface
    there.
 4. **Write the command** in its noun's package, `internal/cli/<noun>`, with a constructor from `internal/cli/kit`, and add
-   it to its noun's command. A noun that has no package yet is in `cmd/musher`, where the constructors have the names below
-   and take no factory:
+   it to its noun's command. Only `work` has no package yet, and is in `cmd/musher`:
 
    ```go
-   func newDeploymentRestartCmd() *cobra.Command {
-       return newActionCmd(&actionSpec[*platform.DeploymentChange]{
+   func newDeploymentRestartCmd(factory kit.Factory) *cobra.Command {
+       return kit.NewActionCmd(factory, &kit.ActionSpec[*platform.DeploymentChange]{
            Use:          "restart [name]",
            Short:        "Restart a deployment as it runs now",
            Example:      `  musher deployment restart api`,
-           Operations:   also(followsRollout, "restart_deployment"),
+           Operations:   kit.Also(followsRollout, "restart_deployment"),
            OnDeployment: true, // looks it up, as c.Target
            Rolls:        true, // adds --no-wait and --timeout, as c.Wait
-           Run: func(ctx context.Context, c *call) (*platform.DeploymentChange, error) {
+           Run: func(ctx context.Context, c *kit.Call) (*platform.DeploymentChange, error) {
                return c.RollDeployment(ctx, c.Target, client.ActionRestart, nil, changeInput(c, ""), narrate(c, "Restarting"))
            },
            Text: changed("Restarted"),

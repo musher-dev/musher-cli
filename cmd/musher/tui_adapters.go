@@ -10,10 +10,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/musher-dev/musher-cli/internal/build"
 	"github.com/musher-dev/musher-cli/internal/build/core"
 	"github.com/musher-dev/musher-cli/internal/build/detect"
 	"github.com/musher-dev/musher-cli/internal/build/registry"
+	projectcmd "github.com/musher-dev/musher-cli/internal/cli/project"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
@@ -223,7 +223,7 @@ func tuiProject(directory string) (*project.Project, error) {
 }
 
 // describeRecipe names a recipe for humans.
-func describeRecipe(recipe *build.Recipe) string {
+func describeRecipe(recipe *core.Recipe) string {
 	if recipe.Buildpacks != nil {
 		return "buildpacks " + recipe.Buildpacks.BuilderImage
 	}
@@ -250,7 +250,7 @@ func (b *tuiBuild) Build(ctx context.Context, req tui.BuildRequest, events func(
 			return core.Result{}, context.Canceled
 		}
 
-		return core.Result{}, buildFailure(err, "build")
+		return core.Result{}, projectcmd.BuildFailure(err, "build") //nolint:wrapcheck // it says what failed
 	}
 
 	return result, nil
@@ -258,7 +258,7 @@ func (b *tuiBuild) Build(ctx context.Context, req tui.BuildRequest, events func(
 
 // recipe reads the recipe again when the form is submitted, and the directory
 // it builds from.
-func (b *tuiBuild) recipe(repository string) (recipe *build.Recipe, root string, err error) {
+func (b *tuiBuild) recipe(repository string) (recipe *core.Recipe, root string, err error) {
 	found, err := findSource(b.dir)
 	if err != nil {
 		return nil, "", err
@@ -272,7 +272,7 @@ func (b *tuiBuild) recipe(repository string) (recipe *build.Recipe, root string,
 
 		builds, buildsErr := workflow.ProjectBuilds(source, repository, "", nil)
 		if buildsErr != nil {
-			return nil, "", buildFailure(buildsErr, "build")
+			return nil, "", projectcmd.BuildFailure(buildsErr, "build") //nolint:wrapcheck // it says what failed
 		}
 
 		if len(builds) == 1 {
@@ -309,7 +309,7 @@ type tuiDeploy struct {
 
 // DeployDefaults implements tui.DeployService.
 func (d *tuiDeploy) DeployDefaults(context.Context) tui.DeployDefaults {
-	input := newDeployInput(d.cfg)
+	input := projectcmd.NewDeployInput(d.cfg)
 
 	found, err := findSource(d.dir)
 	if err != nil {
@@ -349,7 +349,7 @@ func (d *tuiDeploy) projectDefaults(defaults *tui.DeployDefaults, directory stri
 		return
 	}
 
-	input := newProjectInput(source, d.cfg)
+	input := projectcmd.NewProjectInput(source, d.cfg)
 
 	d.mu.Lock()
 	d.base = input
@@ -396,7 +396,7 @@ func (d *tuiDeploy) request(req *tui.DeployRequest) (*workflow.DeployInput, erro
 	d.mu.Unlock()
 
 	if base == nil {
-		base = newDeployInput(d.cfg)
+		base = projectcmd.NewDeployInput(d.cfg)
 	}
 
 	input := *base
@@ -417,7 +417,7 @@ func (d *tuiDeploy) request(req *tui.DeployRequest) (*workflow.DeployInput, erro
 	}
 
 	if req.Port > 0 {
-		input.Endpoints = servePort(req.Port)
+		input.Endpoints = workflow.ServePort(req.Port)
 	}
 
 	return &input, nil
@@ -460,7 +460,7 @@ func (d *tuiDeploy) Deploy(ctx context.Context, req *tui.DeployRequest, rep tui.
 	case ctx.Err() != nil:
 		return outcome, context.Canceled
 	default:
-		return outcome, deployFailure(err, input.Name)
+		return outcome, projectcmd.DeployFailure(err, input.Name) //nolint:wrapcheck // it says what failed
 	}
 }
 
@@ -499,15 +499,15 @@ type tuiInit struct {
 func (i *tuiInit) open(req *tui.InitRequest) (*workflow.ProjectInit, error) {
 	opened, err := workflow.OpenInit(workflow.InitOptions{Directory: i.dir, Repository: req.Repository})
 	if err != nil {
-		return nil, initFailure(err)
+		return nil, projectcmd.InitFailure(err) //nolint:wrapcheck // it says what failed
 	}
 
 	if opened.DirectoryName != "" && req.Name != "" {
 		opened.Slug = req.Name
 	}
 
-	if err := waitForApp(opened, i.dir); err != nil {
-		return nil, err
+	if err := projectcmd.WaitForApp(opened, i.dir); err != nil {
+		return nil, err //nolint:wrapcheck // it says what failed
 	}
 
 	return opened, nil
@@ -554,14 +554,14 @@ func (i *tuiInit) files(req *tui.InitRequest, size string) (*workflow.InitFiles,
 
 	opened.Size = size
 
-	recipe := build.Recipe{Context: build.DefaultContext, Dockerfile: req.Dockerfile}
+	recipe := core.Recipe{Context: core.DefaultContext, Dockerfile: req.Dockerfile}
 	if req.Dockerfile == "" {
-		recipe.Buildpacks = &build.Buildpacks{BuilderImage: builderOf(req)}
+		recipe.Buildpacks = &core.Buildpacks{BuilderImage: builderOf(req)}
 	}
 
 	planned, err := opened.Files(&workflow.ScaffoldInput{Kind: req.Kind, Port: req.Port, Recipe: recipe})
 	if err != nil {
-		return nil, initFailure(err)
+		return nil, projectcmd.InitFailure(err) //nolint:wrapcheck // it says what failed
 	}
 
 	if opened.Converts != "" {
@@ -618,11 +618,8 @@ func (i *tuiInit) WriteInit(ctx context.Context, original *tui.InitRequest) (tui
 
 	if opened.NeedsRecipe() && req.Dockerfile == "" && i.pin != nil {
 		builder := builderOf(&req)
-		pinCtx, cancel := context.WithTimeout(ctx, pinTimeout)
-		pinned, pinErr := i.pin(pinCtx, builder)
 
-		cancel()
-
+		pinned, pinErr := i.pin(ctx, builder)
 		if pinErr != nil {
 			written.Warning = "Could not pin " + builder + " to a digest; wrote the tag instead (" + pinErr.Error() + ")"
 		} else {
@@ -633,7 +630,7 @@ func (i *tuiInit) WriteInit(ctx context.Context, original *tui.InitRequest) (tui
 	var size string
 
 	if opened.NeedsSize() && i.size != nil {
-		if size, err = sizeOf(ctx, i.size); err != nil {
+		if size, err = i.size(ctx); err != nil {
 			unsized := "Could not ask Musher which compute profile it recommends, so none is written (" + err.Error() + ")"
 			written.Warning = strings.TrimPrefix(written.Warning+". "+unsized, ". ")
 		}
@@ -646,7 +643,7 @@ func (i *tuiInit) WriteInit(ctx context.Context, original *tui.InitRequest) (tui
 
 	statuses, err := project.Write(i.dir, planned.Files, project.WriteOptions{})
 	if err != nil {
-		return written, initFailure(err)
+		return written, projectcmd.InitFailure(err) //nolint:wrapcheck // it says what failed
 	}
 
 	for index, status := range statuses {
@@ -675,10 +672,10 @@ func (i *tuiInit) WriteInit(ctx context.Context, original *tui.InitRequest) (tui
 
 // newTUIServices wires the screen adapters onto deps for the working directory.
 func newTUIServices(deps *tui.HomeDeps, cfg *config.Config, dir string, api *client.Client) {
-	engine := engineFor(build.Options{BuildKitAddress: cfg.BuildKitHost()})
+	engine := projectcmd.Engine(cfg)
 
 	deps.Build = &tuiBuild{dir: dir, cfg: cfg, engine: engine}
-	deps.Init = &tuiInit{dir: dir, pin: detect.PinImage, size: initialSize(cfg)}
+	deps.Init = &tuiInit{dir: dir, pin: detect.PinImage, size: projectcmd.InitialSize(cfg)}
 
 	if api == nil {
 		return

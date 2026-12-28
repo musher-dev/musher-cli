@@ -8,12 +8,16 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/musher-dev/musher-cli/internal/buildinfo"
+	"github.com/musher-dev/musher-cli/internal/cli/agent"
+	"github.com/musher-dev/musher-cli/internal/cli/auth"
 	"github.com/musher-dev/musher-cli/internal/cli/catalog"
 	configcmd "github.com/musher-dev/musher-cli/internal/cli/config"
 	"github.com/musher-dev/musher-cli/internal/cli/configure"
+	"github.com/musher-dev/musher-cli/internal/cli/deployment"
 	"github.com/musher-dev/musher-cli/internal/cli/desk"
 	"github.com/musher-dev/musher-cli/internal/cli/machine"
 	"github.com/musher-dev/musher-cli/internal/cli/mcp"
+	"github.com/musher-dev/musher-cli/internal/cli/project"
 	"github.com/musher-dev/musher-cli/internal/cli/runner"
 	"github.com/musher-dev/musher-cli/internal/config"
 	"github.com/musher-dev/musher-cli/internal/env"
@@ -206,15 +210,15 @@ func registerRootCommands(rootCmd *cobra.Command) {
 		&cobra.Group{ID: groupAgents, Title: "For agents:"},
 	)
 
-	addToGroup(rootCmd, groupProject, newInitCmd(), newValidateCmd(), newBuildCmd(), newDeployCmd())
-	addToGroup(rootCmd, groupRun, newDeploymentCmd(), newDeploymentStatusCmd(), newDeploymentLogsCmd(), newReplicaCmd(), newAgentCmd())
+	addToGroup(rootCmd, groupProject, project.NewInit(), project.NewValidate(), project.NewBuild(), project.NewDeploy())
+	addToGroup(rootCmd, groupRun, deployment.New(factory), deployment.NewStatus(factory), deployment.NewLogs(factory), deployment.NewReplica(factory), agent.New(factory))
 	addToGroup(rootCmd, groupConfigure, configure.NewEnvironment(factory), configure.NewVariable(factory),
 		configure.NewCustomDomain(factory), configure.NewEndpoint(factory), configure.NewVolume(factory),
 		configure.NewSharedVolume(factory), configure.NewRegistryCredential(factory))
 	addToGroup(rootCmd, groupDiscover, catalog.NewListing(factory), catalog.NewBlueprint(factory), catalog.NewComponent(factory))
 	addToGroup(rootCmd, groupOrganization, desk.New(factory))
 	addToGroup(rootCmd, groupMachine, newWorkCmd(),
-		newAuthCmd(), configcmd.New(factory), machine.NewDoctor(factory), machine.NewUpdate(),
+		auth.New(factory), configcmd.New(factory), machine.NewDoctor(factory), machine.NewUpdate(),
 		machine.NewVersion(factory), machine.NewCompletion())
 	addToGroup(rootCmd, groupAgents, mcp.New())
 

@@ -25,38 +25,20 @@ const (
 )
 
 var (
-	bytesText       = wording.BytesText
-	counted         = wording.Counted
-	firstLine       = wording.FirstLine
-	formatTimestamp = wording.FormatTimestamp
-	messageOr       = wording.MessageOr
-	oneLine         = wording.OneLine
-	orDash          = wording.OrDash
-	paragraph       = wording.Paragraph
-	phrase          = wording.Phrase
-	printable       = wording.Printable
-	relativeAge     = wording.RelativeAge
-	yesOrNo         = wording.YesOrNo
+	messageOr   = wording.MessageOr
+	oneLine     = wording.OneLine
+	orDash      = wording.OrDash
+	paragraph   = wording.Paragraph
+	phrase      = wording.Phrase
+	relativeAge = wording.RelativeAge
 )
 
 // What a command takes on its command line, and what it says about itself.
 type lifecycle = meta.Lifecycle
 
-const (
-	annotationOperations = meta.AnnotationOperations
-	offeringAgents       = meta.OfferingAgents
-	offeringDesks        = meta.OfferingDesks
-	offeringIdle         = meta.OfferingIdle
-)
-
 var (
-	argumentsOf       = meta.ArgumentsOf
-	calls             = meta.Calls
-	flagsNeedOffering = meta.FlagsNeedOffering
 	groupArgs         = meta.GroupArgs
 	lifecycleOf       = meta.LifecycleOf
-	needsOffering     = meta.NeedsOffering
-	noArgs            = meta.NoArgs
 	pickBoolFlagOrEnv = meta.PickBoolFlagOrEnv
 	pickFlagOrEnv     = meta.PickFlagOrEnv
 	usageFailure      = clierrors.UsageFailure
@@ -65,69 +47,35 @@ var (
 
 // What the commands are made with.
 type (
-	call               = kit.Call
-	commandSpec        = kit.CommandSpec
-	column[T any]      = kit.Column[T]
-	listSpec[T any]    = kit.ListSpec[T]
-	getSpec[T any]     = kit.GetSpec[T]
-	actionSpec[T any]  = kit.ActionSpec[T]
-	confirmation       = kit.Confirmation
-	paramFlags         = kit.ParamFlags
-	deployErrorPayload = kit.DeployErrorPayload
-	deployInterrupt    = kit.DeployInterrupt
+	call           = kit.Call
+	commandSpec    = kit.CommandSpec
+	getSpec[T any] = kit.GetSpec[T]
 )
 
-const waitsHelp = kit.WaitsHelp
-
 var (
-	also               = kit.Also
-	askerFor           = kit.AskerFor
-	findsDeployment    = kit.FindsDeployment
-	newNounCmd         = kit.NewNounCmd
-	priceText          = kit.PriceText
-	runningParts       = kit.RunningParts
-	watchWithInterrupt = kit.WatchWithInterrupt
-	writeFields        = kit.WriteFields
-	writeJSONLine      = kit.WriteJSONLine
+	newNounCmd    = kit.NewNounCmd
+	writeJSONLine = kit.WriteJSONLine
 )
 
 // The constructors of the commands, for the program that this package is.
-var factory = kit.Factory{Service: platformService}
+var factory = kit.Factory{Service: kit.SignedIn}
 
 func newRunCmd(spec *kit.CommandSpec, run func(ctx context.Context, c *kit.Call) error) *cobra.Command {
 	return kit.NewRunCmd(factory, spec, run)
 }
 
-func newListCmd[T any](spec *kit.ListSpec[T]) *cobra.Command { return kit.NewListCmd(factory, spec) }
-
 func newGetCmd[T any](spec *kit.GetSpec[T]) *cobra.Command { return kit.NewGetCmd(factory, spec) }
-
-func newActionCmd[T any](spec *kit.ActionSpec[T]) *cobra.Command {
-	return kit.NewActionCmd(factory, spec)
-}
 
 // The project a command works on.
 type invalidProjectError = source.InvalidProjectError
 
 var (
-	findSource        = source.FindSource
-	invalidDocuments  = source.InvalidDocuments
-	loadProject       = source.LoadProject
-	openProject       = source.OpenProject
-	problem           = source.Problem
-	problems          = source.Problems
-	projectDeployment = source.ProjectDeployment
-	sameDirectory     = source.SameDirectory
-	shown             = source.Shown
-	validateFailure   = source.ValidateFailure
+	findSource  = source.FindSource
+	loadProject = source.LoadProject
+	problem     = source.Problem
+	problems    = source.Problems
+	shown       = source.Shown
 )
 
 // Signing in.
-var (
-	browserSession          = session.BrowserSession
-	isStoredAPIKey          = session.IsStoredAPIKey
-	newAPIClientFromContext = session.NewAPIClientFromContext
-	newPublicAPIClient      = session.NewPublicAPIClient
-	requireAuthFromContext  = session.RequireAuthFromContext
-	storedSessionFrom       = session.StoredSessionFrom
-)
+var newAPIClientFromContext = session.NewAPIClientFromContext

@@ -1,0 +1,280 @@
+package deployment
+
+import (
+	"context"
+	"fmt"
+	"text/tabwriter"
+	"time"
+
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
+
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
+	"github.com/musher-dev/musher-cli/internal/cli/source"
+	"github.com/musher-dev/musher-cli/internal/client"
+	"github.com/musher-dev/musher-cli/internal/output"
+	"github.com/musher-dev/musher-cli/internal/platform"
+	"github.com/musher-dev/musher-cli/internal/wording"
+)
+
+// statusFlags holds the parsed command line for `musher deployment status`.
+type statusFlags struct {
+	watch      bool
+	replicas   bool
+	conditions bool
+	timeout    time.Duration
+}
+
+// NewStatus builds `musher deployment status`, and `musher status`,
+// which is the same command under a shorter name.
+func NewStatus(factory kit.Factory) *cobra.Command {
+	flags := &statusFlags{}
+
+	return kit.NewGetCmd(factory, &kit.GetSpec[*statusPayload]{
+		Use:   "status [name]",
+		Short: "Show the state of a deployment",
+		Long: `Show the phase, health, readiness and URL of a deployment.
+
+With no name, the deployment of the project around the current directory is
+used. 'musher status' is short for 'musher deployment status'.`,
+		Example: `  musher status api
+  musher status api --watch
+  musher status api --replicas --conditions
+  musher status api --json | jq -r '.url'`,
+		Operations: []string{
+			"list_organizations", "get_deployment_by_name", "get_deployment", "list_deployment_endpoints", "list_deployment_replicas",
+		},
+		Flags: func(set *pflag.FlagSet) {
+			set.BoolVar(&flags.watch, "watch", false, "Follow the deployment until it settles")
+			set.BoolVar(&flags.replicas, "replicas", false, "Include per-replica detail")
+			set.BoolVar(&flags.conditions, "conditions", false, "Include the status conditions")
+			set.DurationVar(&flags.timeout, "timeout", 15*time.Minute, "How long --watch waits before giving up")
+		},
+		Default: source.ProjectDeployment,
+		Fetch:   func(ctx context.Context, c *kit.Call) (*statusPayload, error) { return readStatus(ctx, c, flags) },
+		Text:    renderStatusHuman,
+	})
+}
+
+// statusPayload is the machine-readable answer of `musher status`.
+type statusPayload struct {
+	ID         string                  `json:"id"`
+	Name       string                  `json:"name"`
+	URL        *string                 `json:"url"`
+	Phase      string                  `json:"phase"`
+	Health     string                  `json:"health"`
+	Readiness  string                  `json:"readiness"`
+	Reason     string                  `json:"reason"`
+	CreatedAt  string                  `json:"createdAt"`
+	UpdatedAt  string                  `json:"updatedAt"`
+	Conditions []conditionPayload      `json:"conditions"`
+	Replicas   []replicaPayload        `json:"replicas"`
+	Endpoints  []endpointPayload       `json:"endpoints"`
+	Error      *kit.DeployErrorPayload `json:"error"`
+}
+
+type conditionPayload struct {
+	Type    string `json:"type"`
+	Status  string `json:"status"`
+	Reason  string `json:"reason"`
+	Message string `json:"message"`
+}
+
+type replicaPayload struct {
+	Component string `json:"component"`
+	Name      string `json:"name"`
+	State     string `json:"state"`
+	Health    string `json:"health"`
+	Restarts  int    `json:"restarts"`
+}
+
+type endpointPayload struct {
+	URL        string `json:"url"`
+	Protocol   string `json:"protocol"`
+	Port       int    `json:"containerPort"`
+	Visibility string `json:"visibility"`
+	State      string `json:"state"`
+}
+
+// readStatus reads the deployment, after it settles with --watch.
+func readStatus(ctx context.Context, c *kit.Call, flags *statusFlags) (*statusPayload, error) {
+	deployment, err := c.GetDeployment(ctx, c.Name)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // the use case says what failed
+	}
+
+	if flags.watch {
+		deployment, _, err = c.WatchDeployment(
+			ctx, deployment, platform.WatchOptions{Timeout: flags.timeout}, phaseNarrator{c.Out})
+		if err != nil {
+			return nil, err //nolint:wrapcheck // the use case says what failed
+		}
+	}
+
+	detail, err := c.DescribeDeployment(ctx, deployment, platform.DetailOptions{Replicas: flags.replicas})
+	if err != nil {
+		return nil, err //nolint:wrapcheck // the use case says what failed
+	}
+
+	return newStatusPayload(detail, flags.conditions), nil
+}
+
+// phaseNarrator tells a person, on stderr, what a deployment goes through.
+type phaseNarrator struct{ out *output.Writer }
+
+// PhaseChanged implements platform.Events.
+func (n phaseNarrator) PhaseChanged(at time.Time, phase string) {
+	n.out.Muted("%s %s", at.UTC().Format(wording.StampLayout), phase)
+}
+
+// newStatusPayload projects a deployment onto the JSON contract.
+func newStatusPayload(detail *platform.DeploymentDetail, conditions bool) *statusPayload {
+	deployment := detail.Deployment
+
+	payload := &statusPayload{
+		ID:         deployment.Metadata.ID,
+		Name:       deployment.Metadata.Name,
+		Phase:      deployment.Status.Phase,
+		Health:     deployment.Status.Health,
+		Readiness:  deployment.Status.Readiness,
+		Reason:     deployment.Status.Reason,
+		CreatedAt:  wording.FormatTimestamp(deployment.Metadata.CreatedAt.Time),
+		UpdatedAt:  wording.FormatTimestamp(deployment.Metadata.UpdatedAt.Time),
+		Conditions: []conditionPayload{},
+		Replicas:   replicaPayloads(detail.Replicas),
+		Endpoints:  endpointPayloads(detail.Endpoints),
+	}
+
+	if conditions {
+		payload.Conditions = conditionPayloads(deployment.Status.Conditions)
+	}
+
+	if url := client.PublicURL(detail.Endpoints); url != "" {
+		payload.URL = &url
+	}
+
+	if failure := deployment.Status.Error; failure != nil {
+		payload.Error = &kit.DeployErrorPayload{
+			Code:        failure.Code,
+			Title:       failure.Title,
+			Detail:      failure.Detail,
+			Remediation: failure.Remediation,
+			Origin:      failure.Origin,
+			IsRetryable: failure.IsRetryable,
+			CanRetry:    failure.IsRetryable && deployment.Status.AllowedActions.Allows(client.ActionRetry),
+		}
+	}
+
+	return payload
+}
+
+func endpointPayloads(endpoints []client.Endpoint) []endpointPayload {
+	rows := make([]endpointPayload, 0, len(endpoints))
+	for index := range endpoints {
+		endpoint := &endpoints[index]
+		rows = append(rows, endpointPayload{
+			URL:        endpoint.URL(),
+			Protocol:   endpoint.Protocol,
+			Port:       endpoint.ContainerPort,
+			Visibility: endpoint.Visibility,
+			State:      endpoint.State,
+		})
+	}
+
+	return rows
+}
+
+func conditionPayloads(conditions []client.DeploymentCondition) []conditionPayload {
+	rows := make([]conditionPayload, 0, len(conditions))
+	for index := range conditions {
+		condition := &conditions[index]
+		rows = append(rows, conditionPayload{
+			Type:    condition.Type,
+			Status:  condition.Status,
+			Reason:  condition.Reason,
+			Message: condition.Message,
+		})
+	}
+
+	return rows
+}
+
+// replicaPayloads flattens the replica groups.
+func replicaPayloads(groups []client.ReplicaGroup) []replicaPayload {
+	rows := []replicaPayload{}
+
+	for groupIndex := range groups {
+		group := &groups[groupIndex]
+		for replicaIndex := range group.Replicas {
+			replica := &group.Replicas[replicaIndex]
+			rows = append(rows, replicaPayload{
+				Component: group.Node,
+				Name:      group.ReplicaName(replica),
+				State:     replica.State(),
+				Health:    replica.Health,
+				Restarts:  replica.Restarts,
+			})
+		}
+	}
+
+	return rows
+}
+
+// renderStatusHuman writes the summary: the URL on stdout, everything else on
+// stderr, so `musher status api` still pipes cleanly.
+func renderStatusHuman(out *output.Writer, payload *statusPayload) {
+	out.Muted("Name:      %s", payload.Name)
+	out.Muted("Phase:     %s", wording.OrDash(payload.Phase))
+	out.Muted("Health:    %s", wording.OrDash(payload.Health))
+	out.Muted("Readiness: %s", wording.OrDash(payload.Readiness))
+
+	if payload.Error != nil {
+		out.Failure("%s", wording.MessageOr(payload.Error.Title, "The deployment failed"))
+
+		if payload.Error.Remediation != "" {
+			out.Info("%s", payload.Error.Remediation)
+		}
+	}
+
+	renderConditionTable(out, payload.Conditions)
+	renderReplicaTable(out, payload.Replicas)
+
+	if payload.URL != nil {
+		fmt.Fprintln(out.Out, *payload.URL)
+	}
+}
+
+func renderConditionTable(out *output.Writer, conditions []conditionPayload) {
+	if len(conditions) == 0 {
+		return
+	}
+
+	writer := tabwriter.NewWriter(out.Err, 0, 0, 2, ' ', 0)
+
+	fmt.Fprintln(writer, "\nCONDITION\tSTATUS\tREASON\tMESSAGE")
+
+	for _, condition := range conditions {
+		fmt.Fprintf(writer, "%s\t%s\t%s\t%s\n",
+			condition.Type, condition.Status, wording.OrDash(condition.Reason), wording.OrDash(condition.Message))
+	}
+
+	_ = writer.Flush() //nolint:errcheck // a failed stderr flush is not actionable
+}
+
+func renderReplicaTable(out *output.Writer, replicas []replicaPayload) {
+	if len(replicas) == 0 {
+		return
+	}
+
+	writer := tabwriter.NewWriter(out.Err, 0, 0, 2, ' ', 0)
+
+	fmt.Fprintln(writer, "\nREPLICA\tCOMPONENT\tSTATE\tHEALTH\tRESTARTS")
+
+	for _, replica := range replicas {
+		fmt.Fprintf(writer, "%s\t%s\t%s\t%s\t%d\n",
+			wording.OrDash(replica.Name), wording.OrDash(replica.Component), wording.OrDash(replica.State),
+			wording.OrDash(replica.Health), replica.Restarts)
+	}
+
+	_ = writer.Flush() //nolint:errcheck // a failed stderr flush is not actionable
+}

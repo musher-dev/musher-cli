@@ -533,7 +533,11 @@ tasks:
   check:test-cover:
     desc: Run tests with coverage
     cmds:
-      - go test -v -race -coverprofile=coverage.out {{.TEST_PACKAGES}}
+      - go test -v -race -coverprofile=coverage.all {{.TEST_PACKAGES}}
+      # What only the tests use is no part of the program, and no test of its own
+      # runs it: the total is of what we ship.
+      - grep -vE '/internal/(testutil|cli/clitest)/' coverage.all > coverage.out
+      - rm coverage.all
       - go tool cover -html=coverage.out -o coverage.html
 
   check:compile:

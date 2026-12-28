@@ -10,7 +10,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/musher-dev/musher-cli/internal/client"
-	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/platform"
 )
 
@@ -29,11 +28,7 @@ func Against(build func(service Service) []*cobra.Command) Runner {
 
 		out, stdoutBuf, stderrBuf := Writer(false, slices.Contains(args, "--json"))
 
-		root := &cobra.Command{Use: "musher", SilenceErrors: true, SilenceUsage: true}
-		root.PersistentFlags().Bool("json", false, "")
-		// The program's own root also answers a flag it does not know with a usage error.
-		root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return clierrors.UsageFailure(err.Error(), "") })
-		root.AddCommand(build(func(context.Context) (*platform.Service, error) {
+		root := newRoot(build(func(context.Context) (*platform.Service, error) {
 			return platform.New(api, platform.Scope{}), nil
 		})...)
 		root.SetArgs(args)

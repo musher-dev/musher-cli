@@ -26,6 +26,15 @@ func WriteFile(t *testing.T, dir, name, content string) string {
 	return path
 }
 
+// WriteTree writes files, by the path each has below dir.
+func WriteTree(t *testing.T, dir string, files map[string]string) {
+	t.Helper()
+
+	for name, content := range files {
+		WriteFile(t, dir, name, content)
+	}
+}
+
 // OverridePaths sets all MUSHER_*_HOME environment variables to
 // subdirectories of root so that tests never touch real user directories.
 // Variables are restored via t.Cleanup.

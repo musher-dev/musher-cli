@@ -76,3 +76,35 @@ func TestRemovedCommandsAreGone(t *testing.T) {
 		}
 	}
 }
+
+func TestRootCommandRegistersAuthGroupInsteadOfFlatAuthVerbs(t *testing.T) {
+	cmd := newRootCmd()
+
+	var (
+		foundAuth   bool
+		foundLogin  bool
+		foundLogout bool
+		foundWhoami bool
+	)
+
+	for _, subcommand := range cmd.Commands() {
+		switch subcommand.Name() {
+		case "auth":
+			foundAuth = true
+		case "login":
+			foundLogin = true
+		case "logout":
+			foundLogout = true
+		case "whoami":
+			foundWhoami = true
+		}
+	}
+
+	if !foundAuth {
+		t.Fatal("expected root auth command to be registered")
+	}
+
+	if foundLogin || foundLogout || foundWhoami {
+		t.Fatalf("unexpected flat auth commands registered: login=%v logout=%v whoami=%v", foundLogin, foundLogout, foundWhoami)
+	}
+}
