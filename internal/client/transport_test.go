@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -65,10 +66,10 @@ func TestCustomCA(t *testing.T) {
 
 	for path, want := range map[string]struct{ request, probe string }{
 		garbage: {
-			`parse CA cert file "` + garbage + `": no certificates found`,
-			`custom CA bundle error: parse probe CA cert "` + garbage + `": no certificates found`,
+			"parse CA cert file " + strconv.Quote(garbage) + ": no certificates found",
+			"custom CA bundle error: parse probe CA cert " + strconv.Quote(garbage) + ": no certificates found",
 		},
-		absent: {`read CA cert file "` + absent + `": `, "custom CA bundle error: read probe CA cert: "},
+		absent: {"read CA cert file " + strconv.Quote(absent) + ": ", "custom CA bundle error: read probe CA cert: "},
 	} {
 		if _, err := client.NewInstrumentedHTTPClient(path); err == nil || !strings.HasPrefix(err.Error(), want.request) {
 			t.Errorf("request: %v, want %s", err, want.request)
