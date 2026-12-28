@@ -4,6 +4,7 @@ package errors
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/musher-dev/musher-cli/internal/env"
@@ -66,26 +67,39 @@ const (
 // cmd/ combines the two — it takes the code from the problem and builds the
 // CLIError with it.
 
-// codeNames is the stable code of an error that has none of its own, by exit
-// code. Like the exit codes, a name never changes once it has shipped.
-var codeNames = map[int]string{
-	ExitAuth:         "ERR-AUTH",
-	ExitNetwork:      "ERR-NETWORK",
-	ExitConfig:       "ERR-CONFIG",
-	ExitTimeout:      "ERR-TIMEOUT",
-	ExitExecution:    "ERR-EXECUTION",
-	ExitDeployFailed: "ERR-DEPLOY-FAILED",
-	ExitPermission:   "ERR-PERMISSION",
-	ExitConflict:     "ERR-CONFLICT",
-	ExitInvalidSpec:  "ERR-INVALID-SPEC",
-	ExitEntitlement:  "ERR-ENTITLEMENT",
-	ExitRateLimited:  "ERR-RATE-LIMITED",
-	ExitNotFound:     "ERR-NOT-FOUND",
-	ExitConfirmation: "ERR-CONFIRMATION-NEEDED",
-	ExitSuperseded:   "ERR-SUPERSEDED",
-	ExitUsage:        "ERR-USAGE",
-	ExitInterrupted:  "ERR-INTERRUPTED",
+// ExitCode is one exit code of the public commands. Runner mode has more, which
+// docs/runner-mode.md lists.
+type ExitCode struct {
+	Code int
+	// Name is the stable code of an error that has none of its own. Like the exit
+	// code, it never changes once it has shipped.
+	Name    string
+	Meaning string
 }
+
+var exitCodes = []ExitCode{
+	{ExitSuccess, "", "The command did what it was asked"},
+	{ExitGeneral, "ERR-GENERAL", "Something failed that no other code covers"},
+	{ExitAuth, "ERR-AUTH", "Not signed in, or the sign-in or key is not accepted"},
+	{ExitNetwork, "ERR-NETWORK", "Musher could not be reached"},
+	{ExitConfig, "ERR-CONFIG", "A setting or a file that was named cannot be used"},
+	{ExitTimeout, "ERR-TIMEOUT", "The time to wait ran out. A deployment goes on"},
+	{ExitExecution, "ERR-EXECUTION", "The build failed, Docker or BuildKit could not be reached, or the registry refused the push"},
+	{ExitDeployFailed, "ERR-DEPLOY-FAILED", "The deployment failed"},
+	{ExitPermission, "ERR-PERMISSION", "The role or key does not allow it"},
+	{ExitConflict, "ERR-CONFLICT", "It conflicts with what is there, such as a name in use or a change made at the same time"},
+	{ExitInvalidSpec, "ERR-INVALID-SPEC", "A project file is invalid, or Musher refused the values"},
+	{ExitEntitlement, "ERR-ENTITLEMENT", "The plan does not include it"},
+	{ExitRateLimited, "ERR-RATE-LIMITED", "Too many requests. Wait, then try again"},
+	{ExitNotFound, "ERR-NOT-FOUND", "What was named does not exist, or cannot be seen"},
+	{ExitConfirmation, "ERR-CONFIRMATION-NEEDED", "The command asks first, and nobody confirmed. In a script, add --yes"},
+	{ExitSuperseded, "ERR-SUPERSEDED", "Another reporter of the same agent, started later, took over"},
+	{ExitUsage, "ERR-USAGE", "The command line is wrong"},
+	{ExitInterrupted, "ERR-INTERRUPTED", "Stopped with Ctrl-C"},
+}
+
+// ExitCodes are the exit codes of the public commands, in order.
+func ExitCodes() []ExitCode { return slices.Clone(exitCodes) }
 
 // CLIError represents a user-facing CLI error with actionable guidance.
 type CLIError struct {
@@ -121,8 +135,10 @@ func (e *CLIError) StableCode() string {
 		return e.ErrorCode
 	}
 
-	if name, ok := codeNames[e.Code]; ok {
-		return name
+	for _, exit := range exitCodes {
+		if exit.Code == e.Code && exit.Name != "" {
+			return exit.Name
+		}
 	}
 
 	return "ERR-GENERAL"

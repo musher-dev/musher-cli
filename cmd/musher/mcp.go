@@ -67,7 +67,7 @@ sent anywhere, and any number of sessions can use it at once.
 	set.IntVar(&flags.limit, "limit", 0, "How many items the desk means to have in progress at once, up to 100. Going over it only warns")
 
 	// stdout belongs to the protocol, and the flags say all there is to know.
-	return withLifecycle(cmd, lifecycle{Service: true, NoConfig: true, NoUpdates: true})
+	return forMachines(withLifecycle(cmd, lifecycle{Service: true, NoConfig: true, NoUpdates: true}))
 }
 
 func serveWorklist(cmd *cobra.Command, flags *serveFlags) error {

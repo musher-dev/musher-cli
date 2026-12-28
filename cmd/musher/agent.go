@@ -24,11 +24,11 @@ import (
 var besideAgent = lifecycle{Service: true, NoUpdates: true}
 
 func newAgentCmd() *cobra.Command {
-	return newNounCmd("agent", "Tell Musher how an agent that runs elsewhere is",
+	return needsOffering(newNounCmd("agent", "Tell Musher how an agent that runs elsewhere is",
 		`Tell Musher how an agent is that runs on a machine Musher does not host.
 
 The agent is the one whose key this CLI is signed in with.`,
-		newAgentLinkCmd(), newAgentReportCmd())
+		newAgentLinkCmd(), newAgentReportCmd()), offeringAgents)
 }
 
 // reportFlags holds the flags of a command that reports.

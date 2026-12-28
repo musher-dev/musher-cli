@@ -52,6 +52,7 @@ const (
 	minIntervalDuration = 1 * time.Second
 	configFileName      = "config"
 	configFileType      = "yaml"
+	envPrefix           = "MUSHER"
 )
 
 // defaults is the single source of truth for recognized keys and their default
@@ -142,7 +143,7 @@ func LoadWithOverrides(opts Overrides) *Config {
 		v.SetConfigType(configFileType)
 	}
 
-	v.SetEnvPrefix("MUSHER")
+	v.SetEnvPrefix(envPrefix)
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 	v.AutomaticEnv()
 

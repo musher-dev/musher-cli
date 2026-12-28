@@ -43,7 +43,7 @@ docs = "docs/runner-mode.md#self-test"
 [[interfaces]]
 id = "commands"
 format = "data"
-description = "Every public command of the musher CLI (hidden and deprecated ones left out): its path, short description, usage line, aliases, help group and flags (name, shorthand, type, default, usage, and whether subcommands inherit it), generated from the cobra command tree, with the JSON Schema it validates against. platform-docs renders its CLI reference from it and checks that every command a docs page names exists."
+description = "Every public command of the musher CLI (hidden and deprecated ones left out): its help, arguments, examples, flags, who starts it, how it runs, the platform offerings it needs and the API operations it calls. Also the CLI's exit codes, environment variables and configuration keys. Generated from the cobra command tree, with the JSON Schema it validates against. platform-docs renders its CLI reference from it and checks that every command a docs page names exists."
 definitions = ["contracts/cli/commands.json", "contracts/cli/commands.schema.json"]
 delivered_by = "contracts"
 compatibility = "gated"
