@@ -47,13 +47,7 @@ func withLifecycle(cmd *cobra.Command, declared lifecycle) *cobra.Command {
 		}
 	}
 
-	if cmd.Annotations == nil {
-		cmd.Annotations = map[string]string{}
-	}
-
-	cmd.Annotations[annotationLifecycle] = strings.Join(words, " ")
-
-	return cmd
+	return annotate(cmd, annotationLifecycle, strings.Join(words, " "))
 }
 
 // lifecycleOf reads what cmd declares, or else the nearest command above it.

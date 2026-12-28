@@ -2,10 +2,17 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/musher-dev/musher-cli/contracts/cli/commands.schema.json",
   "title": "musher CLI command list",
-  "description": "contracts/cli/commands.json: every public command of the musher CLI and the flags each accepts, generated from the cobra command tree the binary runs (`task contracts:generate`). Hidden and deprecated commands and flags are left out, runner mode among them. A command accepts its own flags and every flag an ancestor marks persistent. Each release attaches it in musher-cli-contracts-vX.Y.Z.tar.gz, as cli/commands.json, with release.json naming the version. schemaVersion changes only when a key is removed or changes meaning.",
+  "description": "contracts/cli/commands.json: every public command of the musher CLI and the flags each accepts, with the exit codes, environment variables and configuration keys, generated from the cobra command tree the binary runs (`task contracts:generate`). Hidden and deprecated commands and flags are left out, runner mode among them. A command accepts its own flags and every flag an ancestor marks persistent. Each release attaches it in musher-cli-contracts-vX.Y.Z.tar.gz, as cli/commands.json, with release.json naming the version. schemaVersion changes only when a key is removed or changes meaning.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["$comment", "schemaVersion", "commands"],
+  "required": [
+    "$comment",
+    "schemaVersion",
+    "commands",
+    "exitCodes",
+    "environment",
+    "configKeys"
+  ],
   "properties": {
     "$comment": {
       "description": "How the file is made; not data.",
@@ -20,13 +27,46 @@
       "type": "array",
       "minItems": 1,
       "items": { "$ref": "#/$defs/command" }
+    },
+    "exitCodes": {
+      "description": "The exit codes of the public commands. A code means the same in each.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/exitCode" }
+    },
+    "environment": {
+      "description": "The environment variables a person may set. Each configuration key names one more.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/variable" }
+    },
+    "configKeys": {
+      "description": "The configuration keys, sorted by name.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/configKey" }
     }
   },
   "$defs": {
     "command": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["path", "short", "usage", "aliases", "group", "runnable", "flags"],
+      "required": [
+        "path",
+        "short",
+        "long",
+        "usage",
+        "arguments",
+        "examples",
+        "aliases",
+        "group",
+        "runnable",
+        "audience",
+        "lifecycle",
+        "offerings",
+        "operations",
+        "flags"
+      ],
       "properties": {
         "path": {
           "description": "The full command as a person types it, without arguments or flags, e.g. `musher auth login`. Unique.",
@@ -37,15 +77,32 @@
           "description": "The one-line description `musher --help` lists.",
           "type": "string"
         },
+        "long": {
+          "description": "The text `--help` prints above the usage line. Plain text: a line that is indented is to be kept as it is. Empty when there is none.",
+          "type": "string"
+        },
         "usage": {
           "description": "The usage line `--help` prints, with its argument placeholders, e.g. `musher deployment status [name] [flags]`.",
           "type": "string",
           "minLength": 1
         },
+        "arguments": {
+          "description": "Its arguments in order.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/argument" }
+        },
+        "examples": {
+          "description": "The examples `--help` prints, in order.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/example" }
+        },
         "aliases": {
           "description": "Other names that run the same command in place of its last word. Always empty: a command has one name.",
           "type": "array",
-          "items": { "type": "string", "minLength": 1 },
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
           "uniqueItems": true
         },
         "group": {
@@ -55,6 +112,38 @@
         "runnable": {
           "description": "False when the command only groups subcommands and prints help, e.g. `musher auth`.",
           "type": "boolean"
+        },
+        "audience": {
+          "description": "machine when another program starts it, such as an agent's MCP client, and user when a person does.",
+          "enum": [
+            "user",
+            "machine"
+          ]
+        },
+        "lifecycle": {
+          "description": "service when it runs until it is stopped, and one-shot when it ends by itself.",
+          "enum": [
+            "one-shot",
+            "service"
+          ]
+        },
+        "offerings": {
+          "description": "The IDs of the platform offerings it needs, such as FT-100. Empty when it always works. Documentation leaves out what is not offered yet.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^FT-[0-9]+$"
+          },
+          "uniqueItems": true
+        },
+        "operations": {
+          "description": "The operations of the public API that it calls, by operationId.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
         },
         "flags": {
           "description": "The flags this command declares, sorted by name; those it inherits are its ancestors' persistent flags.",
@@ -66,7 +155,15 @@
     "flag": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "shorthand", "type", "default", "usage", "persistent"],
+      "required": [
+        "name",
+        "shorthand",
+        "type",
+        "default",
+        "usage",
+        "persistent",
+        "offerings"
+      ],
       "properties": {
         "name": {
           "description": "The long name, without the leading `--`.",
@@ -94,6 +191,146 @@
         "persistent": {
           "description": "True when every subcommand of this command accepts it too, e.g. the root's --json.",
           "type": "boolean"
+        },
+        "offerings": {
+          "description": "The IDs of the platform offerings it needs, such as FT-100. Empty when it always works. Documentation leaves out what is not offered yet.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^FT-[0-9]+$"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "argument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "required",
+        "repeats"
+      ],
+      "properties": {
+        "name": {
+          "description": "The name in the usage line, without its brackets. Words divided by | are the values it takes.",
+          "type": "string",
+          "minLength": 1
+        },
+        "required": {
+          "description": "Whether the command line is wrong without it.",
+          "type": "boolean"
+        },
+        "repeats": {
+          "description": "Whether it can be given more than once.",
+          "type": "boolean"
+        }
+      }
+    },
+    "example": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "description",
+        "command"
+      ],
+      "properties": {
+        "description": {
+          "description": "What it does. Empty when the command says it.",
+          "type": "string"
+        },
+        "command": {
+          "description": "The command line. It can have several lines, joined with \\.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "exitCode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "name",
+        "meaning"
+      ],
+      "properties": {
+        "code": {
+          "description": "The exit code. Its meaning never changes.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "name": {
+          "description": "The error's `code` with --json when it has no more specific one. Empty for 0.",
+          "type": "string",
+          "pattern": "^(ERR-[A-Z-]+)?$"
+        },
+        "meaning": {
+          "description": "What it says.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "variable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "description"
+      ],
+      "properties": {
+        "name": {
+          "description": "The variable's name.",
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]*$"
+        },
+        "description": {
+          "description": "What it sets.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "configKey": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "type",
+        "default",
+        "description",
+        "env"
+      ],
+      "properties": {
+        "key": {
+          "description": "The key, as `musher config set` takes it.",
+          "type": "string",
+          "pattern": "^[a-z_]+(\\.[a-z_]+)*$"
+        },
+        "type": {
+          "description": "The type of its value.",
+          "enum": [
+            "string",
+            "bool",
+            "int",
+            "duration"
+          ]
+        },
+        "default": {
+          "description": "The default, as text. Empty when there is none.",
+          "type": "string"
+        },
+        "description": {
+          "description": "What it sets.",
+          "type": "string",
+          "minLength": 1
+        },
+        "env": {
+          "description": "The environment variable that wins over it.",
+          "type": "string",
+          "pattern": "^MUSHER_[A-Z_]+$"
         }
       }
     }

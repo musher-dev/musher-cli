@@ -109,6 +109,7 @@ login checks and stores that key, unless you give --web or --password.`,
 
 	cmd.Flags().StringVar(&agentName, flagAgent, "", "Sign in as the agent of this name instead of as a person")
 	cmd.Flags().StringVar(&agentTitle, flagTitle, "", "What the agent does, in one line (with --agent)")
+	flagsNeedOffering(cmd.Flags(), offeringAgents, flagAgent, flagTitle)
 
 	for _, browser := range []string{"web", flagNoBrowser, flagAgent} {
 		for _, other := range []string{"password", "api-key", "no-verify"} {

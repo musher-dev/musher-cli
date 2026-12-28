@@ -87,6 +87,7 @@ func (f *updateFlags) register(set *pflag.FlagSet) {
 	set.IntVar(&f.revision, "revision", 0, "Blueprint revision to move to")
 	set.StringSliceVar(&f.refresh, "refresh", nil, "What to look up again: "+strings.ToLower(strings.Join(refreshScopes, ", ")))
 	set.StringVar(&f.idleStop, "idle-stop", "", "Stop after this long with no request, such as 30m, or on or off")
+	flagsNeedOffering(set, offeringIdle, "idle-stop")
 }
 
 // check reads the flags, and refuses to change more than one thing at a time:

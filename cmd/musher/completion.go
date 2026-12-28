@@ -24,7 +24,7 @@ func oneShell(cmd *cobra.Command, args []string) error {
 
 func newCompletionCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "completion [bash|zsh|fish|powershell]",
+		Use:   "completion <bash|zsh|fish|powershell>",
 		Short: "Generate shell completion scripts",
 		Example: `  musher completion bash
   source <(musher completion bash)`,

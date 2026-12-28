@@ -419,12 +419,12 @@ tasks:
   # ---------------------------------------------------------------------------
 
   contracts:generate:
-    desc: Write contracts/cli/commands.json from the cobra command tree
+    desc: Write contracts/cli/commands.json and docs/engineering/internal-commands.md from the cobra command tree
     cmds:
-      - go test ./cmd/musher -run '^TestCommandListContract$' -count=1 -update-contracts
+      - go test ./cmd/musher -run '^TestCommandList(Contract|InternalPage)$' -count=1 -update-contracts
 
   contracts:check:
-    desc: Fail when contracts/cli/commands.json differs from the command tree or its schema, when a command breaks the naming standard, and prove the contracts bundle builds
+    desc: Fail when contracts/cli/commands.json or docs/engineering/internal-commands.md differs from the command tree, or the list from its schema, when a command breaks the naming standard, and prove the contracts bundle builds
     cmds:
       - go test ./cmd/musher -run '^TestCommand(List|Policy)' -count=1
       - |

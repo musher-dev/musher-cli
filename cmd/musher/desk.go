@@ -38,7 +38,7 @@ under the account it is signed in with.`,
 
 	cmd.AddCommand(newDeskListCmd(), newDeskGetCmd(), newDeskStaffCmd(), newDeskLeaveCmd(), newDeskWorkCmd())
 
-	return cmd
+	return needsOffering(cmd, offeringDesks)
 }
 
 func newDeskListCmd() *cobra.Command {

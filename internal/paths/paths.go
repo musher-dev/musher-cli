@@ -59,7 +59,7 @@ func resolveRoot(brandedEnv, musherHomeSuffix, xdgEnv string, osFn func() (strin
 }
 
 func configRoot() (string, error) {
-	return resolveRoot("MUSHER_CONFIG_HOME", "config", "XDG_CONFIG_HOME", os.UserConfigDir, ".config")
+	return resolveRoot(env.ConfigHome, "config", "XDG_CONFIG_HOME", os.UserConfigDir, ".config")
 }
 
 func dataRoot() (string, error) {
@@ -67,7 +67,7 @@ func dataRoot() (string, error) {
 		return "", errors.New("no OS data directory function")
 	}
 
-	return resolveRoot("MUSHER_DATA_HOME", "data", "XDG_DATA_HOME", noOSDefault, filepath.Join(".local", "share"))
+	return resolveRoot(env.DataHome, "data", "XDG_DATA_HOME", noOSDefault, filepath.Join(".local", "share"))
 }
 
 func stateRoot() (string, error) {
@@ -75,11 +75,11 @@ func stateRoot() (string, error) {
 		return "", errors.New("no OS state directory function")
 	}
 
-	return resolveRoot("MUSHER_STATE_HOME", "state", "XDG_STATE_HOME", noOSDefault, filepath.Join(".local", "state"))
+	return resolveRoot(env.StateHome, "state", "XDG_STATE_HOME", noOSDefault, filepath.Join(".local", "state"))
 }
 
 func cacheRoot() (string, error) {
-	return resolveRoot("MUSHER_CACHE_HOME", "cache", "XDG_CACHE_HOME", os.UserCacheDir, ".cache")
+	return resolveRoot(env.CacheHome, "cache", "XDG_CACHE_HOME", os.UserCacheDir, ".cache")
 }
 
 // ConfigRoot returns the user config root directory for Musher.

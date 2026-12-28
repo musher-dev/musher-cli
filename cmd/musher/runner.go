@@ -39,7 +39,7 @@ results, failed checks included.`,
 	cmd.AddCommand(newRunnerFetchSourceCmd(), newRunnerBuildCmd(), newRunnerSelfTestCmd())
 
 	// It reads only the guest's environment.
-	return withLifecycle(cmd, lifecycle{NoConfig: true, NoUpdates: true})
+	return forMachines(withLifecycle(cmd, lifecycle{NoConfig: true, NoUpdates: true}))
 }
 
 func newRunnerFetchSourceCmd() *cobra.Command {

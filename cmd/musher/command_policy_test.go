@@ -538,7 +538,7 @@ func TestCommandPolicyShortcuts(t *testing.T) {
 
 		if short.Use != full.Use || short.Long != full.Long || short.Example != full.Example ||
 			!slices.Equal(operationsOf(short), operationsOf(full)) ||
-			!slices.Equal(describeCommand(short).Flags, describeCommand(full).Flags) {
+			!reflect.DeepEqual(describeCommand(short).Flags, describeCommand(full).Flags) {
 			t.Errorf("%q and %q differ in usage, help, flags or operations", shortcut.Name, shortcut.Runs)
 		}
 	}

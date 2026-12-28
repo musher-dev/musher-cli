@@ -16,6 +16,11 @@ const (
 	APIKey = "MUSHER_API_KEY" //nolint:gosec // G101: env var name, not a credential
 	// Home overrides the root for musher's XDG-style directories.
 	Home = "MUSHER_HOME"
+	// ConfigHome, DataHome, StateHome and CacheHome override one directory each.
+	ConfigHome = "MUSHER_CONFIG_HOME"
+	DataHome   = "MUSHER_DATA_HOME"
+	StateHome  = "MUSHER_STATE_HOME"
+	CacheHome  = "MUSHER_CACHE_HOME"
 	// RuntimeDir overrides the per-user runtime directory.
 	RuntimeDir = "MUSHER_RUNTIME_DIR"
 	// UpdateDisabled, when set to a truthy value, disables self-update checks.
