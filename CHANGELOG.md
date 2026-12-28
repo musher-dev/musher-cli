@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.5](https://github.com/musher-dev/musher-cli/compare/v0.8.4...v0.8.5) (2026-12-28)
+
+
+### Bug Fixes
+
+* **cli:** keep secrets out of the project that init converts ([#229](https://github.com/musher-dev/musher-cli/issues/229)) ([48411f0](https://github.com/musher-dev/musher-cli/commit/48411f077708a01b1635e688eb6dc04f844bf01a))
+
 ## [0.8.4](https://github.com/musher-dev/musher-cli/compare/v0.8.3...v0.8.4) (2026-12-28)
 
 
