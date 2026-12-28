@@ -73,9 +73,11 @@ var apis = map[string]api{
 		clients: map[string]string{
 			"internal/chatbridge/relay": "the relay between a hosted agent and Musher",
 		},
-		users:    map[string]string{},
+		users: map[string]string{
+			"internal/chatbridge": "passes on commands and events",
+		},
 		contract: "contracts/vendor/platform-api/chat-bridge.json",
-		apart:    "internal/chatbridge/relay",
+		apart:    "internal/chatbridge",
 	},
 }
 

@@ -5,6 +5,7 @@ package relay
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"slices"
@@ -134,14 +135,12 @@ func (r *Relay) Emit(event wire.Event) {
 	r.mu.Lock()
 	r.seq++
 	envelope.Seq = r.seq
-	err := r.add(&envelope)
+	cut := r.add(&envelope)
 	r.shed()
 	r.mu.Unlock()
 
-	if err != nil {
-		r.options.Say("Dropped an event (" + kind + ") that cannot be written as JSON")
-
-		return
+	if cut != "" {
+		r.options.Say(fmt.Sprintf("Event %d (%s) is over the relay's 256 KiB: %s", envelope.Seq, kind, cut))
 	}
 
 	select {
@@ -150,16 +149,33 @@ func (r *Relay) Emit(event wire.Event) {
 	}
 }
 
-// add puts an envelope at the end of the line.
-func (r *Relay) add(envelope *wire.Envelope) error {
-	body, err := envelope.Encode()
-	if err != nil {
-		return err //nolint:wrapcheck // it says what failed
+// add puts an envelope at the end of the line, cut when a batch of it alone would be
+// too large, and answers what was done to it. The result of a command always comes out
+// in a size that can be sent.
+func (r *Relay) add(envelope *wire.Envelope) (done string) {
+	room := wire.MaxBatchBytes - len(r.batch(nil))
+
+	fitted, ok := envelope.Fit(room)
+	result, isResult := envelope.Event.(*wire.CommandResult)
+
+	switch {
+	case !ok && isResult:
+		done = "answered that the command failed"
+		fitted.Event = tooLarge(result)
+	case !ok:
+		done = "it cannot be shortened"
+	case fitted.Event != envelope.Event:
+		done = "shortened it"
 	}
 
-	r.waiting = append(r.waiting, waiting{*envelope, body})
+	body, err := fitted.Encode()
+	if err != nil {
+		return "it cannot be written as JSON"
+	}
 
-	return nil
+	r.waiting = append(r.waiting, waiting{fitted, body})
+
+	return done
 }
 
 // tooLarge answers a command whose own result cannot be sent. The member is told,

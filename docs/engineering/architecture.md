@@ -127,11 +127,12 @@ flowchart TD
   and the commands can call the same ones.
 - **Presentation** is the only layer that writes for a person. Nothing below it may import `output` or `prompt`.
 
-Three parts are cut off from the rest, whatever their layer allows:
+Four parts are cut off from the rest, whatever their layer allows:
 
 | Part | Must never reach |
 | --- | --- |
 | `runner` | `client`, `auth`, `config`, `update`, `workflow` |
+| `chatbridge` | The same |
 | `deskwork`, `mcpserver` | The same, and the network |
 | `agenthealth` | The worklist, credentials, the config, and any call but the one it is given |
 
@@ -141,7 +142,7 @@ SDK, and only `deskwork/sqlitestore` imports SQLite. No package of commands may 
 The table in `internal/policy/layers_test.go` says which layer each package is in, and it is the only place that does
 ([decision 0005](../decisions/0005-one-table-says-what-may-import-what.md)). `task check:policy` fails on an import the
 table does not allow, on a package it does not name, on an entry nothing uses, and when the diagram above differs from
-it. Other tests in `internal/policy` walk the import graph for the three parts that are cut off, so they also catch a path
+it. Other tests in `internal/policy` walk the import graph for the four parts that are cut off, so they also catch a path
 through another package. depguard, in `.golangci.yml`, only keeps other people's libraries behind their one door.
 
 `internal/policy/engine_test.go` names what may link the build engine, itself or through what it imports. The commands
@@ -180,7 +181,7 @@ All are under `internal/`.
 | `runner` | Runner mode. `runner/api` is generated from the platform's contract |
 | `deskwork` | The local worklist: every rule, in one `Service`. `sqlitestore` keeps it |
 | `mcpserver` | The worklist's MCP tools, by role |
-| `chatbridge` | The chat bridge of a hosted agent. `chatbridge/relay` is the client of Musher's relay, `chatbridge/wire` its contract, and `chatbridge/link` what the relay and an agent's harness have in common |
+| `chatbridge` | The chat bridge of a hosted agent: running it, and each command it gets once. `chatbridge/relay` is the client of Musher's relay, `chatbridge/wire` its contract, and `chatbridge/link` what the relay and an agent's harness have in common |
 | `agenthealth` | How the agent on this machine is, and the loop that reports it |
 | `project`, `document`, `valueschema` | Finding a `.musher/` project, and checking its documents against the specifications |
 | `deployspec` | Reading the retired `musher.yaml` for `init`, and checking image references |
