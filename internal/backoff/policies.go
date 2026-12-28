@@ -1,0 +1,41 @@
+package backoff
+
+import "time"
+
+// Request and Stream spread their waits differently, and neither the code nor its
+// history says why. Both came in the same commit, whose message says "full jitter"
+// of requests although their code never had it. The stream's code said only that
+// jitter spreads reconnect storms. What they do is known: Request waits at least
+// 70% of its step, and Stream may come back at once. Whether they should be alike
+// is open, and until somebody decides, the tests hold each to its own.
+var (
+	// Request is for one request to the public API.
+	Request = Policy{Tries: 4, Base: 250 * time.Millisecond, Max: 8 * time.Second, Spread: Around}
+
+	// Stream is for connecting to an event stream again. Tries counts failures in a
+	// row: a connection that opened starts the count anew.
+	Stream = Policy{Tries: 8, Base: 500 * time.Millisecond, Max: 30 * time.Second, Spread: Below}
+)
+
+// The runner does not spread its waits, and nothing says why. Neither Max here ever
+// shortens a wait: with so few tries, none gets longer.
+var (
+	// RunnerCall is for one call of the runner API, log lines included. Its waits
+	// add up to 31 seconds.
+	RunnerCall = Policy{Tries: 6, Base: time.Second, Max: 16 * time.Second}
+
+	// RunnerCopy is for moving a source archive: from the forge, and into storage.
+	RunnerCopy = Policy{Tries: 3, Base: 2 * time.Second, Max: 8 * time.Second}
+)
+
+// The health reporter goes on until it is stopped, and waits by what went wrong. A
+// refusal can be a moment's, from a platform that is being deployed, and an agent
+// that is well must not go silent for that. One that lasts waits for a person, so
+// asking often is no use.
+var (
+	// Unanswered is for a report that nobody took.
+	Unanswered = Policy{Base: 30 * time.Second, Max: 5 * time.Minute, Spread: Around}
+
+	// Refused is for a report that Musher said no to.
+	Refused = Policy{Base: time.Minute, Max: time.Hour, Spread: Around}
+)

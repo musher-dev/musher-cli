@@ -12,7 +12,7 @@ cmd/musher/root.go:newRootCmdWithOutput	104
 cmd/musher/tui_adapters.go	690
 internal/build/cnb/cnb.go:solve	85
 internal/client/deployments.go	746
-internal/client/stream/stream.go	588
+internal/client/stream/stream.go	521
 internal/deskwork/action.go	986
 internal/doctor/doctor.go	687
 internal/doctor/doctor.go:checkDirectoryStructure	92

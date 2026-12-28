@@ -16,6 +16,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/musher-dev/musher-cli/internal/backoff"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/runner/api"
 )
@@ -41,7 +42,7 @@ type Fetcher struct {
 	// TokenExpiry bounds the whole command; zero means none.
 	TokenExpiry time.Time
 	// Retry bounds forge and storage retries.
-	Retry RetryPolicy
+	Retry backoff.Policy
 	Log   *slog.Logger
 
 	redact *Redactor
@@ -146,7 +147,6 @@ func (f *Fetcher) download(ctx context.Context, assignment *SnapshotAssignment, 
 	}
 
 	url := strings.TrimRight(base, "/") + "/repos/" + assignment.FullName + "/tarball/" + assignment.CommitSHA
-	backoff := f.Retry.Base
 
 	for attempt := 1; ; attempt++ {
 		var retry bool
@@ -156,15 +156,13 @@ func (f *Fetcher) download(ctx context.Context, assignment *SnapshotAssignment, 
 			return sum, size, nil
 		}
 
-		if !retry || attempt >= max(f.Retry.Attempts, 1) || ctx.Err() != nil {
+		if !retry || attempt >= max(f.Retry.Tries, 1) || ctx.Err() != nil {
 			return "", 0, err
 		}
 
-		if sleepErr := sleepCtx(ctx, backoff); sleepErr != nil {
+		if sleepErr := backoff.Sleep(ctx, f.Retry.Delay(attempt, 0)); sleepErr != nil {
 			return "", 0, err
 		}
-
-		backoff = min(backoff*2, f.Retry.Max)
 	}
 }
 
@@ -245,7 +243,7 @@ func (f *Fetcher) upload(ctx context.Context, upload *api.ArchiveUploadResponse,
 
 	var lastErr error
 
-	for attempt, backoff := 1, f.Retry.Base; ; attempt++ {
+	for attempt := 1; ; attempt++ {
 		retry, err := f.uploadOnce(ctx, method, *upload.UploadUrl, headers, path, size)
 		if err == nil {
 			return nil
@@ -253,15 +251,13 @@ func (f *Fetcher) upload(ctx context.Context, upload *api.ArchiveUploadResponse,
 
 		lastErr = err
 
-		if !retry || attempt >= max(f.Retry.Attempts, 1) || ctx.Err() != nil {
+		if !retry || attempt >= max(f.Retry.Tries, 1) || ctx.Err() != nil {
 			return lastErr
 		}
 
-		if err := sleepCtx(ctx, backoff); err != nil {
+		if err := backoff.Sleep(ctx, f.Retry.Delay(attempt, 0)); err != nil {
 			return lastErr
 		}
-
-		backoff = min(backoff*2, f.Retry.Max)
 	}
 }
 

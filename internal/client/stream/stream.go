@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"io"
-	"math/rand/v2"
 	"net/url"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/musher-dev/musher-cli/internal/backoff"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
@@ -53,13 +53,6 @@ const (
 const (
 	// DefaultIdleTimeout is three missed 15s heartbeats.
 	DefaultIdleTimeout = 45 * time.Second
-	// DefaultMaxAttempts is the number of consecutive failures tolerated
-	// before Follow gives up.
-	DefaultMaxAttempts = 8
-	// DefaultBackoffBase is the first backoff interval.
-	DefaultBackoffBase = 500 * time.Millisecond
-	// DefaultBackoffMax caps the exponential backoff.
-	DefaultBackoffMax = 30 * time.Second
 
 	// rebalanceMinDelay and rebalanceMaxDelay bound the jittered pause taken
 	// after a stream.reconnect_requested frame.
@@ -123,56 +116,6 @@ type Clock interface {
 	After(delay time.Duration) <-chan time.Time
 }
 
-// BackoffPolicy is exponential backoff with full jitter.
-type BackoffPolicy struct {
-	// Base is the delay for the first attempt.
-	Base time.Duration
-	// Max caps the exponential growth.
-	Max time.Duration
-}
-
-// Delay returns the backoff for a 1-based consecutive-failure count. The
-// jitter argument is a value in [0,1] applied as full jitter, so with a
-// uniform source the returned delay is uniformly distributed over the capped
-// exponential window. Out-of-range jitter is clamped.
-func (p BackoffPolicy) Delay(attempt int, jitter float64) time.Duration {
-	base := p.Base
-	if base <= 0 {
-		base = DefaultBackoffBase
-	}
-
-	maximum := p.Max
-	if maximum <= 0 {
-		maximum = DefaultBackoffMax
-	}
-
-	if attempt < 1 {
-		attempt = 1
-	}
-
-	window := base
-	for range attempt - 1 {
-		window *= 2
-		if window >= maximum {
-			break
-		}
-	}
-
-	if window > maximum {
-		window = maximum
-	}
-
-	if jitter < 0 {
-		jitter = 0
-	}
-
-	if jitter > 1 {
-		jitter = 1
-	}
-
-	return time.Duration(float64(window) * jitter)
-}
-
 // Options configures Follow. The zero value is usable: every field has a
 // sensible default.
 type Options struct {
@@ -183,11 +126,9 @@ type Options struct {
 	// IdleTimeout is how long the client waits for any frame before treating
 	// the connection as dead. Defaults to DefaultIdleTimeout.
 	IdleTimeout time.Duration
-	// MaxAttempts is the number of consecutive failures tolerated before
-	// giving up. Defaults to DefaultMaxAttempts.
-	MaxAttempts int
-	// Backoff controls the retry schedule for counted failures.
-	Backoff BackoffPolicy
+	// Backoff says how many consecutive failures to tolerate, and how long to wait
+	// after each. Defaults to backoff.Stream.
+	Backoff backoff.Policy
 	// Query carries extra query parameters for the stream GET, such as
 	// stream=RUNTIME or replica_id=... (platform-api removed the old runtime_id
 	// alias in 9.1.0, and ignores it rather than refusing it). It is never
@@ -200,7 +141,7 @@ type Options struct {
 	OnReconnect func()
 	// Clock is the time source. Defaults to the real clock.
 	Clock Clock
-	// Rand returns jitter in [0,1). Defaults to math/rand/v2.
+	// Rand returns jitter in [0,1). Defaults to backoff.Random.
 	Rand func() float64
 }
 
@@ -216,6 +157,10 @@ type Options struct {
 func Follow(ctx context.Context, minter Minter, opener Opener, opts Options, handler Handler) error {
 	if minter == nil || opener == nil || handler == nil {
 		return ErrMissingDependency
+	}
+
+	if opts.Backoff == (backoff.Policy{}) {
+		opts.Backoff = backoff.Stream
 	}
 
 	return (&follower{
@@ -290,11 +235,11 @@ func (f *follower) run(ctx context.Context) error {
 			delay = f.rebalanceDelay()
 		case outcomeRetry:
 			f.attempts++
-			if f.attempts >= f.maxAttempts() {
+			if f.attempts >= max(f.opts.Backoff.Tries, 1) {
 				return repoerrors.Errorf("stream: giving up after %d consecutive failures: %w", f.attempts, err)
 			}
 
-			delay = f.backoff().Delay(f.attempts, f.jitter())
+			delay = f.opts.Backoff.DelayWith(f.jitter, f.attempts, 0)
 		}
 	}
 }
@@ -426,18 +371,6 @@ func (f *follower) idleTimeout() time.Duration {
 	}
 
 	return DefaultIdleTimeout
-}
-
-func (f *follower) maxAttempts() int {
-	if f.opts.MaxAttempts > 0 {
-		return f.opts.MaxAttempts
-	}
-
-	return DefaultMaxAttempts
-}
-
-func (f *follower) backoff() BackoffPolicy {
-	return BackoffPolicy{Base: f.opts.Backoff.Base, Max: f.opts.Backoff.Max}
 }
 
 // rebalanceDelay returns a jittered pause in [rebalanceMinDelay, rebalanceMaxDelay).
@@ -584,6 +517,5 @@ func randOrDefault(fn func() float64) func() float64 {
 		return fn
 	}
 
-	// Jitter spreads reconnect storms; it needs no cryptographic strength.
-	return rand.Float64
+	return backoff.Random
 }

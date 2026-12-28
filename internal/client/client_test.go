@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/musher-dev/musher-cli/internal/backoff"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/testutil"
 )
@@ -19,7 +20,7 @@ const orgsPath = "/v1/organizations"
 // header behavior and must not spend real time backing off.
 func mockClient(apiKey string, fn testutil.RoundTripFunc) *client.Client {
 	created := testutil.NewMockClient(apiKey, fn)
-	client.SetRetryHooks(created, client.BackoffPolicy{MaxAttempts: 1}, nil)
+	client.SetRetryHooks(created, backoff.Policy{Tries: 1}, nil)
 
 	return created
 }

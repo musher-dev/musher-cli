@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/musher-dev/musher-cli/internal/backoff"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/testutil"
 )
@@ -22,7 +23,7 @@ func apiMock(t *testing.T, fn testutil.RoundTripFunc) *client.Client {
 	t.Helper()
 
 	created := testutil.NewMockClient("test-key", fn)
-	client.SetRetryHooks(created, client.BackoffPolicy{MaxAttempts: 1}, nil)
+	client.SetRetryHooks(created, backoff.Policy{Tries: 1}, nil)
 
 	return created
 }

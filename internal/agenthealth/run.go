@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/musher-dev/musher-cli/internal/backoff"
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/service"
@@ -18,14 +19,6 @@ const (
 	shortestInterval = 15 * time.Second
 	longestInterval  = time.Hour
 	usualInterval    = time.Minute
-)
-
-// How the attempts are spread while there is trouble. A refusal can be a moment's,
-// from a platform that is being deployed, and an agent that is well must not go
-// silent for that. One that lasts waits for a person, so asking often is no use.
-var (
-	unanswered = client.BackoffPolicy{Base: 30 * time.Second, Max: 5 * time.Minute, Jitter: 0.3}
-	refused    = client.BackoffPolicy{Base: time.Minute, Max: time.Hour, Jitter: 0.3}
 )
 
 // Send delivers one report. It is the only call this package can make.
@@ -53,7 +46,7 @@ func Run(ctx context.Context, monitor *Monitor, send Send, say func(line string)
 			return nil //nolint:nilerr // being told to stop is how it ends
 		}
 
-		before, code, schedule := trouble, codeOf(err), &unanswered
+		before, code, schedule := trouble, codeOf(err), backoff.Unanswered
 		wait := interval(receipt)
 
 		switch {
@@ -72,7 +65,7 @@ func Run(ctx context.Context, monitor *Monitor, send Send, say func(line string)
 		default:
 			trouble = "not answered"
 			if slices.Contains(refusals, code) {
-				trouble, schedule = "refused with "+strconv.Itoa(code), &refused
+				trouble, schedule = "refused with "+strconv.Itoa(code), backoff.Refused
 			}
 
 			wait = failures.Next(schedule, retryAfter(err))

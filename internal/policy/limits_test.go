@@ -33,16 +33,18 @@ var talksHTTP = map[string]string{
 	"internal/testutil":       "the servers that tests talk to",
 }
 
+// timerCalls are the functions of time that wait, or make what does.
+var timerCalls = []string{"Sleep", "After", "AfterFunc", "NewTimer", "NewTicker", "Tick"}
+
 // waits are the files that may make a timer, and why. Trying again has one home,
-// so what is new here is a wait for something else.
+// internal/backoff, so what is new here is a wait for something else.
 var waits = map[string]string{
 	"cmd/musher/update_hooks.go":       "how long an update check may hold up the end of a command",
 	"cmd/musher/work.go":               "redraws a list that is watched",
-	"internal/client/retry.go":         "tries a request again",
-	"internal/client/stream/stream.go": "connects to a stream again",
+	"internal/backoff/backoff.go":      "waits before anything is tried again",
+	"internal/client/stream/stream.go": "the clock of a follower: its waits and its idle limit",
 	"internal/mcpserver/stdio.go":      "how long the last answers may take",
 	"internal/platform/deployment.go":  "asks again how a deployment is",
-	"internal/runner/client.go":        "tries a runner call again",
 	"internal/runner/logs.go":          "sends log lines in batches",
 	"internal/safeio/safeio.go":        "replaces a file that Windows holds open",
 	"internal/service/service.go":      "waits between the tries of a service",
@@ -79,7 +81,7 @@ func TestNamedUsers(t *testing.T) {
 	timers := map[string]bool{}
 
 	for name, file := range productionFiles(t) {
-		for _, member := range []string{"Sleep", "After", "AfterFunc", "NewTimer", "NewTicker", "Tick"} {
+		for _, member := range timerCalls {
 			if containsSelectorCall(file.syntax, "time", member) {
 				timers[name] = true
 			}

@@ -5,11 +5,14 @@ import (
 	"errors"
 	"io"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/musher-dev/musher-cli/internal/backoff"
 )
 
 // --- test doubles -----------------------------------------------------------
@@ -255,8 +258,7 @@ func frameOf(id, eventType, data string) string {
 func newOptions(clock *fakeClock) Options {
 	return Options{
 		IdleTimeout: time.Second,
-		MaxAttempts: 4,
-		Backoff:     BackoffPolicy{Base: time.Millisecond, Max: 10 * time.Millisecond},
+		Backoff:     backoff.Policy{Tries: 4, Spread: backoff.Below, Base: time.Millisecond, Max: 10 * time.Millisecond},
 		Clock:       clock,
 		Rand:        func() float64 { return 0.5 },
 	}
@@ -505,7 +507,7 @@ func TestFollowHeartbeatCommentRefreshesIdleDeadline(t *testing.T) {
 	}}}
 
 	opts := newOptions(clock)
-	opts.MaxAttempts = 1
+	opts.Backoff.Tries = 1
 
 	err := Follow(t.Context(), minter, opener, opts, func(Event) error { return nil })
 	if !errors.Is(err, ErrIdleTimeout) {
@@ -526,7 +528,7 @@ func TestFollowFreeRemintOnUnauthorizedThenFails(t *testing.T) {
 	opener := &fakeOpener{script: []scriptConn{{err: unauthorized}, {err: unauthorized}}}
 
 	opts := newOptions(clock)
-	opts.MaxAttempts = 1
+	opts.Backoff.Tries = 1
 
 	err := Follow(t.Context(), minter, opener, opts, func(Event) error { return nil })
 	if !errors.Is(err, ErrUnauthorized) {
@@ -569,7 +571,7 @@ func TestFollowFreeRemintResetsAfterSuccessfulConnection(t *testing.T) {
 	}
 }
 
-func TestFollowGivesUpAfterMaxAttempts(t *testing.T) {
+func TestFollowGivesUpAfterItsTries(t *testing.T) {
 	t.Parallel()
 
 	boom := errors.New("dial tcp: refused")
@@ -578,7 +580,7 @@ func TestFollowGivesUpAfterMaxAttempts(t *testing.T) {
 	opener := &fakeOpener{script: []scriptConn{{err: boom}, {err: boom}, {err: boom}, {err: boom}}}
 
 	opts := newOptions(clock)
-	opts.MaxAttempts = 3
+	opts.Backoff.Tries = 3
 
 	err := Follow(t.Context(), minter, opener, opts, func(Event) error { return nil })
 	if !errors.Is(err, boom) {
@@ -606,7 +608,7 @@ func TestFollowRetriesMintFailures(t *testing.T) {
 	opener := &fakeOpener{}
 
 	opts := newOptions(clock)
-	opts.MaxAttempts = 2
+	opts.Backoff.Tries = 2
 
 	err := Follow(t.Context(), minter, opener, opts, func(Event) error { return nil })
 	if err == nil || !strings.Contains(err.Error(), "mint stream ticket") {
@@ -748,46 +750,36 @@ func TestFollowRetriesWhenServerClosesWithoutTerminalFrame(t *testing.T) {
 
 // --- unit tests for helpers -------------------------------------------------
 
-func TestBackoffPolicyDelay(t *testing.T) {
+// TestFollowDefaultWaits pins the tries and the longest waits of a follower that is
+// given neither, which is how every command follows a stream.
+func TestFollowDefaultWaits(t *testing.T) {
 	t.Parallel()
 
-	policy := BackoffPolicy{Base: 500 * time.Millisecond, Max: 30 * time.Second}
+	for random, want := range map[float64][]time.Duration{
+		0: {0, 0, 0, 0, 0, 0, 0},
+		0.5: {
+			250 * time.Millisecond, 500 * time.Millisecond, time.Second, 2 * time.Second,
+			4 * time.Second, 8 * time.Second, 15 * time.Second,
+		},
+		1: {
+			500 * time.Millisecond, time.Second, 2 * time.Second, 4 * time.Second,
+			8 * time.Second, 16 * time.Second, 30 * time.Second,
+		},
+	} {
+		minter := &fakeMinter{err: errors.New("down")}
+		clock := &fakeClock{}
 
-	tests := []struct {
-		name    string
-		attempt int
-		jitter  float64
-		want    time.Duration
-	}{
-		{"first attempt full jitter", 1, 1, 500 * time.Millisecond},
-		{"first attempt no jitter", 1, 0, 0},
-		{"second attempt", 2, 1, time.Second},
-		{"third attempt half jitter", 3, 0.5, time.Second},
-		{"capped", 20, 1, 30 * time.Second},
-		{"attempt below one clamps", 0, 1, 500 * time.Millisecond},
-		{"negative jitter clamps to zero", 3, -1, 0},
-	}
+		err := Follow(t.Context(), minter, &fakeOpener{}, Options{Clock: clock, Rand: func() float64 { return random }},
+			func(Event) error { return nil })
+		if err == nil || minter.callCount() != 8 {
+			t.Errorf("random %v: %d tries, %v, want 8", random, minter.callCount(), err)
+		}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			if got := policy.Delay(tt.attempt, tt.jitter); got != tt.want {
-				t.Errorf("Delay(%d, %v) = %v, want %v", tt.attempt, tt.jitter, got, tt.want)
-			}
-		})
-	}
-}
-
-func TestBackoffPolicyZeroValueUsesDefaults(t *testing.T) {
-	t.Parallel()
-
-	if got := (BackoffPolicy{}).Delay(1, 1); got != DefaultBackoffBase {
-		t.Errorf("Delay = %v, want %v", got, DefaultBackoffBase)
-	}
-
-	if got := (BackoffPolicy{}).Delay(100, 1); got != DefaultBackoffMax {
-		t.Errorf("Delay = %v, want %v", got, DefaultBackoffMax)
+		// The follower does not sleep at all when the wait is 0.
+		want = slices.DeleteFunc(want, func(wait time.Duration) bool { return wait == 0 })
+		if !slices.Equal(clock.sleeps, want) {
+			t.Errorf("random %v: waits = %v, want %v", random, clock.sleeps, want)
+		}
 	}
 }
 

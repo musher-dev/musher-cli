@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/musher-dev/musher-cli/internal/backoff"
 	"github.com/musher-dev/musher-cli/internal/buildinfo"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/runner/api"
@@ -122,28 +123,16 @@ func IsFenced(err error) bool {
 	return errors.As(err, &fenced)
 }
 
-// RetryPolicy bounds how a transient failure is retried.
-type RetryPolicy struct {
-	// Attempts is the most calls made, the first included.
-	Attempts int
-	// Base is the first backoff; each next one doubles, up to Max.
-	Base time.Duration
-	Max  time.Duration
-}
-
-// DefaultRetry retries a transient failure for about a minute.
-var DefaultRetry = RetryPolicy{Attempts: 6, Base: time.Second, Max: 16 * time.Second}
-
 // Client calls the runner surface with a run attempt token.
 type Client struct {
 	api   api.ClientWithResponsesInterface
-	retry RetryPolicy
+	retry backoff.Policy
 	sleep func(ctx context.Context, d time.Duration) error
 }
 
 // NewClient returns a client for the API at baseURL that authenticates every
 // call with token, the run attempt token from MUSHER_API_KEY.
-func NewClient(baseURL, token string, httpClient *http.Client, retry RetryPolicy) (*Client, error) {
+func NewClient(baseURL, token string, httpClient *http.Client, retry backoff.Policy) (*Client, error) {
 	if httpClient == nil {
 		httpClient = &http.Client{Timeout: 60 * time.Second}
 	}
@@ -164,7 +153,7 @@ func NewClient(baseURL, token string, httpClient *http.Client, retry RetryPolicy
 		return nil, clierrors.Errorf("runner API client for %s: %w", baseURL, err)
 	}
 
-	return &Client{api: generated, retry: retry, sleep: sleepCtx}, nil
+	return &Client{api: generated, retry: retry, sleep: backoff.Sleep}, nil
 }
 
 // SourceSnapshotAssignment is GET .../source-snapshots/{id}/assignment.
@@ -269,8 +258,7 @@ func (c *Client) CreateLogLines(ctx context.Context, id uuid.UUID, body api.Crea
 // call runs one operation, retrying transient failures (a network error, 408,
 // 425, 429 and 5xx) with backoff while ctx allows, and classifies the rest.
 func call[T any](ctx context.Context, c *Client, operation Operation, send func(ctx context.Context) (*T, *http.Response, []byte, error)) (*T, error) {
-	attempts := max(c.retry.Attempts, 1)
-	backoff := c.retry.Base
+	attempts := max(c.retry.Tries, 1)
 
 	var lastErr error
 
@@ -305,11 +293,9 @@ func call[T any](ctx context.Context, c *Client, operation Operation, send func(
 			return nil, lastErr
 		}
 
-		if err := c.sleep(ctx, backoff); err != nil {
+		if err := c.sleep(ctx, c.retry.Delay(attempt, 0)); err != nil {
 			return nil, err
 		}
-
-		backoff = min(backoff*2, c.retry.Max)
 	}
 }
 
@@ -331,16 +317,4 @@ func decodeProblem(body []byte) Problem {
 	}
 
 	return problem
-}
-
-func sleepCtx(ctx context.Context, d time.Duration) error {
-	timer := time.NewTimer(d)
-	defer timer.Stop()
-
-	select {
-	case <-ctx.Done():
-		return ctx.Err() //nolint:wrapcheck // the caller tests for the deadline
-	case <-timer.C:
-		return nil
-	}
 }

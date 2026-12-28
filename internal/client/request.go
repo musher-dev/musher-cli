@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/musher-dev/musher-cli/internal/backoff"
 	"github.com/musher-dev/musher-cli/internal/buildinfo"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/observability"
@@ -226,7 +227,7 @@ func (c *Client) roundTrip(ctx context.Context, r *request) (*http.Response, *Re
 		return nil, nil, err
 	}
 
-	attempts := max(c.backoff.MaxAttempts, 1)
+	attempts := max(c.backoff.Tries, 1)
 	if r.once {
 		attempts = 1
 	}
@@ -275,7 +276,7 @@ func (c *Client) waitBeforeRetry(ctx context.Context, r *request, req *http.Requ
 
 	sleep := c.sleep
 	if sleep == nil {
-		sleep = sleepContext
+		sleep = backoff.Sleep
 	}
 
 	if err := sleep(ctx, delay); err != nil {
