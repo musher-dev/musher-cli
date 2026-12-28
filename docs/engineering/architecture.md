@@ -126,6 +126,10 @@ table does not allow, on a package it does not name, on an entry nothing uses, a
 it. Other tests in `internal/policy` walk the import graph for the three parts that are cut off, so they also catch a path
 through another package. depguard, in `.golangci.yml`, only keeps other people's libraries behind their one door.
 
+`internal/policy/limits_test.go` names who may use `net/http`, make a timer or link the build engine, each with its
+reason. It also limits the length of a file, a function and a package of commands. What was longer already is in
+`internal/policy/testdata/baseline.tsv`, and may only shrink.
+
 ### Package map
 
 All are under `internal/`.

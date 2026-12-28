@@ -1,0 +1,37 @@
+# What is over a limit of internal/policy/limits_test.go: name, tab, lines. Lower a number or remove a line, and never
+# raise or add one.
+cmd/musher	14501
+cmd/musher/auth_login.go:newAuthLoginCmd	101
+cmd/musher/auth_login_browser.go:runBrowserLogin	89
+cmd/musher/build.go	528
+cmd/musher/deploy.go	790
+cmd/musher/deploy.go:newDeployCmd	86
+cmd/musher/init.go	704
+cmd/musher/library.go	578
+cmd/musher/root.go:newRootCmdWithOutput	104
+cmd/musher/tui_adapters.go	690
+internal/build/cnb/cnb.go:solve	85
+internal/client/deployments.go	746
+internal/client/stream/stream.go	588
+internal/deskwork/action.go	986
+internal/doctor/doctor.go	687
+internal/doctor/doctor.go:checkDirectoryStructure	92
+internal/observability/telemetry.go:SetupTelemetry	91
+internal/platform/library.go	659
+internal/platform/operate.go	579
+internal/platform/variable.go	541
+internal/platform/volume.go	501
+internal/platform/worklist.go	712
+internal/project/blueprint.go	557
+internal/project/component.go	573
+internal/runner/selftest.go	571
+internal/tui/config.go	548
+internal/tui/deploy_screen.go	838
+internal/tui/home.go	600
+internal/tui/init_screen.go	502
+internal/tui/logs.go	580
+internal/tui/palette.go	558
+internal/tui/styles.go:newStyles	256
+internal/workflow/deploy.go	1373
+internal/workflow/init.go	581
+internal/workflow/project.go	503
