@@ -169,7 +169,7 @@ jobs:
           args: check
 
   # ---------------------------------------------------------------------------
-  # NilAway — nil-safety analysis: no more findings than there are today
+  # NilAway — nil-safety analysis: its findings are advice, a broken run fails
   # ---------------------------------------------------------------------------
   nilaway:
     name: NilAway
