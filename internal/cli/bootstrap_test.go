@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -22,7 +22,7 @@ func TestConfigureRootRuntimeDefaults(t *testing.T) {
 	cmd := &cobra.Command{Use: "test"}
 	cmd.SetContext(t.Context())
 
-	state, err := configureRootRuntime(cmd, out, &rootFlags{})
+	state, err := configureRootRuntime(cmd, out, &rootFlags{}, nil)
 	if err != nil {
 		t.Fatalf("configureRootRuntime() error = %v", err)
 	}
@@ -48,7 +48,7 @@ func TestConfigureRootRuntimeWithFlags(t *testing.T) {
 	state, err := configureRootRuntime(cmd, out, &rootFlags{
 		jsonOutput: true, quiet: true, noInput: true, noColor: true,
 		logLevel: "debug", logFormat: "text", logStderr: "off",
-	})
+	}, nil)
 	if err != nil {
 		t.Fatalf("configureRootRuntime() error = %v", err)
 	}
@@ -84,7 +84,7 @@ func TestConfigureRootRuntimeInvalidLogLevel(t *testing.T) {
 	cmd := &cobra.Command{Use: "test"}
 	cmd.SetContext(t.Context())
 
-	_, err := configureRootRuntime(cmd, out, &rootFlags{logLevel: "INVALID_LEVEL"})
+	_, err := configureRootRuntime(cmd, out, &rootFlags{logLevel: "INVALID_LEVEL"}, nil)
 	if err == nil {
 		t.Fatal("expected error for invalid log level")
 	}

@@ -1,7 +1,5 @@
 # What is over a limit of internal/policy/limits_test.go: name, tab, lines. Lower a number or remove a line, and never
 # raise or add one.
-cmd/musher/root.go:newRootCmdWithOutput	104
-cmd/musher/tui_adapters.go	687
 internal/build/cnb/cnb.go:solve	85
 internal/client/deployments.go	746
 internal/client/stream/stream.go	521
@@ -25,5 +23,5 @@ internal/tui/logs.go	580
 internal/tui/palette.go	558
 internal/tui/styles.go:newStyles	256
 internal/workflow/deploy.go	1373
-internal/workflow/init.go	581
+internal/workflow/init.go	567
 internal/workflow/project.go	503

@@ -255,7 +255,7 @@ func executeDeploy(
 	}
 
 	if err != nil {
-		return DeployFailure(err, input.Name)
+		return workflow.ExplainDeploy(err, input.Name) //nolint:wrapcheck // it says what failed
 	}
 
 	return nil

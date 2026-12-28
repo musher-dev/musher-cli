@@ -6,10 +6,8 @@ import (
 
 	"github.com/musher-dev/musher-cli/internal/cli/source"
 	"github.com/musher-dev/musher-cli/internal/config"
-	"github.com/musher-dev/musher-cli/internal/deployspec"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
-	"github.com/musher-dev/musher-cli/internal/project"
 	"github.com/musher-dev/musher-cli/internal/safeio"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
@@ -61,7 +59,7 @@ func resolveImageInput(
 		out.Warning("Not using the project in %s: --image deploys an image without its documents", source.Shown(found.Project))
 	}
 
-	input := NewDeployInput(cfg)
+	input := workflow.NewDeployInput(cfg)
 	applyDeployFlags(input, flags)
 
 	if flags.port > 0 {
@@ -90,18 +88,6 @@ func resolveImageInput(
 	}
 
 	return input, nil
-}
-
-// NewDeployInput is the request to deploy an image before flags apply: the
-// configured context and the defaults every deploy starts from.
-func NewDeployInput(cfg *config.Config) *workflow.DeployInput {
-	return &workflow.DeployInput{
-		Kind:         deployspec.KindService,
-		Replicas:     1,
-		Environment:  cfg.Scope().Environment,
-		Organization: cfg.Scope().Organization,
-		Size:         cfg.DeploySize(),
-	}
 }
 
 // resolveProjectInput is the request to deploy a project. Flags that say what
@@ -138,7 +124,7 @@ func resolveProjectInput(
 		}
 	}
 
-	input := NewProjectInput(loaded, cfg)
+	input := workflow.NewProjectInput(loaded, cfg)
 	input.Project.Repository = strings.TrimSpace(flags.repository)
 
 	applyDeployFlags(input, flags)
@@ -159,22 +145,6 @@ func resolveProjectInput(
 	}
 
 	return input, nil
-}
-
-// NewProjectInput is the request to deploy a project before flags apply. It
-// asks for no replica count: a new deployment gets the platform's, and one
-// that runs keeps its own.
-func NewProjectInput(loaded *project.Project, cfg *config.Config) *workflow.DeployInput {
-	return &workflow.DeployInput{
-		Name:         loaded.Slug,
-		Environment:  cfg.Scope().Environment,
-		Organization: cfg.Scope().Organization,
-		Project: &workflow.ProjectInput{
-			Project:           loaded,
-			DefaultRepository: cfg.BuildRepository(),
-			DefaultSize:       cfg.DeploySize(),
-		},
-	}
 }
 
 // applyDeployFlags overlays the command line onto the request.

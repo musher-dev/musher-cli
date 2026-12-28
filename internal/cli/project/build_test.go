@@ -282,7 +282,7 @@ func TestBuildFailureMapsCancelAndUsage(t *testing.T) {
 		t.Fatalf("error = %v, want a usage error", err)
 	}
 
-	if err := BuildFailure(clierrors.Errorf("other"), "build"); !clierrors.As(err, &cliErr) || cliErr.Code != clierrors.ExitExecution {
+	if err := workflow.ExplainBuild(clierrors.Errorf("other"), "build"); !clierrors.As(err, &cliErr) || cliErr.Code != clierrors.ExitExecution {
 		t.Errorf("unclassified error = %v, want ExitExecution", err)
 	}
 }

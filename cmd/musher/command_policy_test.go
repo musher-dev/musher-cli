@@ -14,6 +14,7 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/spf13/cobra"
 
+	"github.com/musher-dev/musher-cli/internal/cli"
 	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 )
@@ -856,5 +857,5 @@ func runForExitCode(t *testing.T, args []string) (code int, message string) {
 		return clierrors.ExitSuccess, ""
 	}
 
-	return handleError(out, err), stderr.String()
+	return cli.HandleError(out, err), stderr.String()
 }

@@ -1,4 +1,4 @@
-package main
+package home
 
 import (
 	"bytes"
@@ -13,7 +13,9 @@ import (
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/terminal"
 	"github.com/musher-dev/musher-cli/internal/testutil"
+	"github.com/musher-dev/musher-cli/internal/testutil/projecttest"
 	"github.com/musher-dev/musher-cli/internal/tui"
+	"github.com/musher-dev/musher-cli/internal/workflow"
 )
 
 func TestShouldLaunchTUI(t *testing.T) {
@@ -69,52 +71,6 @@ func TestGatherTUIConditions(t *testing.T) {
 	}
 }
 
-func TestTUIStderrMode(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		mode string
-		tui  bool
-		want string
-	}{
-		{"auto", false, "auto"},
-		{"on", false, "on"},
-		{"auto", true, "auto"},
-		{"on", true, "off"},
-		{"TRUE", true, "off"},
-		{"off", true, "off"},
-		{"bogus", true, "bogus"},
-	}
-
-	for _, tt := range tests {
-		if got := tuiStderrMode(tt.mode, tt.tui); got != tt.want {
-			t.Errorf("tuiStderrMode(%q, %v) = %q, want %q", tt.mode, tt.tui, got, tt.want)
-		}
-	}
-}
-
-func TestConfigureRootRuntimeNoTUIUnderTest(t *testing.T) {
-	testutil.OverridePaths(t, t.TempDir())
-
-	root := newRootCmd()
-	root.SetContext(t.Context())
-
-	out := output.NewWriter(&bytes.Buffer{}, &bytes.Buffer{}, &terminal.Info{IsTTY: true})
-
-	state, err := configureRootRuntime(root, out, &rootFlags{})
-	if err != nil {
-		t.Fatalf("configureRootRuntime() error = %v", err)
-	}
-
-	if root.PostRunE != nil {
-		t.Cleanup(func() { _ = root.PostRunE(root, nil) })
-	}
-
-	if state.launchTUI {
-		t.Error("the TUI must not launch without a terminal on stdin")
-	}
-}
-
 // homeTestContext returns a context with a config that has no credentials.
 func homeTestContext(t *testing.T) context.Context {
 	t.Helper()
@@ -144,8 +100,8 @@ func TestRunHomeLoopQuit(t *testing.T) {
 		return &tui.Result{}, nil
 	}
 
-	if err := runHomeLoop(ctx, run, func() error { t.Error("login should not run"); return nil }); err != nil {
-		t.Fatalf("runHomeLoop() error = %v", err)
+	if err := testHome().loop(ctx, run, func() error { t.Error("login should not run"); return nil }); err != nil {
+		t.Fatalf("loop() error = %v", err)
 	}
 
 	if runs != 1 {
@@ -166,8 +122,8 @@ func TestRunHomeLoopLoginRelaunches(t *testing.T) {
 		return result, nil
 	}
 
-	if err := runHomeLoop(ctx, run, func() error { logins++; return nil }); err != nil {
-		t.Fatalf("runHomeLoop() error = %v", err)
+	if err := testHome().loop(ctx, run, func() error { logins++; return nil }); err != nil {
+		t.Fatalf("loop() error = %v", err)
 	}
 
 	if runs != 2 || logins != 1 {
@@ -185,8 +141,8 @@ func TestRunHomeLoopIsBounded(t *testing.T) {
 		return &tui.Result{Action: tui.ActionLogin}, nil
 	}
 
-	if err := runHomeLoop(ctx, run, func() error { return nil }); err != nil {
-		t.Fatalf("runHomeLoop() error = %v", err)
+	if err := testHome().loop(ctx, run, func() error { return nil }); err != nil {
+		t.Fatalf("loop() error = %v", err)
 	}
 
 	if runs != maxHomeSessions {
@@ -198,14 +154,14 @@ func TestRunHomeLoopErrors(t *testing.T) {
 	ctx := homeTestContext(t)
 	boom := errors.New("boom")
 
-	err := runHomeLoop(ctx,
+	err := testHome().loop(ctx,
 		func(context.Context, *tui.HomeDeps) (*tui.Result, error) { return nil, boom },
 		func() error { return nil })
 	if !errors.Is(err, boom) {
-		t.Errorf("runHomeLoop() error = %v, want it to wrap %v", err, boom)
+		t.Errorf("loop() error = %v, want it to wrap %v", err, boom)
 	}
 
-	err = runHomeLoop(ctx,
+	err = testHome().loop(ctx,
 		func(context.Context, *tui.HomeDeps) (*tui.Result, error) {
 			return &tui.Result{Action: tui.ActionLogin}, nil
 		},
@@ -222,7 +178,7 @@ func TestBuildHomeDepsWithCredential(t *testing.T) {
 
 	ctx := config.WithContext(t.Context(), config.LoadWithOverrides(config.Overrides{}))
 
-	deps := buildHomeDeps(ctx)
+	deps := testHome().deps(ctx)
 	if deps.Identity == nil {
 		t.Fatal("expected an identity loader when a credential is present")
 	}
@@ -291,4 +247,9 @@ func TestIdentityLoader(t *testing.T) {
 			t.Errorf("error = %v, want a wrapped transport error", err)
 		}
 	})
+}
+
+// testHome is a home screen whose builder is never asked for an image.
+func testHome() *Screen {
+	return New(func(*config.Config) workflow.BuildEngine { return (&projecttest.Builder{}).Engine() })
 }

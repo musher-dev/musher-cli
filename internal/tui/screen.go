@@ -71,7 +71,7 @@ type popScreenMsg struct{}
 
 // Result holds the outcome of a TUI session. A screen signals its outcome by
 // emitting a quitWithResultMsg; the App stores it and Run returns it to the
-// caller in cmd/musher, which decides what to do next. Action is the only
+// caller in internal/cli/home, which decides what to do next. Action is the only
 // universally meaningful field — screens that need to hand richer data back
 // add their own fields here as the need becomes concrete.
 type Result struct {

@@ -14,7 +14,6 @@ import (
 	"github.com/musher-dev/musher-cli/internal/build/detect"
 	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	"github.com/musher-dev/musher-cli/internal/cli/source"
-	settings "github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/project"
 	"github.com/musher-dev/musher-cli/internal/testutil"
@@ -377,22 +376,6 @@ func TestInitOffline(t *testing.T) {
 
 	clitest.WantAll(t, stderr.String(), "Could not ask Musher which compute profile it recommends")
 	clitest.WantAll(t, stderr.String(), "ERR_COMPUTE_REQUIRED")
-}
-
-// TestInitialSize takes the user's setting, and otherwise asks the platform.
-func TestInitialSize(t *testing.T) {
-	t.Setenv("MUSHER_API_URL", "http://127.0.0.1:1")
-	t.Setenv("MUSHER_DEPLOY_SIZE", "mine")
-
-	if size, err := InitialSize(settings.Load())(t.Context()); err != nil || size != "mine" {
-		t.Errorf("size = %q, %v, want the setting", size, err)
-	}
-
-	t.Setenv("MUSHER_DEPLOY_SIZE", "")
-
-	if size, err := InitialSize(settings.Load())(t.Context()); err == nil {
-		t.Errorf("size = %q, want an error from an API that is not there", size)
-	}
 }
 
 func sizedApp(size string) string {

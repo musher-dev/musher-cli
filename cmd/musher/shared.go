@@ -7,25 +7,17 @@ import (
 
 	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/cli/meta"
-	"github.com/musher-dev/musher-cli/internal/cli/source"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
-	"github.com/musher-dev/musher-cli/internal/session"
 	"github.com/musher-dev/musher-cli/internal/wording"
 )
 
-// The names under which this package uses what it shares with the packages of
-// commands (docs/decisions/0005). A command that gets a package of its own imports
-// the shared ones itself, and what only it used here goes away.
+// The names under which `musher work` uses what it shares with the packages of
+// commands (docs/decisions/0005). They go when it does.
 
 // How values and texts read on a terminal.
-const (
-	emptyCell   = wording.EmptyCell
-	stampLayout = wording.StampLayout
-	yesText     = wording.YesText
-)
+const emptyCell = wording.EmptyCell
 
 var (
-	messageOr   = wording.MessageOr
 	oneLine     = wording.OneLine
 	orDash      = wording.OrDash
 	paragraph   = wording.Paragraph
@@ -37,12 +29,8 @@ var (
 type lifecycle = meta.Lifecycle
 
 var (
-	groupArgs         = meta.GroupArgs
-	lifecycleOf       = meta.LifecycleOf
-	pickBoolFlagOrEnv = meta.PickBoolFlagOrEnv
-	pickFlagOrEnv     = meta.PickFlagOrEnv
-	usageFailure      = clierrors.UsageFailure
-	withLifecycle     = meta.WithLifecycle
+	usageFailure  = clierrors.UsageFailure
+	withLifecycle = meta.WithLifecycle
 )
 
 // What the commands are made with.
@@ -57,25 +45,8 @@ var (
 	writeJSONLine = kit.WriteJSONLine
 )
 
-// The constructors of the commands, for the program that this package is.
-var factory = kit.Factory{Service: kit.SignedIn}
-
 func newRunCmd(spec *kit.CommandSpec, run func(ctx context.Context, c *kit.Call) error) *cobra.Command {
 	return kit.NewRunCmd(factory, spec, run)
 }
 
 func newGetCmd[T any](spec *kit.GetSpec[T]) *cobra.Command { return kit.NewGetCmd(factory, spec) }
-
-// The project a command works on.
-type invalidProjectError = source.InvalidProjectError
-
-var (
-	findSource  = source.FindSource
-	loadProject = source.LoadProject
-	problem     = source.Problem
-	problems    = source.Problems
-	shown       = source.Shown
-)
-
-// Signing in.
-var newAPIClientFromContext = session.NewAPIClientFromContext

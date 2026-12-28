@@ -73,11 +73,14 @@ none. A command takes the lifecycle of the nearest parent that declares one, and
 | `update` | | | Yes | Yes | It is the update |
 | Every other command | | | | | |
 
-The hooks of the root command, in `cmd/musher/root.go`, read the declaration and nothing else. Never test a command's
+The hooks of the root command, in `internal/cli/root.go`, read the declaration and nothing else. Never test a command's
 name or path there. `TestCommandPolicyLifecycle` holds the command tree to the table.
 
-Every command, whatever it declares, gets its output writer and its logger from `cmd/musher/bootstrap.go`. The same file
-decides whether a bare `musher` opens the interactive UI.
+Every command, whatever it declares, gets its output writer and its logger from `internal/cli/bootstrap.go`. The same file
+asks `cli/home` whether a bare `musher` opens the interactive UI.
+
+`internal/cli` knows no command. `cmd/musher/root.go` lists the commands under the headings of the help, and gives the
+list and the home screen to `cli.NewRoot`.
 
 `deployment logs --follow`, `work list --watch` and a deploy that waits are not services. A person waits for them, and
 they have their own rules for Ctrl-C.
@@ -88,7 +91,7 @@ An arrow means "may import". Every layer may import the foundation, and none may
 
 ```mermaid
 flowchart TD
-    cmd["<b>Commands</b><br/>cmd/musher, internal/cli/kit, internal/cli/meta,<br/>internal/cli/source, internal/cli/signin, internal/cli/clitest,<br/>internal/cli/agent, internal/cli/auth, internal/cli/catalog,<br/>internal/cli/config, internal/cli/configure, internal/cli/deployment,<br/>internal/cli/desk, internal/cli/machine, internal/cli/mcp,<br/>internal/cli/project, internal/cli/runner"]
+    cmd["<b>Commands</b><br/>cmd/musher, internal/cli, internal/cli/kit, internal/cli/meta,<br/>internal/cli/source, internal/cli/signin, internal/cli/clitest,<br/>internal/cli/agent, internal/cli/auth, internal/cli/catalog,<br/>internal/cli/config, internal/cli/configure, internal/cli/deployment,<br/>internal/cli/desk, internal/cli/home, internal/cli/machine,<br/>internal/cli/mcp, internal/cli/project, internal/cli/runner"]
     front["<b>Presentation</b><br/>output, prompt, tui, doctor"]
     cases["<b>Use cases</b><br/>platform, workflow, runner,<br/>deskwork, mcpserver, agenthealth"]
     docs["<b>Documents</b><br/>project, document, valueschema,<br/>deployspec, markdown"]
@@ -118,7 +121,7 @@ Three parts are cut off from the rest, whatever their layer allows:
 | `agenthealth` | The worklist, credentials, the config, and any call but the one it is given |
 
 Some libraries have one door. Only `build` imports BuildKit, Buildpacks and Docker. Only `mcpserver` imports the MCP
-SDK, and only `deskwork/sqlitestore` imports SQLite. `cmd/musher` may not import `net/http`.
+SDK, and only `deskwork/sqlitestore` imports SQLite. No package of commands may import `net/http`.
 
 The table in `internal/policy/layers_test.go` says which layer each package is in, and it is the only place that does
 ([decision 0005](../decisions/0005-one-table-says-what-may-import-what.md)). `task check:policy` fails on an import the
@@ -136,6 +139,7 @@ All are under `internal/`.
 
 | Package | Holds |
 | --- | --- |
+| `cli` | The root command: its flags, what runs before and after every command, and how a failure becomes a message and an exit code |
 | `cli/kit` | What the commands are made with: the constructors, asking, values from a flag or a file, and following a deployment |
 | `cli/meta` | What a command says about itself: its arguments, how it runs, the operations it calls, the offering it needs |
 | `cli/source` | The project a command works on: finding it, reading it and saying what is wrong with it |
@@ -150,10 +154,11 @@ All are under `internal/`.
 | `cli/auth` | `musher auth`, and storing an API key |
 | `cli/agent` | `musher agent report` and `musher agent link` |
 | `cli/deployment` | `musher deployment` and `musher replica`, and their shortcuts `musher status` and `musher logs` |
-| `cli/project` | `musher init`, `validate`, `build` and `deploy`, and how a request to deploy starts, for the home screen |
+| `cli/project` | `musher init`, `validate`, `build` and `deploy` |
+| `cli/home` | What a bare `musher` opens: when it opens, and what each screen of `tui` shows and does. No command and no noun; the program gives it the builder |
 | `cli/clitest` | What the tests of the commands share |
 | `platform` | The use cases of the platform's resources, one file each: lookup, paging, waiting, what a failure means |
-| `workflow` | Deploying and building a project, and what `init` writes |
+| `workflow` | Deploying and building a project, what `init` writes, and what a person is told when one of them fails |
 | `runner` | Runner mode. `runner/api` is generated from the platform's contract |
 | `deskwork` | The local worklist: every rule, in one `Service`. `sqlitestore` keeps it |
 | `mcpserver` | The worklist's MCP tools, by role |
@@ -260,10 +265,8 @@ the rollout going.
 
 ## Known tangles
 
-- **`cmd/musher` still holds the home screen's adapters and `musher work`.** They are in `package main` with the root
-  command, so nothing keeps them apart. Every other noun has a package under `internal/cli`, which may import what the
-  commands share and no other noun. `cmd/musher/shared.go` gives the shared parts the names that what is left uses. Put
-  new logic in `internal/`.
+- **`musher work` is still in `cmd/musher`**, with `shared.go`, which only it uses. Every other noun has a package under
+  `internal/cli`, which may import what the commands share and no other noun.
 - **Two things are called work.** `musher work` is the local worklist, and `musher desk work` is the desk's worklist on
   the platform. They share no code and are not synchronized.
 - **Every copy carries the build engine.** BuildKit, Buildpacks and the Docker client are linked into the one binary, so

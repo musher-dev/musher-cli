@@ -1,10 +1,11 @@
-package main
+package cli
 
 import (
 	"context"
 	"slices"
 	"strings"
 
+	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	"github.com/musher-dev/musher-cli/internal/env"
@@ -29,8 +30,8 @@ type errorObject struct {
 	TraceID   string   `json:"traceId,omitempty"`
 }
 
-// handleError shows an error and returns the exit code.
-func handleError(out *output.Writer, err error) int {
+// HandleError shows an error and returns the exit code.
+func HandleError(out *output.Writer, err error) int {
 	cliErr := asCLIError(err)
 
 	if out.JSON {
@@ -121,19 +122,19 @@ func asCLIError(err error) *clierrors.CLIError {
 	return cliErr.WithHint("Run 'musher --help' for usage")
 }
 
-// asksForJSON reports whether a command line asks for JSON. A wrong command line
+// AsksForJSON reports whether a command line asks for JSON. A wrong command line
 // fails before its flags are read, and that error too has to be an object.
-func asksForJSON(args []string) bool {
+func AsksForJSON(args []string) bool {
 	for _, arg := range args {
 		switch arg {
 		case "--json", "--json=true", "--json=1":
 			return true
 		case "--":
-			return pickBoolFlagOrEnv(false, env.JSON)
+			return meta.PickBoolFlagOrEnv(false, env.JSON)
 		}
 	}
 
-	return pickBoolFlagOrEnv(false, env.JSON)
+	return meta.PickBoolFlagOrEnv(false, env.JSON)
 }
 
 // shouldProbeHealth returns true if a health probe should be shown for this error.
