@@ -169,6 +169,17 @@ func UpdateStateFile() (string, error) {
 	return filepath.Join(root, "update-check.json"), nil
 }
 
+// InstallReceiptFile returns the file in which the installer names the copy of
+// musher it installed.
+func InstallReceiptFile() (string, error) {
+	root, err := dataRoot()
+	if err != nil {
+		return "", err
+	}
+
+	return filepath.Join(root, "install-receipt"), nil
+}
+
 // AgentReporterFile returns the file that keeps the random id this machine's agent
 // health reporter goes by.
 func AgentReporterFile() (string, error) {

@@ -65,7 +65,7 @@ func renderUpdateNotice(out *output.Writer, currentVersion string) {
 	out.Println()
 
 	switch notice.Kind {
-	case update.NoticeHomebrewUpgrade:
+	case update.NoticeManagedUpgrade:
 		out.Info(
 			"A new version of musher is available: v%s → v%s",
 			notice.CurrentVersion, notice.LatestVersion,
@@ -77,6 +77,11 @@ func renderUpdateNotice(out *output.Writer, currentVersion string) {
 			"A new version (v%s) has been staged and will apply on a future run",
 			notice.LatestVersion,
 		)
+
+	case update.NoticeUpdated:
+		out.Info("musher was updated: v%s → v%s", notice.CurrentVersion, notice.LatestVersion)
+
+		_ = update.AcknowledgeUpdated() //nolint:errcheck // at worst it is said once more
 
 	case update.NoticeUpdateAvailable:
 		out.Info(

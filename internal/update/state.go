@@ -33,6 +33,10 @@ type State struct {
 
 	InstallSource          string `json:"installSource,omitempty"`
 	AutoApplyBlockedReason string `json:"autoApplyBlockedReason,omitempty"`
+
+	// UpdatedFrom is the version that started an update of itself, until the new
+	// one has said so.
+	UpdatedFrom string `json:"updatedFrom,omitempty"`
 }
 
 // statePath returns the path to the state file.
@@ -105,6 +109,28 @@ func (s *State) ShouldCheck(interval time.Duration) bool {
 	}
 
 	return time.Since(s.LastCheckedAt) >= interval
+}
+
+// ShouldApply returns true if enough time has passed since the last attempt to
+// apply a staged update.
+func (s *State) ShouldApply(interval time.Duration) bool {
+	if interval <= 0 {
+		interval = defaultCheckInterval
+	}
+
+	return time.Since(s.LastApplyAttemptAt) >= interval
+}
+
+// HasUpdated returns true if currentVersion replaced the version that started an
+// update of itself.
+func (s *State) HasUpdated(currentVersion string) bool {
+	if s.UpdatedFrom == "" {
+		return false
+	}
+
+	before := State{LatestVersion: currentVersion}
+
+	return before.HasUpdate(s.UpdatedFrom)
 }
 
 // HasUpdate returns true if the cached latest version is newer than current.

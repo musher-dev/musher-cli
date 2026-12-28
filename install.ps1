@@ -192,6 +192,30 @@ function Add-ToPath {
     [Environment]::SetEnvironmentVariable("Path", $newPath, "User")
 }
 
+# ── Install receipt ─────────────────────────────────────────────────────────
+
+# The receipt names the copy of musher that may keep itself up to date. The CLI
+# reads it from its data directory (internal/update/receipt.go). A failure costs
+# only the automatic updates.
+function Write-Receipt {
+    param([string]$BinaryPath)
+    try {
+        if ($env:MUSHER_DATA_HOME) {
+            $dir = $env:MUSHER_DATA_HOME
+        } elseif ($env:MUSHER_HOME) {
+            $dir = Join-Path $env:MUSHER_HOME "data"
+        } elseif ($env:XDG_DATA_HOME) {
+            $dir = Join-Path $env:XDG_DATA_HOME "musher"
+        } else {
+            $dir = Join-Path $env:USERPROFILE ".local\share\musher"
+        }
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir "install-receipt"), "$BinaryPath`n")
+    } catch {
+        return
+    }
+}
+
 # ── Main ─────────────────────────────────────────────────────────────────────
 
 function Main {
@@ -208,6 +232,7 @@ function Main {
     Write-Bold "Musher CLI Installer"
     Write-Host ""
 
+    $Chosen = [bool]$Version
     if ($Version) {
         $Version = $Version.TrimStart("v")
         $Tag = "v$Version"
@@ -256,6 +281,13 @@ function Main {
             New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
         }
         Copy-Item -Path (Join-Path $TmpDir "$Binary.exe") -Destination (Join-Path $InstallDir "$Binary.exe") -Force
+
+        # A version somebody chose stays as it is.
+        if ($Chosen) {
+            Write-Receipt ""
+        } else {
+            Write-Receipt (Join-Path (Resolve-Path $InstallDir).Path "$Binary.exe")
+        }
 
         Write-Host ""
         Write-Green "Successfully installed musher $Tag to $InstallDir\$Binary.exe"

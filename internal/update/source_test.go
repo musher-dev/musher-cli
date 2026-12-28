@@ -62,23 +62,30 @@ func TestDetectInstallSource(t *testing.T) {
 }
 
 func TestAutoApplyAllowed(t *testing.T) {
-	t.Parallel()
+	binary := installed(t)
 
 	tests := []struct {
-		source InstallSource
-		want   bool
+		name    string
+		source  InstallSource
+		receipt string
+		ci      string
+		want    bool
 	}{
-		{InstallSourceStandalone, true},
-		{InstallSourceUnknown, true},
-		{InstallSourceHomebrew, false},
+		{"the installer's copy", InstallSourceStandalone, binary, "", true},
+		{"in CI", InstallSourceStandalone, binary, "true", false},
+		{"no receipt", InstallSourceStandalone, "", "", false},
+		{"a receipt for another copy", InstallSourceStandalone, "/elsewhere/musher", "", false},
+		{"unknown", InstallSourceUnknown, binary, "", false},
+		{"homebrew", InstallSourceHomebrew, binary, "", false},
+		{"mise", InstallSourceMise, binary, "", false},
 	}
 
 	for _, tt := range tests {
-		t.Run(string(tt.source), func(t *testing.T) {
-			t.Parallel()
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("CI", tt.ci)
+			writeReceiptFile(t, tt.receipt)
 
-			got := AutoApplyAllowed(tt.source)
-			if got != tt.want {
+			if got := AutoApplyAllowed(tt.source, binary); got != tt.want {
 				t.Errorf("AutoApplyAllowed(%q) = %v, want %v", tt.source, got, tt.want)
 			}
 		})
@@ -93,6 +100,7 @@ func TestUpgradeHint(t *testing.T) {
 		want   string
 	}{
 		{InstallSourceHomebrew, "brew upgrade musher"},
+		{InstallSourceMise, "mise upgrade"},
 		{InstallSourceStandalone, ""},
 		{InstallSourceUnknown, ""},
 	}

@@ -103,7 +103,8 @@ func TestEnsureWritable(t *testing.T) {
 }
 
 func TestUpdateInstallSource(t *testing.T) {
-	t.Parallel()
+	binary := installed(t)
+	writeReceiptFile(t, binary)
 
 	tests := []struct {
 		name              string
@@ -114,10 +115,24 @@ func TestUpdateInstallSource(t *testing.T) {
 	}{
 		{
 			name:              "standalone",
-			execPath:          "/usr/local/bin/musher",
+			execPath:          binary,
 			execPathAvailable: true,
 			wantAllowed:       true,
 			wantSource:        "standalone",
+		},
+		{
+			name:              "standalone without a receipt",
+			execPath:          "/usr/local/bin/musher",
+			execPathAvailable: true,
+			wantAllowed:       false,
+			wantSource:        "standalone",
+		},
+		{
+			name:              "mise",
+			execPath:          "/home/u/.local/share/mise/installs/github-musher-dev-musher-cli/0.8.0/musher",
+			execPathAvailable: true,
+			wantAllowed:       false,
+			wantSource:        "mise",
 		},
 		{
 			name:              "homebrew",
@@ -130,15 +145,13 @@ func TestUpdateInstallSource(t *testing.T) {
 			name:              "unknown when path unavailable",
 			execPath:          "",
 			execPathAvailable: false,
-			wantAllowed:       true,
+			wantAllowed:       false,
 			wantSource:        "unknown",
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
 			state := &State{}
 			allowed := updateInstallSource(state, tt.execPath, tt.execPathAvailable)
 
@@ -368,12 +381,13 @@ func TestResolveExecPath(t *testing.T) {
 }
 
 func TestUpdateInstallSourceClearsBlockedReason(t *testing.T) {
-	t.Parallel()
+	binary := installed(t)
+	writeReceiptFile(t, binary)
 
 	state := &State{AutoApplyBlockedReason: blockedReasonManagedInstall}
 
 	// Switching to standalone should clear the managed_install reason
-	allowed := updateInstallSource(state, "/usr/local/bin/musher", true)
+	allowed := updateInstallSource(state, binary, true)
 	if !allowed {
 		t.Error("expected standalone to be allowed")
 	}

@@ -32,7 +32,13 @@ executable. If the binary is not writable, sudo is requested automatically.
 With --json, musher only says whether there is an update, unless --version names
 the one to install.
 
-Set MUSHER_UPDATE_DISABLED=1 to disable update checks.`,
+A musher from the install script also updates itself in the background. It does
+not in CI, nor when you chose its version with --version, until you run
+'musher update' again. To turn that off, run
+'musher config set update.auto_apply false'. Homebrew and mise update the copies
+they installed.
+
+Set MUSHER_UPDATE_DISABLED=1 to turn off update checks as well.`,
 		Example: `  musher update
   musher update --version 1.2.3
   musher update --force`,
@@ -88,9 +94,9 @@ func runUpdate(cmd *cobra.Command, out *output.Writer, targetVersion string, for
 
 func initUpdater() (*update.Updater, error) {
 	install := update.CurrentInstallContext()
-	if install.Source == update.InstallSourceHomebrew {
-		return nil, clierrors.New(clierrors.ExitGeneral, "Self-update is disabled for Homebrew installs").
-			WithHint("Run 'brew upgrade musher' instead")
+	if hint := update.UpgradeHint(install.Source); hint != "" {
+		return nil, clierrors.New(clierrors.ExitGeneral, fmt.Sprintf("This musher was installed by %s, which updates it", install.Source)).
+			WithHint(fmt.Sprintf("Run '%s' instead", hint))
 	}
 
 	updater, err := update.NewUpdater()
@@ -175,6 +181,8 @@ func applyUpdate(ctx context.Context, out *output.Writer, updater *update.Update
 
 	spin.StopWithSuccess("Updated to v" + info.LatestVersion)
 
+	_ = update.WriteReceipt() //nolint:errcheck // without it, musher only says when there is an update
+
 	if info.ReleaseURL != "" {
 		out.Muted("Release notes: %s", info.ReleaseURL)
 	}
@@ -213,6 +221,9 @@ func updateToVersion(ctx context.Context, out *output.Writer, updater *update.Up
 
 		return cliErr
 	}
+
+	// Somebody chose this version, so it stays until they run "musher update".
+	_ = update.RemoveReceipt() //nolint:errcheck // best-effort; the version is installed either way
 
 	if out.JSON {
 		return writeJSONLine(out, &update.Info{CurrentVersion: release.Version(), LatestVersion: release.Version()})

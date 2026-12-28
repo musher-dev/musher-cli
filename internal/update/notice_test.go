@@ -85,8 +85,8 @@ func TestCheckNotice_Homebrew(t *testing.T) {
 		t.Fatal("expected notice, got nil")
 	}
 
-	if notice.Kind != NoticeHomebrewUpgrade {
-		t.Errorf("expected NoticeHomebrewUpgrade, got %d", notice.Kind)
+	if notice.Kind != NoticeManagedUpgrade {
+		t.Errorf("expected NoticeManagedUpgrade, got %d", notice.Kind)
 	}
 
 	if notice.UpgradeHint != "brew upgrade musher" {

@@ -253,6 +253,27 @@ maybe_sudo() {
   fi
 }
 
+# ── Install receipt ─────────────────────────────────────────────────────────
+
+# The receipt names the copy of musher that may keep itself up to date. The CLI
+# reads it from its data directory (internal/update/receipt.go).
+receipt_file() {
+  if [ -n "${MUSHER_DATA_HOME:-}" ]; then
+    printf '%s\n' "${MUSHER_DATA_HOME}/install-receipt"
+  elif [ -n "${MUSHER_HOME:-}" ]; then
+    printf '%s\n' "${MUSHER_HOME}/data/install-receipt"
+  else
+    printf '%s\n' "${XDG_DATA_HOME:-$HOME/.local/share}/musher/install-receipt"
+  fi
+}
+
+# write_receipt records the binary, or nothing for a version somebody chose: that
+# one stays as it is. A failure costs only the automatic updates.
+write_receipt() {
+  receipt="$(receipt_file)"
+  (umask 077 && mkdir -p "$(dirname "$receipt")" && printf '%s\n' "$1" > "$receipt") 2> /dev/null || true
+}
+
 # ── PATH check ───────────────────────────────────────────────────────────────
 
 check_path() {
@@ -296,7 +317,9 @@ main() {
   bold "Musher CLI Installer"
   say ""
 
+  CHOSEN=false
   if [ -n "$VERSION" ]; then
+    CHOSEN=true
     VERSION="${VERSION#v}"
     TAG="v${VERSION}"
   else
@@ -345,6 +368,12 @@ main() {
   SUDO="$(maybe_sudo "$BIN_DIR")"
   mkdir -p "$BIN_DIR" 2> /dev/null || ${SUDO} mkdir -p "$BIN_DIR"
   ${SUDO} install -m 755 "${TMP_DIR}/${BINARY}" "${BIN_DIR}/${BINARY}"
+
+  if [ "$CHOSEN" = true ]; then
+    write_receipt ""
+  else
+    write_receipt "$(cd "$BIN_DIR" && pwd)/${BINARY}"
+  fi
 
   say ""
   green "Successfully installed musher ${TAG} to ${BIN_DIR}/${BINARY}"

@@ -153,7 +153,9 @@ func TestInstallPS1(t *testing.T) {
 		defer server.Close()
 
 		installDir := t.TempDir()
+		dataHome := t.TempDir()
 		result := runPowerShellScript(t, []string{"-Version", version, "-InstallDir", installDir, "-Yes"}, []string{
+			"MUSHER_DATA_HOME=" + dataHome,
 			"MUSHER_INSTALL_BASE_URL=" + server.URL,
 			"MUSHER_INSTALL_INSECURE=1",
 			"PROCESSOR_ARCHITECTURE=AMD64",
@@ -169,6 +171,35 @@ func TestInstallPS1(t *testing.T) {
 
 		if _, err := os.Stat(filepath.Join(installDir, "musher.exe")); err != nil {
 			t.Fatalf("stat installed binary: %v", err)
+		}
+	})
+
+	t.Run("latest version leaves a receipt", func(t *testing.T) {
+		archive, checksum := makeFakeZip(t)
+		version := "0.3.2"
+		archiveName := fmt.Sprintf("musher_%s_windows_amd64.zip", version)
+		server := newMockGitHub(t, version, archive, fmt.Sprintf("%s  %s\n", checksum, archiveName))
+		defer server.Close()
+
+		installDir, dataHome := t.TempDir(), t.TempDir()
+		result := runPowerShellScript(t, []string{"-InstallDir", installDir, "-Yes"}, []string{
+			"MUSHER_DATA_HOME=" + dataHome,
+			"MUSHER_INSTALL_BASE_URL=" + server.URL,
+			"MUSHER_INSTALL_INSECURE=1",
+			"PROCESSOR_ARCHITECTURE=AMD64",
+		})
+
+		if result.exitCode != 0 {
+			t.Fatalf("exit code = %d, want 0\nstdout: %s\nstderr: %s", result.exitCode, result.stdout, result.stderr)
+		}
+
+		data, err := os.ReadFile(filepath.Join(dataHome, "install-receipt"))
+		if err != nil {
+			t.Fatalf("read install receipt: %v", err)
+		}
+
+		if got := strings.TrimSpace(string(data)); !strings.HasSuffix(got, "musher.exe") {
+			t.Fatalf("receipt = %q, want the installed binary", got)
 		}
 	})
 
