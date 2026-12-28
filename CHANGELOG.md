@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.8](https://github.com/musher-dev/musher-cli/compare/v0.8.7...v0.8.8) (2026-12-28)
+
+
+### Features
+
+* **cli:** add a slim edition for images in which agents work ([#242](https://github.com/musher-dev/musher-cli/issues/242)) ([13cee16](https://github.com/musher-dev/musher-cli/commit/13cee16e82810c59a1b2dbaada645565602507f2))
+
 ## [0.8.7](https://github.com/musher-dev/musher-cli/compare/v0.8.6...v0.8.7) (2026-12-28)
 
 
