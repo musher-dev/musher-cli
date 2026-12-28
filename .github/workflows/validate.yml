@@ -114,7 +114,8 @@ jobs:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   # ---------------------------------------------------------------------------
-  # Integration — runner mode against a real BuildKit and a bearer-only zot
+  # Integration — real builds: runner mode with BuildKit and a bearer-only zot,
+  # and a person's build with Docker
   # ---------------------------------------------------------------------------
   # The `integration` tests start their own containers: a password registry for
   # TestBuildOnARealBuildKit, and zot in bearer-only mode with a stub token
@@ -134,8 +135,15 @@ jobs:
         with:
           build-cache: integration
 
-      - name: Test runner mode against BuildKit and zot
-        run: go test -tags integration -count=1 -v ./internal/runner
+      # The buildpacks build is left out: it pulls a large builder image from Docker Hub.
+      - name: Test real builds
+        env:
+          MUSHER_IT_SKIP_BUILDPACKS: "1"
+        run: go test -tags integration -count=1 -v ./internal/runner ./internal/build
+
+      # Nothing else compiles what is behind the tag.
+      - name: Vet everything behind the integration tag
+        run: go vet -tags integration ./...
 
   # ---------------------------------------------------------------------------
   # Build — cross-compilation, CLI contracts, install scripts, GoReleaser
