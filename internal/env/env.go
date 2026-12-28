@@ -61,6 +61,13 @@ const (
 	ResultsFile = "MUSHER_RESULTS_FILE"
 	// RegistryHost is the registry `musher runner self-test` probes.
 	RegistryHost = "MUSHER_REGISTRY_HOST"
+	// ChatRelayURL is the address of the relay between a hosted agent and Musher.
+	ChatRelayURL = "MUSHER_CHAT_RELAY_URL"
+	// ChatKey is the key of that relay, and ChatKeyFile a file that holds it.
+	ChatKey     = "MUSHER_CHAT_KEY"
+	ChatKeyFile = "MUSHER_CHAT_KEY_FILE"
+	// HermesHome is where a Hermes agent keeps its files.
+	HermesHome = "HERMES_HOME"
 	// TmpDir is the process's scratch directory; the guest points it at /scratch.
 	TmpDir = "TMPDIR"
 

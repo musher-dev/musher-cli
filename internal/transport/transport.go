@@ -2,10 +2,10 @@
 // tells a server of itself, the TLS it asks for, how much of a refusal it reads,
 // and the members of a problem document.
 //
-// There are two API clients, and they stay apart: internal/client for the public
-// API and internal/runner for the runner API. This package makes no request and
-// knows no API, so sharing it leads from neither to the other. What the two do
-// differently is not here, and docs/engineering/architecture.md lists it.
+// There are three API clients, and they stay apart: internal/client for the public
+// API, internal/runner for the runner API and internal/chatbridge/relay for the chat
+// relay. This package makes no request and knows no API, so sharing it leads from none
+// to another. What they do differently is not here, and docs/engineering/architecture.md lists it.
 package transport
 
 import (
@@ -31,7 +31,7 @@ const (
 // UserAgent is what the program called name sends as its User-Agent.
 func UserAgent(name string) string { return name + "/" + buildinfo.Version }
 
-// Problem has the members of an RFC 9457 problem document that both clients read.
+// Problem has the members of an RFC 9457 problem document that the first two clients read.
 type Problem struct {
 	Type    string `json:"type"`
 	Title   string `json:"title"`

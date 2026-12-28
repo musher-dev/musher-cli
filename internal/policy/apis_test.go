@@ -74,7 +74,8 @@ var apis = map[string]api{
 			"internal/chatbridge/relay": "the relay between a hosted agent and Musher",
 		},
 		users: map[string]string{
-			"internal/chatbridge": "passes on commands and events",
+			"internal/chatbridge":      "passes on commands and events",
+			"internal/cli/hostedagent": "gives the client its address and key",
 		},
 		contract: "contracts/vendor/platform-api/chat-bridge.json",
 		apart:    "internal/chatbridge",
@@ -187,6 +188,14 @@ func TestRunnerCommandsReachOnlyRunnerMode(t *testing.T) {
 	t.Parallel()
 
 	assertNeverReaches(t, "the runner commands", moduleRoot+"/internal/cli/runner", deniedBeside("runner"))
+}
+
+// TestHostedAgentCommandsReachOnlyTheRelay does the same for what runs beside a hosted
+// agent, which has a key of its own.
+func TestHostedAgentCommandsReachOnlyTheRelay(t *testing.T) {
+	t.Parallel()
+
+	assertNeverReaches(t, "the hosted-agent commands", moduleRoot+"/internal/cli/hostedagent", deniedBeside("chat-bridge"))
 }
 
 var release = regexp.MustCompile(`^\d+\.\d+\.\d+$`)

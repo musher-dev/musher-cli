@@ -1,0 +1,93 @@
+# The chat bridge
+
+`musher hosted-agent chat-bridge run` lets members of an organization chat with an agent that Musher hosts. It runs in the
+agent's container, beside the harness that runs the agent. Read this before you change `internal/chatbridge`, or when you
+make an image that starts it.
+
+```mermaid
+flowchart LR
+    member([Member]) --> relay[(Musher's relay)]
+    subgraph container [The agent's container]
+        bridge[chat-bridge run] -- "loopback" --> harness[Harness]
+    end
+    bridge -- "GET /commands, a stream" --> relay
+    bridge -- "POST /events, in batches" --> relay
+```
+
+The bridge opens no port, and connects only to the relay and to the harness. It ignores the proxy variables, because the
+relay's key may go to the relay alone.
+
+## Start it
+
+```bash
+musher hosted-agent chat-bridge run --harness hermes --key-file /run/secrets/chat-key
+```
+
+| Setting | Meaning |
+| --- | --- |
+| `--harness` | What runs the agent. `hermes` is the only one so far |
+| `MUSHER_CHAT_RELAY_URL` | The relay's address: `https`, with a path |
+| `--key-file`, `MUSHER_CHAT_KEY_FILE` | A file that holds the relay's key. The flag wins |
+| `MUSHER_CHAT_KEY` | The key itself, when no file is named |
+| `HERMES_HOME` | Where Hermes keeps its files. The bridge reads the key of Hermes's API from `.env` there, and keeps `musher-chat-bridge/hermes-runs.json` |
+| `SSL_CERT_FILE` | A bundle of certificates to trust, as for any Go program |
+
+| Exit code | Meaning | Start it again |
+| --- | --- | --- |
+| 0 | Chat is off: there is no address or no key, or the relay answered 410. Also when it was told to stop | No |
+| 4 | A setting is wrong, or the file with the key cannot be read | No |
+| 64 | The command line is wrong | No |
+| Any other | It broke | Yes |
+
+It starts before the harness does, and waits for it. When it is told to stop, it finishes the commands that run, gives
+every open turn an end and sends the last events. That takes at most 10 seconds.
+
+## The key
+
+The agent usually runs as the same user as the bridge, and it runs commands that strangers may influence. So the bridge
+takes the key from a file as well as from the environment, never prints it, and hides itself: on Linux it is not dumpable
+(`PR_SET_DUMPABLE`). The kernel then refuses other processes of the same user its `/proc/<pid>/environ`, its memory and a
+debugger. `TestHideKeepsOthersOut` tries all three.
+
+This does not cover:
+
+- **Whatever started the bridge.** A launcher or a shell with `MUSHER_CHAT_KEY` in its own environment can still be read,
+  and so can every other program that inherited the variable.
+- **A file that the agent's user can read.** The bridge reads the file once, when it starts, and does not remove it.
+- **The first moments**, between the start of the program and the call that hides it.
+- **Root**, in the container or outside it.
+
+The image has to deal with these. For example, it can start the bridge as another user, or have its launcher read the
+key, hand it over and drop it before the agent starts.
+
+## How it works
+
+| Package | Does |
+| --- | --- |
+| `chatbridge` | Runs it: each command once, one answer for each, and how it stops. `Driver` is what a harness needs to have |
+| `chatbridge/relay` | The client of the relay: the stream, the batches, and what to do when either is refused |
+| `chatbridge/wire` | The contract's types, and making what a harness says fit them |
+| `chatbridge/hermes` | The driver of Hermes |
+| `chatbridge/link` | Reading event streams, noticing a silent one, and saying trouble once |
+
+- **The contract decides.** `contracts/vendor/platform-api/chat-bridge.json` pins it, and the tests hold every batch to it.
+  The relay refuses a whole batch for one bad field, so `wire.Conform` shortens or drops what does not fit first. When a
+  batch is refused all the same, it is halved until the event at fault is found, and only that one is lost.
+- **A command always gets an answer**, also when its result cannot be sent. The relay does not keep a command for a bridge
+  that is away.
+- **A command can come again.** For 10 minutes the bridge answers it with its first result.
+- **At most 256 KiB go into a batch.** A longer history keeps its newest messages, a longer reply its beginning. A text is
+  never cut inside a character.
+- **When the relay cannot be reached, 2000 events wait.** Then streamed text goes first, because the end of its turn
+  repeats it. Results and the ends of turns are never given up.
+- **A second bridge takes over.** The first one then stays away for as long as the relay asks, five minutes as a rule.
+- **When the harness stops answering**, the relay hears it within about 10 seconds, and within a minute when the harness
+  hangs. Turns that can no longer be followed get an end.
+- **When Hermes starts anew**, it blocks a thread whose run it lost. The next message there first stops what was queued and
+  discards what was lost, so that nothing old runs.
+
+## Another harness
+
+A driver implements `chatbridge.Driver` in a package of its own, and gets a word for `--harness`. Its tests replay real
+recordings of the harness. Those of Hermes are in `internal/chatbridge/hermes/testdata`, with what the script that came
+before this program made of them.

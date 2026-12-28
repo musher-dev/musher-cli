@@ -109,6 +109,14 @@ depend on its environment, exit codes and documents.
   a sign-in that turned out to act as a person. Either would leave the agent working under somebody else's name.
 - Access tokens last 10 minutes, so a request takes a `client.Bearer`, which renews them under a file lock.
 
+## The chat bridge (read this before changing `internal/chatbridge`)
+
+- **It has one API and one key**, and reaches neither the public API nor a sign-in ([how it works](docs/engineering/chat-bridge.md)).
+- **Never log a text of a conversation, the key, or a body.** A line has an event's number and type at most.
+- **The contract decides what is sent**: `contracts/vendor/platform-api/chat-bridge.json`. One field that does not fit loses
+  events, so a new one goes through `wire.Conform`.
+- **Images depend on it.** Do not change exit codes 0 and 4, or that it ends within 10 seconds of SIGTERM.
+
 ## Code patterns
 
 - **Naming**: `musher <noun> [<noun>] <verb>`, words from `contracts/cli/vocabulary.json`, no aliases, and the API

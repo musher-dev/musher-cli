@@ -27,14 +27,19 @@ func TestCommandPolicyLifecycle(t *testing.T) {
 		"mcp":                 {NoConfig: true, NoUpdates: true},
 		"mcp serve":           {Service: true, NoConfig: true, NoUpdates: true},
 		"agent report":        reporter,
-		"agent link":          reporter,
-		"work":                quiet,
-		"work list":           quiet,
-		"work get":            quiet,
-		"validate":            quiet,
-		"update":              {NoUpdates: true, RootOK: true},
-		"completion":          quiet,
-		"__complete":          quiet,
+
+		"hosted-agent":                 {NoConfig: true, NoUpdates: true},
+		"hosted-agent chat-bridge":     {NoConfig: true, NoUpdates: true},
+		"hosted-agent chat-bridge run": {Service: true, NoConfig: true, NoUpdates: true},
+
+		"agent link": reporter,
+		"work":       quiet,
+		"work list":  quiet,
+		"work get":   quiet,
+		"validate":   quiet,
+		"update":     {NoUpdates: true, RootOK: true},
+		"completion": quiet,
+		"__complete": quiet,
 	}
 
 	root := newRootCmd()

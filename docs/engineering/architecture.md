@@ -13,18 +13,21 @@ flowchart LR
     client([Agent's MCP client])
     supervisor([Machine's supervisor])
     host([Musher's host agent])
+    image([Hosted agent's image])
 
     subgraph musher [musher, one binary]
         commands[Commands and interactive UI]
         mcp[mcp serve]
         report[agent report, agent link]
         runner[runner]
+        bridge[chat-bridge run]
     end
 
     person --> commands
     client --> mcp
     supervisor --> report
     host --> runner
+    image --> bridge
 
     commands --> api[(Musher API)]
     commands --> registry[(Your registry)]
@@ -32,6 +35,8 @@ flowchart LR
     mcp --> file
     report --> api
     runner --> runnerapi[(Runner API)]
+    bridge --> relay[(Chat relay)]
+    bridge --> harness[Agent's harness]
 ```
 
 | Job | What it does | Reference |
@@ -39,6 +44,7 @@ flowchart LR
 | Client | Builds, deploys and looks after apps, as commands or as the interactive UI | [Command conventions](command-conventions.md) |
 | Worklist | Keeps a desk's work in a file on this machine. Agents change it over MCP, and people read it | [Desk work](desk-work.md) |
 | Reporter | Tells Musher how an agent on this machine is | [Decision 0003](../decisions/0003-the-cli-reports-how-an-agent-is-and-never-acts-on-it.md) |
+| Chat bridge | Lets members chat with an agent that Musher hosts, from beside it | [The chat bridge](chat-bridge.md) |
 | Runner | Fetches and builds source inside an isolation guest | [Runner mode](runner-mode.md), [its commands](internal-commands.md) |
 
 It is **not a control plane**. The platform decides what a deployment is and what happens to it. The CLI sends what
@@ -56,7 +62,7 @@ The program is built with one of two lists of commands
 | Edition | Built with | List | Has |
 | --- | --- | --- | --- |
 | Full | No tag | `cmd/musher/edition_full.go` | Every command |
-| Slim | `-tags slim` | `cmd/musher/slim.go` | `mcp`, `desk`, `agent`, `auth` and `version`. No build engine, interactive UI, self-update or runner |
+| Slim | `-tags slim` | `cmd/musher/slim.go` | `mcp`, `desk`, `agent`, `hosted-agent`, `auth` and `version`. No build engine, interactive UI, self-update or runner |
 
 - **A new root command** goes in the slim list, or its name goes in `slimLacks`. There it fails and says that the full
   edition has it.
@@ -82,6 +88,7 @@ none. A command takes the lifecycle of the nearest parent that declares one, and
 | --- | --- | --- | --- | --- | --- |
 | `mcp serve` | Yes | Yes | Yes | | An agent starts it, and stdout is the protocol |
 | `agent report`, `agent link` | Yes | | Yes | | Nobody watches it, and the binary is in use |
+| `hosted-agent chat-bridge run` | Yes | Yes | Yes | | It has a key of its own, and the binary is in use |
 | `runner` | | Yes | Yes | | It reads only the guest's environment |
 | `work`, `validate` | | | Yes | | It is local work |
 | `completion` | | | Yes | | A shell runs it |
@@ -106,7 +113,7 @@ An arrow means "may import". Every layer may import the foundation, and none may
 
 ```mermaid
 flowchart TD
-    cmd["<b>Commands</b><br/>cmd/musher, internal/cli, internal/cli/kit, internal/cli/meta,<br/>internal/cli/source, internal/cli/signin, internal/cli/clitest,<br/>internal/cli/agent, internal/cli/auth, internal/cli/catalog,<br/>internal/cli/config, internal/cli/configure, internal/cli/deployment,<br/>internal/cli/desk, internal/cli/home, internal/cli/machine,<br/>internal/cli/mcp, internal/cli/project, internal/cli/runner,<br/>internal/cli/version"]
+    cmd["<b>Commands</b><br/>cmd/musher, internal/cli, internal/cli/kit, internal/cli/meta,<br/>internal/cli/source, internal/cli/signin, internal/cli/clitest,<br/>internal/cli/agent, internal/cli/auth, internal/cli/catalog,<br/>internal/cli/config, internal/cli/configure, internal/cli/deployment,<br/>internal/cli/desk, internal/cli/home, internal/cli/hostedagent,<br/>internal/cli/machine, internal/cli/mcp, internal/cli/project,<br/>internal/cli/runner, internal/cli/version"]
     front["<b>Presentation</b><br/>output, prompt, tui, doctor"]
     cases["<b>Use cases</b><br/>platform, workflow, runner,<br/>deskwork, mcpserver, agenthealth,<br/>chatbridge"]
     docs["<b>Documents</b><br/>project, document, valueschema,<br/>deployspec, markdown"]
@@ -146,7 +153,7 @@ it. Other tests in `internal/policy` walk the import graph for the four parts th
 through another package. depguard, in `.golangci.yml`, only keeps other people's libraries behind their one door.
 
 `internal/policy/engine_test.go` names what may link the build engine, itself or through what it imports. The commands
-`agent`, `auth`, `desk` and `mcp`, and the worklist, never may. `internal/policy/slim_test.go` asks the go command what the
+`agent`, `auth`, `desk`, `hosted-agent` and `mcp`, and the worklist, never may. `internal/policy/slim_test.go` asks the go command what the
 slim edition links, other people's packages included. `internal/policy/limits_test.go` names who may use
 `net/http` or make a timer, each with its reason. It also limits the length of a file, a function and a package of
 commands. What was longer already is in `internal/policy/testdata/baseline.tsv`, and may only shrink.
@@ -172,6 +179,7 @@ All are under `internal/`.
 | `cli/signin` | Signing in: in the browser or with a password, as a person or as an agent, and which agent a sign-in acts as |
 | `cli/auth` | `musher auth`, and storing an API key |
 | `cli/agent` | `musher agent report` and `musher agent link` |
+| `cli/hostedagent` | `musher hosted-agent`, which reads only its own variables |
 | `cli/deployment` | `musher deployment` and `musher replica`, and their shortcuts `musher status` and `musher logs` |
 | `cli/project` | `musher init`, `validate`, `build` and `deploy` |
 | `cli/home` | What a bare `musher` opens: when it opens, and what each screen of `tui` shows and does. No command and no noun; the program gives it the builder |
@@ -221,6 +229,9 @@ flowchart LR
     subgraph guest [Isolation guest]
         runner[Runner]
     end
+    subgraph container [Hosted agent's container]
+        bridge[Chat bridge]
+    end
 
     commands -- "a person's sign-in, or an API key" --> v1[(/v1)]
     commands -- "Docker's own login" --> registry[(Your registry)]
@@ -228,6 +239,8 @@ flowchart LR
     mcp --> file[(Worklist file)]
     work --> file
     runner -- "run attempt token" --> runnerv1[(/runner/v1)]
+    bridge -- "the relay's key" --> relay[(Chat relay)]
+    bridge -- "the harness's own key" --> harness[Agent's harness]
     runner -- "push grant" --> musherregistry[(Build's registry)]
 ```
 
@@ -238,12 +251,14 @@ flowchart LR
 - **The worklist** needs no credential and sends nothing anywhere
   ([decision 0002](../decisions/0002-agents-change-a-local-worklist-over-mcp.md)).
 - **The runner** has one token, for one attempt, and gives it to no other host ([its rules](runner-mode.md#rules)).
+- **The chat bridge** has the relay's key, which it gives to the relay alone and hides from the agent beside it as far as
+  it can ([what that does not cover](chat-bridge.md#the-key)).
 - **A local build** pushes with the login in the person's Docker config. The CLI does not keep that login, and does not
   send the build's recipe to the platform.
 
 The table in `internal/policy/apis_test.go` has a row for each platform API: the packages that are its client, the ones
 that may use it, the file that pins its contract, and the part of the program that may call no other API. A client without
-a row fails `task check:policy`, so a third API begins with a reviewed row.
+a row fails `task check:policy`, so another API begins with a reviewed row.
 
 ## Commands that keep running
 
@@ -255,6 +270,7 @@ share, and imports nothing of ours:
 | `Context` | Ends when SIGINT or SIGTERM arrives |
 | `Retry` | Says how long to wait after a failure. The waits grow, and another kind of failure starts them again |
 | `Sleep` | Waits, and stops waiting when the context ends |
+| `Hide` | On Linux, keeps other processes of the same user from reading this one's environment and memory |
 
 The package prints nothing, reads no credential, restarts nothing and chooses no exit code. Those belong to the command.
 
@@ -277,7 +293,7 @@ Every wait that grows from one try to the next, here and elsewhere, comes from a
 
 Where a policy honors `Retry-After`, it never comes back earlier than asked. A request to the public API waits up to a
 minute, and fails at once when more is asked, with the time in the error's hint. The health reporter waits up to an hour.
-Event streams and the runner do not read the header.
+Event streams, the runner and the chat bridge do not read the header.
 
 Other loops that try again have rules of their own, and stay apart on purpose. The runner never works past its
 deadline. An event stream needs a new ticket for each connection. A deploy detaches at the first Ctrl-C and leaves
@@ -289,13 +305,13 @@ the rollout going.
   `internal/cli`, which may import what the commands share and no other noun.
 - **Two things are called work.** `musher work` is the local worklist, and `musher desk work` is the desk's worklist on
   the platform. They share no code and are not synchronized.
-- **There are two API clients.** `client` is written by hand and `runner/api` is generated. This keeps runner mode off
-  `/v1`, and is not to be merged. What they do alike is in `internal/transport`, and the table below has what they do
-  differently.
+- **There are three API clients.** `client` and `chatbridge/relay` are written by hand, and `runner/api` is generated. This
+  keeps runner mode and the chat bridge off `/v1`, and is not to be merged. What they do alike is in `internal/transport`, and
+  the table below has what the first and the last do differently.
 - **Requests and event streams spread their waits differently**, and nobody wrote down why. Both policies are in
   `internal/backoff`, and its tests hold each to its own numbers.
 
-What differs between the two API clients:
+What differs between the public API's client and the runner's:
 
 | | `client` | `runner` |
 | --- | --- | --- |
@@ -306,32 +322,3 @@ What differs between the two API clients:
 | A refusal that is not JSON | Its first words are shown | Only the status is shown |
 | Trace | From the response's headers, else the document | From the document |
 | Slug of a problem type | Ignores `about:blank`, a query and a last slash | What follows the last slash |
-
-## Planned: the chat bridge
-
-> [!NOTE]
-> Nothing in this section exists. It says where a chat bridge would go. The name, the delivery and the exit codes are
-> not decided.
-
-A member chats with a hosted agent through a small program that runs beside the agent and dials out to Musher. Today
-that program is a script inside each agent template. The idea is to make it a command of this CLI.
-
-**Proposed name:** `musher hosted-agent chat-bridge run`. `hosted-agent` is already registered as a planned noun, and
-`chat-bridge` and `run` would have to be. It does not go under `mcp`, because it does not speak MCP. It does not go under
-`agent report` either, because that command only reads, and the bridge passes messages on.
-
-**How it would fit:**
-
-- It is a service with `NoConfig` and `NoUpdates`.
-- It is cut off as the runner is, in a package of its own: its own key, only the bridge's routes, and none of `client`,
-  `auth`, `config` or `update`.
-- It talks to the agent on the loopback address, and to Musher over outbound HTTP only.
-- It takes its signal and retry handling from `internal/service`.
-
-**Still open:**
-
-- How the binary gets into an agent's image, which is somebody else's. The slim edition is made for that, and does not
-  have this command.
-- Whether a template pins a version of the CLI or takes the newest.
-- Which exit codes tell its launcher not to start it again.
-- The platform's design has the bridge ship inside the template. That has to change first.

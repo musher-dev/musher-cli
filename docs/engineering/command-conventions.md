@@ -205,8 +205,8 @@ task contracts:coverage DOCUMENT=public.json RELEASE=X.Y.Z COMMIT=$commit
 
 It stops on an operation that no rule covers, so that somebody decides what to do about it.
 
-`task contracts:current` compares this pin and the runner's with the release production runs, which anyone can read. It
-does not see a release that is not in production yet.
+`task contracts:current` compares this pin, the runner's and the chat bridge's with the release production runs, which
+anyone can read. It does not see a release that is not in production yet.
 
 ## How to add a command
 
