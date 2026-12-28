@@ -122,6 +122,9 @@ func newMockGitHub(t *testing.T, version string, archive []byte, checksums strin
 		switch {
 		case r.URL.Path == "/releases/latest":
 			http.Redirect(w, r, fmt.Sprintf("/releases/tag/%s", tag), http.StatusFound)
+		case r.URL.Path == "/releases/tag/"+tag:
+			// The installer follows the redirect where PowerShell hides its address.
+			w.WriteHeader(http.StatusOK)
 		case strings.HasSuffix(r.URL.Path, ".zip"):
 			w.Header().Set("Content-Type", "application/octet-stream")
 			_, _ = w.Write(archive)
