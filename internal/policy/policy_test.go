@@ -4,12 +4,14 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
@@ -28,10 +30,23 @@ func repoRoot(t *testing.T) string {
 	return filepath.Clean(filepath.Join(filepath.Dir(filename), "..", ".."))
 }
 
+// loadAllPackages is every production package with its imports. The tests share
+// what one of them read, so none may change it.
 func loadAllPackages(t *testing.T) []*listedPackage {
 	t.Helper()
 
-	root := repoRoot(t)
+	pkgs, err := allPackages()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return pkgs
+}
+
+var allPackages = sync.OnceValues(readAllPackages)
+
+func readAllPackages() ([]*listedPackage, error) {
+	root := filepath.Join("..", "..")
 	pkgImports := map[string]map[string]bool{}
 	fset := token.NewFileSet()
 
@@ -67,22 +82,16 @@ func loadAllPackages(t *testing.T) []*listedPackage {
 			return nil
 		})
 		if walkErr != nil {
-			t.Fatalf("walk %s: %v", top, walkErr)
+			return nil, repoerrors.Errorf("walk %s: %w", top, walkErr)
 		}
 	}
 
 	pkgs := make([]*listedPackage, 0, len(pkgImports))
 	for importPath, imports := range pkgImports {
-		pkg := &listedPackage{ImportPath: importPath}
-
-		for imp := range imports {
-			pkg.Imports = append(pkg.Imports, imp)
-		}
-
-		pkgs = append(pkgs, pkg)
+		pkgs = append(pkgs, &listedPackage{ImportPath: importPath, Imports: slices.Sorted(maps.Keys(imports))})
 	}
 
-	return pkgs
+	return pkgs, nil
 }
 
 func parseGoFiles(t *testing.T, dir string) map[string]*ast.File {
