@@ -89,11 +89,17 @@ func TestPushThroughBearerZot(t *testing.T) {
 		t.Parallel()
 
 		// The grant says it lives 10 min, so it is never due, but the realm
-		// honors each for 4 s only: the registry's refusal is what renews it
+		// honors each for 7 s only: the registry's refusal is what renews it
 		// (GrantSource.Renew through registry.PushLayout's retry).
+		//
+		// The layers go up four at a time, so in three rounds of 3 s, and the
+		// last one always finds the first grant refused. A refusal costs the
+		// round in flight and one of PushLayout's three attempts, so a grant
+		// has to outlast a round by far: at 4 s each push needed all three,
+		// and rounds a third slower would have failed it.
 		runLayoutCase(t, layoutCase{
 			grantTTL: 10 * time.Minute,
-			registry: bearerZotOptions{tokenLife: 2 * time.Second, grantLife: 4 * time.Second, rate: 64 << 10},
+			registry: bearerZotOptions{tokenLife: 2 * time.Second, grantLife: 7 * time.Second, rate: 64 << 10},
 			layers:   12, layerBytes: 48 << 10, wantRefusal: true,
 		})
 	})
