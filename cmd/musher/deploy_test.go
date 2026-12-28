@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -16,9 +15,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/client/stream"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
-	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/platform"
-	"github.com/musher-dev/musher-cli/internal/terminal"
 	"github.com/musher-dev/musher-cli/internal/testutil"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
@@ -222,19 +219,6 @@ func (s *stubAPI) ListActivity(
 }
 
 func (s *stubAPI) DeploymentEvents(string) (stream.Minter, stream.Opener) { return nil, nil }
-
-// testWriter builds an output.Writer over buffers with a chosen TTY mode.
-func testWriter(isTTY, asJSON bool) (writer *output.Writer, stdoutBuf, stderrBuf *bytes.Buffer) {
-	stdoutBuf = &bytes.Buffer{}
-	stderrBuf = &bytes.Buffer{}
-	writer = output.NewWriter(
-		stdoutBuf, stderrBuf,
-		&terminal.Info{IsTTY: isTTY, NoColor: !isTTY, Width: 80, Height: 24},
-	)
-	writer.JSON = asJSON
-
-	return writer, stdoutBuf, stderrBuf
-}
 
 func liveEndpoint() []client.Endpoint {
 	return []client.Endpoint{{
@@ -707,13 +691,6 @@ func TestDeployCommandFlags(t *testing.T) {
 			t.Errorf("--%s shorthand = %q, want %q", flag, got, short)
 		}
 	}
-}
-
-// discardWriter is a non-interactive writer whose output is thrown away.
-func discardWriter() *output.Writer {
-	writer, _, _ := testWriter(false, false)
-
-	return writer
 }
 
 // writeTestFile writes content to path, failing the test on error.

@@ -9,19 +9,6 @@ import (
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
 
-func wantExit(t *testing.T, err error, code int, message string) {
-	t.Helper()
-
-	var cliErr *clierrors.CLIError
-	if !clierrors.As(err, &cliErr) {
-		t.Fatalf("err = %v, want a CLIError", err)
-	}
-
-	if cliErr.Code != code || !strings.Contains(cliErr.Message, message) {
-		t.Errorf("err = %d %q, want %d and %q", cliErr.Code, cliErr.Message, code, message)
-	}
-}
-
 func TestParseParams(t *testing.T) {
 	t.Parallel()
 

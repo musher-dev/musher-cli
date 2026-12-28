@@ -74,7 +74,8 @@ var musher = architecture{
 		"internal/prompt": presentation,
 		"internal/tui":    presentation,
 
-		"cmd/musher": commands,
+		"cmd/musher":           commands,
+		"internal/cli/clitest": commands,
 
 		"internal/policy":   testSupport,
 		"internal/testutil": testSupport,

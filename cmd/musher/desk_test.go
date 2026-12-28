@@ -125,17 +125,6 @@ func (f *fakeDesks) CloseWorkItem(
 	return &f.items[0], nil
 }
 
-// wantAll checks that a text has every part.
-func wantAll(t *testing.T, text string, parts ...string) {
-	t.Helper()
-
-	for _, part := range parts {
-		if !strings.Contains(text, part) {
-			t.Errorf("text = %q, want %q", text, part)
-		}
-	}
-}
-
 func TestDeskGet(t *testing.T) {
 	stdout, _, err := runAgainst(t, &fakeDesks{desk: client.Desk{
 		Name: "Product engineering", Handle: "product-engineering", Phase: "OPEN",

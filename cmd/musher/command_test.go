@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"strings"
@@ -15,34 +14,6 @@ import (
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/platform"
 )
-
-// execute runs one command without the root, and returns what it wrote.
-func execute(t *testing.T, cmd *cobra.Command, asJSON bool, args ...string) (stdout, stderr string, err error) {
-	t.Helper()
-
-	out, stdoutBuf, stderrBuf := testWriter(false, asJSON)
-
-	cmd.SilenceErrors, cmd.SilenceUsage = true, true
-	cmd.SetArgs(args)
-	cmd.SetOut(&bytes.Buffer{})
-	cmd.SetErr(&bytes.Buffer{})
-	cmd.SetContext(out.WithContext(t.Context()))
-
-	err = cmd.Execute()
-
-	return stdoutBuf.String(), stderrBuf.String(), err
-}
-
-func exitError(t *testing.T, err error, code int) *clierrors.CLIError {
-	t.Helper()
-
-	var cliErr *clierrors.CLIError
-	if !clierrors.As(err, &cliErr) || cliErr.Code != code {
-		t.Fatalf("err = %v, want exit code %d", err, code)
-	}
-
-	return cliErr
-}
 
 type widget struct {
 	Name string `json:"name"`

@@ -121,21 +121,6 @@ func appFiles(slug string) map[string]string {
 	}
 }
 
-func wantCLIError(t *testing.T, err error, code int, texts ...string) {
-	t.Helper()
-
-	var cliErr *clierrors.CLIError
-	if !clierrors.As(err, &cliErr) || cliErr.Code != code {
-		t.Fatalf("error = %#v, want exit code %d", err, code)
-	}
-
-	for _, text := range texts {
-		if !strings.Contains(cliErr.Message+"\n"+cliErr.Hint, text) {
-			t.Errorf("error = %q (%q), want it to say %q", cliErr.Message, cliErr.Hint, text)
-		}
-	}
-}
-
 // keepingAPI remembers what a first deploy published, so that a second one
 // finds it.
 type keepingAPI struct {
