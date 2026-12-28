@@ -1,7 +1,7 @@
 ---
 title: The worklist is local first, and a separate program syncs it
 date: 2026-12-28
-status: proposed
+status: accepted
 deciders: ["@justinmerrell"]
 ---
 
