@@ -285,16 +285,12 @@ func TestOutputDefaultOnlyUsedByDefaultOutput(t *testing.T) {
 	}
 }
 
+// TestProductionCodeDoesNotUseFmtErrorf leaves out generated code, which nobody can
+// write otherwise.
 func TestProductionCodeDoesNotUseFmtErrorf(t *testing.T) {
-	for _, dir := range []string{"cmd", "internal"} {
-		for path, file := range parseGoTree(t, dir) {
-			if strings.HasSuffix(path, "_test.go") || strings.HasSuffix(path, string(filepath.Separator)+"policy_test.go") {
-				continue
-			}
-
-			if containsSelectorCall(file, "fmt", "Errorf") {
-				t.Errorf("%s uses fmt.Errorf; use internal/errors.Errorf instead", path)
-			}
+	for path, file := range productionFiles(t) {
+		if containsSelectorCall(file.syntax, "fmt", "Errorf") {
+			t.Errorf("%s uses fmt.Errorf; use internal/errors.Errorf instead", path)
 		}
 	}
 }
