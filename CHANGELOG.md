@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.4](https://github.com/musher-dev/musher-cli/compare/v0.8.3...v0.8.4) (2026-12-28)
+
+
+### Bug Fixes
+
+* **client:** never try again before the server's Retry-After ([#226](https://github.com/musher-dev/musher-cli/issues/226)) ([3b89b9d](https://github.com/musher-dev/musher-cli/commit/3b89b9de91ea34cfaf653b68f9cd1ee0719c1523))
+
 ## [0.8.3](https://github.com/musher-dev/musher-cli/compare/v0.8.2...v0.8.3) (2026-12-28)
 
 
