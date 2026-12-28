@@ -52,7 +52,6 @@ var waits = map[string]string{
 // links BuildKit, Buildpacks and Docker into whatever imports it.
 var linksBuildEngine = map[string]string{
 	"internal/cli/project": "builds images on this machine",
-	"internal/doctor":      "checks that a build can run here",
 }
 
 // TestNamedUsers holds the three lists above to the code, both ways.

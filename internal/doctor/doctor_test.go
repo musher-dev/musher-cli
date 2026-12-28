@@ -17,8 +17,6 @@ import (
 	"github.com/zalando/go-keyring"
 
 	"github.com/musher-dev/musher-cli/internal/auth"
-	"github.com/musher-dev/musher-cli/internal/build"
-	"github.com/musher-dev/musher-cli/internal/build/daemon"
 	"github.com/musher-dev/musher-cli/internal/buildinfo"
 	"github.com/musher-dev/musher-cli/internal/config"
 )
@@ -26,7 +24,7 @@ import (
 func TestNew(t *testing.T) {
 	t.Parallel()
 
-	r := New()
+	r := New(NamedCheck{Name: "Added", Check: checkConfigFile})
 	if r == nil {
 		t.Fatal("New() returned nil")
 	}
@@ -35,7 +33,7 @@ func TestNew(t *testing.T) {
 		t.Fatal("New() registered zero checks")
 	}
 
-	// Verify expected default checks are registered
+	// What a program adds comes after the checks every program has.
 	wantNames := []string{
 		"Directory Structure",
 		"Config File",
@@ -46,18 +44,16 @@ func TestNew(t *testing.T) {
 		"Clock Skew",
 		"Authentication",
 		"CLI Version",
-		"Build Engine",
-		"Image Store",
-		"Registry Credentials",
+		"Added",
 	}
 
 	if len(r.checks) != len(wantNames) {
-		t.Fatalf("expected %d default checks, got %d", len(wantNames), len(r.checks))
+		t.Fatalf("expected %d checks, got %d", len(wantNames), len(r.checks))
 	}
 
 	for i, want := range wantNames {
-		if r.checks[i].name != want {
-			t.Errorf("check[%d] name = %q, want %q", i, r.checks[i].name, want)
+		if r.checks[i].Name != want {
+			t.Errorf("check[%d] name = %q, want %q", i, r.checks[i].Name, want)
 		}
 	}
 }
@@ -74,8 +70,8 @@ func TestAddCheck(t *testing.T) {
 		t.Fatalf("expected 1 check, got %d", len(r.checks))
 	}
 
-	if r.checks[0].name != "test-check" {
-		t.Errorf("name = %q, want %q", r.checks[0].name, "test-check")
+	if r.checks[0].Name != "test-check" {
+		t.Errorf("name = %q, want %q", r.checks[0].Name, "test-check")
 	}
 }
 
@@ -1222,47 +1218,5 @@ func TestIsNotDirError_Nil(t *testing.T) {
 
 	if isNotDirError(nil) {
 		t.Error("isNotDirError returned true for nil")
-	}
-}
-
-func TestBuildChecks(t *testing.T) {
-	t.Setenv("MUSHER_CONFIG_HOME", t.TempDir())
-	t.Setenv("MUSHER_BUILD_REPOSITORY", "ghcr.io/acme/web")
-	t.Setenv("MUSHER_BUILD_BUILDKIT_HOST", "")
-	t.Setenv("MUSHER_BUILDKIT_HOST", "")
-	t.Setenv("BUILDKIT_HOST", "")
-
-	original := buildProbes
-
-	t.Cleanup(func() { buildProbes = original })
-
-	buildProbes = func() build.Probes {
-		return build.Probes{
-			Daemon: func(context.Context) (daemon.Info, error) {
-				return daemon.Info{ServerVersion: "29.0.0", APIVersion: "1.52"}, nil
-			},
-			Standalone:     func(context.Context, string) (string, error) { return "", errors.New("unused") },
-			HasCredentials: func(string) bool { return false },
-		}
-	}
-
-	ctx := t.Context()
-
-	if res := checkBuildEngine(ctx); res.Status != StatusPass || !strings.Contains(res.Message, "29.0.0") {
-		t.Errorf("checkBuildEngine = %+v", res)
-	}
-
-	if res := checkImageStore(ctx); res.Status != StatusWarn {
-		t.Errorf("checkImageStore = %+v, want warn for the classic store", res)
-	}
-
-	if res := checkRegistryCredentials(ctx); res.Status != StatusWarn || !strings.Contains(res.Detail, "docker login ghcr.io") {
-		t.Errorf("checkRegistryCredentials = %+v", res)
-	}
-
-	t.Setenv("MUSHER_BUILD_REPOSITORY", "UPPER/Case")
-
-	if res := checkRegistryCredentials(ctx); res.Status != StatusFail {
-		t.Errorf("invalid repository = %+v, want fail", res)
 	}
 }

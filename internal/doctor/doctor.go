@@ -7,7 +7,8 @@
 //   - API connectivity and response time
 //   - Authentication status and credential source
 //   - CLI version against latest release
-//   - Build engine (Docker Engine or buildkitd), image store and registry credentials
+//
+// A program adds the checks of what else it can do, such as building images.
 package doctor
 
 import (
@@ -25,7 +26,6 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/musher-dev/musher-cli/internal/auth"
-	"github.com/musher-dev/musher-cli/internal/build"
 	"github.com/musher-dev/musher-cli/internal/buildinfo"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
@@ -63,16 +63,18 @@ type Check func(ctx context.Context) Result
 
 // Runner executes diagnostic checks.
 type Runner struct {
-	checks []namedCheck
+	checks []NamedCheck
 }
 
-type namedCheck struct {
-	name  string
-	check Check
+// NamedCheck is a check under the name its result has.
+type NamedCheck struct {
+	Name  string
+	Check Check
 }
 
-// New creates a new diagnostic runner.
-func New() *Runner {
+// New creates a diagnostic runner with the checks every program needs, and after them
+// those that this one adds.
+func New(added ...NamedCheck) *Runner {
 	r := &Runner{}
 
 	// Register default checks — prerequisites first
@@ -85,16 +87,14 @@ func New() *Runner {
 	r.AddCheck("Clock Skew", checkClockSkew)
 	r.AddCheck("Authentication", checkAuthentication)
 	r.AddCheck("CLI Version", checkCLIVersion)
-	r.AddCheck("Build Engine", checkBuildEngine)
-	r.AddCheck("Image Store", checkImageStore)
-	r.AddCheck("Registry Credentials", checkRegistryCredentials)
+	r.checks = append(r.checks, added...)
 
 	return r
 }
 
 // AddCheck registers a diagnostic check.
 func (r *Runner) AddCheck(name string, check Check) {
-	r.checks = append(r.checks, namedCheck{name: name, check: check})
+	r.checks = append(r.checks, NamedCheck{Name: name, Check: check})
 }
 
 // Run executes all registered checks and returns the results.
@@ -102,8 +102,8 @@ func (r *Runner) Run(ctx context.Context) []Result {
 	results := make([]Result, 0, len(r.checks))
 
 	for _, nc := range r.checks {
-		result := nc.check(ctx)
-		result.Name = nc.name
+		result := nc.Check(ctx)
+		result.Name = nc.Name
 		results = append(results, result)
 	}
 
@@ -651,38 +651,4 @@ func findFileBlockingPath(dir string) string {
 	}
 
 	return ""
-}
-
-// buildProbes reaches the real Docker Engine, buildkitd and credential store;
-// tests replace it.
-var buildProbes = build.DefaultProbes
-
-// checkBuildEngine reports whether a builder is reachable for 'musher build'.
-func checkBuildEngine(ctx context.Context) Result {
-	return fromBuildCheck(build.CheckBuilder(ctx, config.FromContext(ctx).BuildKitHost(), buildProbes()))
-}
-
-// checkImageStore reports the Docker Engine image store.
-func checkImageStore(ctx context.Context) Result {
-	return fromBuildCheck(build.CheckImageStore(ctx, config.FromContext(ctx).BuildKitHost(), buildProbes()))
-}
-
-// checkRegistryCredentials reports whether docker holds credentials for build.repository.
-func checkRegistryCredentials(ctx context.Context) Result {
-	return fromBuildCheck(build.CheckRegistryCredentials(config.FromContext(ctx).BuildRepository(), buildProbes()))
-}
-
-func fromBuildCheck(res build.CheckResult) Result {
-	status := StatusPass
-
-	switch res.Status {
-	case build.CheckPass:
-		status = StatusPass
-	case build.CheckWarn:
-		status = StatusWarn
-	case build.CheckFail:
-		status = StatusFail
-	}
-
-	return Result{Status: status, Message: res.Message, Detail: res.Detail}
 }
