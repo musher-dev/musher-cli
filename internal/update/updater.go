@@ -6,6 +6,7 @@ package update
 
 import (
 	"context"
+	"regexp"
 	"runtime"
 	"strings"
 
@@ -52,15 +53,31 @@ func NewUpdater() (*Updater, error) {
 		return nil, repoerrors.Errorf("create github source: %w", err)
 	}
 
-	return newUpdaterFrom(source)
+	return newUpdaterFrom(source, runtime.GOOS, runtime.GOARCH)
 }
 
-func newUpdaterFrom(source selfupdate.Source) (*Updater, error) {
+// archiveFilter matches the name .goreleaser.yaml gives the full edition's
+// archive for a platform, whatever its version, and no other asset's. A filter
+// replaces the library's own match on the platform, so this names all of it. The
+// library lowercases a name before it matches.
+func archiveFilter(goos, goarch string) string {
+	ext := ".tar.gz"
+	if goos == "windows" {
+		ext = ".zip"
+	}
+
+	return `^musher_\d+\.\d+\.\d+(-[0-9a-z.-]+)?` + regexp.QuoteMeta("_"+goos+"_"+goarch+ext) + `$`
+}
+
+func newUpdaterFrom(source selfupdate.Source, goos, goarch string) (*Updater, error) {
 	updater, err := selfupdate.NewUpdater(selfupdate.Config{
 		Source:    source,
 		Validator: &selfupdate.ChecksumValidator{UniqueFilename: "checksums.txt"},
-		OS:        runtime.GOOS,
-		Arch:      runtime.GOARCH,
+		OS:        goos,
+		Arch:      goarch,
+		// Without a filter the library takes the first asset that ends in the
+		// platform, whichever edition it is.
+		Filters: []string{archiveFilter(goos, goarch)},
 	})
 	if err != nil {
 		return nil, repoerrors.Errorf("create updater: %w", err)
