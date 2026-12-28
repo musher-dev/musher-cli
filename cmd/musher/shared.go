@@ -54,7 +54,6 @@ var (
 	argumentsOf       = meta.ArgumentsOf
 	calls             = meta.Calls
 	flagsNeedOffering = meta.FlagsNeedOffering
-	forMachines       = meta.ForMachines
 	groupArgs         = meta.GroupArgs
 	lifecycleOf       = meta.LifecycleOf
 	needsOffering     = meta.NeedsOffering

@@ -1,4 +1,5 @@
-package main
+// Package mcp makes the commands that serve the worklist to an agent.
+package mcp
 
 import (
 	"context"
@@ -8,6 +9,8 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/musher-dev/musher-cli/internal/buildinfo"
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
+	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	"github.com/musher-dev/musher-cli/internal/deskwork"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/mcpserver"
@@ -16,13 +19,14 @@ import (
 	"github.com/musher-dev/musher-cli/internal/terminal"
 )
 
-func newMCPCmd() *cobra.Command {
-	return withLifecycle(newNounCmd("mcp", "Give an agent the tools to keep a desk's worklist",
+// New makes `musher mcp`.
+func New() *cobra.Command {
+	return meta.WithLifecycle(kit.NewNounCmd("mcp", "Give an agent the tools to keep a desk's worklist",
 		`Serve a desk's worklist to an agent over the Model Context Protocol.
 
 An agent's MCP client starts this. To see the work yourself, use
 'musher work list'.`,
-		newMCPServeCmd()), lifecycle{NoConfig: true, NoUpdates: true})
+		newMCPServeCmd()), meta.Lifecycle{NoConfig: true, NoUpdates: true})
 }
 
 // serveFlags holds the parsed command line for `musher mcp serve`.
@@ -52,8 +56,8 @@ sent anywhere, and any number of sessions can use it at once.
   feeder       brings work in from a source, such as GitHub issues`,
 		Example: `  claude mcp add work -- musher mcp serve --desk support --role coordinator
   musher mcp serve --desk support --role worker --item w-7k3f --name d2-w1`,
-		Args:        noArgs,
-		Annotations: calls(),
+		Args:        meta.NoArgs,
+		Annotations: meta.Calls(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return serveWorklist(cmd, flags)
 		},
@@ -67,12 +71,12 @@ sent anywhere, and any number of sessions can use it at once.
 	set.IntVar(&flags.limit, "limit", 0, "How many items the desk means to have in progress at once, up to 100. Going over it only warns")
 
 	// stdout belongs to the protocol, and the flags say all there is to know.
-	return forMachines(withLifecycle(cmd, lifecycle{Service: true, NoConfig: true, NoUpdates: true}))
+	return meta.ForMachines(meta.WithLifecycle(cmd, meta.Lifecycle{Service: true, NoConfig: true, NoUpdates: true}))
 }
 
 func serveWorklist(cmd *cobra.Command, flags *serveFlags) error {
 	if terminal.IsTerminal(cmd.InOrStdin()) {
-		return usageFailure(
+		return clierrors.UsageFailure(
 			"'musher mcp serve' is started by an agent's MCP client, and there is a person at this terminal",
 			"See the work with 'musher work list'. To give an agent the worklist, put this command in its MCP configuration: "+
 				"'musher mcp serve --help' has an example")
@@ -138,11 +142,11 @@ func (f *serveFlags) caller() (deskwork.Caller, error) {
 
 	for _, flag := range []struct{ name, value string }{{"desk", f.desk}, {"role", f.role}, {"name", caller.Name}} {
 		if flag.value == "" {
-			return caller, usageFailure("--"+flag.name+" is needed to serve a worklist", "See 'musher mcp serve --help'")
+			return caller, clierrors.UsageFailure("--"+flag.name+" is needed to serve a worklist", "See 'musher mcp serve --help'")
 		}
 	}
 
-	role, err := wireWord("--role", f.role,
+	role, err := meta.WireWord("--role", f.role,
 		string(deskwork.RoleCoordinator), string(deskwork.RoleWorker), string(deskwork.RoleFeeder))
 	if err != nil {
 		return caller, err
@@ -151,20 +155,20 @@ func (f *serveFlags) caller() (deskwork.Caller, error) {
 	caller.Role = deskwork.Role(role)
 
 	if err := deskwork.CheckDesk(f.desk); err != nil {
-		return caller, usageFailure(fmt.Sprintf("--desk does not take %q", f.desk), "Use the desk's handle, such as product-engineering")
+		return caller, clierrors.UsageFailure(fmt.Sprintf("--desk does not take %q", f.desk), "Use the desk's handle, such as product-engineering")
 	}
 
 	isWorker := caller.Role == deskwork.RoleWorker
 
 	switch {
 	case isWorker && !deskwork.IsRef(f.item):
-		return caller, usageFailure("A worker needs --item, the ref of the item it works on", "'musher work list' shows each item's ref, such as w-7k3f")
+		return caller, clierrors.UsageFailure("A worker needs --item, the ref of the item it works on", "'musher work list' shows each item's ref, such as w-7k3f")
 	case !isWorker && f.item != "":
-		return caller, usageFailure("--item is for --role worker", "Leave it out: a "+f.role+" is not tied to one item")
+		return caller, clierrors.UsageFailure("--item is for --role worker", "Leave it out: a "+f.role+" is not tied to one item")
 	case f.limit < 0 || f.limit > deskwork.MaxLimit:
-		return caller, usageFailure(fmt.Sprintf("--limit must be from 1 to %d", deskwork.MaxLimit), "Leave it out to keep the desk's")
+		return caller, clierrors.UsageFailure(fmt.Sprintf("--limit must be from 1 to %d", deskwork.MaxLimit), "Leave it out to keep the desk's")
 	case f.limit > 0 && caller.Role != deskwork.RoleCoordinator:
-		return caller, usageFailure("--limit is for --role coordinator", "Leave it out: the desk keeps the one its coordinator set")
+		return caller, clierrors.UsageFailure("--limit is for --role coordinator", "Leave it out: the desk keeps the one its coordinator set")
 	}
 
 	return caller, nil

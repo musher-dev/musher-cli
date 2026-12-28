@@ -83,6 +83,7 @@ var musher = architecture{
 		"internal/cli/configure": commands,
 		"internal/cli/kit":       commands,
 		"internal/cli/machine":   commands,
+		"internal/cli/mcp":       commands,
 		"internal/cli/meta":      commands,
 		"internal/cli/runner":    commands,
 		"internal/cli/source":    commands,
@@ -123,6 +124,7 @@ var musher = architecture{
 			"internal/cli/configure",
 			"internal/cli/kit",
 			"internal/cli/machine",
+			"internal/cli/mcp",
 			"internal/cli/meta",
 			"internal/cli/runner",
 			"internal/cli/source",
@@ -132,6 +134,7 @@ var musher = architecture{
 		"internal/cli/configure": {"internal/cli/kit"},
 		"internal/cli/kit":       {"internal/cli/meta", "internal/cli/source"},
 		"internal/cli/machine":   {"internal/cli/kit", "internal/cli/meta"},
+		"internal/cli/mcp":       {"internal/cli/kit", "internal/cli/meta"},
 		"internal/cli/runner":    {"internal/cli/meta"},
 	},
 }
