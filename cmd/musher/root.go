@@ -11,6 +11,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/cli/catalog"
 	configcmd "github.com/musher-dev/musher-cli/internal/cli/config"
 	"github.com/musher-dev/musher-cli/internal/cli/configure"
+	"github.com/musher-dev/musher-cli/internal/cli/runner"
 	"github.com/musher-dev/musher-cli/internal/config"
 	"github.com/musher-dev/musher-cli/internal/env"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
@@ -214,7 +215,7 @@ func registerRootCommands(rootCmd *cobra.Command) {
 	addToGroup(rootCmd, groupAgents, newMCPCmd())
 
 	// Runner mode, hidden: the host agent runs it inside an isolation guest.
-	rootCmd.AddCommand(newRunnerCmd())
+	rootCmd.AddCommand(runner.New())
 }
 
 func addToGroup(rootCmd *cobra.Command, group string, commands ...*cobra.Command) {

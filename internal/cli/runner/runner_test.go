@@ -1,4 +1,4 @@
-package main
+package runner
 
 import (
 	"testing"
@@ -7,12 +7,7 @@ import (
 )
 
 func TestRunnerModeIsHidden(t *testing.T) {
-	runnerCmd, _, err := newRootCmd().Find([]string{"runner"})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if !runnerCmd.Hidden {
+	if !New().Hidden {
 		t.Error("musher runner is listed in help; it is for the host agent only")
 	}
 }

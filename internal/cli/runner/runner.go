@@ -1,4 +1,6 @@
-package main
+// Package runner makes the commands of runner mode, which the host agent runs inside an
+// isolation guest.
+package runner
 
 import (
 	"encoding/json"
@@ -7,13 +9,15 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	"github.com/musher-dev/musher-cli/internal/env"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/observability"
 	"github.com/musher-dev/musher-cli/internal/runner"
 )
 
-func newRunnerCmd() *cobra.Command {
+// New makes `musher runner`.
+func New() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "runner",
 		Short: "Runner mode: fetch and build inside an isolation guest",
@@ -27,19 +31,19 @@ longer accepts the attempt), 22 deadline reached, 23 outcome not reported,
 4 missing environment, 64 usage. self-test exits 0 whenever it wrote its
 results, failed checks included.`,
 		Hidden: true,
-		Args:   noArgs,
+		Args:   meta.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return cmd.Help()
 		},
 		Annotations: map[string]string{
-			annotationOperations: "registry:push",
+			meta.AnnotationOperations: "registry:push",
 		},
 	}
 
 	cmd.AddCommand(newRunnerFetchSourceCmd(), newRunnerBuildCmd(), newRunnerSelfTestCmd())
 
 	// It reads only the guest's environment.
-	return forMachines(withLifecycle(cmd, lifecycle{NoConfig: true, NoUpdates: true}))
+	return meta.ForMachines(meta.WithLifecycle(cmd, meta.Lifecycle{NoConfig: true, NoUpdates: true}))
 }
 
 func newRunnerFetchSourceCmd() *cobra.Command {
@@ -48,7 +52,7 @@ func newRunnerFetchSourceCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "fetch-source",
 		Short: "Fetch a source snapshot's commit and store its archive",
-		Args:  noArgs,
+		Args:  meta.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			environ, err := runner.LoadEnvironment()
 			if err != nil {
@@ -80,7 +84,7 @@ func newRunnerBuildCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "build",
 		Short: "Build an image build's recipe and push the image",
-		Args:  noArgs,
+		Args:  meta.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			environ, err := runner.LoadEnvironment()
 			if err != nil {
@@ -121,7 +125,7 @@ func newRunnerSelfTestCmd() *cobra.Command {
 Exits 0 whenever the results were written, even when a check failed: the
 verdicts are in the document. --api-url (or MUSHER_API_URL) is the API whose
 egress is proved.`,
-		Args: noArgs,
+		Args: meta.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			environ, err := runner.LoadEnvironment()
 			if err != nil {
