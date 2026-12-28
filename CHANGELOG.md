@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.2](https://github.com/musher-dev/musher-cli/compare/v0.8.1...v0.8.2) (2026-12-28)
+
+
+### Features
+
+* **contracts:** publish help, exit codes and settings with the commands ([#209](https://github.com/musher-dev/musher-cli/issues/209)) ([a30c585](https://github.com/musher-dev/musher-cli/commit/a30c5854063050f9570a1ad9d0662ce41f62d6ff))
+
 ## [0.8.1](https://github.com/musher-dev/musher-cli/compare/v0.8.0...v0.8.1) (2026-12-28)
 
 
