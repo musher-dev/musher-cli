@@ -1,23 +1,15 @@
 package project
 
 import (
-	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/musher-dev/musher-cli/internal/cli/kit"
-	"github.com/musher-dev/musher-cli/internal/client"
-	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
-	"github.com/musher-dev/musher-cli/internal/platform"
 	"github.com/musher-dev/musher-cli/internal/wording"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
-
-// deployErrorCodePrefix namespaces platform deployment codes in CLI output.
-const deployErrorCodePrefix = "ERR-DEPLOY-"
 
 // stepLabels turn the workflow's stable step ids into human text. The ids are
 // the contract; the words are not.
@@ -221,180 +213,4 @@ func writeDeployAnswer(out *output.Writer, result *workflow.DeployResult) error 
 	}
 
 	return nil
-}
-
-// DeployFailure maps a workflow error onto the CLI's error contract.
-//
-// Deployment failure copy is not owned here on purpose. The platform ships
-// title, detail, remediation, origin and retryability on the wire so that a CLI
-// built before an error code existed still renders it correctly; a local
-// registry would go stale on the first server release.
-func DeployFailure(err error, name string) error {
-	var deployErr *workflow.DeployError
-	if errors.As(err, &deployErr) {
-		return deploymentFailedError(deployErr, name)
-	}
-
-	var buildErr *workflow.BuildError
-	if errors.As(err, &buildErr) {
-		return BuildFailure(err, "deploy")
-	}
-
-	if cliErr := convergeFailure(err, name); cliErr != nil {
-		return cliErr
-	}
-
-	// A malformed invocation is the user's typo, not the platform's verdict, so
-	// it exits like any other usage error rather than like a failed deployment.
-	var usageErr *workflow.UsageError
-	if errors.As(err, &usageErr) {
-		return &clierrors.CLIError{
-			Message: usageErr.Error(),
-			Hint:    "Run 'musher deploy --help' for the accepted forms",
-			Code:    clierrors.ExitUsage,
-		}
-	}
-
-	switch {
-	case errors.Is(err, workflow.ErrDeployTimedOut):
-		return &clierrors.CLIError{
-			Message:   "Timed out waiting for the deployment to become ready",
-			Hint:      "The deployment is still running. Follow it with 'musher status " + name + " --watch'",
-			Code:      clierrors.ExitTimeout,
-			ErrorCode: "ERR-DEPLOY-TIMEOUT",
-		}
-	case errors.Is(err, workflow.ErrDeployAborted):
-		return &clierrors.CLIError{
-			Message:   "The deployment was changed outside this command",
-			Hint:      "Check who suspended or deleted it with 'musher status " + name + "'",
-			Code:      clierrors.ExitConflict,
-			ErrorCode: "ERR-DEPLOY-ABORTED",
-		}
-	default:
-		return platform.Failure("Deploy failed", err) //nolint:wrapcheck // the use case says what failed
-	}
-}
-
-// convergeFailure maps the errors the converge loop raises — an invalid
-// document, a natural key held by something else — onto CLI errors with a
-// hint that names the offending slug. It returns nil for anything else.
-func convergeFailure(err error, name string) error {
-	var takenErr *workflow.NameTakenError
-	if errors.As(err, &takenErr) {
-		return &clierrors.CLIError{
-			Message: "A deployment named " + strconv.Quote(takenErr.Name) + " exists already",
-			Hint: "Give this one another name, as in 'musher deploy NAME ...', or change the one there is with 'musher deployment update " +
-				takenErr.Name + "'",
-			Code:      clierrors.ExitConflict,
-			ErrorCode: "ERR-DEPLOY-NAME-TAKEN",
-		}
-	}
-
-	var specErr *workflow.SpecError
-	if errors.As(err, &specErr) {
-		what, hint := "The deployment is", "Change the flags listed above. What no flag sets needs a project: 'musher init' writes one"
-		if specErr.Project {
-			what, hint = "The project's documents are", "Fix the fields listed above in the files they name and run the command again"
-		}
-
-		if specErr.Document == workflow.DocumentValues {
-			what, hint = "The values the app was given are", "Change the values listed above with --param NAME=VALUE, or --param-file for a secret. "+
-				"A connection is set up in the Console"
-		}
-
-		return &clierrors.CLIError{
-			Message:   what + " not valid for the platform: " + specErr.Error(),
-			Hint:      hint,
-			Details:   specErr.Lines(),
-			Code:      clierrors.ExitInvalidSpec,
-			ErrorCode: "ERR-DEPLOY-SPEC-INVALID",
-		}
-	}
-
-	var projectErr *workflow.ProjectError
-	if errors.As(err, &projectErr) {
-		return &clierrors.CLIError{
-			Message: "The project cannot be deployed: " + projectErr.Error(),
-			Hint:    "Fix the document and run the command again",
-			Code:    clierrors.ExitInvalidSpec,
-		}
-	}
-
-	var missingErr *workflow.MissingParametersError
-	if errors.As(err, &missingErr) {
-		return &clierrors.CLIError{
-			Message: "Nothing was built or deployed: " + missingErr.Error(),
-			Hint: "Pass --env KEY=VALUE for the environment variable a parameter feeds, " +
-				"or give the parameter a default or a generator in blueprint.yaml",
-			Code: clierrors.ExitUsage,
-		}
-	}
-
-	var foreignErr *workflow.ForeignDeploymentError
-	if errors.As(err, &foreignErr) {
-		return &clierrors.CLIError{
-			Message: "Refusing to update " + strconv.Quote(foreignErr.Name) + ": " + foreignErr.Error(),
-			Hint: "Deploy under another name (--name), or delete the existing one with " +
-				"'musher deployment delete " + foreignErr.Name + "', which deletes its data too",
-			Code:      clierrors.ExitConflict,
-			ErrorCode: "ERR-DEPLOY-FOREIGN-BLUEPRINT",
-		}
-	}
-
-	var conflictErr *workflow.ConflictError
-	if errors.As(err, &conflictErr) {
-		return &clierrors.CLIError{
-			Message:   "The " + conflictErr.Resource + " " + strconv.Quote(conflictErr.Slug) + " could not be updated",
-			Hint:      conflictHint(conflictErr, name),
-			Cause:     conflictErr.Err,
-			Code:      clierrors.ExitConflict,
-			ErrorCode: "ERR-DEPLOY-CONFLICT",
-		}
-	}
-
-	return nil
-}
-
-// conflictHint explains a natural-key conflict in terms of the slug.
-func conflictHint(conflictErr *workflow.ConflictError, name string) string {
-	switch {
-	case conflictErr.Resource == workflow.DocumentDeployment:
-		return "Another deploy of " + strconv.Quote(conflictErr.Slug) +
-			" is in progress; wait for it, then run 'musher status " + name + "'"
-	case client.ProblemOf(conflictErr.Err).Slug() == client.SlugRevisionConflict:
-		return "Someone else edited the " + conflictErr.Resource + " draft " + strconv.Quote(conflictErr.Slug) +
-			" at the same time; run the command again"
-	default:
-		return "The " + conflictErr.Resource + " slug " + strconv.Quote(conflictErr.Slug) +
-			" is held by something this deploy cannot adopt (managed elsewhere, or in a state that " +
-			"refuses changes). Deploy under another name, or resolve it in the Console"
-	}
-}
-
-// deploymentFailedError renders the platform's own failure account.
-func deploymentFailedError(deployErr *workflow.DeployError, name string) error {
-	cliErr := &clierrors.CLIError{
-		Message:   wording.MessageOr(deployErr.Title, "The deployment failed"),
-		Hint:      deployErr.Remediation,
-		Code:      clierrors.ExitDeployFailed,
-		ErrorCode: deployErrorCodePrefix + wording.MessageOr(deployErr.Code, "UNKNOWN"),
-	}
-
-	if deployErr.Detail != "" {
-		cliErr.Cause = clierrors.Errorf("%s", deployErr.Detail)
-	}
-
-	// A retry hint is only offered when the server both calls the failure
-	// retryable and currently permits the RETRY action. Suggesting a command
-	// the server will reject is worse than suggesting none.
-	if deployErr.CanRetry && name != "" {
-		retry := "Retry with 'musher deploy " + name + "'"
-		if cliErr.Hint == "" {
-			cliErr.Hint = retry
-		} else {
-			cliErr.Hint += ". " + retry
-		}
-	}
-
-	return cliErr
 }

@@ -50,7 +50,7 @@ func buildDeployInput(t *testing.T) *workflow.DeployInput {
 		t.Fatal(err)
 	}
 
-	return NewProjectInput(loaded, config.Load())
+	return workflow.NewProjectInput(loaded, config.Load())
 }
 
 func TestDeployBuildsAndDeploysTheBuiltImage(t *testing.T) {

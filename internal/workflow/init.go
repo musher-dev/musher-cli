@@ -237,20 +237,6 @@ func (p *ProjectInit) Finished() bool {
 		(p.options.Bare || p.keepsBlueprint() || !p.wantsBlueprint())
 }
 
-// IsNew says that no document describes an app yet, and that one is to be
-// described from what the directory holds.
-func (p *ProjectInit) IsNew() bool {
-	return p.NeedsRecipe() && !p.contents.Has(project.BlueprintFile) && len(p.contents.Components()) == 0
-}
-
-// WaitForApp makes a project of a directory that has nothing to build yet: only
-// its config. Running init again once there is an app adds the rest. It is for
-// a directory that [ProjectInit.IsNew].
-func (p *ProjectInit) WaitForApp() { p.waits = true }
-
-// Waits says that [ProjectInit.WaitForApp] was called.
-func (p *ProjectInit) Waits() bool { return p.waits }
-
 // wantsBlueprint says whether init adds a blueprint. It does not to an item
 // that is published as something else, nor to several components: which of them
 // run, and who can reach them, is for their author to say.

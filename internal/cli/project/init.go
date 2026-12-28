@@ -3,10 +3,8 @@ package project
 
 import (
 	"context"
-	"errors"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -18,13 +16,9 @@ import (
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/project"
-	"github.com/musher-dev/musher-cli/internal/session"
 	"github.com/musher-dev/musher-cli/internal/wording"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
-
-// sizeTimeout bounds asking the platform which compute profile it recommends.
-const sizeTimeout = 10 * time.Second
 
 // initFlags holds the parsed command line for `musher init`.
 type initFlags struct {
@@ -138,7 +132,7 @@ func runInit(cmd *cobra.Command, args []string, flags *initFlags) error {
 	return executeInit(cmd.Context(), out, dir, flags, &initDeps{
 		prompter:          newInitPrompter(out),
 		pin:               detect.PinImage,
-		size:              InitialSize(cfg),
+		size:              workflow.InitialSize(cfg),
 		defaultRepository: cfg.BuildRepository(),
 		buildpacksSet:     cmd.Flags().Changed("buildpacks"),
 		kindSet:           cmd.Flags().Changed("kind"),
@@ -162,7 +156,7 @@ func executeInit(ctx context.Context, out *output.Writer, dir string, flags *ini
 		Directory: dir, Name: flags.name, Repository: flags.repository, Bare: flags.bare, Force: flags.force,
 	})
 	if err != nil {
-		return InitFailure(err)
+		return workflow.ExplainInit(err) //nolint:wrapcheck // it says what failed
 	}
 
 	if opened.Converts != "" && len(recipeFlags) > 0 {
@@ -174,8 +168,8 @@ func executeInit(ctx context.Context, out *output.Writer, dir string, flags *ini
 	}
 
 	if len(recipeFlags) == 0 && !deps.kindSet {
-		if waitErr := WaitForApp(opened, dir); waitErr != nil {
-			return waitErr
+		if waitErr := opened.LookForApp(); waitErr != nil {
+			return waitErr //nolint:wrapcheck // it says what failed
 		}
 	}
 
@@ -196,12 +190,12 @@ func executeInit(ctx context.Context, out *output.Writer, dir string, flags *ini
 
 	planned, err := opened.Files(app)
 	if err != nil {
-		return InitFailure(err)
+		return workflow.ExplainInit(err) //nolint:wrapcheck // it says what failed
 	}
 
 	statuses, err := project.Write(dir, planned.Files, project.WriteOptions{Replace: flags.force, DryRun: flags.dryRun})
 	if err != nil {
-		return InitFailure(err)
+		return workflow.ExplainInit(err) //nolint:wrapcheck // it says what failed
 	}
 
 	if answerErr := writeInitAnswer(out, dir, opened, planned, statuses, flags.dryRun); answerErr != nil {
@@ -235,41 +229,6 @@ func initSize(ctx context.Context, out *output.Writer, opened *workflow.ProjectI
 	out.Info("Compute: %s. Change compute.profile in %s for another", size, project.BlueprintFile)
 }
 
-// InitialSize names the compute profile that deploy would run a new app on: the
-// deploy.size setting, or else the one the platform recommends. Asking for it
-// takes no login, and gives up before anyone minds.
-func InitialSize(cfg *config.Config) func(context.Context) (string, error) {
-	return func(ctx context.Context) (string, error) {
-		if size := cfg.DeploySize(); size != "" {
-			return size, nil
-		}
-
-		askCtx, cancel := context.WithTimeout(ctx, sizeTimeout)
-		defer cancel()
-
-		return session.NewPublicAPIClient(cfg.APIURL()).GetRecommendedComputeProfile(askCtx)
-	}
-}
-
-// WaitForApp leaves the app out of a new project when the directory holds
-// nothing to build: a recipe for it would be a guess.
-func WaitForApp(opened *workflow.ProjectInit, dir string) error {
-	if !opened.IsNew() {
-		return nil
-	}
-
-	det, err := detect.Detect(dir)
-	if err != nil {
-		return clierrors.Wrap(clierrors.ExitUsage, "Cannot inspect the project", err)
-	}
-
-	if det.Empty() {
-		opened.WaitForApp()
-	}
-
-	return nil
-}
-
 // recipeFlagsOf are the flags on the command line that describe a component.
 func recipeFlagsOf(flags *initFlags, deps *initDeps) []string {
 	var set []string
@@ -289,37 +248,6 @@ func recipeFlagsOf(flags *initFlags, deps *initDeps) []string {
 	}
 
 	return set
-}
-
-// InitFailure maps an error about the directory or the flags onto the CLI's
-// error contract.
-func InitFailure(err error) error {
-	var invalid *workflow.InvalidAppError
-	if errors.As(err, &invalid) {
-		return clierrors.Wrap(clierrors.ExitInvalidSpec, "Cannot convert "+source.Shown(invalid.Path), invalid.Err).
-			WithHint("Fix the file and run 'musher init' again, or move it away to start afresh")
-	}
-
-	var unusable *project.PathError
-	if errors.As(err, &unusable) {
-		return &clierrors.CLIError{
-			Message: source.Shown(unusable.Path) + " " + unusable.Reason,
-			Hint:    "Nothing was written. Mend it, or move it away, and run 'musher init' again",
-			Code:    clierrors.ExitUsage,
-		}
-	}
-
-	var usage *workflow.UsageError
-	if errors.As(err, &usage) {
-		return &clierrors.CLIError{
-			Message: "Cannot write the project: " + usage.Error(),
-			Hint:    "Nothing was written. Run 'musher init --help' for what the flags accept",
-			Code:    clierrors.ExitUsage,
-		}
-	}
-
-	return clierrors.Wrap(clierrors.ExitGeneral, "Cannot write the project", err).
-		WithHint("Run 'musher init' again: it keeps what is there")
 }
 
 // initName settles the project's name, asking when the directory's does not

@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/musher-dev/musher-cli/internal/cli/clitest"
-	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
 
@@ -90,86 +89,5 @@ func TestDeployReporterDropsEmptyActivity(t *testing.T) {
 
 	if stderr.Len() != 0 {
 		t.Errorf("stderr = %q, want blank activity dropped", stderr.String())
-	}
-}
-
-func TestDeployFailureMapsTimeoutAndAbort(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name     string
-		err      error
-		wantCode int
-		wantHint string
-	}{
-		{
-			name:     "timeout",
-			err:      workflow.ErrDeployTimedOut,
-			wantCode: clierrors.ExitTimeout,
-			wantHint: "musher status api --watch",
-		},
-		{
-			name:     "aborted",
-			err:      workflow.ErrDeployAborted,
-			wantCode: clierrors.ExitConflict,
-			wantHint: "musher status api",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			var cliErr *clierrors.CLIError
-			if !clierrors.As(DeployFailure(tt.err, "api"), &cliErr) {
-				t.Fatal("expected a *CLIError")
-			}
-
-			if cliErr.Code != tt.wantCode {
-				t.Errorf("code = %d, want %d", cliErr.Code, tt.wantCode)
-			}
-
-			if !strings.Contains(cliErr.Hint, tt.wantHint) {
-				t.Errorf("hint = %q, want %q", cliErr.Hint, tt.wantHint)
-			}
-		})
-	}
-}
-
-func TestDeployFailureWithoutRetryOffersNoRetryCommand(t *testing.T) {
-	t.Parallel()
-
-	err := DeployFailure(&workflow.DeployError{
-		Code:        "QUOTA",
-		Title:       "Quota exceeded",
-		Remediation: "Raise the quota",
-		IsRetryable: true,
-		CanRetry:    false,
-	}, "api")
-
-	var cliErr *clierrors.CLIError
-	if !clierrors.As(err, &cliErr) {
-		t.Fatal("expected a *CLIError")
-	}
-
-	if strings.Contains(cliErr.Hint, "Retry with") {
-		t.Errorf("hint = %q, want no retry suggestion the server would reject", cliErr.Hint)
-	}
-
-	if cliErr.Hint != "Raise the quota" {
-		t.Errorf("hint = %q, want the server's remediation verbatim", cliErr.Hint)
-	}
-}
-
-func TestDeployFailureUsesFallbackCopyWhenTheServerSaysNothing(t *testing.T) {
-	t.Parallel()
-
-	var cliErr *clierrors.CLIError
-	if !clierrors.As(DeployFailure(&workflow.DeployError{}, ""), &cliErr) {
-		t.Fatal("expected a *CLIError")
-	}
-
-	if cliErr.Message != "The deployment failed" || cliErr.ErrorCode != "ERR-DEPLOY-UNKNOWN" {
-		t.Errorf("cliErr = %+v", cliErr)
 	}
 }

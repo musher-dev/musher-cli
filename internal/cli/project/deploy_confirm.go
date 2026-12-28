@@ -67,7 +67,7 @@ func imageLabels(input *workflow.DeployInput) ([]string, error) {
 	builds, err := workflow.ProjectBuilds(
 		input.Project.Project, input.Project.Repository, input.Project.DefaultRepository, nil)
 	if err != nil {
-		return nil, DeployFailure(err, input.Name)
+		return nil, workflow.ExplainDeploy(err, input.Name) //nolint:wrapcheck // it says what failed
 	}
 
 	labels := make([]string, len(builds))

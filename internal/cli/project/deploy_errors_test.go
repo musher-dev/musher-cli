@@ -76,55 +76,6 @@ func TestExecuteDeployRefusesAForeignDeployment(t *testing.T) {
 	}
 }
 
-func TestDeployFailureConflictHintsNameTheSlug(t *testing.T) {
-	t.Parallel()
-
-	revisionConflict := &client.HTTPStatusError{
-		Status:  409,
-		Problem: &client.Problem{Type: "/errors/revision-conflict", Status: 409},
-	}
-
-	tests := []struct {
-		name string
-		err  error
-		want string
-	}{
-		{
-			name: "component slug held elsewhere",
-			err: &workflow.ConflictError{
-				Resource: workflow.DocumentComponent, Slug: "api",
-				Err: &client.HTTPStatusError{Status: 409},
-			},
-			want: `component slug "api" is held`,
-		},
-		{
-			name: "concurrent draft edit",
-			err:  &workflow.ConflictError{Resource: workflow.DocumentBlueprint, Slug: "api", Err: revisionConflict},
-			want: "at the same time",
-		},
-		{
-			name: "deployment race",
-			err: &workflow.ConflictError{
-				Resource: workflow.DocumentDeployment, Slug: "api",
-				Err: &client.HTTPStatusError{Status: 409},
-			},
-			want: "musher status api",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			var cliErr *clierrors.CLIError
-			if err := DeployFailure(tt.err, "api"); !errors.As(err, &cliErr) ||
-				cliErr.Code != clierrors.ExitConflict || !strings.Contains(cliErr.Hint, tt.want) {
-				t.Errorf("deployFailure() = %+v, want hint containing %q", err, tt.want)
-			}
-		})
-	}
-}
-
 func TestDeployPayloadCarriesTheRevision(t *testing.T) {
 	t.Parallel()
 

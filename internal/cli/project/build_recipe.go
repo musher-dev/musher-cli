@@ -58,7 +58,7 @@ func resolveProjectBuilds(
 	found, err := workflow.ProjectBuilds(loaded, flags.repository, cfg.BuildRepository(),
 		func(recipe *build.Recipe) error { return applyBuildFlags(recipe, flags) })
 	if err != nil {
-		return nil, BuildFailure(err, "build")
+		return nil, workflow.ExplainBuild(err, "build") //nolint:wrapcheck // it says what failed
 	}
 
 	if loaded.ConfigOnly() {

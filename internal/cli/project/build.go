@@ -2,7 +2,6 @@ package project
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"os/signal"
@@ -170,7 +169,7 @@ func executeBuilds(ctx context.Context, out *output.Writer, builds []namedBuild,
 	if len(builds) > 1 {
 		for i := range builds {
 			if err := workflow.CheckBuild(ctx, builds[i].input, workflow.BuildOptions{}); err != nil {
-				return BuildFailure(&workflow.UsageError{Err: clierrors.Errorf("%s: %w", builds[i].component, err)}, "build")
+				return workflow.ExplainBuild(&workflow.UsageError{Err: clierrors.Errorf("%s: %w", builds[i].component, err)}, "build") //nolint:wrapcheck // it says what failed
 			}
 		}
 	}
@@ -197,7 +196,7 @@ func executeBuild(ctx context.Context, out *output.Writer, wanted *namedBuild, e
 
 	result, err := workflow.Build(ctx, wanted.input, workflow.BuildOptions{Engine: engine})
 	if err != nil {
-		return BuildFailure(err, "build")
+		return workflow.ExplainBuild(err, "build") //nolint:wrapcheck // it says what failed
 	}
 
 	return writeBuildAnswer(out, wanted.component, &result)
@@ -244,36 +243,4 @@ func writeBuildAnswer(out *output.Writer, component string, result *build.Result
 		RecipeDigest: result.RecipeDigest,
 		DurationMS:   result.Duration.Milliseconds(),
 	})
-}
-
-// BuildFailure maps a workflow build error onto the CLI's error contract. It
-// returns nil when err is not a build error. command names the verb for the
-// usage hint.
-func BuildFailure(err error, command string) error {
-	var usageErr *workflow.UsageError
-	if errors.As(err, &usageErr) {
-		return &clierrors.CLIError{
-			Message: usageErr.Error(),
-			Hint:    "Run 'musher " + command + " --help' for the accepted forms",
-			Code:    clierrors.ExitUsage,
-		}
-	}
-
-	var buildErr *workflow.BuildError
-	if !errors.As(err, &buildErr) {
-		return clierrors.Wrap(clierrors.ExitExecution, "Build failed", err)
-	}
-
-	switch buildErr.Reason {
-	case workflow.BuildCanceled:
-		return &clierrors.CLIError{Message: "Build canceled", Code: clierrors.ExitInterrupted}
-	case workflow.BuildUnreachable:
-		return clierrors.Wrap(clierrors.ExitExecution, "Cannot reach the image builder", buildErr.Err).
-			WithHint("Run 'musher doctor' to check Docker and BuildKit")
-	case workflow.BuildPushDenied:
-		return clierrors.Wrap(clierrors.ExitExecution, "The registry refused the push", buildErr.Err).
-			WithHint("Run 'docker login " + buildErr.Host + "', then try again")
-	default:
-		return clierrors.Wrap(clierrors.ExitExecution, "Build failed", buildErr.Err)
-	}
 }

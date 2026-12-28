@@ -25,5 +25,5 @@ internal/tui/logs.go	580
 internal/tui/palette.go	558
 internal/tui/styles.go:newStyles	256
 internal/workflow/deploy.go	1373
-internal/workflow/init.go	581
+internal/workflow/init.go	567
 internal/workflow/project.go	503

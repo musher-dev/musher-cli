@@ -250,7 +250,7 @@ func (b *tuiBuild) Build(ctx context.Context, req tui.BuildRequest, events func(
 			return core.Result{}, context.Canceled
 		}
 
-		return core.Result{}, projectcmd.BuildFailure(err, "build") //nolint:wrapcheck // it says what failed
+		return core.Result{}, workflow.ExplainBuild(err, "build") //nolint:wrapcheck // it says what failed
 	}
 
 	return result, nil
@@ -272,7 +272,7 @@ func (b *tuiBuild) recipe(repository string) (recipe *core.Recipe, root string, 
 
 		builds, buildsErr := workflow.ProjectBuilds(source, repository, "", nil)
 		if buildsErr != nil {
-			return nil, "", projectcmd.BuildFailure(buildsErr, "build") //nolint:wrapcheck // it says what failed
+			return nil, "", workflow.ExplainBuild(buildsErr, "build") //nolint:wrapcheck // it says what failed
 		}
 
 		if len(builds) == 1 {
@@ -309,7 +309,7 @@ type tuiDeploy struct {
 
 // DeployDefaults implements tui.DeployService.
 func (d *tuiDeploy) DeployDefaults(context.Context) tui.DeployDefaults {
-	input := projectcmd.NewDeployInput(d.cfg)
+	input := workflow.NewDeployInput(d.cfg)
 
 	found, err := findSource(d.dir)
 	if err != nil {
@@ -349,7 +349,7 @@ func (d *tuiDeploy) projectDefaults(defaults *tui.DeployDefaults, directory stri
 		return
 	}
 
-	input := projectcmd.NewProjectInput(source, d.cfg)
+	input := workflow.NewProjectInput(source, d.cfg)
 
 	d.mu.Lock()
 	d.base = input
@@ -396,7 +396,7 @@ func (d *tuiDeploy) request(req *tui.DeployRequest) (*workflow.DeployInput, erro
 	d.mu.Unlock()
 
 	if base == nil {
-		base = projectcmd.NewDeployInput(d.cfg)
+		base = workflow.NewDeployInput(d.cfg)
 	}
 
 	input := *base
@@ -460,7 +460,7 @@ func (d *tuiDeploy) Deploy(ctx context.Context, req *tui.DeployRequest, rep tui.
 	case ctx.Err() != nil:
 		return outcome, context.Canceled
 	default:
-		return outcome, projectcmd.DeployFailure(err, input.Name) //nolint:wrapcheck // it says what failed
+		return outcome, workflow.ExplainDeploy(err, input.Name) //nolint:wrapcheck // it says what failed
 	}
 }
 
@@ -499,14 +499,14 @@ type tuiInit struct {
 func (i *tuiInit) open(req *tui.InitRequest) (*workflow.ProjectInit, error) {
 	opened, err := workflow.OpenInit(workflow.InitOptions{Directory: i.dir, Repository: req.Repository})
 	if err != nil {
-		return nil, projectcmd.InitFailure(err) //nolint:wrapcheck // it says what failed
+		return nil, workflow.ExplainInit(err) //nolint:wrapcheck // it says what failed
 	}
 
 	if opened.DirectoryName != "" && req.Name != "" {
 		opened.Slug = req.Name
 	}
 
-	if err := projectcmd.WaitForApp(opened, i.dir); err != nil {
+	if err := opened.LookForApp(); err != nil {
 		return nil, err //nolint:wrapcheck // it says what failed
 	}
 
@@ -561,7 +561,7 @@ func (i *tuiInit) files(req *tui.InitRequest, size string) (*workflow.InitFiles,
 
 	planned, err := opened.Files(&workflow.ScaffoldInput{Kind: req.Kind, Port: req.Port, Recipe: recipe})
 	if err != nil {
-		return nil, projectcmd.InitFailure(err) //nolint:wrapcheck // it says what failed
+		return nil, workflow.ExplainInit(err) //nolint:wrapcheck // it says what failed
 	}
 
 	if opened.Converts != "" {
@@ -643,7 +643,7 @@ func (i *tuiInit) WriteInit(ctx context.Context, original *tui.InitRequest) (tui
 
 	statuses, err := project.Write(i.dir, planned.Files, project.WriteOptions{})
 	if err != nil {
-		return written, projectcmd.InitFailure(err) //nolint:wrapcheck // it says what failed
+		return written, workflow.ExplainInit(err) //nolint:wrapcheck // it says what failed
 	}
 
 	for index, status := range statuses {
@@ -675,7 +675,7 @@ func newTUIServices(deps *tui.HomeDeps, cfg *config.Config, dir string, api *cli
 	engine := projectcmd.Engine(cfg)
 
 	deps.Build = &tuiBuild{dir: dir, cfg: cfg, engine: engine}
-	deps.Init = &tuiInit{dir: dir, pin: detect.PinImage, size: projectcmd.InitialSize(cfg)}
+	deps.Init = &tuiInit{dir: dir, pin: detect.PinImage, size: workflow.InitialSize(cfg)}
 
 	if api == nil {
 		return
