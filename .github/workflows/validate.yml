@@ -46,20 +46,22 @@ jobs:
         with:
           version: 3.x
 
-      - name: Install shellcheck
-        run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - name: Install the pinned linters
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        env:
+          MISE_LOCKED: "1"
+        with:
+          version: 2026.9.12
+          install_args: >-
+            aqua:golangci/golangci-lint aqua:koalaman/shellcheck aqua:mvdan/sh aqua:rhysd/actionlint
 
-      - name: Install golangci-lint
+      # Only for its cache of what golangci-lint has already read: `--help`
+      # lints nothing, and the task below does.
+      - name: Restore golangci-lint's cache
         uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         with:
-          version: v2.16.0
+          install-mode: none
           args: --help
-          install-mode: binary
-
-      - name: Install shfmt and actionlint
-        run: |
-          go install mvdan.cc/sh/v3/cmd/shfmt@v3.13.0
-          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.11
 
       - name: Lint the repository
         run: task check:ci:lint
@@ -215,20 +217,11 @@ jobs:
         with:
           build-cache: smoke
 
-      - name: Build musher
-        run: go build -o musher${{ matrix.os == 'windows-latest' && '.exe' || '' }} ./cmd/musher
-
-      - name: Test musher version
-        run: go run ./cmd/musher version
-
-      - name: Test musher --help
-        run: go run ./cmd/musher --help
-
-      - name: Test the repository policy
-        run: go test ./internal/policy
-
+      # test/script builds the real program and runs it, `version` and `--help`
+      # included, and ./... holds the repository policy, so neither is a step of
+      # its own. The two slowest packages come first, as in the Taskfile.
       - name: Test every package with the race detector
-        run: go test -race ./...
+        run: go test -race ./test/script ./cmd/musher ./...
 
   # ===========================================================================
   # Validate / Required: the single merge-blocking context from this workflow.
