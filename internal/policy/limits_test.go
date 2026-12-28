@@ -53,7 +53,6 @@ var waits = map[string]string{
 var linksBuildEngine = map[string]string{
 	"internal/cli/project": "builds images on this machine",
 	"internal/doctor":      "checks that a build can run here",
-	"internal/runner":      "builds inside the guest",
 }
 
 // TestNamedUsers holds the three lists above to the code, both ways.

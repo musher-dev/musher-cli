@@ -6,8 +6,8 @@ import (
 	"io"
 	"time"
 
-	"github.com/musher-dev/musher-cli/internal/build"
 	"github.com/musher-dev/musher-cli/internal/build/core"
+	"github.com/musher-dev/musher-cli/internal/build/guest"
 	"github.com/musher-dev/musher-cli/internal/runner/api"
 )
 
@@ -20,7 +20,7 @@ const (
 )
 
 // EngineBuild is what the runner asks an engine to build.
-type EngineBuild = build.GuestBuild
+type EngineBuild = guest.Spec
 
 // RegistryAuth supplies registry credentials by host.
 type RegistryAuth = core.RegistryAuth
@@ -90,7 +90,7 @@ func (e *BuildKitEngine) Build(ctx context.Context, spec *EngineBuild, auth Regi
 		}
 	}()
 
-	engine := &build.GuestEngine{Address: e.Address, Progress: e.Progress}
+	engine := &guest.Engine{Address: e.Address, Progress: e.Progress}
 	digest, err := engine.Build(ctx, spec, auth, events)
 
 	close(events)

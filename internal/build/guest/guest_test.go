@@ -1,4 +1,4 @@
-package build
+package guest
 
 import (
 	"os"
@@ -24,10 +24,10 @@ func TestGuestBuildUsesAPrivateDockerConfig(t *testing.T) {
 	t.Cleanup(func() { dockerconfig.SetDir(users) })
 
 	work := t.TempDir()
-	engine := &GuestEngine{Address: "unix:///nonexistent/buildkitd.sock"}
+	engine := &Engine{Address: "unix:///nonexistent/buildkitd.sock"}
 
 	// The recipe has no Dockerfile, so the build fails before any connection.
-	if _, err := engine.Build(t.Context(), &GuestBuild{
+	if _, err := engine.Build(t.Context(), &Spec{
 		Kind:       core.KindDockerfile,
 		SourceRoot: t.TempDir(),
 		Context:    ".",
@@ -39,7 +39,7 @@ func TestGuestBuildUsesAPrivateDockerConfig(t *testing.T) {
 		t.Fatal("a build with no Dockerfile succeeded")
 	}
 
-	want := filepath.Join(work, guestDockerConfig)
+	want := filepath.Join(work, privateDockerConfig)
 
 	if got := env.Get(env.DockerConfig); got != want {
 		t.Errorf("DOCKER_CONFIG = %q, want %q", got, want)
@@ -59,7 +59,7 @@ func TestGuestBuildUsesAPrivateDockerConfig(t *testing.T) {
 		t.Errorf("mode = %o, want 700", perm)
 	}
 
-	if _, err := engine.Build(t.Context(), &GuestBuild{Kind: core.KindDockerfile}, nil, nil); err == nil || core.StageOf(err) != core.StageInfrastructure {
+	if _, err := engine.Build(t.Context(), &Spec{Kind: core.KindDockerfile}, nil, nil); err == nil || core.StageOf(err) != core.StageInfrastructure {
 		t.Errorf("a build with no work directory = %v, want an infrastructure failure", err)
 	}
 }

@@ -1,4 +1,7 @@
-package build
+// Package guest builds an image inside an isolation guest: on the guest's own buildkitd,
+// from what the platform handed over. It is apart from internal/build so that runner mode
+// links neither pack nor the choice between the builders of a workstation.
+package guest
 
 import (
 	"context"
@@ -15,9 +18,9 @@ import (
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
-// GuestBuild is one build inside an isolation guest: the recipe the platform
+// Spec is one build inside an isolation guest: the recipe the platform
 // assigned, the extracted source, and the secret values it handed over.
-type GuestBuild struct {
+type Spec struct {
 	// Kind is core.KindDockerfile or core.KindBuildpacks.
 	Kind core.Kind
 	// SourceRoot is the extracted source archive.
@@ -42,9 +45,9 @@ type GuestBuild struct {
 	WorkDir string
 }
 
-// GuestEngine builds on the guest's local buildkitd and pushes with the
+// Engine builds on the guest's local buildkitd and pushes with the
 // credentials it is handed, never with the docker credential store.
-type GuestEngine struct {
+type Engine struct {
 	// Address is the buildkitd address.
 	Address string
 	// Progress, when set, receives BuildKit's plain progress rendering.
@@ -53,7 +56,7 @@ type GuestEngine struct {
 
 // Build builds and pushes b, returning the pushed manifest digest. Every
 // error carries the Stage it failed at.
-func (e *GuestEngine) Build(ctx context.Context, spec *GuestBuild, auth core.RegistryAuth, events chan<- core.Event) (string, error) {
+func (e *Engine) Build(ctx context.Context, spec *Spec, auth core.RegistryAuth, events chan<- core.Event) (string, error) {
 	if err := usePrivateDockerConfig(spec.WorkDir); err != nil {
 		return "", core.AtStage(core.StageInfrastructure, err) //nolint:wrapcheck // already a CLI error
 	}
@@ -101,9 +104,9 @@ func (e *GuestEngine) Build(ctx context.Context, spec *GuestBuild, auth core.Reg
 	}
 }
 
-// guestDockerConfig is the docker configuration directory a guest build uses,
+// privateDockerConfig is the docker configuration directory a guest build uses,
 // under its WorkDir.
-const guestDockerConfig = "docker-config"
+const privateDockerConfig = "docker-config"
 
 // usePrivateDockerConfig points the docker configuration directory at a new
 // private (0700) directory under workDir, for the whole process. BuildKit's
@@ -116,7 +119,7 @@ func usePrivateDockerConfig(workDir string) error {
 		return clierrors.Errorf("a guest build needs a work directory")
 	}
 
-	dir := filepath.Join(workDir, guestDockerConfig)
+	dir := filepath.Join(workDir, privateDockerConfig)
 
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return clierrors.Errorf("create the build's docker configuration directory: %w", err)

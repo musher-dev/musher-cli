@@ -17,7 +17,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/musher-dev/musher-cli/internal/build"
+	"github.com/musher-dev/musher-cli/internal/build/guest"
 	"github.com/musher-dev/musher-cli/internal/transport"
 )
 
@@ -223,11 +223,11 @@ func (s *SelfTest) defaults() {
 	}
 
 	if s.Workers == nil {
-		s.Workers = build.ProbeWorkers
+		s.Workers = guest.ProbeWorkers
 	}
 
 	if s.ScratchBuild == nil {
-		s.ScratchBuild = build.ScratchBuild
+		s.ScratchBuild = guest.ScratchBuild
 	}
 
 	if s.DenyTimeout == 0 {
