@@ -112,7 +112,7 @@ depend on its environment, exit codes and documents.
 - **Naming**: `musher <noun> [<noun>] <verb>`, words from `contracts/cli/vocabulary.json`, no aliases, and the API
   operations named. Use the constructors in `cmd/musher/command.go`. `command_policy_test.go` enforces it.
 - **Lifecycle**: a command that keeps running, reads no config or looks for no update declares it
-  (`cmd/musher/lifecycle.go`). Never test a command's path in the root's hooks.
+  (`internal/cli/meta/lifecycle.go`). Never test a command's path in the root's hooks.
 - **stdout is the answer, stderr is the story.** Print through `output.FromContext(cmd.Context())`. With `--json`, stderr
   has nothing but the error object, so `out.Info` is silent. A command that must talk to somebody uses `out.ForPerson()`.
 - **Errors**: use `CLIError` from `internal/errors`, and wrap with `clierrors.Errorf("context: %w", err)`. `fmt.Errorf` is

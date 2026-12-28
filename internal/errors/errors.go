@@ -192,6 +192,11 @@ func As(err error, target **CLIError) bool {
 
 // --- Common error constructors ---
 
+// UsageFailure is a command line that is wrong.
+func UsageFailure(message, hint string) error {
+	return &CLIError{Message: message, Hint: hint, Code: ExitUsage}
+}
+
 // NotAuthenticated returns an error indicating missing credentials.
 func NotAuthenticated() *CLIError {
 	hint := "Run 'musher auth login' or set MUSHER_API_KEY"

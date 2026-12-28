@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
@@ -102,13 +103,13 @@ func newNamedRunCmd(
 		Short:       spec.Short,
 		Long:        spec.Long,
 		Example:     spec.Example,
-		Args:        argumentsOf(spec.Use),
-		Annotations: calls(spec.Operations...),
+		Args:        meta.ArgumentsOf(spec.Use),
+		Annotations: meta.Calls(spec.Operations...),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 
 			if spec.Rolls && wait.Timeout <= 0 {
-				return usageFailure("--timeout must be more than 0", "Use --no-wait to not wait at all")
+				return clierrors.UsageFailure("--timeout must be more than 0", "Use --no-wait to not wait at all")
 			}
 
 			current, err := newCall(ctx, spec, args, deployment, mustName != nil && mustName())
@@ -214,7 +215,7 @@ func (c *call) fillIn(spec *commandSpec, mustName bool) error {
 	}
 
 	if mustName {
-		return usageFailure("--yes does not guess the deployment from the project here", how)
+		return clierrors.UsageFailure("--yes does not guess the deployment from the project here", how)
 	}
 
 	name, err := otherwise(c.Out)
@@ -230,7 +231,7 @@ func (c *call) fillIn(spec *commandSpec, mustName bool) error {
 // newNounCmd builds a command that only holds others.
 func newNounCmd(use, short, long string, commands ...*cobra.Command) *cobra.Command {
 	cmd := &cobra.Command{
-		Use: use, Short: short, Long: long, Args: groupArgs,
+		Use: use, Short: short, Long: long, Args: meta.GroupArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 
@@ -272,7 +273,7 @@ func newListCmd[T any](spec *listSpec[T]) *cobra.Command {
 	base := spec.commandSpec
 	base.Check = func() error {
 		if page.Limit < 1 {
-			return usageFailure("--limit must be at least 1", "Use --all to list every one")
+			return clierrors.UsageFailure("--limit must be at least 1", "Use --all to list every one")
 		}
 
 		if spec.Check != nil {

@@ -1,6 +1,10 @@
 package main
 
-import "github.com/musher-dev/musher-cli/internal/wording"
+import (
+	"github.com/musher-dev/musher-cli/internal/cli/meta"
+	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/wording"
+)
 
 // The names under which this package uses what it shares with the packages of
 // commands (docs/decisions/0005). A command that gets a package of its own imports
@@ -27,4 +31,31 @@ var (
 	printable       = wording.Printable
 	relativeAge     = wording.RelativeAge
 	yesOrNo         = wording.YesOrNo
+)
+
+// What a command takes on its command line, and what it says about itself.
+type lifecycle = meta.Lifecycle
+
+const (
+	annotationOperations = meta.AnnotationOperations
+	offeringAgents       = meta.OfferingAgents
+	offeringDesks        = meta.OfferingDesks
+	offeringIdle         = meta.OfferingIdle
+)
+
+var (
+	argumentsOf       = meta.ArgumentsOf
+	calls             = meta.Calls
+	countArgs         = meta.CountArgs
+	flagsNeedOffering = meta.FlagsNeedOffering
+	forMachines       = meta.ForMachines
+	groupArgs         = meta.GroupArgs
+	lifecycleOf       = meta.LifecycleOf
+	needsOffering     = meta.NeedsOffering
+	noArgs            = meta.NoArgs
+	pickBoolFlagOrEnv = meta.PickBoolFlagOrEnv
+	pickFlagOrEnv     = meta.PickFlagOrEnv
+	usageFailure      = clierrors.UsageFailure
+	wireWord          = meta.WireWord
+	withLifecycle     = meta.WithLifecycle
 )

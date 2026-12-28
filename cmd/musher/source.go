@@ -177,7 +177,7 @@ func projectDeployment(out *output.Writer) (string, error) {
 		return name, err
 	}
 
-	return "", usageFailure("No deployment name", "Name the deployment, or run this from a project")
+	return "", clierrors.UsageFailure("No deployment name", "Name the deployment, or run this from a project")
 }
 
 func validateFailure(err error) error {

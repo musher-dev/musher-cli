@@ -47,7 +47,7 @@ func (f *paramFlags) check() error {
 
 	for name := range f.files {
 		if _, twice := f.given[name]; twice {
-			return usageFailure(name+" is given twice", "Give each value once")
+			return clierrors.UsageFailure(name+" is given twice", "Give each value once")
 		}
 	}
 
@@ -61,7 +61,7 @@ func (f *paramFlags) texts(form *client.DeployForm) (map[string]string, error) {
 
 	for name := range f.given {
 		if field := platform.FormField(form, name); field != nil && field.Sensitive {
-			return nil, usageFailure(name+" is a secret, and --param would leave it in your shell's history",
+			return nil, clierrors.UsageFailure(name+" is a secret, and --param would leave it in your shell's history",
 				"Give it with --param-file "+name+"=PATH, or with - as the path to read standard input")
 		}
 	}
@@ -86,7 +86,7 @@ func parseParams(pairs []string) (map[string]string, error) {
 	for _, pair := range pairs {
 		name, value, found := strings.Cut(pair, "=")
 		if name = strings.TrimSpace(name); !found || name == "" {
-			return nil, usageFailure("Invalid --param value: it does not start with NAME=", "Use --param NAME=VALUE")
+			return nil, clierrors.UsageFailure("Invalid --param value: it does not start with NAME=", "Use --param NAME=VALUE")
 		}
 
 		given[name] = value
@@ -103,7 +103,7 @@ func parseParamFiles(pairs []string) (map[string]string, error) {
 	for _, pair := range pairs {
 		name, path, found := strings.Cut(pair, "=")
 		if name = strings.TrimSpace(name); !found || name == "" || path == "" {
-			return nil, usageFailure("Invalid --param-file value "+strconv.Quote(pair), "Use --param-file NAME=PATH")
+			return nil, clierrors.UsageFailure("Invalid --param-file value "+strconv.Quote(pair), "Use --param-file NAME=PATH")
 		}
 
 		if path == "-" {
@@ -114,7 +114,7 @@ func parseParamFiles(pairs []string) (map[string]string, error) {
 	}
 
 	if stdin > 1 {
-		return nil, usageFailure("Only one value can come from standard input", "Read the others from a file")
+		return nil, clierrors.UsageFailure("Only one value can come from standard input", "Read the others from a file")
 	}
 
 	return files, nil

@@ -51,7 +51,7 @@ There is no second program for the long-running jobs
 ## Command lifecycles
 
 Most commands run once and answer. Some run until they are stopped, and some must not touch a person's settings. Each
-command that is not ordinary says so with `withLifecycle`, in `cmd/musher/lifecycle.go`.
+command that is not ordinary says so with `meta.WithLifecycle`, in `internal/cli/meta/lifecycle.go`.
 
 | Property | Meaning |
 | --- | --- |
@@ -88,7 +88,7 @@ An arrow means "may import". Every layer may import the foundation, and none may
 
 ```mermaid
 flowchart TD
-    cmd["<b>Commands</b><br/>cmd/musher, internal/cli/clitest"]
+    cmd["<b>Commands</b><br/>cmd/musher, internal/cli/meta, internal/cli/clitest"]
     front["<b>Presentation</b><br/>output, prompt, tui, doctor"]
     cases["<b>Use cases</b><br/>platform, workflow, runner,<br/>deskwork, mcpserver, agenthealth"]
     docs["<b>Documents</b><br/>project, document, valueschema,<br/>deployspec, markdown"]
@@ -136,6 +136,7 @@ All are under `internal/`.
 
 | Package | Holds |
 | --- | --- |
+| `cli/meta` | What a command says about itself: its arguments, how it runs, the operations it calls, the offering it needs |
 | `cli/clitest` | What the tests of the commands share |
 | `platform` | The use cases of the platform's resources, one file each: lookup, paging, waiting, what a failure means |
 | `workflow` | Deploying and building a project, and what `init` writes |
@@ -213,7 +214,7 @@ The package prints nothing, reads no credential, restarts nothing and chooses no
 
 To add a service command:
 
-1. **Declare it** with `withLifecycle` and `Service`, and with `NoUpdates`, because a binary in use must not look for its replacement. Add
+1. **Declare it** with `meta.WithLifecycle` and `Service`, and with `NoUpdates`, because a binary in use must not look for its replacement. Add
    `NoConfig` when it has a credential of its own.
 2. **Write the loop** in a package of its own under `internal/`. Give it the calls it may make as functions, as
    `agenthealth.Run` is given `send`. It then needs no client and is easy to test.

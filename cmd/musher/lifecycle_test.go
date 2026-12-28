@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/spf13/cobra"
+
+	"github.com/musher-dev/musher-cli/internal/cli/meta"
 )
 
 // TestCommandPolicyLifecycle holds the lifecycle of every command, the hidden ones
@@ -13,11 +15,11 @@ import (
 func TestCommandPolicyLifecycle(t *testing.T) {
 	t.Parallel()
 
-	runnerMode := lifecycle{NoConfig: true, NoUpdates: true}
-	reporter := lifecycle{Service: true, NoUpdates: true}
-	quiet := lifecycle{NoUpdates: true}
+	runnerMode := meta.Lifecycle{NoConfig: true, NoUpdates: true}
+	reporter := meta.Lifecycle{Service: true, NoUpdates: true}
+	quiet := meta.Lifecycle{NoUpdates: true}
 
-	exceptions := map[string]lifecycle{
+	exceptions := map[string]meta.Lifecycle{
 		"runner":              runnerMode,
 		"runner fetch-source": runnerMode,
 		"runner build":        runnerMode,
@@ -47,7 +49,7 @@ func TestCommandPolicyLifecycle(t *testing.T) {
 		name := strings.TrimPrefix(strings.TrimPrefix(cmd.CommandPath(), "musher"), " ")
 		seen[name] = true
 
-		got, want := lifecycleOf(cmd), exceptions[name]
+		got, want := meta.LifecycleOf(cmd), exceptions[name]
 		if got != want {
 			t.Errorf("musher %s: lifecycle = %+v, want %+v", name, got, want)
 		}
@@ -79,7 +81,7 @@ func TestLifecycleIsNotReadFromAName(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := lifecycleOf(cmd); got != (lifecycle{}) {
+	if got := meta.LifecycleOf(cmd); got != (meta.Lifecycle{}) {
 		t.Errorf("musher deployment update: lifecycle = %+v, want an ordinary command", got)
 	}
 }

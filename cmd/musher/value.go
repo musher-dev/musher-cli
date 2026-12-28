@@ -51,7 +51,7 @@ func (s *valueSource) read(prompter valuePrompter) (string, error) {
 	}
 
 	if strings.TrimSpace(value) == "" {
-		return "", usageFailure(s.What+" is empty", "Nothing was changed")
+		return "", clierrors.UsageFailure(s.What+" is empty", "Nothing was changed")
 	}
 
 	return value, nil
@@ -63,7 +63,7 @@ func (s *valueSource) text(prompter valuePrompter) (string, error) {
 	}
 
 	if !prompter.CanPrompt() {
-		return "", usageFailure(s.What+" is needed, and there is no terminal to ask on",
+		return "", clierrors.UsageFailure(s.What+" is needed, and there is no terminal to ask on",
 			"Give it with "+s.Flag+" PATH, or with - as the path to read standard input")
 	}
 
@@ -101,9 +101,9 @@ func (f *valueFlags) given() bool { return f.set.Changed("value") || f.path != "
 func (f *valueFlags) check() error {
 	switch {
 	case f.set.Changed("value") && f.path != "":
-		return usageFailure("--value and --value-file cannot be used together", "Give the value once")
+		return clierrors.UsageFailure("--value and --value-file cannot be used together", "Give the value once")
 	case f.kind != "" && f.kind != valueText && f.kind != valueJSON:
-		return usageFailure("--type does not take "+f.kind, "Use text or json")
+		return clierrors.UsageFailure("--type does not take "+f.kind, "Use text or json")
 	default:
 		return nil
 	}
@@ -124,7 +124,7 @@ func (f *valueFlags) read(prompter valuePrompter, path string, secret bool, repl
 			return "", err
 		}
 	case secret:
-		return "", usageFailure(path+" is a secret, and --value would leave it in your shell's history",
+		return "", clierrors.UsageFailure(path+" is a secret, and --value would leave it in your shell's history",
 			"Leave --value out to be asked for it, or give it with --value-file PATH, or with - as the path to read standard input")
 	}
 
@@ -149,7 +149,7 @@ func (f *valueFlags) read(prompter valuePrompter, path string, secret bool, repl
 			hint = "The value it replaces is not text. To store text, add --type text"
 		}
 
-		return "", usageFailure("The value of "+path+" is not JSON", hint)
+		return "", clierrors.UsageFailure("The value of "+path+" is not JSON", hint)
 	}
 
 	return client.JSON(text), nil

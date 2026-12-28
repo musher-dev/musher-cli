@@ -76,6 +76,7 @@ var musher = architecture{
 
 		"cmd/musher":           commands,
 		"internal/cli/clitest": commands,
+		"internal/cli/meta":    commands,
 
 		"internal/policy":   testSupport,
 		"internal/testutil": testSupport,
@@ -105,6 +106,8 @@ var musher = architecture{
 		"internal/workflow":  {"internal/platform"},
 
 		"internal/prompt": {"internal/output"},
+
+		"cmd/musher": {"internal/cli/meta"},
 	},
 }
 
