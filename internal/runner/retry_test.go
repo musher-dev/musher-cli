@@ -14,6 +14,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/musher-dev/musher-cli/internal/backoff"
 	"github.com/musher-dev/musher-cli/internal/runner/api"
 )
 
@@ -157,19 +158,14 @@ func TestRetryWaits(t *testing.T) {
 	}
 }
 
-// TestRetryPolicies pins the longest waits too, which so few tries never pass.
+// TestRetryPolicies says which policy each part is given. internal/backoff holds the
+// numbers.
 func TestRetryPolicies(t *testing.T) {
 	t.Parallel()
 
 	fetcher, builder := wired(t, &refusing{})
 
-	for name, test := range map[string]struct{ got, want RetryPolicy }{
-		"a call of fetch-source": {fetcher.Client.retry, RetryPolicy{Attempts: 6, Base: time.Second, Max: 16 * time.Second}},
-		"a call of build":        {builder.Client.retry, RetryPolicy{Attempts: 6, Base: time.Second, Max: 16 * time.Second}},
-		"a transfer":             {fetcher.Retry, RetryPolicy{Attempts: 3, Base: 2 * time.Second, Max: 8 * time.Second}},
-	} {
-		if test.got != test.want {
-			t.Errorf("%s: %+v, want %+v", name, test.got, test.want)
-		}
+	if fetcher.Client.retry != backoff.RunnerCall || builder.Client.retry != backoff.RunnerCall || fetcher.Retry != backoff.RunnerCopy {
+		t.Errorf("policies = %+v, %+v, %+v", fetcher.Client.retry, builder.Client.retry, fetcher.Retry)
 	}
 }

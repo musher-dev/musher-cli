@@ -17,13 +17,14 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/musher-dev/musher-cli/internal/backoff"
 	"github.com/musher-dev/musher-cli/internal/build"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/runner"
 	"github.com/musher-dev/musher-cli/internal/runner/api"
 )
 
-var fastRetry = runner.RetryPolicy{Attempts: 2, Base: time.Millisecond, Max: time.Millisecond}
+var fastRetry = backoff.Policy{Tries: 2, Base: time.Millisecond, Max: time.Millisecond}
 
 func newClient(t *testing.T, f *fakeAPI) *runner.Client {
 	t.Helper()

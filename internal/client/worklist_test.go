@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/musher-dev/musher-cli/internal/backoff"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/testutil"
 )
@@ -117,7 +118,7 @@ func TestAddWorkItemSendsTheKeyItIsGiven(t *testing.T) {
 		return testutil.JSONResponse(http.StatusCreated, workItemJSON), nil
 	})
 
-	client.SetRetryHooks(api, client.BackoffPolicy{MaxAttempts: 2}, func(context.Context, time.Duration) error { return nil })
+	client.SetRetryHooks(api, backoff.Policy{Tries: 2}, func(context.Context, time.Duration) error { return nil })
 
 	input := client.AddWorkItemInput{Title: "Keep filters", Links: []client.WorkItemLink{{Link: "https://example.com/12"}}}
 	if _, err := api.AddWorkItem(t.Context(), "org-1", "desk-1", "key-1", input); err != nil {

@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/musher-dev/musher-cli/internal/backoff"
 )
 
 // recorder captures what the fake platform saw, guarded because httptest
@@ -475,7 +477,7 @@ func TestFollowAgainstFakePlatform(t *testing.T) {
 
 	opts := Options{
 		IdleTimeout: 5 * time.Second,
-		MaxAttempts: 2,
+		Backoff:     backoff.Policy{Tries: 2},
 		OnReconnect: func() { reconnects++ },
 	}
 

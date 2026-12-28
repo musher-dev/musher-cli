@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/musher-dev/musher-cli/internal/backoff"
 	"github.com/musher-dev/musher-cli/internal/client"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 )
@@ -21,7 +22,7 @@ import (
 // that are not about retries stay instant.
 func noRetryClient(baseURL, apiKey string) *client.Client {
 	created := client.New(baseURL, apiKey)
-	client.SetRetryHooks(created, client.BackoffPolicy{MaxAttempts: 1}, func(context.Context, time.Duration) error {
+	client.SetRetryHooks(created, backoff.Policy{Tries: 1}, func(context.Context, time.Duration) error {
 		return nil
 	})
 

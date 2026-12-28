@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/musher-dev/musher-cli/internal/backoff"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/runner/api"
 )
@@ -175,7 +176,7 @@ func (g *GrantSource) Keep(ctx context.Context) {
 
 		g.mu.Unlock()
 
-		if err := sleepCtx(ctx, wait); err != nil {
+		if err := backoff.Sleep(ctx, wait); err != nil {
 			return
 		}
 

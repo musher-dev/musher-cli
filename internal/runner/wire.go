@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/musher-dev/musher-cli/internal/backoff"
 	"github.com/musher-dev/musher-cli/internal/buildinfo"
 )
 
@@ -21,7 +22,7 @@ func NewFetcher(environ *Environment, log *slog.Logger) (*Fetcher, error) {
 		return nil, err
 	}
 
-	client, err := NewClient(environ.APIURL, environ.Token, nil, DefaultRetry)
+	client, err := NewClient(environ.APIURL, environ.Token, nil, backoff.RunnerCall)
 	if err != nil {
 		return nil, err
 	}
@@ -33,7 +34,7 @@ func NewFetcher(environ *Environment, log *slog.Logger) (*Fetcher, error) {
 		HTTP:        plainHTTPClient(),
 		ScratchDir:  environ.ScratchDir,
 		TokenExpiry: expiry,
-		Retry:       RetryPolicy{Attempts: 3, Base: 2 * time.Second, Max: 8 * time.Second},
+		Retry:       backoff.RunnerCopy,
 		Log:         log,
 	}, nil
 }
@@ -46,7 +47,7 @@ func NewBuilder(environ *Environment, buildkitHost string, progress io.Writer, l
 		return nil, err
 	}
 
-	client, err := NewClient(environ.APIURL, environ.Token, nil, DefaultRetry)
+	client, err := NewClient(environ.APIURL, environ.Token, nil, backoff.RunnerCall)
 	if err != nil {
 		return nil, err
 	}

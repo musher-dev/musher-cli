@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/musher-dev/musher-cli/internal/backoff"
 	"github.com/musher-dev/musher-cli/internal/client/stream"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 )
@@ -31,7 +32,7 @@ type Client struct {
 	baseErr    error
 	bearer     Bearer
 	httpClient *http.Client
-	backoff    BackoffPolicy
+	backoff    backoff.Policy
 
 	// sleep is the backoff wait, overridable so tests need not spend real time.
 	sleep func(context.Context, time.Duration) error
@@ -198,8 +199,8 @@ func NewWithBearer(baseURL string, bearer Bearer, httpClient *http.Client) *Clie
 		baseURL:    baseURL,
 		bearer:     bearer,
 		httpClient: httpClient,
-		backoff:    DefaultBackoff(),
-		sleep:      sleepContext,
+		backoff:    backoff.Request,
+		sleep:      backoff.Sleep,
 	}
 
 	// Parse once. Every request then composes segments onto the parsed URL,

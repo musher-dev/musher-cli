@@ -471,7 +471,7 @@ func TestWorklistReachesNoNetwork(t *testing.T) {
 // client: the shape of a report and its words, and nothing that makes a request.
 // Run is given the one call it makes.
 var agentHealthUses = regexp.MustCompile(
-	`^(APITime|HTTPStatusError|BackoffPolicy|Agent[A-Z]\w*|Harness[A-Z]\w*|System[A-Z]\w*|Condition[A-Z]\w*|Reason[A-Z]\w*|` +
+	`^(APITime|HTTPStatusError|Agent[A-Z]\w*|Harness[A-Z]\w*|System[A-Z]\w*|Condition[A-Z]\w*|Reason[A-Z]\w*|` +
 		`WithinUsageLimit|MachineHealthy|ChannelConnected|WorkBackedUp)$`)
 
 // TestAgentHealthReachesNothingElse holds the health reporter to reading how the

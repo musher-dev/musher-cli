@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/musher-dev/musher-cli/internal/backoff"
 	"github.com/musher-dev/musher-cli/internal/client"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 )
@@ -54,109 +55,22 @@ func retryClient(baseURL string, attempts int) (*client.Client, *sleepRecorder) 
 	rec := &sleepRecorder{}
 	created := client.New(baseURL, "key")
 
-	client.SetRetryHooks(created, client.BackoffPolicy{
-		MaxAttempts: attempts,
-		Base:        10 * time.Millisecond,
-		Max:         100 * time.Millisecond,
+	client.SetRetryHooks(created, backoff.Policy{
+		Tries: attempts,
+		Base:  10 * time.Millisecond,
+		Max:   100 * time.Millisecond,
 	}, rec.sleep)
 
 	return created, rec
 }
 
-func TestDefaultBackoff(t *testing.T) {
+// TestNewClientBackoff: the numbers themselves are held by internal/backoff.
+func TestNewClientBackoff(t *testing.T) {
 	t.Parallel()
 
-	policy := client.DefaultBackoff()
-
-	if policy.MaxAttempts != 4 {
-		t.Errorf("MaxAttempts = %d, want 4", policy.MaxAttempts)
+	if got := client.Backoff(client.New("https://api.test", "k")); got != backoff.Request {
+		t.Errorf("new clients use %+v, want %+v", got, backoff.Request)
 	}
-
-	if policy.Base != 250*time.Millisecond {
-		t.Errorf("Base = %v, want 250ms", policy.Base)
-	}
-
-	if policy.Max != 8*time.Second {
-		t.Errorf("Max = %v, want 8s", policy.Max)
-	}
-
-	if policy.Jitter != 0.3 {
-		t.Errorf("Jitter = %v, want 0.3", policy.Jitter)
-	}
-
-	if got := client.Backoff(client.New("https://api.test", "k")); got != policy {
-		t.Errorf("new clients use %+v, want the default policy", got)
-	}
-}
-
-func TestBackoffDelay(t *testing.T) {
-	t.Parallel()
-
-	deterministic := client.BackoffPolicy{MaxAttempts: 5, Base: 250 * time.Millisecond, Max: 8 * time.Second}
-
-	tests := []struct {
-		name       string
-		policy     client.BackoffPolicy
-		attempt    int
-		retryAfter time.Duration
-		want       time.Duration
-	}{
-		{"first retry", deterministic, 1, 0, 250 * time.Millisecond},
-		{"second retry doubles", deterministic, 2, 0, 500 * time.Millisecond},
-		{"third retry doubles again", deterministic, 3, 0, time.Second},
-		{"fourth retry", deterministic, 4, 0, 2 * time.Second},
-		{"clamped at max", deterministic, 10, 0, 8 * time.Second},
-		{"absurd attempt cannot overflow", deterministic, 1000, 0, 8 * time.Second},
-		{"attempt below one is treated as one", deterministic, 0, 0, 250 * time.Millisecond},
-		{"retry-after wins", deterministic, 1, 3 * time.Second, 3 * time.Second},
-		{"retry-after is clamped to max", deterministic, 1, time.Hour, 8 * time.Second},
-		{"zero policy falls back to defaults", client.BackoffPolicy{}, 1, 0, 250 * time.Millisecond},
-		{"zero max falls back", client.BackoffPolicy{Base: time.Second}, 1, 0, time.Second},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			if got := tt.policy.Delay(tt.attempt, tt.retryAfter); got != tt.want {
-				t.Errorf("Delay(%d, %v) = %v, want %v", tt.attempt, tt.retryAfter, got, tt.want)
-			}
-		})
-	}
-}
-
-func TestBackoffDelayJitter(t *testing.T) {
-	t.Parallel()
-
-	policy := client.BackoffPolicy{MaxAttempts: 4, Base: time.Second, Max: 8 * time.Second, Jitter: 0.3}
-
-	var varied bool
-
-	for range 50 {
-		got := policy.Delay(1, 0)
-		if got < 700*time.Millisecond || got > 1300*time.Millisecond {
-			t.Fatalf("Delay = %v, want within +/-30%% of 1s", got)
-		}
-
-		if got != time.Second {
-			varied = true
-		}
-	}
-
-	if !varied {
-		t.Error("jitter never varied the delay")
-	}
-
-	t.Run("jitter above one is clamped and never exceeds max", func(t *testing.T) {
-		t.Parallel()
-
-		wild := client.BackoffPolicy{Base: 8 * time.Second, Max: 8 * time.Second, Jitter: 5}
-		for range 50 {
-			if got := wild.Delay(1, 0); got <= 0 || got > 8*time.Second {
-				t.Fatalf("Delay = %v, want within (0, 8s]", got)
-			}
-		}
-	})
 }
 
 func TestParseRetryAfter(t *testing.T) {
@@ -618,10 +532,10 @@ func TestRetryStopsWhenDelayExceedsDeadline(t *testing.T) {
 
 	// A 5s backoff cannot fit in a 50ms budget: sleeping would guarantee a
 	// timeout, so the client must fail immediately instead.
-	client.SetRetryHooks(created, client.BackoffPolicy{
-		MaxAttempts: 4,
-		Base:        5 * time.Second,
-		Max:         30 * time.Second,
+	client.SetRetryHooks(created, backoff.Policy{
+		Tries: 4,
+		Base:  5 * time.Second,
+		Max:   30 * time.Second,
 	}, rec.sleep)
 
 	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
@@ -662,10 +576,10 @@ func TestRetryAbortsOnContextCancellation(t *testing.T) {
 	rec := &sleepRecorder{err: context.Canceled}
 	created := client.New(srv.URL, "key")
 
-	client.SetRetryHooks(created, client.BackoffPolicy{
-		MaxAttempts: 4,
-		Base:        10 * time.Millisecond,
-		Max:         time.Second,
+	client.SetRetryHooks(created, backoff.Policy{
+		Tries: 4,
+		Base:  10 * time.Millisecond,
+		Max:   time.Second,
 	}, func(sleepCtx context.Context, delay time.Duration) error {
 		cancel() // The user hits Ctrl-C while the client is backing off.
 
@@ -684,37 +598,6 @@ func TestRetryAbortsOnContextCancellation(t *testing.T) {
 	if slept := rec.recorded(); len(slept) != 1 {
 		t.Errorf("sleeps = %v, want the backoff to abort after the first wait", slept)
 	}
-}
-
-func TestSleepContext(t *testing.T) {
-	t.Parallel()
-
-	t.Run("zero delay returns immediately", func(t *testing.T) {
-		t.Parallel()
-
-		if err := client.SleepContext(t.Context(), 0); err != nil {
-			t.Errorf("unexpected error: %v", err)
-		}
-	})
-
-	t.Run("completes a short delay", func(t *testing.T) {
-		t.Parallel()
-
-		if err := client.SleepContext(t.Context(), time.Millisecond); err != nil {
-			t.Errorf("unexpected error: %v", err)
-		}
-	})
-
-	t.Run("returns on cancellation", func(t *testing.T) {
-		t.Parallel()
-
-		ctx, cancel := context.WithCancel(t.Context())
-		cancel()
-
-		if err := client.SleepContext(ctx, time.Hour); !errors.Is(err, context.Canceled) {
-			t.Errorf("error = %v, want context.Canceled", err)
-		}
-	})
 }
 
 // droppingServerURL starts a server that accepts each connection and closes it

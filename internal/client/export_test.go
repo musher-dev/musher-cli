@@ -5,18 +5,20 @@ import (
 	"net/http"
 	"net/url"
 	"time"
+
+	"github.com/musher-dev/musher-cli/internal/backoff"
 )
 
 // SetRetryHooks replaces the retry policy and the backoff sleep so tests can
 // exercise the retry ladder without spending real time. It is only compiled
 // into the test binary.
-func SetRetryHooks(c *Client, policy BackoffPolicy, sleep func(context.Context, time.Duration) error) {
+func SetRetryHooks(c *Client, policy backoff.Policy, sleep func(context.Context, time.Duration) error) {
 	c.backoff = policy
 	c.sleep = sleep
 }
 
 // Backoff exposes the client's configured policy to tests.
-func Backoff(c *Client) BackoffPolicy { return c.backoff }
+func Backoff(c *Client) backoff.Policy { return c.backoff }
 
 // ResolveURL exposes URL composition to tests.
 func ResolveURL(c *Client, method string, segments []string, query url.Values) (string, error) {
@@ -89,6 +91,3 @@ func IsWrite(method string) bool { return isWrite(method) }
 
 // SanitizeSnippet exposes snippet sanitization to tests.
 func SanitizeSnippet(body []byte) string { return sanitizeSnippet(body) }
-
-// SleepContext exposes the real backoff sleep to tests.
-func SleepContext(ctx context.Context, delay time.Duration) error { return sleepContext(ctx, delay) }
