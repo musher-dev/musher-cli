@@ -11,20 +11,15 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
-	"errors"
 	"fmt"
 	"io"
 	"log"
 	"log/slog"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httputil"
 	"net/url"
-	"os"
-	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -35,16 +30,11 @@ import (
 	"github.com/google/go-containerregistry/pkg/v1/random" //nolint:depguard // the test engine writes the layout the buildpacks lifecycle would
 	"github.com/google/uuid"
 
-	"github.com/musher-dev/musher-cli/internal/build"
 	"github.com/musher-dev/musher-cli/internal/build/registry"
 	"github.com/musher-dev/musher-cli/internal/runner"
 )
 
-// The registry production runs (infra services/zot, upstream 2.1.23) and the
-// buildkitd the guest runs, both by digest.
 const (
-	zotImage      = "ghcr.io/project-zot/zot-linux-amd64:v2.1.23@sha256:b68f727fe35c1eb45b2ae91519dfb0e33192d69b5104882c3e7809b7146c4a02"
-	buildkitImage = "moby/buildkit:v0.34.1@sha256:99368f3e46177c6405b9740e4461d91cee004128daeecca78d4ceac50ec1da5c"
 	zotRepository = "org-1/src-42"
 	realmPath     = "/registry-auth/v1/token"
 )
@@ -64,6 +54,9 @@ const (
 // place (each blob upload there outlives its token). BuildKit re-exchanges a
 // token before it expires.
 //
+// The cases run side by side, so each has a zot, a realm and a proxy of its
+// own: no case can slow another's push, or be credited with its exchanges.
+//
 // DNS: go-containerregistry refuses a realm whose host is a private or
 // loopback IP literal, so the realm is advertised as http://localhost:<port>.
 // localhost is a name, not an IP literal, and resolves to the test host both
@@ -72,34 +65,42 @@ const (
 // and in a buildkitd on the host network. The registry is localhost:<port>
 // too, so both clients speak plain HTTP to it.
 //
-// It needs a docker daemon; it pulls zot and, for the BuildKit case,
-// moby/buildkit. -short skips the BuildKit case, whose push must outlive
-// BuildKit's one-minute credential cache:
+// It needs a docker daemon (see requireDocker). -short skips the BuildKit
+// case, whose push must outlive BuildKit's one-minute credential cache:
 //
 //	go test -tags integration -run TestPushThroughBearerZot -v ./internal/runner
 func TestPushThroughBearerZot(t *testing.T) {
-	if out, err := exec.CommandContext(t.Context(), "docker", "info", "--format", "{{.ServerVersion}}").CombinedOutput(); err != nil {
-		t.Skipf("docker is unavailable (%v: %s); this test runs zot in a container", err, strings.TrimSpace(string(out)))
-	}
-
-	env := startBearerZot(t)
+	requireDocker(t)
+	t.Parallel()
 
 	t.Run("layout push, grant renewed when due", func(t *testing.T) {
+		t.Parallel()
+
 		// The grant lives 8 s and is renewed 5 s before it ends; tokens live
 		// 2 s; the push takes about 12 s.
-		env.layoutCase(t, layoutCase{
-			grantTTL: 8 * time.Second, tokenLife: 2 * time.Second,
-			layers: 16, layerBytes: 48 << 10, rate: 64 << 10,
+		runLayoutCase(t, layoutCase{
+			grantTTL: 8 * time.Second,
+			registry: bearerZotOptions{tokenLife: 2 * time.Second, rate: 64 << 10},
+			layers:   16, layerBytes: 48 << 10,
 		})
 	})
 
 	t.Run("layout push, grant refused early, renewed on refusal", func(t *testing.T) {
+		t.Parallel()
+
 		// The grant says it lives 10 min, so it is never due, but the realm
-		// honors each for 4 s only: the registry's refusal is what renews it
+		// honors each for 7 s only: the registry's refusal is what renews it
 		// (GrantSource.Renew through registry.PushLayout's retry).
-		env.layoutCase(t, layoutCase{
-			grantTTL: 10 * time.Minute, realmGrantLife: 4 * time.Second, tokenLife: 2 * time.Second,
-			layers: 12, layerBytes: 48 << 10, rate: 64 << 10, wantRefusal: true,
+		//
+		// The layers go up four at a time, so in three rounds of 3 s, and the
+		// last one always finds the first grant refused. A refusal costs the
+		// round in flight and one of PushLayout's three attempts, so a grant
+		// has to outlast a round by far: at 4 s each push needed all three,
+		// and rounds a third slower would have failed it.
+		runLayoutCase(t, layoutCase{
+			grantTTL: 10 * time.Minute,
+			registry: bearerZotOptions{tokenLife: 2 * time.Second, grantLife: 7 * time.Second, rate: 64 << 10},
+			layers:   12, layerBytes: 48 << 10, wantRefusal: true,
 		})
 	})
 
@@ -108,10 +109,13 @@ func TestPushThroughBearerZot(t *testing.T) {
 			t.Skip("-short: the BuildKit push runs for over a minute")
 		}
 
-		env.buildkitCase(t)
+		t.Parallel()
+		buildkitCase(t)
 	})
 }
 
+// bearerZot is one case's registry: a zot that takes bearer tokens only, the
+// realm that sells them and the throttling proxy the pushes go through.
 type bearerZot struct {
 	key    ed25519.PrivateKey
 	realm  *stubRealm
@@ -120,7 +124,14 @@ type bearerZot struct {
 	direct string // 127.0.0.1:<zot port>, zot itself
 }
 
-func startBearerZot(t *testing.T) *bearerZot {
+type bearerZotOptions struct {
+	tokenLife time.Duration
+	grantLife time.Duration // see stubRealm
+	rate      float64       // bytes per second through the proxy
+}
+
+// startBearerZot starts the registry f's push grants are for.
+func startBearerZot(t *testing.T, f *fakeAPI, opts bearerZotOptions) *bearerZot {
 	t.Helper()
 
 	pub, key, err := ed25519.GenerateKey(rand.Reader)
@@ -132,63 +143,30 @@ func startBearerZot(t *testing.T) *bearerZot {
 	proxyLn := listen(t)
 	host := "localhost:" + port(proxyLn)
 
-	realm := &stubRealm{key: key, service: host}
+	f.grantHost = host
+
+	realm := &stubRealm{key: key, service: host, api: f, tokenLife: opts.tokenLife, grantLife: opts.grantLife}
 	realmSrv := &httptest.Server{Listener: realmLn, Config: &http.Server{Handler: realm, ReadHeaderTimeout: 10 * time.Second}}
 	realmSrv.Start()
 	t.Cleanup(realmSrv.Close)
-
-	dir := worldReadableDir(t)
 
 	der, err := x509.MarshalPKIXPublicKey(pub)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	writeFile(t, filepath.Join(dir, "token.pem"), string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der})))
-
-	// The shape infra's entrypoint renders, with local storage for the bucket.
-	config, err := json.Marshal(map[string]any{
-		"distSpecVersion": "1.1.1",
-		"http": map[string]any{
-			"address": "0.0.0.0", "port": "5000",
-			"compat": []string{"docker2s2"},
-			"auth": map[string]any{"bearer": map[string]any{
-				"realm":   "http://localhost:" + port(realmLn) + realmPath,
-				"service": host,
-				"cert":    "/etc/zot-test/token.pem",
-			}},
-			"accessControl": map[string]any{"metrics": map[string]any{"anonymousPolicy": []string{"read"}}},
-		},
-		"storage": map[string]any{"rootDirectory": "/var/lib/registry", "dedupe": false, "gc": false},
-		"log":     map[string]any{"level": "info"},
-		"extensions": map[string]any{
-			"metrics": map[string]any{"enable": true, "prometheus": map[string]any{"path": "/metrics"}},
-		},
+	direct := startZot(t, "Bearer", map[string]any{
+		"auth": map[string]any{"bearer": map[string]any{
+			"realm":   "http://localhost:" + port(realmLn) + realmPath,
+			"service": host,
+			"cert":    "/etc/zot-test/token.pem",
+		}},
+		"accessControl": map[string]any{"metrics": map[string]any{"anonymousPolicy": []string{"read"}}},
+	}, map[string]string{
+		"token.pem": string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der})),
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
 
-	writeFile(t, filepath.Join(dir, "config.json"), string(config))
-
-	name := "musher-test-zot-" + randomHex(4)
-	dockerRun(t, name, "-p", "127.0.0.1::5000", "-v", dir+":/etc/zot-test:ro", zotImage, "serve", "/etc/zot-test/config.json")
-
-	direct := strings.TrimSpace(docker(t, "port", name, "5000/tcp"))
-	direct = strings.Split(direct, "\n")[0]
-
-	waitFor(t, 60*time.Second, "zot to answer /v2/ with a bearer challenge", func() bool {
-		resp, err := http.Get("http://" + direct + "/v2/") //nolint:noctx // a readiness probe
-		if err != nil {
-			return false
-		}
-
-		_ = resp.Body.Close()
-
-		return resp.StatusCode == http.StatusUnauthorized && strings.HasPrefix(resp.Header.Get("WWW-Authenticate"), "Bearer ")
-	}, func() string { return docker(t, "logs", name) })
-
-	proxy := newThrottleProxy(&url.URL{Scheme: "http", Host: direct})
+	proxy := newThrottleProxy(&url.URL{Scheme: "http", Host: direct}, opts.rate)
 	proxySrv := &httptest.Server{Listener: proxyLn, Config: &http.Server{Handler: proxy, ReadHeaderTimeout: 10 * time.Second}}
 	proxySrv.Start()
 	t.Cleanup(proxySrv.Close)
@@ -197,28 +175,25 @@ func startBearerZot(t *testing.T) *bearerZot {
 }
 
 type layoutCase struct {
-	grantTTL       time.Duration
-	realmGrantLife time.Duration
-	tokenLife      time.Duration
-	layers         int
-	layerBytes     int64
-	rate           float64 // bytes per second through the proxy
-	wantRefusal    bool
+	grantTTL    time.Duration
+	registry    bearerZotOptions
+	layers      int
+	layerBytes  int64
+	wantRefusal bool
 }
 
-// layoutCase runs `musher runner build` with an engine that does what the
+// runLayoutCase runs `musher runner build` with an engine that does what the
 // buildpacks engine does after the lifecycle: push an OCI layout with
 // registry.PushLayout and the grant source the runner hands it.
-func (z *bearerZot) layoutCase(t *testing.T, c layoutCase) {
+func runLayoutCase(t *testing.T, c layoutCase) {
 	t.Helper()
 
 	f := newFakeAPI(t)
-	f.grantHost, f.grantTTL = z.host, c.grantTTL
+	f.grantTTL = c.grantTTL
 	f.recipe["kind"], f.recipe["builderImage"] = "BUILDPACKS", "paketobuildpacks/builder-jammy-base@sha256:"+strings.Repeat("b", 64)
 	f.recipe["dockerfilePath"] = nil
 
-	z.realm.reset(f, c.tokenLife, c.realmGrantLife)
-	z.proxy.reset(c.rate)
+	z := startBearerZot(t, f, c.registry)
 
 	b := &runner.Builder{
 		Client:      newClient(t, f),
@@ -244,27 +219,8 @@ func (z *bearerZot) layoutCase(t *testing.T, c layoutCase) {
 // buildkitCase runs `musher runner build` with the real BuildKit engine on a
 // Dockerfile of many layers. BuildKit reuses a credential it read for up to
 // a minute, so the grant lives 75 s and the push runs past it.
-func (z *bearerZot) buildkitCase(t *testing.T) {
+func buildkitCase(t *testing.T) {
 	t.Helper()
-
-	bkPort := port(listenClosed(t))
-	cfg := worldReadableDir(t)
-	writeFile(t, filepath.Join(cfg, "buildkitd.toml"), fmt.Sprintf("[registry.%q]\n  http = true\n  insecure = true\n", z.host))
-
-	name := "musher-test-buildkitd-" + randomHex(4)
-	dockerRun(t, name, "--privileged", "--network", "host", "-v", cfg+":/etc/buildkit-test:ro",
-		buildkitImage, "--addr", "tcp://127.0.0.1:"+bkPort, "--config", "/etc/buildkit-test/buildkitd.toml")
-
-	addr := "tcp://127.0.0.1:" + bkPort
-
-	waitFor(t, 60*time.Second, "buildkitd to list its workers", func() bool {
-		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
-		defer cancel()
-
-		workers, err := build.ProbeWorkers(ctx, addr)
-
-		return err == nil && len(workers) > 0
-	}, func() string { return docker(t, "logs", name) })
 
 	var dockerfile strings.Builder
 
@@ -283,12 +239,12 @@ func (z *bearerZot) buildkitCase(t *testing.T) {
 	files["acme-web-0123/Dockerfile"] = dockerfile.String()
 
 	f := newFakeAPI(t)
-	f.grantHost, f.grantTTL = z.host, 75*time.Second
+	f.grantTTL = 75 * time.Second
 	f.maxArchive = 16 << 20
 	f.setArchive(tarGz(t, files))
 
-	z.realm.reset(f, 3*time.Second, 0)
-	z.proxy.reset(40 << 10)
+	z := startBearerZot(t, f, bearerZotOptions{tokenLife: 3 * time.Second, rate: 40 << 10})
+	addr, buildkitd := startBuildkitd(t, z.host)
 
 	b := &runner.Builder{
 		Client:      newClient(t, f),
@@ -305,7 +261,7 @@ func (z *bearerZot) buildkitCase(t *testing.T) {
 	defer cancel()
 
 	if err := b.Run(ctx, uuid.MustParse(buildID), ""); err != nil {
-		t.Fatalf("Run: %v (realm: %s)\nbuildkitd:\n%s", err, z.realm.summary(), docker(t, "logs", name))
+		t.Fatalf("Run: %v (realm: %s)\nbuildkitd:\n%s", err, z.realm.summary(), docker(t, "logs", buildkitd))
 	}
 
 	// BuildKit re-exchanges a token before it expires, so zot need not
@@ -313,7 +269,8 @@ func (z *bearerZot) buildkitCase(t *testing.T) {
 	z.assertPushed(t, f, false, false)
 }
 
-// assertPushed checks the push reported, renewed and re-exchanged; with
+// assertPushed checks the push reported, renewed and re-exchanged. The realm
+// must have refused a grant with wantRefusal and none without it; with
 // wantChallenge, zot must also have refused an expired token mid-push.
 func (z *bearerZot) assertPushed(t *testing.T, f *fakeAPI, wantRefusal, wantChallenge bool) {
 	t.Helper()
@@ -367,24 +324,25 @@ func (z *bearerZot) assertPushed(t *testing.T, f *fakeAPI, wantRefusal, wantChal
 		t.Errorf("no token was exchanged with a grant issued during the push")
 	}
 
-	if wantRefusal && refusals < 1 {
-		t.Errorf("the realm refused no grant; Renew was not exercised")
+	// Renewing on refusal would also finish a push whose grant was due, so
+	// only the lack of a refusal shows that the grant was renewed in time.
+	if (refusals > 0) != wantRefusal {
+		t.Errorf("the realm refused %d grants; want a refusal: %t", refusals, wantRefusal)
 	}
 
-	if digest := z.headTag(t); digest != reported {
+	token := mintToken(t, z.key, z.host, "reader", time.Minute, []accessEntry{{Type: "repository", Name: zotRepository, Actions: []string{"pull"}}})
+	if digest := headTag(t, z.direct, "Bearer "+token); digest != reported {
 		t.Errorf("%s/%s:%s resolves to %s, the runner reported %s", z.host, zotRepository, imageTag, digest, reported)
 	}
 }
 
-// headTag reads the tag's digest from zot directly with a pull token minted
-// here, not through the runner.
-func (z *bearerZot) headTag(t *testing.T) string {
+// headTag reads the digest the pushed tag has in the registry at addr, with a
+// credential of the test's own and not through the runner.
+func headTag(t *testing.T, addr, authorization string) string {
 	t.Helper()
 
-	token := mintToken(t, z.key, z.host, "reader", time.Minute, []accessEntry{{Type: "repository", Name: zotRepository, Actions: []string{"pull"}}})
-
-	req, _ := http.NewRequestWithContext(t.Context(), http.MethodHead, "http://"+z.direct+"/v2/"+zotRepository+"/manifests/"+imageTag, http.NoBody)
-	req.Header.Set("Authorization", "Bearer "+token)
+	req, _ := http.NewRequestWithContext(t.Context(), http.MethodHead, "http://"+addr+"/v2/"+zotRepository+"/manifests/"+imageTag, http.NoBody)
+	req.Header.Set("Authorization", authorization)
 	req.Header.Set("Accept", strings.Join([]string{
 		"application/vnd.oci.image.manifest.v1+json", "application/vnd.oci.image.index.v1+json",
 		"application/vnd.docker.distribution.manifest.v2+json", "application/vnd.docker.distribution.manifest.list.v2+json",
@@ -446,13 +404,13 @@ func (f *fakeAPI) grantIssued(password string) (issuedGrant, bool) {
 // expiresAt, or for grantLife after issue when that is set (an early
 // revocation the runner cannot foresee).
 type stubRealm struct {
-	key     ed25519.PrivateKey
-	service string
-
-	mu        sync.Mutex
+	key       ed25519.PrivateKey
+	service   string
 	api       *fakeAPI
 	tokenLife time.Duration
 	grantLife time.Duration
+
+	mu        sync.Mutex
 	exchanges []realmExchange
 	refusals  int
 }
@@ -467,14 +425,6 @@ type accessEntry struct {
 	Type    string   `json:"type"`
 	Name    string   `json:"name"`
 	Actions []string `json:"actions"`
-}
-
-func (r *stubRealm) reset(f *fakeAPI, tokenLife, grantLife time.Duration) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	r.api, r.tokenLife, r.grantLife = f, tokenLife, grantLife
-	r.exchanges, r.refusals = nil, 0
 }
 
 func (r *stubRealm) snapshot() (exchanges []realmExchange, refusals int) {
@@ -530,13 +480,9 @@ func (r *stubRealm) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	r.mu.Lock()
-	api, tokenLife, grantLife := r.api, r.tokenLife, r.grantLife
-	r.mu.Unlock()
-
 	now := time.Now()
-	grant, ok := api.grantIssued(pass)
-	valid := ok && user == "build" && now.Before(grant.expiresAt) && (grantLife == 0 || now.Before(grant.at.Add(grantLife)))
+	grant, ok := r.api.grantIssued(pass)
+	valid := ok && user == "build" && now.Before(grant.expiresAt) && (r.grantLife == 0 || now.Before(grant.at.Add(r.grantLife)))
 
 	r.mu.Lock()
 	if valid {
@@ -578,14 +524,14 @@ func (r *stubRealm) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		access = append(access, accessEntry{Type: "repository", Name: zotRepository, Actions: actions})
 	}
 
-	token, err := signToken(r.key, r.service, user, now, tokenLife, access)
+	token, err := signToken(r.key, r.service, user, now, r.tokenLife, access)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 
 		return
 	}
 
-	body := map[string]any{"access_token": token, "expires_in": int(tokenLife.Seconds()), "issued_at": now.UTC().Format(time.RFC3339)}
+	body := map[string]any{"access_token": token, "expires_in": int(r.tokenLife.Seconds()), "issued_at": now.UTC().Format(time.RFC3339)}
 	if req.Method == http.MethodGet {
 		body["token"] = token
 	} else {
@@ -607,7 +553,9 @@ func mintToken(t *testing.T, key ed25519.PrivateKey, service, sub string, life t
 }
 
 // signToken makes the EdDSA JWT platform-api signs: the distribution token
-// specification's claims with one repository's access.
+// specification's claims with one repository's access. As there, iat and nbf
+// are 10 s early, because zot checks both: a clock set back between two
+// requests (WSL's is, by seconds) would make a new token one from the future.
 func signToken(key ed25519.PrivateKey, service, sub string, now time.Time, life time.Duration, access []accessEntry) (string, error) {
 	if access == nil {
 		access = []accessEntry{}
@@ -618,9 +566,11 @@ func signToken(key ed25519.PrivateKey, service, sub string, now time.Time, life 
 		return "", fmt.Errorf("token header: %w", err)
 	}
 
+	notBefore := now.Add(-10 * time.Second).Unix()
+
 	claims, err := json.Marshal(map[string]any{
 		"iss": "musher-test-realm", "sub": sub, "aud": service, "jti": randomHex(8),
-		"iat": now.Unix(), "nbf": now.Unix(), "exp": now.Add(life).Unix(), "access": access,
+		"iat": notBefore, "nbf": notBefore, "exp": now.Add(life).Unix(), "access": access,
 	})
 	if err != nil {
 		return "", fmt.Errorf("token claims: %w", err)
@@ -637,17 +587,17 @@ func signToken(key ed25519.PrivateKey, service, sub string, now time.Time, life 
 // the push wrote (its first and last upload or manifest request) and how
 // often zot refused a token mid-push.
 type throttleProxy struct {
-	rp *httputil.ReverseProxy
+	rp   *httputil.ReverseProxy
+	rate float64 // bytes per second
 
 	mu         sync.Mutex
-	rate       float64
 	next       time.Time
 	start, end time.Time
 	challenged int
 }
 
-func newThrottleProxy(target *url.URL) *throttleProxy {
-	p := &throttleProxy{}
+func newThrottleProxy(target *url.URL, rate float64) *throttleProxy {
+	p := &throttleProxy{rate: rate}
 	p.rp = httputil.NewSingleHostReverseProxy(target)
 	// A client that drops an upload zot refused cancels its proxied request;
 	// that is expected, not worth a line each.
@@ -672,14 +622,6 @@ func newThrottleProxy(target *url.URL) *throttleProxy {
 	}
 
 	return p
-}
-
-func (p *throttleProxy) reset(rate float64) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-
-	p.rate, p.next = rate, time.Time{}
-	p.start, p.end, p.challenged = time.Time{}, time.Time{}, 0
 }
 
 func (p *throttleProxy) window() (start, end time.Time, challenged int) {
@@ -740,90 +682,6 @@ func (b *throttledBody) Read(buf []byte) (int, error) {
 }
 
 func (b *throttledBody) Close() error { return b.inner.Close() } //nolint:wrapcheck // passes through
-
-func docker(t *testing.T, args ...string) string {
-	t.Helper()
-
-	out, err := exec.CommandContext(t.Context(), "docker", args...).CombinedOutput()
-	if err != nil {
-		t.Fatalf("docker %s: %v\n%s", strings.Join(args, " "), err, out)
-	}
-
-	return string(out)
-}
-
-// dockerRun starts a detached container that the test removes.
-func dockerRun(t *testing.T, name string, args ...string) {
-	t.Helper()
-
-	t.Cleanup(func() {
-		_ = exec.CommandContext(context.WithoutCancel(t.Context()), "docker", "rm", "--force", "--volumes", name).Run()
-	})
-
-	docker(t, append([]string{"run", "--detach", "--name", name}, args...)...)
-}
-
-func waitFor(t *testing.T, limit time.Duration, what string, ready func() bool, diagnose func() string) {
-	t.Helper()
-
-	deadline := time.Now().Add(limit)
-	for !ready() {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %s\n%s", what, diagnose())
-		}
-
-		time.Sleep(250 * time.Millisecond)
-	}
-}
-
-func listen(t *testing.T) net.Listener {
-	t.Helper()
-
-	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return ln
-}
-
-// listenClosed returns a free loopback port's listener, already closed, for a
-// process outside the test to bind.
-func listenClosed(t *testing.T) net.Listener {
-	t.Helper()
-
-	ln := listen(t)
-	if err := ln.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
-		t.Fatal(err)
-	}
-
-	return ln
-}
-
-func port(ln net.Listener) string {
-	return strconv.Itoa(ln.Addr().(*net.TCPAddr).Port)
-}
-
-// worldReadableDir is a directory a container's user can read when it is
-// bind-mounted.
-func worldReadableDir(t *testing.T) string {
-	t.Helper()
-
-	dir := t.TempDir()
-	if err := os.Chmod(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-
-	return dir
-}
-
-func writeFile(t *testing.T, path, content string) {
-	t.Helper()
-
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-		t.Fatal(err)
-	}
-}
 
 func randomHex(n int) string {
 	return hex.EncodeToString(randomBytes(n))
