@@ -10,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/musher-dev/musher-cli/internal/build"
+	"github.com/musher-dev/musher-cli/internal/build/core"
 	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	"github.com/musher-dev/musher-cli/internal/config"
@@ -150,7 +151,7 @@ func buildEngine(out *output.Writer, cfg *config.Config, host, mode string) (wor
 //
 //nolint:gocritic // hugeParam: options are captured once per command.
 func engineFor(opts build.Options) workflow.BuildEngine {
-	return func(recipe build.Recipe) (build.Builder, error) {
+	return func(recipe core.Recipe) (core.Builder, error) {
 		return build.New(recipe, opts)
 	}
 }
@@ -204,7 +205,7 @@ func executeBuild(ctx context.Context, out *output.Writer, wanted *namedBuild, e
 
 func platformOrDefault(platform string) string {
 	if strings.TrimSpace(platform) == "" {
-		return build.DefaultPlatform
+		return core.DefaultPlatform
 	}
 
 	return platform
@@ -226,7 +227,7 @@ type buildPayload struct {
 
 // writeBuildAnswer writes the pushed reference, or one JSON line. It writes
 // even under --quiet: the reference is the answer, not narration.
-func writeBuildAnswer(out *output.Writer, component string, result *build.Result) error {
+func writeBuildAnswer(out *output.Writer, component string, result *core.Result) error {
 	if !out.JSON {
 		fmt.Fprintln(out.Out, result.Ref)
 

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/musher-dev/musher-cli/internal/build"
+	"github.com/musher-dev/musher-cli/internal/build/core"
 	"github.com/musher-dev/musher-cli/internal/runner/api"
 )
 
@@ -22,11 +23,11 @@ const (
 type EngineBuild = build.GuestBuild
 
 // RegistryAuth supplies registry credentials by host.
-type RegistryAuth = build.RegistryAuth
+type RegistryAuth = core.RegistryAuth
 
 // The grant source answers both engines' credential requests and renews on a
 // registry's refusal.
-var _ build.CredentialRenewer = (*GrantSource)(nil)
+var _ core.CredentialRenewer = (*GrantSource)(nil)
 
 // LogFunc receives one line of build output.
 type LogFunc func(severity api.BuildLogLineSeverity, message string, at time.Time)
@@ -57,12 +58,12 @@ func FailureKind(err error) string {
 		return direct.Kind
 	}
 
-	switch build.StageOf(err) {
-	case build.StageRecipe:
+	switch core.StageOf(err) {
+	case core.StageRecipe:
 		return KindRecipeInvalid
-	case build.StageBuild:
+	case core.StageBuild:
 		return KindBuildFailed
-	case build.StagePush:
+	case core.StagePush:
 		return KindPushFailed
 	default:
 		return KindInfrastructure
@@ -78,7 +79,7 @@ type BuildKitEngine struct {
 
 // Build implements Engine.
 func (e *BuildKitEngine) Build(ctx context.Context, spec *EngineBuild, auth RegistryAuth, log LogFunc) (string, error) {
-	events := make(chan build.Event, 256)
+	events := make(chan core.Event, 256)
 	done := make(chan struct{})
 
 	go func() {
@@ -98,16 +99,16 @@ func (e *BuildKitEngine) Build(ctx context.Context, spec *EngineBuild, auth Regi
 	return digest, err //nolint:wrapcheck // staged by the engine
 }
 
-func forwardEvent(event *build.Event, log LogFunc) {
+func forwardEvent(event *core.Event, log LogFunc) {
 	switch event.Kind {
-	case build.EventLog:
+	case core.EventLog:
 		log(api.INFO, event.Message, event.Time)
-	case build.EventWarning:
+	case core.EventWarning:
 		log(api.WARNING, event.Message, event.Time)
-	case build.EventVertexStarted:
+	case core.EventVertexStarted:
 		log(api.INFO, "#"+event.Name, event.Time)
-	case build.EventVertexErrored:
+	case core.EventVertexErrored:
 		log(api.ERROR, event.Name+": "+event.Error, event.Time)
-	case build.EventVertexCompleted, build.EventVertexCached, build.EventProgress:
+	case core.EventVertexCompleted, core.EventVertexCached, core.EventProgress:
 	}
 }

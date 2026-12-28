@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/musher-dev/musher-cli/internal/build"
+	"github.com/musher-dev/musher-cli/internal/build/core"
 	"github.com/musher-dev/musher-cli/internal/build/detect"
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
@@ -71,7 +71,7 @@ func initRecipe(
 	det *detect.Detection,
 	flags *initFlags,
 	deps *initDeps,
-) (build.Recipe, error) {
+) (core.Recipe, error) {
 	dockerfile := strings.TrimSpace(flags.dockerfile)
 	if dockerfile != "" {
 		dockerfile = path.Clean(filepath.ToSlash(dockerfile))
@@ -79,21 +79,21 @@ func initRecipe(
 
 	switch {
 	case dockerfile != "" && deps.buildpacksSet:
-		return build.Recipe{}, &clierrors.CLIError{
+		return core.Recipe{}, &clierrors.CLIError{
 			Message: "--dockerfile and --buildpacks are mutually exclusive",
 			Hint:    "Pass one: a Dockerfile build or a buildpacks build",
 			Code:    clierrors.ExitUsage,
 		}
 	case dockerfile != "":
 		if info, err := os.Stat(filepath.Join(dir, filepath.FromSlash(dockerfile))); err != nil || info.IsDir() {
-			return build.Recipe{}, &clierrors.CLIError{
+			return core.Recipe{}, &clierrors.CLIError{
 				Message: "Dockerfile " + dockerfile + " not found in " + dir,
 				Hint:    "Pass a path relative to the project directory",
 				Code:    clierrors.ExitUsage,
 			}
 		}
 
-		return build.Recipe{Context: build.DefaultContext, Dockerfile: dockerfile}, nil
+		return core.Recipe{Context: core.DefaultContext, Dockerfile: dockerfile}, nil
 	case deps.buildpacksSet:
 		return buildpacksRecipe(ctx, out, flags.buildpacks, flags.noPin, deps), nil
 	case det.Ambiguous():
@@ -106,9 +106,9 @@ func initRecipe(
 }
 
 // chooseDockerfile asks which Dockerfile to build, or explains how to say.
-func chooseDockerfile(det *detect.Detection, prompter initPrompter) (build.Recipe, error) {
+func chooseDockerfile(det *detect.Detection, prompter initPrompter) (core.Recipe, error) {
 	if prompter == nil {
-		return build.Recipe{}, &clierrors.CLIError{
+		return core.Recipe{}, &clierrors.CLIError{
 			Message: "Found several Dockerfiles: " + strings.Join(det.Dockerfiles, ", "),
 			Hint:    "Pass --dockerfile to choose one, e.g. --dockerfile " + det.Dockerfiles[0],
 			Code:    clierrors.ExitUsage,
@@ -117,15 +117,15 @@ func chooseDockerfile(det *detect.Detection, prompter initPrompter) (build.Recip
 
 	index, err := prompter.Select("Which Dockerfile builds this app?", det.Dockerfiles)
 	if err != nil {
-		return build.Recipe{}, clierrors.Wrap(clierrors.ExitGeneral, "Could not read the selection", err)
+		return core.Recipe{}, clierrors.Wrap(clierrors.ExitGeneral, "Could not read the selection", err)
 	}
 
-	return build.Recipe{Context: build.DefaultContext, Dockerfile: det.Dockerfiles[index]}, nil
+	return core.Recipe{Context: core.DefaultContext, Dockerfile: det.Dockerfiles[index]}, nil
 }
 
 // buildpacksRecipe pins the builder to a digest unless asked not to. Offline,
 // it warns and keeps the tag rather than failing: the file is still useful.
-func buildpacksRecipe(ctx context.Context, out *output.Writer, builder string, noPin bool, deps *initDeps) build.Recipe {
+func buildpacksRecipe(ctx context.Context, out *output.Writer, builder string, noPin bool, deps *initDeps) core.Recipe {
 	builder = strings.TrimSpace(builder)
 	if builder == "" {
 		builder = detect.DefaultBuilder
@@ -141,7 +141,7 @@ func buildpacksRecipe(ctx context.Context, out *output.Writer, builder string, n
 		}
 	}
 
-	return build.Recipe{Context: build.DefaultContext, Buildpacks: &build.Buildpacks{BuilderImage: builder}}
+	return core.Recipe{Context: core.DefaultContext, Buildpacks: &core.Buildpacks{BuilderImage: builder}}
 }
 
 // initPort returns the SERVICE port: the flag, an answer, or the default.

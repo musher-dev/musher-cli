@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/musher-dev/musher-cli/internal/build"
+	"github.com/musher-dev/musher-cli/internal/build/core"
 	"github.com/musher-dev/musher-cli/internal/build/registry"
 	"github.com/musher-dev/musher-cli/internal/client"
 )
@@ -24,14 +24,14 @@ type DeployBuild struct {
 	Engine BuildEngine
 	// Tag is the image tag. Empty derives one from git.
 	Tag string
-	// Platform is the os/arch to build for. Empty selects build.DefaultPlatform.
+	// Platform is the os/arch to build for. Empty selects core.DefaultPlatform.
 	Platform string
 	// Events, when set, receives every raw build event, for a front end that
 	// renders more than the Reporter summary.
-	Events func(build.Event)
+	Events func(core.Event)
 	// LookupEnv resolves {env: VAR} secret sources. Nil reads the process
 	// environment.
-	LookupEnv build.LookupFunc
+	LookupEnv core.LookupFunc
 }
 
 // RegistryCredentialLister is the optional slice of the API the registry
@@ -47,7 +47,7 @@ type ImageProbe func(ctx context.Context, ref string) (bool, error)
 // runBuild runs one build and push as two steps. note says what is built.
 //
 //nolint:gocritic // hugeParam: BuildInput is the whole request; it is copied once.
-func (r *deployRun) runBuild(ctx context.Context, input BuildInput, note string) (*build.Result, error) {
+func (r *deployRun) runBuild(ctx context.Context, input BuildInput, note string) (*core.Result, error) {
 	cfg := r.opts.Build
 	r.rep.Step(StepBuild, StateRunning, note)
 
@@ -70,7 +70,7 @@ func (r *deployRun) runBuild(ctx context.Context, input BuildInput, note string)
 }
 
 // recipeLabel says, in a few words, what is being built.
-func recipeLabel(recipe *build.Recipe) string {
+func recipeLabel(recipe *core.Recipe) string {
 	if recipe.Buildpacks != nil {
 		return "buildpacks (" + recipe.Buildpacks.BuilderImage + ")"
 	}
@@ -84,7 +84,7 @@ func recipeLabel(recipe *build.Recipe) string {
 // state needs no lock.
 type buildTracker struct {
 	rep        Reporter
-	forward    func(build.Event)
+	forward    func(core.Event)
 	repository string
 	pushing    bool
 	phase      string
@@ -94,7 +94,7 @@ type buildTracker struct {
 // observe consumes one build event.
 //
 //nolint:gocritic // hugeParam: the signature is BuildOptions.Events, which mirrors the channel's element type.
-func (t *buildTracker) observe(event build.Event) {
+func (t *buildTracker) observe(event core.Event) {
 	if t.forward != nil {
 		t.forward(event)
 	}
@@ -104,24 +104,24 @@ func (t *buildTracker) observe(event build.Event) {
 	}
 
 	switch event.Kind {
-	case build.EventVertexStarted:
+	case core.EventVertexStarted:
 		if event.Name != "" && !t.pushing {
 			t.rep.Activity("", event.Name, event.Time)
 		}
-	case build.EventLog:
+	case core.EventLog:
 		t.log(&event)
-	case build.EventWarning:
+	case core.EventWarning:
 		t.rep.Note(NoteWarn, "build: %s", event.Message)
-	case build.EventVertexErrored:
+	case core.EventVertexErrored:
 		if event.Error != "" {
 			t.logs = appendTail(t.logs, event.Error)
 		}
-	case build.EventVertexCompleted, build.EventVertexCached, build.EventProgress:
+	case core.EventVertexCompleted, core.EventVertexCached, core.EventProgress:
 	}
 }
 
 // log keeps the tail of the build output and reports buildpacks phase changes.
-func (t *buildTracker) log(event *build.Event) {
+func (t *buildTracker) log(event *core.Event) {
 	if event.Phase != "" && event.Phase != t.phase {
 		t.phase = event.Phase
 		if !t.pushing {
@@ -175,7 +175,7 @@ func (t *buildTracker) finish(ref string) {
 // isPushEvent recognizes the start of the export/push phase in either engine:
 // BuildKit's "exporting to image" vertex and its "pushing ..." statuses, and
 // the buildpacks export phase.
-func isPushEvent(event *build.Event) bool {
+func isPushEvent(event *core.Event) bool {
 	if event.Phase == "export" {
 		return true
 	}

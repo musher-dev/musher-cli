@@ -8,6 +8,7 @@ import (
 
 	dockerconfig "github.com/docker/cli/cli/config"
 
+	"github.com/musher-dev/musher-cli/internal/build/core"
 	"github.com/musher-dev/musher-cli/internal/env"
 )
 
@@ -27,7 +28,7 @@ func TestGuestBuildUsesAPrivateDockerConfig(t *testing.T) {
 
 	// The recipe has no Dockerfile, so the build fails before any connection.
 	if _, err := engine.Build(t.Context(), &GuestBuild{
-		Kind:       KindDockerfile,
+		Kind:       core.KindDockerfile,
 		SourceRoot: t.TempDir(),
 		Context:    ".",
 		Dockerfile: "Dockerfile",
@@ -58,7 +59,7 @@ func TestGuestBuildUsesAPrivateDockerConfig(t *testing.T) {
 		t.Errorf("mode = %o, want 700", perm)
 	}
 
-	if _, err := engine.Build(t.Context(), &GuestBuild{Kind: KindDockerfile}, nil, nil); err == nil || StageOf(err) != StageInfrastructure {
+	if _, err := engine.Build(t.Context(), &GuestBuild{Kind: core.KindDockerfile}, nil, nil); err == nil || core.StageOf(err) != core.StageInfrastructure {
 		t.Errorf("a build with no work directory = %v, want an infrastructure failure", err)
 	}
 }

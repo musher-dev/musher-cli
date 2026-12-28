@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/musher-dev/musher-cli/internal/build"
+	"github.com/musher-dev/musher-cli/internal/build/core"
 	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/cli/source"
@@ -93,9 +93,9 @@ func TestDeployBuildNarratesOnStderr(t *testing.T) {
 	api := &recordingAPI{Platform: projecttest.Settled()}
 	out, stdout, stderr := clitest.Writer(false, false)
 
-	builder := &projecttest.Builder{Events: []build.Event{
-		{Kind: build.EventVertexStarted, Name: "[1/3] FROM alpine"},
-		{Kind: build.EventVertexStarted, Name: "exporting to image"},
+	builder := &projecttest.Builder{Events: []core.Event{
+		{Kind: core.EventVertexStarted, Name: "[1/3] FROM alpine"},
+		{Kind: core.EventVertexStarted, Name: "exporting to image"},
 	}}
 
 	opts := watchOptions()

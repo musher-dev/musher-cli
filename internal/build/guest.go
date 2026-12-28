@@ -15,37 +15,11 @@ import (
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
-// Engine-side types the runner shares.
-type (
-	// RegistryAuth supplies registry credentials by host.
-	RegistryAuth = core.RegistryAuth
-	// CredentialRenewer replaces a registry credential on demand.
-	CredentialRenewer = core.CredentialRenewer
-	// Stage is the step of a build a failure belongs to.
-	Stage = core.Stage
-)
-
-// Failure stages.
-const (
-	StageRecipe         = core.StageRecipe
-	StageBuild          = core.StageBuild
-	StagePush           = core.StagePush
-	StageInfrastructure = core.StageInfrastructure
-)
-
-// StageOf returns the stage a build error is attributed to.
-func StageOf(err error) Stage { return core.StageOf(err) }
-
-// AtStage attributes err to stage, unless it already names one.
-func AtStage(stage Stage, err error) error {
-	return core.AtStage(stage, err) //nolint:wrapcheck // a re-export: it attributes, never wraps
-}
-
 // GuestBuild is one build inside an isolation guest: the recipe the platform
 // assigned, the extracted source, and the secret values it handed over.
 type GuestBuild struct {
-	// Kind is KindDockerfile or KindBuildpacks.
-	Kind Kind
+	// Kind is core.KindDockerfile or core.KindBuildpacks.
+	Kind core.Kind
 	// SourceRoot is the extracted source archive.
 	SourceRoot string
 	// Context is the build context, relative to SourceRoot and already
@@ -79,13 +53,13 @@ type GuestEngine struct {
 
 // Build builds and pushes b, returning the pushed manifest digest. Every
 // error carries the Stage it failed at.
-func (e *GuestEngine) Build(ctx context.Context, spec *GuestBuild, auth RegistryAuth, events chan<- Event) (string, error) {
+func (e *GuestEngine) Build(ctx context.Context, spec *GuestBuild, auth core.RegistryAuth, events chan<- core.Event) (string, error) {
 	if err := usePrivateDockerConfig(spec.WorkDir); err != nil {
 		return "", core.AtStage(core.StageInfrastructure, err) //nolint:wrapcheck // already a CLI error
 	}
 
 	switch spec.Kind {
-	case KindDockerfile:
+	case core.KindDockerfile:
 		drv := buildkit.New(buildkit.Options{
 			Address:      e.Address,
 			Progress:     e.Progress,
@@ -110,7 +84,7 @@ func (e *GuestEngine) Build(ctx context.Context, spec *GuestBuild, auth Registry
 		}
 
 		return res.Digest, nil
-	case KindBuildpacks:
+	case core.KindBuildpacks:
 		drv := cnb.New(cnb.Options{Address: e.Address, Auth: auth, Progress: e.Progress})
 
 		return drv.Build(ctx, &cnb.Request{ //nolint:wrapcheck // staged by the driver

@@ -16,6 +16,7 @@ import (
 	"github.com/google/go-containerregistry/pkg/v1/remote"
 
 	"github.com/musher-dev/musher-cli/internal/build"
+	"github.com/musher-dev/musher-cli/internal/build/core"
 	"github.com/musher-dev/musher-cli/internal/build/registry"
 )
 
@@ -130,7 +131,7 @@ func manifestPlatform(t *testing.T, ref string) (platform string, labels map[str
 	return platform, labels
 }
 
-func runBuild(t *testing.T, recipe build.Recipe, root string, opts *build.Options) build.Result {
+func runBuild(t *testing.T, recipe core.Recipe, root string, opts *build.Options) core.Result {
 	t.Helper()
 
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Minute)
@@ -141,14 +142,14 @@ func runBuild(t *testing.T, recipe build.Recipe, root string, opts *build.Option
 		t.Fatalf("New: %v", err)
 	}
 
-	req, err := build.NewRequest(ctx, recipe, root, build.RequestOptions{})
+	req, err := core.NewRequest(ctx, recipe, root, core.RequestOptions{})
 	if err != nil {
 		t.Fatalf("NewRequest: %v", err)
 	}
 
-	events := make(chan build.Event, 128)
+	events := make(chan core.Event, 128)
 	done := make(chan struct{})
-	counts := map[build.EventKind]int{}
+	counts := map[core.EventKind]int{}
 
 	go func() {
 		defer close(done)
@@ -173,14 +174,14 @@ func runBuild(t *testing.T, recipe build.Recipe, root string, opts *build.Option
 
 	t.Logf("built %s in %s; events: %v", res.Ref, res.Duration.Round(time.Millisecond), counts)
 
-	if counts[build.EventVertexStarted]+counts[build.EventLog] == 0 {
+	if counts[core.EventVertexStarted]+counts[core.EventLog] == 0 {
 		t.Error("no progress events")
 	}
 
 	return res
 }
 
-func assertPushed(t *testing.T, res *build.Result, recipe build.Recipe) {
+func assertPushed(t *testing.T, res *core.Result, recipe core.Recipe) {
 	t.Helper()
 
 	held, err := registry.Digest(t.Context(), res.Repository+":"+res.Tag)
@@ -201,9 +202,9 @@ func assertPushed(t *testing.T, res *build.Result, recipe build.Recipe) {
 		t.Errorf("platform = %s, want linux/amd64", platform)
 	}
 
-	if labels[build.LabelRecipeDigest] != recipe.Digest() {
+	if labels[core.LabelRecipeDigest] != recipe.Digest() {
 		t.Logf("labels: %v", labels)
-		t.Errorf("recipe-digest label = %q, want %q", labels[build.LabelRecipeDigest], recipe.Digest())
+		t.Errorf("recipe-digest label = %q, want %q", labels[core.LabelRecipeDigest], recipe.Digest())
 	}
 }
 
@@ -230,11 +231,11 @@ RUN echo "$GREETING" > /greeting && cat /greeting
 		t.Fatal(err)
 	}
 
-	recipe := build.Recipe{
+	recipe := core.Recipe{
 		Repository: host + "/it/dockerfile",
 		Dockerfile: "docker/app.Dockerfile",
 		Arguments:  map[string]string{"GREETING": "hello"},
-		Secrets:    map[string]build.SecretSource{"TOKEN": {Env: "IT_TOKEN"}},
+		Secrets:    map[string]core.SecretSource{"TOKEN": {Env: "IT_TOKEN"}},
 	}
 
 	res := runBuild(t, recipe, root, &build.Options{
@@ -279,9 +280,9 @@ func TestIntegrationBuildpacksBuild(t *testing.T) {
 
 	commitAll(t, root)
 
-	recipe := build.Recipe{
+	recipe := core.Recipe{
 		Repository: host + "/it/buildpacks",
-		Buildpacks: &build.Buildpacks{BuilderImage: "paketobuildpacks/builder-jammy-base"},
+		Buildpacks: &core.Buildpacks{BuilderImage: "paketobuildpacks/builder-jammy-base"},
 	}
 
 	opts := &build.Options{Network: "host", InsecureRegistries: []string{host}}
@@ -335,7 +336,7 @@ func TestIntegrationRebuildKeepsTheDigest(t *testing.T) {
 
 	commitAll(t, root)
 
-	recipe := build.Recipe{Repository: host + "/it/rebuild", Dockerfile: "Dockerfile"}
+	recipe := core.Recipe{Repository: host + "/it/rebuild", Dockerfile: "Dockerfile"}
 
 	first := runBuild(t, recipe, root, &build.Options{})
 	time.Sleep(2 * time.Second)

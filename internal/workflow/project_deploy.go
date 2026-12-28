@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/musher-dev/musher-cli/internal/build"
+	"github.com/musher-dev/musher-cli/internal/build/core"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/deployspec"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
@@ -257,8 +257,8 @@ func (r *deployRun) buildInput(plan *projectPlan, component *projectComponent) B
 // buildProject builds and pushes the image of each component that has a
 // recipe, and puts the pushed digest in its document. It returns the result
 // when there was exactly one build.
-func (r *deployRun) buildProject(ctx context.Context, plan *projectPlan) (*build.Result, error) {
-	var results []build.Result
+func (r *deployRun) buildProject(ctx context.Context, plan *projectPlan) (*core.Result, error) {
+	var results []core.Result
 
 	for _, component := range plan.components {
 		if component.recipe == nil {

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/musher-dev/musher-cli/internal/build"
+	"github.com/musher-dev/musher-cli/internal/build/core"
 	"github.com/musher-dev/musher-cli/internal/build/registry"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 )
@@ -19,18 +19,18 @@ const buildEventBuffer = 64
 
 // BuildEngine returns the Builder that runs one recipe. The CLI passes a
 // closure over build.New; tests and the TUI pass their own.
-type BuildEngine func(recipe build.Recipe) (build.Builder, error)
+type BuildEngine func(recipe core.Recipe) (core.Builder, error)
 
 // BuildInput is the resolved intent of one image build.
 type BuildInput struct {
 	// Recipe says how to build and where to push.
-	Recipe build.Recipe
+	Recipe core.Recipe
 	// Root is the source root the recipe's context is relative to: the
 	// directory that holds .musher/.
 	Root string
 	// Tag is the image tag. Empty derives one from git.
 	Tag string
-	// Platform is the os/arch to build for. Empty selects build.DefaultPlatform.
+	// Platform is the os/arch to build for. Empty selects core.DefaultPlatform.
 	Platform string
 	// Labels are extra image labels, merged over the provenance labels.
 	Labels map[string]string
@@ -42,10 +42,10 @@ type BuildOptions struct {
 	Engine BuildEngine
 	// Events, when set, receives every build event in order, from one
 	// goroutine. It must not block for long: the engine waits for it.
-	Events func(build.Event)
+	Events func(core.Event)
 	// LookupEnv resolves {env: VAR} secret sources. Nil reads the process
 	// environment.
-	LookupEnv build.LookupFunc
+	LookupEnv core.LookupFunc
 	// Now is the clock for the derived tag and labels. Nil is time.Now.
 	Now func() time.Time
 }
@@ -84,17 +84,17 @@ func (e *BuildError) Unwrap() error { return e.Err }
 // A build that starts and fails is returned as *BuildError.
 //
 //nolint:gocritic // hugeParam: BuildInput is the whole request; it is copied once.
-func Build(ctx context.Context, input BuildInput, opts BuildOptions) (build.Result, error) {
+func Build(ctx context.Context, input BuildInput, opts BuildOptions) (core.Result, error) {
 	if opts.Engine == nil {
-		return build.Result{}, repoerrors.Errorf("build: no build engine configured")
+		return core.Result{}, repoerrors.Errorf("build: no build engine configured")
 	}
 
 	req, builder, err := prepareBuild(ctx, &input, &opts)
 	if err != nil {
-		return build.Result{}, err
+		return core.Result{}, err
 	}
 
-	events := make(chan build.Event, buildEventBuffer)
+	events := make(chan core.Event, buildEventBuffer)
 	drained := make(chan struct{})
 
 	go func() {
@@ -113,7 +113,7 @@ func Build(ctx context.Context, input BuildInput, opts BuildOptions) (build.Resu
 	<-drained
 
 	if buildErr != nil {
-		return build.Result{}, classifyBuildError(ctx, input.Recipe.Repository, buildErr)
+		return core.Result{}, classifyBuildError(ctx, input.Recipe.Repository, buildErr)
 	}
 
 	return result, nil
@@ -122,15 +122,15 @@ func Build(ctx context.Context, input BuildInput, opts BuildOptions) (build.Resu
 // prepareBuild checks the build and constructs its builder.
 func prepareBuild(
 	ctx context.Context, input *BuildInput, opts *BuildOptions,
-) (req build.Request, builder build.Builder, err error) {
+) (req core.Request, builder core.Builder, err error) {
 	req, err = checkBuild(ctx, input, opts)
 	if err != nil {
-		return build.Request{}, nil, err
+		return core.Request{}, nil, err
 	}
 
 	builder, err = opts.Engine(input.Recipe)
 	if err != nil {
-		return build.Request{}, nil, &UsageError{Err: err}
+		return core.Request{}, nil, &UsageError{Err: err}
 	}
 
 	return req, builder, nil
@@ -147,9 +147,9 @@ func CheckBuild(ctx context.Context, input BuildInput, opts BuildOptions) error 
 }
 
 // checkBuild runs every check that needs no builder.
-func checkBuild(ctx context.Context, input *BuildInput, opts *BuildOptions) (build.Request, error) {
+func checkBuild(ctx context.Context, input *BuildInput, opts *BuildOptions) (core.Request, error) {
 	if err := input.Recipe.Validate(); err != nil {
-		return build.Request{}, &UsageError{Err: err}
+		return core.Request{}, &UsageError{Err: err}
 	}
 
 	root := input.Root
@@ -157,20 +157,20 @@ func checkBuild(ctx context.Context, input *BuildInput, opts *BuildOptions) (bui
 		root = "."
 	}
 
-	req, err := build.NewRequest(ctx, input.Recipe, root, build.RequestOptions{
+	req, err := core.NewRequest(ctx, input.Recipe, root, core.RequestOptions{
 		Tag:      input.Tag,
 		Platform: input.Platform,
 		Labels:   maps.Clone(input.Labels),
 		Now:      opts.Now,
 	})
 	if err != nil {
-		return build.Request{}, &UsageError{Err: err}
+		return core.Request{}, &UsageError{Err: err}
 	}
 
 	// A missing secret source fails here, before a daemon is dialed. The
 	// values are discarded: the engine resolves them again for itself.
-	if _, secretErr := build.ResolveSecrets(input.Recipe.Secrets, req.Root, opts.LookupEnv); secretErr != nil {
-		return build.Request{}, &UsageError{Err: secretErr}
+	if _, secretErr := core.ResolveSecrets(input.Recipe.Secrets, req.Root, opts.LookupEnv); secretErr != nil {
+		return core.Request{}, &UsageError{Err: secretErr}
 	}
 
 	return req, nil
