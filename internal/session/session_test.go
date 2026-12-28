@@ -330,3 +330,37 @@ func TestALongCommandRenewsMidway(t *testing.T) {
 		}
 	}
 }
+
+// TestASessionThatIsBeingStoredIsWaitedFor: a store can answer that it holds nothing
+// while another command replaces the session in it, as the macOS keychain does. That
+// command holds the lock, so nobody is signed out before it is done.
+func TestASessionThatIsBeingStoredIsWaitedFor(t *testing.T) {
+	cfg := authtest.Config(t)
+	unlock := auth.LockSession(t.Context(), cfg.APIURL(), cfg.ActiveProfileName())
+
+	type answer struct {
+		token string
+		err   error
+	}
+
+	answers := make(chan answer, 1)
+
+	go func() {
+		token, err := liveSession(cfg, (&fakeRefresher{}).renew)(t.Context())
+		answers <- answer{token, err}
+	}()
+
+	select {
+	case early := <-answers:
+		unlock()
+		t.Fatalf("answered %q, %v while another command held the lock", early.token, early.err)
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	authtest.StoreSession(t, cfg, &auth.StoredSession{AccessToken: "fresh", RefreshToken: "next", ExpiresAt: time.Now().Add(time.Hour)})
+	unlock()
+
+	if got := <-answers; got.err != nil || got.token != "fresh" {
+		t.Errorf("token = %q, %v, want the stored one", got.token, got.err)
+	}
+}

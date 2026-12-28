@@ -134,10 +134,12 @@ func renewSession(ctx context.Context, cfg *config.Config, renew renewal) (*auth
 		return &stored, nil
 	}
 
-	if !found || !stored.Renewable() {
+	if found && !stored.Renewable() {
 		return nil, clierrors.NotAuthenticated()
 	}
 
+	// None found is no answer yet: a store can say so for a moment while another
+	// command replaces the session in it, and that command holds the lock.
 	unlock := auth.LockSession(ctx, apiURL, profile)
 	defer unlock()
 
@@ -146,7 +148,7 @@ func renewSession(ctx context.Context, cfg *config.Config, renew renewal) (*auth
 		return &stored, nil
 	}
 
-	if !found {
+	if !found || !stored.Renewable() {
 		return nil, clierrors.NotAuthenticated()
 	}
 
