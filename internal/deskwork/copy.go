@@ -1,13 +1,18 @@
 package deskwork
 
 import (
+	"cmp"
 	"context"
+	"slices"
 	"time"
 )
 
 // RoleHost is the role in the log of what Musher changed itself. No session may
 // have it, and no line that has it is ever sent.
 const RoleHost Role = "HOST"
+
+// host is who the log says made such a change.
+var host = Actor{Name: "Musher", Role: RoleHost}
 
 // Address names one desk of one Musher. A handle is unique only in an
 // organization.
@@ -123,4 +128,21 @@ type CopyWriter interface {
 	// SortClosed puts a closed item among the others by when it was closed. Save
 	// takes it for the one closed last.
 	SortClosed(ctx context.Context, ref string) error
+}
+
+// notApplied lists the items with a mark, the latest first.
+func notApplied(ctx context.Context, reader CopyReader) ([]ItemCopy, error) {
+	if known, err := reader.Copy(ctx); err != nil || known == nil {
+		return nil, err //nolint:wrapcheck // the store says what failed
+	}
+
+	items, err := reader.ItemCopies(ctx)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // the store says what failed
+	}
+
+	marked := slices.DeleteFunc(items, func(item ItemCopy) bool { return item.NotApplied == nil })
+	slices.SortStableFunc(marked, func(a, b ItemCopy) int { return cmp.Compare(b.NotApplied.Sequence, a.NotApplied.Sequence) })
+
+	return marked, nil
 }

@@ -90,6 +90,9 @@ type Listing struct {
 
 	// MoreClosed is how many closed items the limit left out.
 	MoreClosed int
+	// NotApplied are the items with a change that Musher did not take, the latest
+	// first, closed ones included. They are not cut to the limit.
+	NotApplied []ItemCopy
 }
 
 // List reads a desk's worklist, with at most closed closed items; 0 is all.
@@ -113,9 +116,15 @@ func (s *Service) List(ctx context.Context, desk string, closed int) (*Listing, 
 
 		listing.Items = append(append(listing.Items, open...), ended...)
 		listing.MoreClosed = more
-		listing.Limit, err = reader.Limit(ctx)
 
-		return err //nolint:wrapcheck // the store says what failed
+		listing.Limit, err = reader.Limit(ctx)
+		if err != nil {
+			return err //nolint:wrapcheck // the store says what failed
+		}
+
+		listing.NotApplied, err = notApplied(ctx, reader)
+
+		return err
 	})
 	if err != nil {
 		return nil, err //nolint:wrapcheck // the store says what failed
@@ -129,6 +138,8 @@ type Record struct {
 	Desk    string      `json:"desk"`
 	Item    *Item       `json:"item"`
 	History []Operation `json:"history"`
+	// NotApplied is the item's change that Musher did not take, or nil.
+	NotApplied *NotApplied `json:"-"`
 }
 
 // Get reads one item and its history.
@@ -146,9 +157,21 @@ func (s *Service) Get(ctx context.Context, desk, ref string) (*Record, error) {
 		}
 
 		record.Item = item
-		record.History, err = reader.History(ctx, ref)
 
-		return err //nolint:wrapcheck // the store says what failed
+		record.History, err = reader.History(ctx, ref)
+		if err != nil {
+			return err //nolint:wrapcheck // the store says what failed
+		}
+
+		marked, err := notApplied(ctx, reader)
+
+		for i := range marked {
+			if marked[i].Ref == ref {
+				record.NotApplied = marked[i].NotApplied
+			}
+		}
+
+		return err
 	})
 	if err != nil {
 		return nil, err //nolint:wrapcheck // the store says what failed
