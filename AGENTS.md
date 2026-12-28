@@ -110,7 +110,7 @@ depend on its environment, exit codes and documents.
 ## Code patterns
 
 - **Naming**: `musher <noun> [<noun>] <verb>`, words from `contracts/cli/vocabulary.json`, no aliases, and the API
-  operations named. Use the constructors in `cmd/musher/command.go`. `command_policy_test.go` enforces it.
+  operations named. Use the constructors in `internal/cli/kit`. `command_policy_test.go` enforces it.
 - **Lifecycle**: a command that keeps running, reads no config or looks for no update declares it
   (`internal/cli/meta/lifecycle.go`). Never test a command's path in the root's hooks.
 - **stdout is the answer, stderr is the story.** Print through `output.FromContext(cmd.Context())`. With `--json`, stderr
@@ -121,7 +121,7 @@ depend on its environment, exit codes and documents.
   key that works.
 - **Overrides, not environment changes.** `--api-url`, `--api-key`, `--profile` and `--org` go through `config.Overrides`.
   The API key stays outside viper, so `Config.Set` can never write it to disk.
-- **Secrets never come from a flag's value.** `cmd/musher/value.go` reads them.
+- **Secrets never come from a flag's value.** `internal/cli/kit/value.go` reads them.
 - **Retired config keys are reported**, never ignored (`config.RetiredKeyReason`).
 - **The interactive UI** declares narrow interfaces, which `cmd/musher` adapts. Never store a `context.Context` in a struct.
   It does not import `workflow`, so the build engine stays out of its tests.

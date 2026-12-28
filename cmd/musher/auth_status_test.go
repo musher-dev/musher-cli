@@ -137,3 +137,18 @@ func TestReportAuthStatusTextListsOrganizations(t *testing.T) {
 		}
 	}
 }
+
+func TestSignInStateSaysWhetherTheNextCommandWorks(t *testing.T) {
+	t.Setenv("MUSHER_HOME", t.TempDir())
+	t.Setenv("MUSHER_API_KEY", "")
+
+	if state := signInStateOf(config.Load(), false); state.SignedIn || state.Stored || state.Profile != config.DefaultProfile {
+		t.Errorf("state = %+v, want signed out", state)
+	}
+
+	t.Setenv("MUSHER_API_KEY", "key")
+
+	if state := signInStateOf(config.Load(), false); !state.SignedIn || state.Stored {
+		t.Errorf("state = %+v, want signed in by the variable", state)
+	}
+}

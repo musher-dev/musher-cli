@@ -189,7 +189,7 @@ func TestDeployInterruptDuringABuildCancels(t *testing.T) {
 	t.Parallel()
 
 	guard := &deployInterrupt{}
-	if guard.cancelBuild() {
+	if guard.CancelBuild() {
 		t.Fatal("cancelBuild() with no build running reported a cancel")
 	}
 
@@ -197,7 +197,7 @@ func TestDeployInterruptDuringABuildCancels(t *testing.T) {
 
 	reporter.Step(workflow.StepBuild, workflow.StateRunning, "")
 
-	if !guard.cancelBuild() || !guard.aborted() {
+	if !guard.CancelBuild() || !guard.Aborted() {
 		t.Fatal("an interrupt during the build must abort, not detach")
 	}
 
@@ -208,7 +208,7 @@ func TestDeployInterruptDuringABuildCancels(t *testing.T) {
 	reporter.Step(workflow.StepPush, workflow.StateRunning, "")
 	reporter.Step(workflow.StepPush, workflow.StateDone, "ref")
 
-	if guard.cancelBuild() {
+	if guard.CancelBuild() {
 		t.Error("the build window must close once the push is done")
 	}
 }

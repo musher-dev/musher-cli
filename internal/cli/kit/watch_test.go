@@ -1,38 +1,40 @@
-package main
+package kit
 
 import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 )
 
 func TestDeployInterruptWindow(t *testing.T) {
 	t.Parallel()
 
-	guard := &deployInterrupt{}
+	guard := &DeployInterrupt{}
 	start := time.Now()
 
 	if guard.record(start) {
 		t.Error("the first interrupt is a detach, not an abort")
 	}
 
-	if !guard.interrupted() || guard.aborted() {
-		t.Errorf("after one interrupt: interrupted=%v aborted=%v", guard.interrupted(), guard.aborted())
+	if !guard.Interrupted() || guard.Aborted() {
+		t.Errorf("after one interrupt: interrupted=%v aborted=%v", guard.Interrupted(), guard.Aborted())
 	}
 
 	if !guard.record(start.Add(time.Second)) {
 		t.Error("a second interrupt inside the window must abort")
 	}
 
-	if guard.interrupted() || !guard.aborted() {
-		t.Errorf("after two interrupts: interrupted=%v aborted=%v", guard.interrupted(), guard.aborted())
+	if guard.Interrupted() || !guard.Aborted() {
+		t.Errorf("after two interrupts: interrupted=%v aborted=%v", guard.Interrupted(), guard.Aborted())
 	}
 }
 
 func TestDeployInterruptOutsideTheWindowIsAnotherDetach(t *testing.T) {
 	t.Parallel()
 
-	guard := &deployInterrupt{}
+	guard := &DeployInterrupt{}
 	start := time.Now()
 
 	guard.record(start)
@@ -45,14 +47,14 @@ func TestDeployInterruptOutsideTheWindowIsAnotherDetach(t *testing.T) {
 func TestWatchWithInterruptCancelsOnStop(t *testing.T) {
 	t.Parallel()
 
-	out, _, _ := testWriter(false, false)
+	out, _, _ := clitest.Writer(false, false)
 
-	ctx, guard, stop := watchWithInterrupt(t.Context(), out, "api")
+	ctx, guard, stop := WatchWithInterrupt(t.Context(), out, "api")
 	stop()
 
 	<-ctx.Done()
 
-	if guard.interrupted() || guard.aborted() {
+	if guard.Interrupted() || guard.Aborted() {
 		t.Error("stopping the guard is not an interrupt")
 	}
 
@@ -63,7 +65,7 @@ func TestWatchWithInterruptCancelsOnStop(t *testing.T) {
 func TestRenderDetachNoticeNamesTheResumeCommands(t *testing.T) {
 	t.Parallel()
 
-	out, stdout, stderr := testWriter(true, false)
+	out, stdout, stderr := clitest.Writer(true, false)
 
 	renderDetachNotice(out, "api")
 

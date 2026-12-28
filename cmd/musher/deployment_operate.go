@@ -157,7 +157,7 @@ func newRollCmd(action, doing, done string, spec *commandSpec) *cobra.Command {
 	}
 
 	return newActionCmd(&actionSpec[*platform.DeploymentChange]{
-		commandSpec: *spec,
+		CommandSpec: *spec,
 		Run: func(ctx context.Context, c *call) (*platform.DeploymentChange, error) {
 			return c.RollDeployment(ctx, c.Target, action, nodes, changeInput(c, reason), narrate(c, doing))
 		},

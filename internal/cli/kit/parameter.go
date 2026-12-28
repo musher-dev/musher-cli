@@ -1,4 +1,4 @@
-package main
+package kit
 
 import (
 	"io"
@@ -18,35 +18,37 @@ import (
 	"github.com/musher-dev/musher-cli/internal/wording"
 )
 
-// paramFlags give the values of a blueprint's parameters: --param on the command
+// ParamFlags give the values of a blueprint's parameters: --param on the command
 // line, and --param-file from a file, which is where a secret comes from.
-type paramFlags struct {
-	params     []string
-	paramFiles []string
+type ParamFlags struct {
+	Params     []string
+	ParamFiles []string
 
-	// What check read from them: texts, and the paths of files.
-	given map[string]string
-	files map[string]string
+	// What Check read from them: texts, and the paths of files.
+	Given map[string]string
+	Files map[string]string
 }
 
-func (f *paramFlags) register(set *pflag.FlagSet) {
-	set.StringArrayVar(&f.params, "param", nil, "A value to set, as NAME=VALUE; repeat for more")
-	set.StringArrayVar(&f.paramFiles, "param-file", nil, "A value to read from a file, as NAME=PATH; repeat for more")
+// Register adds --param and --param-file.
+func (f *ParamFlags) Register(set *pflag.FlagSet) {
+	set.StringArrayVar(&f.Params, "param", nil, "A value to set, as NAME=VALUE; repeat for more")
+	set.StringArrayVar(&f.ParamFiles, "param-file", nil, "A value to read from a file, as NAME=PATH; repeat for more")
 }
 
-func (f *paramFlags) check() error {
+// Check reads the flags, and refuses a value that is given twice.
+func (f *ParamFlags) Check() error {
 	var err error
 
-	if f.given, err = parseParams(f.params); err != nil {
+	if f.Given, err = parseParams(f.Params); err != nil {
 		return err
 	}
 
-	if f.files, err = parseParamFiles(f.paramFiles); err != nil {
+	if f.Files, err = parseParamFiles(f.ParamFiles); err != nil {
 		return err
 	}
 
-	for name := range f.files {
-		if _, twice := f.given[name]; twice {
+	for name := range f.Files {
+		if _, twice := f.Given[name]; twice {
 			return clierrors.UsageFailure(name+" is given twice", "Give each value once")
 		}
 	}
@@ -54,20 +56,20 @@ func (f *paramFlags) check() error {
 	return nil
 }
 
-// texts reads the values as they were written. A secret on the command line would
+// Texts reads the values as they were written. A secret on the command line would
 // stay in the shell's history, so it is refused.
-func (f *paramFlags) texts(form *client.DeployForm) (map[string]string, error) {
-	texts := maps.Clone(f.given)
+func (f *ParamFlags) Texts(form *client.DeployForm) (map[string]string, error) {
+	texts := maps.Clone(f.Given)
 
-	for name := range f.given {
+	for name := range f.Given {
 		if field := platform.FormField(form, name); field != nil && field.Sensitive {
 			return nil, clierrors.UsageFailure(name+" is a secret, and --param would leave it in your shell's history",
 				"Give it with --param-file "+name+"=PATH, or with - as the path to read standard input")
 		}
 	}
 
-	for name, path := range f.files {
-		text, err := readValue(path)
+	for name, path := range f.Files {
+		text, err := ReadValue(path)
 		if err != nil {
 			return nil, err
 		}
@@ -120,9 +122,9 @@ func parseParamFiles(pairs []string) (map[string]string, error) {
 	return files, nil
 }
 
-// askerFor asks a person for the values that an app needs, or is nil when nobody can
+// AskerFor asks a person for the values that an app needs, or is nil when nobody can
 // answer.
-func askerFor(out *output.Writer) platform.ParameterAsker {
+func AskerFor(out *output.Writer) platform.ParameterAsker {
 	prompter := prompt.New(out)
 	if out.JSON || out.Quiet || !prompter.CanPrompt() {
 		return nil
@@ -132,7 +134,7 @@ func askerFor(out *output.Writer) platform.ParameterAsker {
 }
 
 // askFor asks for one value. No answer is an empty one.
-func askFor(field *client.DeployField, prompter valuePrompter) (string, error) {
+func askFor(field *client.DeployField, prompter ValuePrompter) (string, error) {
 	label := wording.MessageOr(field.Label, field.Name)
 	if field.Description != "" {
 		label += " (" + field.Description + ")"
@@ -151,9 +153,9 @@ func askFor(field *client.DeployField, prompter valuePrompter) (string, error) {
 	return text, nil
 }
 
-// readValue reads a value from a file, or from standard input for -, without the
+// ReadValue reads a value from a file, or from standard input for -, without the
 // line end that an editor or echo adds.
-func readValue(path string) (string, error) {
+func ReadValue(path string) (string, error) {
 	var (
 		data []byte
 		err  error
@@ -172,8 +174,8 @@ func readValue(path string) (string, error) {
 	return strings.TrimSuffix(strings.TrimSuffix(string(data), "\n"), "\r"), nil
 }
 
-// runningParts are the parts of an app that run on Musher.
-func runningParts(cost *client.ListingCost) []string {
+// RunningParts are the parts of an app that run on Musher.
+func RunningParts(cost *client.ListingCost) []string {
 	var parts []string
 
 	for index := range cost.Nodes {
@@ -185,7 +187,8 @@ func runningParts(cost *client.ListingCost) []string {
 	return parts
 }
 
-func priceText(cost *client.ListingCost) string {
+// PriceText is what an app costs to run.
+func PriceText(cost *client.ListingCost) string {
 	price := "about " + cost.EstimatedMonthlyRate + " " + strings.ToUpper(cost.Currency) + " a month for compute (" +
 		cost.HourlyRate + " an hour) for each replica"
 

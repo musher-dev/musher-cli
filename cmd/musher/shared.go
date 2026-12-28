@@ -1,6 +1,11 @@
 package main
 
 import (
+	"context"
+
+	"github.com/spf13/cobra"
+
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	"github.com/musher-dev/musher-cli/internal/cli/source"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
@@ -61,6 +66,55 @@ var (
 	wireWord          = meta.WireWord
 	withLifecycle     = meta.WithLifecycle
 )
+
+// What the commands are made with.
+type (
+	call               = kit.Call
+	commandSpec        = kit.CommandSpec
+	column[T any]      = kit.Column[T]
+	listSpec[T any]    = kit.ListSpec[T]
+	getSpec[T any]     = kit.GetSpec[T]
+	actionSpec[T any]  = kit.ActionSpec[T]
+	confirmation       = kit.Confirmation
+	paramFlags         = kit.ParamFlags
+	valueFlags         = kit.ValueFlags
+	valueSource        = kit.ValueSource
+	deployErrorPayload = kit.DeployErrorPayload
+	deployInterrupt    = kit.DeployInterrupt
+)
+
+const waitsHelp = kit.WaitsHelp
+
+var (
+	also               = kit.Also
+	askerFor           = kit.AskerFor
+	findsDeployment    = kit.FindsDeployment
+	looksLikeJSON      = kit.LooksLikeJSON
+	newNounCmd         = kit.NewNounCmd
+	newValuePrompter   = kit.NewValuePrompter
+	priceText          = kit.PriceText
+	readValue          = kit.ReadValue
+	runningParts       = kit.RunningParts
+	showValue          = kit.ShowValue
+	watchWithInterrupt = kit.WatchWithInterrupt
+	writeFields        = kit.WriteFields
+	writeJSONLine      = kit.WriteJSONLine
+)
+
+// The constructors of the commands, for the program that this package is.
+var factory = kit.Factory{Service: platformService}
+
+func newRunCmd(spec *kit.CommandSpec, run func(ctx context.Context, c *kit.Call) error) *cobra.Command {
+	return kit.NewRunCmd(factory, spec, run)
+}
+
+func newListCmd[T any](spec *kit.ListSpec[T]) *cobra.Command { return kit.NewListCmd(factory, spec) }
+
+func newGetCmd[T any](spec *kit.GetSpec[T]) *cobra.Command { return kit.NewGetCmd(factory, spec) }
+
+func newActionCmd[T any](spec *kit.ActionSpec[T]) *cobra.Command {
+	return kit.NewActionCmd(factory, spec)
+}
 
 // The project a command works on.
 type invalidProjectError = source.InvalidProjectError

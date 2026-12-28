@@ -349,13 +349,13 @@ func TestUpdateFlags(t *testing.T) {
 
 	for name, flags := range map[string]updateFlags{
 		"nothing":         {},
-		"two things":      {params: []string{"a=1"}, revision: 2},
+		"two things":      {Params: []string{"a=1"}, revision: 2},
 		"values and idle": {cleared: []string{"a"}, idleStop: "on"},
 		"revision":        {revision: -1},
-		"set and cleared": {params: []string{"a=1"}, cleared: []string{"a"}},
-		"given twice":     {params: []string{"a=1"}, paramFiles: []string{"a=x"}},
-		"no path":         {paramFiles: []string{"a"}},
-		"two from stdin":  {paramFiles: []string{"a=-", "b=-"}},
+		"set and cleared": {Params: []string{"a=1"}, cleared: []string{"a"}},
+		"given twice":     {Params: []string{"a=1"}, ParamFiles: []string{"a=x"}},
+		"no path":         {ParamFiles: []string{"a"}},
+		"two from stdin":  {ParamFiles: []string{"a=-", "b=-"}},
 		"refresh":         {refresh: []string{"everything"}},
 		"idle seconds":    {idleStop: "90s"},
 		"idle too long":   {idleStop: "25h"},

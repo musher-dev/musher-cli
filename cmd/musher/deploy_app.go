@@ -47,7 +47,7 @@ func (f *deployFlags) checkSource(cmd *cobra.Command) error {
 	}
 
 	if f.listing == "" && f.blueprint == "" {
-		if len(f.params)+len(f.paramFiles) > 0 {
+		if len(f.Params)+len(f.ParamFiles) > 0 {
 			return usageFailure(
 				"--param and --param-file give a value to a listing or a blueprint, and there is no --listing or --blueprint",
 				"Give a project's component or an image a variable with --env KEY=VALUE")
@@ -63,7 +63,7 @@ func (f *deployFlags) checkSource(cmd *cobra.Command) error {
 		}
 	}
 
-	return f.check()
+	return f.Check() //nolint:wrapcheck // the kit says what is wrong
 }
 
 // runDeployApp deploys an app from the catalog or a blueprint of the organization.
@@ -104,9 +104,9 @@ func prepareApp(
 		return nil, err
 	}
 
-	given, err := flags.texts(app.form)
+	given, err := flags.Texts(app.form)
 	if err != nil {
-		return nil, err
+		return nil, err //nolint:wrapcheck // the kit says what is wrong
 	}
 
 	if app.Parameters, err = platform.Parameters(app.form, given, askerFor(out)); err != nil {

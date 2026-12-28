@@ -82,7 +82,7 @@ app they touch. To deploy a changed project, use 'musher deploy'.` + waitsHelp,
 }
 
 func (f *updateFlags) register(set *pflag.FlagSet) {
-	f.paramFlags.register(set)
+	f.Register(set)
 	set.StringArrayVar(&f.cleared, "clear", nil, "A value to return to its default, by name; repeat for more")
 	set.IntVar(&f.revision, "revision", 0, "Blueprint revision to move to")
 	set.StringSliceVar(&f.refresh, "refresh", nil, "What to look up again: "+strings.ToLower(strings.Join(refreshScopes, ", ")))
@@ -93,7 +93,7 @@ func (f *updateFlags) register(set *pflag.FlagSet) {
 // check reads the flags, and refuses to change more than one thing at a time:
 // each is a request of its own, and half a change is worse than none.
 func (f *updateFlags) check() error {
-	values := len(f.params)+len(f.paramFiles)+len(f.cleared) > 0
+	values := len(f.Params)+len(f.ParamFiles)+len(f.cleared) > 0
 	version := f.revision != 0 || len(f.refresh) > 0
 
 	switch asked := []bool{values, version, f.idleStop != ""}; {
@@ -107,18 +107,18 @@ func (f *updateFlags) check() error {
 		return usageFailure("--revision must be 1 or more", "Give the number of a revision of the blueprint")
 	}
 
-	err := f.paramFlags.check()
+	err := f.Check()
 	if err != nil {
-		return err
+		return err //nolint:wrapcheck // the kit says what is wrong
 	}
 
-	for name := range f.files {
+	for name := range f.Files {
 		if slices.Contains(f.cleared, name) {
 			return usageFailure(name+" is both set and cleared", "Give each value once")
 		}
 	}
 
-	for name := range f.given {
+	for name := range f.Given {
 		if slices.Contains(f.cleared, name) {
 			return usageFailure(name+" is both set and cleared", "Give each value once")
 		}
@@ -186,7 +186,7 @@ func (f *updateFlags) run(ctx context.Context, c *call) (*platform.DeploymentCha
 		ChangeInput: changeInput(c, ""), Revision: f.revision, Refresh: f.scopes, Clear: f.cleared,
 	}
 
-	if len(f.given)+len(f.files) > 0 {
+	if len(f.Given)+len(f.Files) > 0 {
 		values, err := f.values(ctx, c)
 		if err != nil {
 			return nil, err
@@ -205,9 +205,9 @@ func (f *updateFlags) values(ctx context.Context, c *call) (map[string]any, erro
 		return nil, err //nolint:wrapcheck // the use case says what failed
 	}
 
-	texts, err := f.texts(form)
+	texts, err := f.Texts(form)
 	if err != nil {
-		return nil, err
+		return nil, err //nolint:wrapcheck // the kit says what is wrong
 	}
 
 	values := make(map[string]any, len(texts))
