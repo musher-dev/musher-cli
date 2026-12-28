@@ -25,11 +25,13 @@ musher hosted-agent chat-bridge run --harness hermes --key-file /run/secrets/cha
 
 | Setting | Meaning |
 | --- | --- |
-| `--harness` | What runs the agent. `hermes` is the only one so far |
+| `--harness` | What runs the agent: `hermes` or `openclaw` |
 | `MUSHER_CHAT_RELAY_URL` | The relay's address: `https`, with a path |
 | `--key-file`, `MUSHER_CHAT_KEY_FILE` | A file that holds the relay's key. The flag wins |
 | `MUSHER_CHAT_KEY` | The key itself, when no file is named |
 | `HERMES_HOME` | Where Hermes keeps its files. The bridge reads the key of Hermes's API from `.env` there, and keeps `musher-chat-bridge/hermes-runs.json` |
+| `OPENCLAW_STATE_DIR` | Where OpenClaw keeps its files. The bridge keeps two of its own in `musher-chat-bridge/` there: `openclaw-device.json`, the key pair that names it to OpenClaw, and `openclaw-threads.json` |
+| `OPENCLAW_GATEWAY_PASSWORD` | The password of OpenClaw's gateway |
 | `SSL_CERT_FILE` | A bundle of certificates to trust, as for any Go program |
 
 | Exit code | Meaning | Start it again |
@@ -67,7 +69,9 @@ key, hand it over and drop it before the agent starts.
 | `chatbridge` | Runs it: each command once, one answer for each, and how it stops. `Driver` is what a harness needs to have |
 | `chatbridge/relay` | The client of the relay: the stream, the batches, and what to do when either is refused |
 | `chatbridge/wire` | The contract's types, and making what a harness says fit them |
-| `chatbridge/hermes` | The driver of Hermes |
+| `chatbridge/hermes` | The driver of Hermes, over HTTP |
+| `chatbridge/openclaw` | The driver of OpenClaw, over its gateway's WebSocket. No other package may use the library for that |
+| `chatbridge/loose` | Reading a harness's JSON, in which nothing is certain to have its type |
 | `chatbridge/link` | Reading event streams, noticing a silent one, and saying trouble once |
 
 - **The contract decides.** `contracts/vendor/platform-api/chat-bridge.json` pins it, and the tests hold every batch to it.
@@ -85,9 +89,15 @@ key, hand it over and drop it before the agent starts.
   hangs. Turns that can no longer be followed get an end.
 - **When Hermes starts anew**, it blocks a thread whose run it lost. The next message there first stops what was queued and
   discards what was lost, so that nothing old runs.
+- **OpenClaw tells of every session**, also of those in its own pages. The bridge passes on only those that a member
+  opened, which `openclaw-threads.json` keeps across a restart.
+- **When the connection to OpenClaw breaks**, the turns that ran get an end, and nothing more is said of them. OpenClaw may
+  go on with one: its history has the reply. The bridge asks every 10 seconds whether the gateway still answers.
+- **When OpenClaw starts**, it refuses requests for a while without running them. A command waits for that, for 20 seconds
+  at most, because the relay gives it up after 30.
 
 ## Another harness
 
 A driver implements `chatbridge.Driver` in a package of its own, and gets a word for `--harness`. Its tests replay real
-recordings of the harness. Those of Hermes are in `internal/chatbridge/hermes/testdata`, with what the script that came
-before this program made of them.
+recordings of the harness. They are in the `testdata` of each driver, with what the script that came before this program made of
+them.
