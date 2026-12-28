@@ -109,16 +109,87 @@ type listing struct {
 	Note string `json:"note,omitempty"`
 	// MoreClosed is how many closed items there are besides.
 	MoreClosed int `json:"moreClosed,omitempty"`
+	// NotApplied names the items with a change that Musher did not take, whatever
+	// their phase and the call's limits: work that Musher closed would not be seen
+	// otherwise. MoreNotApplied is how many were left out.
+	NotApplied     []rowNotApplied `json:"notApplied,omitempty"`
+	MoreNotApplied int             `json:"moreNotApplied,omitempty"`
 	// size is how many bytes Items take.
 	size   int
 	Notice string `json:"notice,omitempty"`
 }
 
+type rowNotApplied struct {
+	Ref    string          `json:"ref"`
+	Reason deskwork.Reason `json:"reason"`
+	Why    string          `json:"why"`
+}
+
+// maxNotApplied is how many of them one list names.
+const maxNotApplied = 20
+
+// mark names the items with a change that Musher did not take.
+func (l *listing) mark(items []deskwork.ItemCopy) {
+	shown := min(len(items), maxNotApplied)
+	l.MoreNotApplied = len(items) - shown
+
+	for i := range items[:shown] {
+		reason := items[i].NotApplied.Reason
+		l.NotApplied = append(l.NotApplied, rowNotApplied{Ref: items[i].Ref, Reason: reason, Why: whyNotApplied(reason)})
+	}
+}
+
+// whyNotApplied says what happened to a change and what to do about it.
+func whyNotApplied(reason deskwork.Reason) string {
+	switch reason {
+	case deskwork.ReasonClosed, deskwork.ReasonSourceTaken:
+		return "It was closed on Musher, so the change made here was not applied there. Reopen it if there is more to do."
+	case deskwork.ReasonHeldByAnother:
+		return "Somebody else has it in progress on Musher, so the change made here was not applied there."
+	case deskwork.ReasonChangedThere:
+		return "Musher had changed it, so the change made here was not applied there. See Musher's version with get_work. " +
+			"What the item says here is sent with its next change."
+	default:
+		return "Musher did not apply the change made here. Read detail with get_work. The item is sent again with its next change."
+	}
+}
+
 // detail is the answer of get_work.
 type detail struct {
-	Item    *deskwork.Item `json:"item"`
-	History []event        `json:"history,omitempty"`
-	Notice  string         `json:"notice"`
+	Item       *deskwork.Item    `json:"item"`
+	NotApplied *detailNotApplied `json:"notApplied,omitempty"`
+	History    []event           `json:"history,omitempty"`
+	Notice     string            `json:"notice"`
+}
+
+type detailNotApplied struct {
+	Reason deskwork.Reason `json:"reason"`
+	Why    string          `json:"why"`
+	Detail string          `json:"detail,omitempty"`
+	// Musher is the item as Musher has it.
+	Musher *deskwork.Item `json:"musher,omitempty"`
+}
+
+// historyEvents is how many of an item's latest changes one answer holds.
+const historyEvents = 30
+
+func newDetail(record *deskwork.Record, history bool) *detail {
+	answer := &detail{Item: record.Item, Notice: dataNotice}
+
+	if mark := record.NotApplied; mark != nil {
+		answer.NotApplied = &detailNotApplied{
+			Reason: mark.Reason, Why: whyNotApplied(mark.Reason), Detail: mark.Detail, Musher: mark.Musher,
+		}
+	}
+
+	if history {
+		for i := max(len(record.History)-historyEvents, 0); i < len(record.History); i++ {
+			done := &record.History[i]
+			answer.History = append(answer.History, event{At: done.At, By: done.Actor.Name, Action: done.Action})
+		}
+	}
+
+	return answer
 }
 
 // event is a line of an item's history.

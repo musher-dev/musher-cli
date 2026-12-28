@@ -19,7 +19,6 @@ const (
 	defaultRows   = 50
 	maxRows       = 200
 	defaultClosed = 20
-	historyEvents = 30
 
 	// maxListBytes is how long the rows of one list may be together. Fifty with
 	// the longest texts would fill an agent's context.
@@ -232,6 +231,8 @@ func (s *session) list(ctx context.Context, input *listInput) (any, error) {
 		}
 	}
 
+	answer.mark(found.NotApplied)
+
 	if len(answer.Items) > 0 {
 		answer.Notice = dataNotice
 	}
@@ -276,16 +277,7 @@ func (s *session) get(ctx context.Context, input *getInput) (any, error) {
 		return nil, err //nolint:wrapcheck // a refusal says what failed
 	}
 
-	answer := &detail{Item: record.Item, Notice: dataNotice}
-
-	if input.History {
-		for i := max(len(record.History)-historyEvents, 0); i < len(record.History); i++ {
-			done := &record.History[i]
-			answer.History = append(answer.History, event{At: done.At, By: done.Actor.Name, Action: done.Action})
-		}
-	}
-
-	return answer, nil
+	return newDetail(record, input.History), nil
 }
 
 type addInput struct {
