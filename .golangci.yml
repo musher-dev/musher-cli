@@ -262,6 +262,20 @@ linters:
               desc: runner mode reads only the guest's environment
             - pkg: github.com/musher-dev/musher-cli/internal/update
               desc: runner mode never checks for updates
+            - pkg: github.com/musher-dev/musher-cli/internal/workflow
+              desc: a workflow calls the /v1 surface
+        service_isolation:
+          # What services have in common knows none of them.
+          files:
+            - "**/internal/service/*.go"
+            - "**/internal/service/**/*.go"
+          deny:
+            - pkg: github.com/musher-dev/musher-cli
+              desc: a service uses this package, never the other way round
+            - pkg: github.com/spf13/cobra
+              desc: a command decides what an end means
+            - pkg: net/http
+              desc: it carries nothing
         agent_health_isolation:
           # The health reporter reads and is given the one call it makes. What it
           # may take from internal/client is in internal/policy
