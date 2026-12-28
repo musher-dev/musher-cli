@@ -504,7 +504,7 @@ tasks:
       - python3 scripts/public_contract.py "{{.DOCUMENT}}" "{{.RELEASE}}"
 
   contracts:current:
-    desc: Compare both pinned platform API contracts with the release production runs, and fail when one is a major release behind. Needs the network and no credential, so no other task runs it
+    desc: Compare the pinned platform API contracts with the release production runs, and fail when one is a major release behind. Needs the network and no credential, so no other task runs it
     cmds:
       - python3 scripts/contracts_current.py
 

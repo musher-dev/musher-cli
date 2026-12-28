@@ -69,6 +69,17 @@ var apis = map[string]api{
 		contract: "contracts/vendor/platform-api/vendored.json",
 		apart:    "internal/runner",
 	},
+	"chat-bridge": {
+		clients: map[string]string{
+			"internal/chatbridge/relay": "the relay between a hosted agent and Musher",
+		},
+		users: map[string]string{
+			"internal/chatbridge":      "passes on commands and events",
+			"internal/cli/hostedagent": "gives the client its address and key",
+		},
+		contract: "contracts/vendor/platform-api/chat-bridge.json",
+		apart:    "internal/chatbridge",
+	},
 }
 
 // personal leads to a person's credential, or to what acts with one. A part that has
@@ -149,8 +160,8 @@ func TestEachAPIHasItsUsers(t *testing.T) {
 }
 
 // TestAPIsStayApart walks the production import graph from each part that has one API
-// alone, and fails on any path to another, so that runner mode cannot call the public
-// API even by accident.
+// alone, and fails on any path to another, so that runner mode and
+// the chat bridge cannot call the public API even by accident.
 func TestAPIsStayApart(t *testing.T) {
 	t.Parallel()
 
@@ -177,6 +188,14 @@ func TestRunnerCommandsReachOnlyRunnerMode(t *testing.T) {
 	t.Parallel()
 
 	assertNeverReaches(t, "the runner commands", moduleRoot+"/internal/cli/runner", deniedBeside("runner"))
+}
+
+// TestHostedAgentCommandsReachOnlyTheRelay does the same for what runs beside a hosted
+// agent, which has a key of its own.
+func TestHostedAgentCommandsReachOnlyTheRelay(t *testing.T) {
+	t.Parallel()
+
+	assertNeverReaches(t, "the hosted-agent commands", moduleRoot+"/internal/cli/hostedagent", deniedBeside("chat-bridge"))
 }
 
 var release = regexp.MustCompile(`^\d+\.\d+\.\d+$`)

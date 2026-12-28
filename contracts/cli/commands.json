@@ -5567,6 +5567,113 @@
       ]
     },
     {
+      "path": "musher hosted-agent",
+      "short": "Run beside an agent that Musher hosts",
+      "long": "Run what an agent that Musher hosts needs beside it, in its container.\n\nThe agent's image starts these commands. They use a key of their own, and never\nyour sign-in.",
+      "usage": "musher hosted-agent [flags]",
+      "arguments": [],
+      "examples": [],
+      "aliases": [],
+      "group": "Run",
+      "runnable": false,
+      "audience": "machine",
+      "lifecycle": "one-shot",
+      "offerings": [
+        "FT-101"
+      ],
+      "operations": [],
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for hosted-agent",
+          "persistent": false,
+          "offerings": []
+        }
+      ]
+    },
+    {
+      "path": "musher hosted-agent chat-bridge",
+      "short": "Let members chat with the agent",
+      "long": "Let members of the organization chat with the agent, through a bridge that runs\nbeside it.",
+      "usage": "musher hosted-agent chat-bridge [flags]",
+      "arguments": [],
+      "examples": [],
+      "aliases": [],
+      "group": "",
+      "runnable": false,
+      "audience": "machine",
+      "lifecycle": "one-shot",
+      "offerings": [
+        "FT-101"
+      ],
+      "operations": [],
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for chat-bridge",
+          "persistent": false,
+          "offerings": []
+        }
+      ]
+    },
+    {
+      "path": "musher hosted-agent chat-bridge run",
+      "short": "Pass chat messages between Musher and the agent, until stopped",
+      "long": "Pass chat messages between Musher and the agent in this container, until stopped\nwith SIGTERM or Ctrl-C.\n\nThe bridge opens no port. It connects to Musher's relay, takes the commands of the\nmembers who chat, gives them to the agent's harness on this machine, and sends back\nwhat the agent does. When either cannot be reached, it goes on trying.\n\nIt reads its settings from the environment:\n  MUSHER_CHAT_RELAY_URL  the address of the relay\n  MUSHER_CHAT_KEY_FILE   a file that holds the key, like --key-file\n  MUSHER_CHAT_KEY        the key itself, when no file is named\n  HERMES_HOME            where Hermes keeps its files, for --harness hermes\n\nWithout an address or a key, chat is off: the bridge says nothing and exits with 0.\nIt also exits with 0 when Musher says that chat is off for the agent. It exits with 4\nwhen a setting is wrong. Starting it again does not help then.\n\nOn Linux it hides its key from other programs of the same user. It cannot hide a\nkey that they can read elsewhere, such as in the file, or in the environment of\nwhat started the bridge.",
+      "usage": "musher hosted-agent chat-bridge run [flags]",
+      "arguments": [],
+      "examples": [
+        {
+          "description": "",
+          "command": "musher hosted-agent chat-bridge run --harness hermes --key-file /run/secrets/chat-key"
+        }
+      ],
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "audience": "machine",
+      "lifecycle": "service",
+      "offerings": [
+        "FT-101"
+      ],
+      "operations": [],
+      "flags": [
+        {
+          "name": "harness",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "What runs the agent: hermes (required)",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for run",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "key-file",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "File that holds the key of the relay (default: MUSHER_CHAT_KEY_FILE)",
+          "persistent": false,
+          "offerings": []
+        }
+      ]
+    },
+    {
       "path": "musher init",
       "short": "Write a project's .musher/ directory",
       "long": "Make a directory a Musher project, by writing the documents it lacks:\n\n  .musher/blueprint.yaml          what runs, and who can reach it\n  .musher/components/<name>.yaml  how it is built, and the ports it serves\n  .musher/config.yaml             the project's name, and where its image goes\n\nThe recipe comes from what is there. A Dockerfile is built with it; an app\nwithout one is built with Cloud Native Buildpacks, with the builder pinned to a\ndigest. It is written out in full, so 'musher build' and 'musher deploy' never\nhave to guess. --bare writes only config.yaml, for a repository that has\ndocuments of its own. The same is written where there is nothing to build yet:\nrun this again once there is an app.\n\nA file that exists is left alone, so running this again changes nothing, and an\ninterrupted run can be repeated. --force replaces the three files above and no\nothers.\n\nA musher.yaml is converted: deploying the project updates the same app. The\nfile stays where it is, and what the documents cannot hold is listed. A public\nendpoint gets the readiness probe that the platform asks for. Nothing reads the\nfile any more, so delete it once you have checked them.\n\nThe app gets the compute profile 'musher deploy' would pick: your deploy.size\nsetting, or else the one Musher recommends. Offline it is left out. What is left\nout is listed, and 'musher validate' asks for it.\n\nThe image repository is optional. Without one, 'musher build' and\n'musher deploy' ask for it.\n\nstdout has a line for each file, with what became of it: found, created or\nreplaced. Everything else goes to stderr.",

@@ -1,0 +1,1 @@
+{"messages":{"messages":[{"id":0,"role":"user","content":[{"type":"text","text":"a"},{"type":"image"},{"type":"text","text":"b"}],"timestamp":1796599545.49903},{"role":"assistant","content":""},{"id":"x","role":"assistant","content":"c","timestamp":1796599545499},{"id":3,"role":"tool","content":null,"timestamp":"2026-12-28T00:00:00Z"},{"role":"system","content":"no"}]}}

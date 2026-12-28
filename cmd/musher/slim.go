@@ -7,6 +7,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/cli/agent"
 	"github.com/musher-dev/musher-cli/internal/cli/auth"
 	"github.com/musher-dev/musher-cli/internal/cli/desk"
+	"github.com/musher-dev/musher-cli/internal/cli/hostedagent"
 	"github.com/musher-dev/musher-cli/internal/cli/mcp"
 	versioncmd "github.com/musher-dev/musher-cli/internal/cli/version"
 )
@@ -28,11 +29,11 @@ func newSlimProgram() *cli.Program {
 	return &cli.Program{
 		Long: `The slim edition of musher, for images in which agents work.
 
-It serves a desk's worklist to an agent, works at a desk, signs an agent in and
-reports how it is. It does not update itself. The full edition has every command:
+It serves a desk's worklist to an agent, works at a desk, signs an agent in,
+reports how it is, and lets members chat with one that Musher hosts. It does not update itself. The full edition has every command:
 https://github.com/musher-dev/musher-cli#install`,
 		Groups: []cli.Group{
-			{ID: groupRun, Title: "Run:", Commands: []*cobra.Command{agent.New(factory)}},
+			{ID: groupRun, Title: "Run:", Commands: []*cobra.Command{agent.New(factory), hostedagent.New()}},
 			{ID: groupOrganization, Title: "Organization:", Commands: []*cobra.Command{desk.New(factory)}},
 			{ID: groupMachine, Title: "This machine:", Commands: []*cobra.Command{auth.New(factory), versioncmd.New(factory)}},
 			{ID: groupAgents, Title: "For agents:", Commands: []*cobra.Command{mcp.New()}},

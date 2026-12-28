@@ -1,0 +1,18 @@
+{"sessions":{"sessions":[{"id":"api_1","source":"api_server","cache_read_tokens":5,"api_call_count":1}]}}
+{"runs":{"run_id":"run 1/é"}}
+{"sse":{"event":"message.delta","delta":""}}
+{"sse":{"event":"message.delta","delta":7}}
+{"sse":{"event":"message.delta","delta":"é😀 <a> & \u2028"}}
+{"sse":{"event":"reasoning.delta","delta":"x"}}
+{"sse":{"event":"tool.started"}}
+{"sse":{"event":"tool.started","tool":"","preview":"","tool_call_id":null}}
+{"sse":{"event":"tool.completed","tool":"t","error":"it broke"}}
+{"sse":{"event":"tool.completed","tool":"t","error":null}}
+{"sse":{"event":"approval.request","command":"no id"}}
+{"sse":{"event":"approval.request","request_id":"a1","description":"what for","execution_generation":2}}
+{"sse":{"event":"approval.request","prompt_id":"a2","request_id":"other","command":"ls","choices":["session","deny","always"],"execution_generation":"3"}}
+{"sse":{"event":"approval.settled","choice":"once"}}
+{"sse":{"event":"approval.settled","request_id":"a1","choice":"always"}}
+{"sse":{"event":"approval.settled","request_id":"a1","choice":"session"}}
+{"sse":{"event":"run.completed","output":null,"usage":{"input_tokens":1,"output_tokens":null}}}
+{"sessions":{"sessions":[{"id":"api_1","source":"api_server","cache_read_tokens":9,"cache_write_tokens":3,"api_call_count":4}]}}

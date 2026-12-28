@@ -28,6 +28,7 @@ VERSION_URL = "https://api.musher.dev/version"
 PINS = {
     "public": "internal/client/testdata/public-contract.json",
     "runner": "contracts/vendor/platform-api/vendored.json",
+    "chat-bridge": "contracts/vendor/platform-api/chat-bridge.json",
 }
 
 

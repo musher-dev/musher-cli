@@ -4,7 +4,8 @@
 # Copied by hand into contracts/vendor/<repository>/ and pinned by digest in
 # its vendored.json, which internal/runner/contract_test.go (platform-api) and
 # internal/document/vendored_test.go (specifications) prove offline.
-# The platform-api copy comes from the release tag.
+# The platform-api copies come from the release tag. The chat bridge's record is
+# chat-bridge.json, which internal/chatbridge/wire/contract_test.go proves.
 
 [[dependencies]]
 repository = "platform-api"
@@ -12,6 +13,13 @@ output = "contracts"
 version = "51.0.1"
 interfaces = ["runner-http"]
 description = "The runner surface (/runner/v1) runner mode calls with the run attempt token: internal/runner/api is generated from openapi/runner.json (task generate:runner-client)."
+
+[[dependencies]]
+repository = "platform-api"
+output = "contracts"
+version = "53.4.1"
+interfaces = ["chat-bridge"]
+description = "What crosses between the chat bridge and Musher's relay: internal/chatbridge/wire has the types, and its tests hold every event and command to the schemas."
 
 # The specification families are built on one another and move together.
 [[dependencies]]

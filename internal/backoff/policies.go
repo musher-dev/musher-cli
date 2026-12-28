@@ -42,3 +42,19 @@ var (
 	// Refused is for a report that Musher said no to.
 	Refused = Policy{Base: time.Minute, Max: time.Hour, MaxAsked: time.Hour, Spread: Around}
 )
+
+// The chat bridge goes on until it is stopped, and does not read Retry-After: the
+// relay's limits are written into these. It has the numbers of the script it replaces,
+// which agents still run, so that the relay meets one behavior.
+var (
+	// BridgeStream is for opening the stream of commands again, and for finding the
+	// harness, which is asked more often.
+	BridgeStream = Policy{Base: 500 * time.Millisecond, Max: 30 * time.Second, Spread: Near}
+
+	// BridgeRefused is for a relay that refuses the key. The bridge waits a minute at
+	// least.
+	BridgeRefused = Policy{Base: 500 * time.Millisecond, Max: 5 * time.Minute, Spread: Near}
+
+	// BridgeEvents is for posting events that the relay did not take.
+	BridgeEvents = Policy{Base: 2 * time.Second, Max: time.Minute, Spread: Near}
+)

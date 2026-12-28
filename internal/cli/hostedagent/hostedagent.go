@@ -1,0 +1,176 @@
+// Package hostedagent makes the commands that run beside an agent hosted on Musher.
+//
+// Like runner mode, they have an API and a credential of their own. They never reach the
+// public API or what a person is signed in with, so they are not made with cli/kit.
+package hostedagent
+
+import (
+	"strings"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	"github.com/musher-dev/musher-cli/internal/buildinfo"
+	"github.com/musher-dev/musher-cli/internal/chatbridge"
+	"github.com/musher-dev/musher-cli/internal/chatbridge/hermes"
+	"github.com/musher-dev/musher-cli/internal/chatbridge/relay"
+	"github.com/musher-dev/musher-cli/internal/cli/meta"
+	"github.com/musher-dev/musher-cli/internal/env"
+	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/output"
+	"github.com/musher-dev/musher-cli/internal/safeio"
+	"github.com/musher-dev/musher-cli/internal/service"
+)
+
+// New makes `musher hosted-agent`.
+func New() *cobra.Command {
+	bridge := newGroup("chat-bridge", "Let members chat with the agent",
+		`Let members of the organization chat with the agent, through a bridge that runs
+beside it.`, newChatBridgeRunCmd())
+
+	cmd := newGroup("hosted-agent", "Run beside an agent that Musher hosts",
+		`Run what an agent that Musher hosts needs beside it, in its container.
+
+The agent's image starts these commands. They use a key of their own, and never
+your sign-in.`, bridge)
+
+	return meta.ForMachines(meta.NeedsOffering(meta.WithLifecycle(cmd, meta.Lifecycle{NoConfig: true, NoUpdates: true}), meta.OfferingAgents))
+}
+
+func newGroup(use, short, long string, children ...*cobra.Command) *cobra.Command {
+	cmd := &cobra.Command{
+		Use: use, Short: short, Long: long, Args: meta.GroupArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
+	}
+	cmd.AddCommand(children...)
+
+	return cmd
+}
+
+// bridgeFlags holds the parsed command line of `chat-bridge run`.
+type bridgeFlags struct {
+	harness string
+	keyFile string
+}
+
+func newChatBridgeRunCmd() *cobra.Command {
+	flags := &bridgeFlags{}
+
+	cmd := &cobra.Command{
+		Use:   "run",
+		Short: "Pass chat messages between Musher and the agent, until stopped",
+		Long: `Pass chat messages between Musher and the agent in this container, until stopped
+with SIGTERM or Ctrl-C.
+
+The bridge opens no port. It connects to Musher's relay, takes the commands of the
+members who chat, gives them to the agent's harness on this machine, and sends back
+what the agent does. When either cannot be reached, it goes on trying.
+
+It reads its settings from the environment:
+  MUSHER_CHAT_RELAY_URL  the address of the relay
+  MUSHER_CHAT_KEY_FILE   a file that holds the key, like --key-file
+  MUSHER_CHAT_KEY        the key itself, when no file is named
+  HERMES_HOME            where Hermes keeps its files, for --harness hermes
+
+Without an address or a key, chat is off: the bridge says nothing and exits with 0.
+It also exits with 0 when Musher says that chat is off for the agent. It exits with 4
+when a setting is wrong. Starting it again does not help then.
+
+On Linux it hides its key from other programs of the same user. It cannot hide a
+key that they can read elsewhere, such as in the file, or in the environment of
+what started the bridge.`,
+		Example:     `  musher hosted-agent chat-bridge run --harness hermes --key-file /run/secrets/chat-key`,
+		Args:        meta.NoArgs,
+		Annotations: meta.Calls(),
+		RunE:        func(cmd *cobra.Command, _ []string) error { return runChatBridge(cmd, flags) },
+	}
+
+	set := cmd.Flags()
+	set.StringVar(&flags.harness, "harness", "", "What runs the agent: hermes (required)")
+	set.StringVar(&flags.keyFile, "key-file", "", "File that holds the key of the relay (default: MUSHER_CHAT_KEY_FILE)")
+
+	return meta.WithLifecycle(cmd, meta.Lifecycle{Service: true, NoConfig: true, NoUpdates: true})
+}
+
+func runChatBridge(cmd *cobra.Command, flags *bridgeFlags) error {
+	out := output.FromContext(cmd.Context())
+
+	// The agent runs as the same user, and could read the key. So this is first.
+	if err := service.Hide(); err != nil {
+		out.Warning("The key of the relay cannot be hidden from other programs: %v", err)
+	}
+
+	settings, err := flags.settings()
+	if err != nil || settings == nil {
+		return err
+	}
+
+	ctx, stop := service.Context(cmd.Context())
+	defer stop()
+
+	say := func(line string) { out.Info("%s %s", time.Now().UTC().Format(time.RFC3339), line) }
+
+	link := relay.New(&relay.Options{
+		Base: settings.base, Key: settings.key, Harness: hermes.Name, Version: buildinfo.Version, Say: say,
+	})
+	driver := hermes.New(&hermes.Options{Home: settings.home, Emit: link.Emit, Say: say})
+
+	chatbridge.Run(ctx, link, driver)
+
+	return nil
+}
+
+// settings are what the bridge needs to run.
+type settings struct {
+	base, key, home string
+}
+
+// settings reads them. They are nil when chat is off.
+func (f *bridgeFlags) settings() (*settings, error) {
+	if f.harness == "" {
+		return nil, clierrors.UsageFailure("--harness is needed to run the chat bridge", "Use '--harness hermes'")
+	}
+
+	if _, err := meta.WireWord("--harness", f.harness, "HERMES"); err != nil {
+		return nil, err
+	}
+
+	key, err := f.key()
+	if err != nil {
+		return nil, err
+	}
+
+	address := strings.TrimSpace(env.Get(env.ChatRelayURL))
+	if address == "" || key == "" {
+		return nil, nil //nolint:nilnil // chat is off, which is no failure
+	}
+
+	base, err := relay.ParseBase(address)
+	if err != nil {
+		return nil, clierrors.New(clierrors.ExitConfig, env.ChatRelayURL+" "+err.Error())
+	}
+
+	home := env.Get(env.HermesHome)
+	if home == "" {
+		return nil, clierrors.New(clierrors.ExitConfig, env.HermesHome+" is not set").
+			WithHint("Set it to the folder in which Hermes keeps its files")
+	}
+
+	return &settings{base: base, key: key, home: home}, nil
+}
+
+// key is the content of the file that the flag or the variable names, or else the
+// variable that holds the key itself.
+func (f *bridgeFlags) key() (string, error) {
+	path := meta.PickFlagOrEnv(f.keyFile, env.ChatKeyFile, "")
+	if path == "" {
+		return strings.TrimSpace(env.Get(env.ChatKey)), nil
+	}
+
+	content, err := safeio.ReadFile(path)
+	if err != nil {
+		return "", clierrors.Wrap(clierrors.ExitConfig, "Cannot read the key of the relay", err)
+	}
+
+	return strings.TrimSpace(string(content)), nil
+}

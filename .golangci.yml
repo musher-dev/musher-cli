@@ -86,6 +86,8 @@ linters:
         - github.com/musher-dev/musher-cli/internal/cli/meta
         - github.com/musher-dev/musher-cli/internal/cli/source
         - github.com/musher-dev/musher-cli/internal/session
+        # Refuse makes what a member reads of a failure.
+        - github.com/musher-dev/musher-cli/internal/chatbridge/wire
     modernize:
       disable:
         - errorsastype  # New with Go 1.26's errors.AsType; rewriting every errors.As is a change of its own

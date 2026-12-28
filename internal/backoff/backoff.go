@@ -25,10 +25,16 @@ const (
 	// Below takes any part of the wait, from nothing to all of it. It is what is
 	// often called full jitter.
 	Below
+	// Near moves the wait by up to 20% either way, also when it is Max already, so that
+	// clients that have waited long stay spread.
+	Near
 )
 
-// around is the most that Around moves a wait, as a part of it.
-const around = 0.3
+// The most that Around and Near move a wait, as a part of it.
+const (
+	around = 0.3
+	near   = 0.2
+)
 
 // Policy is how often to try, and how long to wait between. The zero value never
 // waits.
@@ -38,7 +44,7 @@ type Policy struct {
 	Tries int
 	// Base is the wait after the first failure. Each one after it is twice as long.
 	Base time.Duration
-	// Max is the longest wait of the policy's own.
+	// Max is the longest wait of the policy's own, before Near moves it.
 	Max time.Duration
 	// MaxAsked is the longest wait that the other side can ask for, as with
 	// Retry-After, where that is more than Max.
@@ -79,14 +85,19 @@ func (p Policy) DelayWith(random func() float64, failures int, asked time.Durati
 
 	switch p.Spread {
 	case Around:
-		factor := 1 + around*(2*random()-1)
-
-		return min(time.Duration(math.Round(float64(wait)*factor)), p.Max)
+		return min(moved(wait, around, random()), p.Max)
+	case Near:
+		return moved(wait, near, random())
 	case Below:
 		return time.Duration(float64(wait) * random())
 	default:
 		return wait
 	}
+}
+
+// moved is a wait that chance, a number in [0,1), moves by up to a part of it.
+func moved(wait time.Duration, part, chance float64) time.Duration {
+	return time.Duration(math.Round(float64(wait) * (1 + part*(2*chance-1))))
 }
 
 // TooLong reports whether the other side asked for more than the policy waits. Who
