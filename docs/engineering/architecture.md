@@ -216,6 +216,10 @@ flowchart LR
 - **A local build** pushes with the login in the person's Docker config. The CLI does not keep that login, and does not
   send the build's recipe to the platform.
 
+The table in `internal/policy/apis_test.go` has a row for each platform API: the packages that are its client, the ones
+that may use it, the file that pins its contract, and the part of the program that may call no other API. A client without
+a row fails `task check:policy`, so a third API begins with a reviewed row.
+
 ## Commands that keep running
 
 A service command runs in the foreground until it gets SIGINT or SIGTERM. `internal/service` holds what such commands

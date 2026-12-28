@@ -440,31 +440,14 @@ func TestPromptPackageUsesStdinFDForTTYChecks(t *testing.T) {
 	}
 }
 
-// runnerModeDenied are the packages runner mode must never reach, directly or
-// through another package: the /v1 client and everything that leads to it or
-// to a credential other than the run attempt token (config, keyring, update
-// checks, the deploy workflow).
-var runnerModeDenied = []string{
-	moduleRoot + "/internal/client",
-	moduleRoot + "/internal/auth",
-	moduleRoot + "/internal/config",
-	moduleRoot + "/internal/update",
-	moduleRoot + "/internal/workflow",
-}
-
-// TestRunnerModeReachesNoV1Client walks the production import graph from
-// internal/runner and fails on any path to a denied package, so runner mode
-// cannot call /v1 even by accident.
-func TestRunnerModeReachesNoV1Client(t *testing.T) {
-	assertNeverReaches(t, "runner mode", moduleRoot+"/internal/runner", runnerModeDenied)
-}
-
 // TestWorklistReachesNoNetwork keeps the local worklist local. It works signed
 // out, and what an agent writes in it is sent nowhere. net/http itself cannot be
 // denied: the MCP SDK has transports of its own that import it.
 func TestWorklistReachesNoNetwork(t *testing.T) {
-	assertNeverReaches(t, "the worklist", moduleRoot+"/internal/deskwork", append(runnerModeDenied, "net", "net/http"))
-	assertNeverReaches(t, "the MCP server", moduleRoot+"/internal/mcpserver", append(runnerModeDenied, "net", "net/http"))
+	denied := append(deniedBeside("none"), "net", "net/http")
+
+	assertNeverReaches(t, "the worklist", moduleRoot+"/internal/deskwork", denied)
+	assertNeverReaches(t, "the MCP server", moduleRoot+"/internal/mcpserver", denied)
 }
 
 // agentHealthUses is all that the health reporter may take from the platform's
@@ -653,10 +636,4 @@ func assertNeverReaches(t *testing.T, what, start string, deniedPackages []strin
 
 		t.Errorf("%s reaches %s: %s", what, denied, strings.Join(chain, " <- "))
 	}
-}
-
-// TestRunnerCommandsReachOnlyRunnerMode keeps the commands of runner mode off the
-// /v1 client and the config loader too.
-func TestRunnerCommandsReachOnlyRunnerMode(t *testing.T) {
-	assertNeverReaches(t, "the runner commands", moduleRoot+"/internal/cli/runner", runnerModeDenied)
 }
