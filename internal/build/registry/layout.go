@@ -134,6 +134,10 @@ const maxPushAttempts = 3
 // A token that expires mid-push is re-exchanged in place, without a retry,
 // even from a registry that refuses it with no challenge (see pushTransport).
 func PushLayout(ctx context.Context, dir, ref string, auth core.RegistryAuth) (string, error) {
+	return pushLayout(ctx, remote.DefaultTransport, dir, ref, auth)
+}
+
+func pushLayout(ctx context.Context, carrier http.RoundTripper, dir, ref string, auth core.RegistryAuth) (string, error) {
 	img, err := layoutImage(dir)
 	if err != nil {
 		return "", err
@@ -148,7 +152,7 @@ func PushLayout(ctx context.Context, dir, ref string, auth core.RegistryAuth) (s
 	renewer, canRenew := auth.(core.CredentialRenewer)
 
 	for attempt := 1; ; attempt++ {
-		recorder := &pushTransport{inner: remote.DefaultTransport}
+		recorder := &pushTransport{inner: carrier}
 
 		pushErr := remote.Write(tag, img,
 			remote.WithContext(ctx),
@@ -177,7 +181,7 @@ func PushLayout(ctx context.Context, dir, ref string, auth core.RegistryAuth) (s
 		return "", clierrors.Errorf("digest of %s: %w", ref, err)
 	}
 
-	got, err := PushedDigest(ctx, ref, auth)
+	got, err := pushedDigest(ctx, carrier, ref, auth)
 	if err != nil {
 		return "", err
 	}
@@ -193,6 +197,10 @@ func PushLayout(ctx context.Context, dir, ref string, auth core.RegistryAuth) (s
 // with the credential auth holds for its host. It never falls back to an
 // anonymous request: no credential for the host is an error.
 func PushedDigest(ctx context.Context, ref string, auth core.RegistryAuth) (string, error) {
+	return pushedDigest(ctx, remote.DefaultTransport, ref, auth)
+}
+
+func pushedDigest(ctx context.Context, carrier http.RoundTripper, ref string, auth core.RegistryAuth) (string, error) {
 	parsed, err := name.ParseReference(ref)
 	if err != nil {
 		return "", clierrors.Errorf("parse image reference %q: %w", ref, err)
@@ -208,7 +216,7 @@ func PushedDigest(ctx context.Context, ref string, auth core.RegistryAuth) (stri
 		return "", clierrors.Errorf("read the digest of %s: no registry credential for %s (%v)", ref, host, credErr)
 	}
 
-	desc, err := remote.Head(parsed, remote.WithContext(ctx), remote.WithAuth(&liveAuthenticator{ctx: ctx, auth: auth, host: host}))
+	desc, err := remote.Head(parsed, remote.WithContext(ctx), remote.WithTransport(carrier), remote.WithAuth(&liveAuthenticator{ctx: ctx, auth: auth, host: host}))
 	if err != nil {
 		return "", clierrors.Errorf("registry HEAD %s: %w", ref, err)
 	}

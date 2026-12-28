@@ -4,12 +4,14 @@ import (
 	"context"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/google/go-containerregistry/pkg/authn"
@@ -27,8 +29,10 @@ import (
 // was issued for still is. Blob uploads take uploadDelay, after the token is
 // checked, so a push can outlive a credential.
 type tokenRegistry struct {
-	srv   *httptest.Server
-	inner http.Handler
+	url string
+	// carrier is what reaches the registry.
+	carrier http.RoundTripper
+	inner   http.Handler
 
 	uploadDelay time.Duration
 	// valid reports whether a password is accepted right now.
@@ -54,18 +58,89 @@ type tokenRegistry struct {
 func newTokenRegistry(t *testing.T) *tokenRegistry {
 	t.Helper()
 
-	r := &tokenRegistry{
-		inner:  ggcrregistry.New(ggcrregistry.Logger(log.New(io.Discard, "", 0))),
-		tokens: map[string]string{},
-		valid:  func(string) bool { return true },
-	}
-	r.srv = httptest.NewServer(r)
-	t.Cleanup(r.srv.Close)
+	r := makeTokenRegistry()
+
+	srv := httptest.NewServer(r)
+	t.Cleanup(srv.Close)
+
+	r.url, r.carrier = srv.URL, remote.DefaultTransport
 
 	return r
 }
 
-func (r *tokenRegistry) host() string { return strings.TrimPrefix(r.srv.URL, "http://") }
+// newClockedRegistry is a registry on connections in memory. In a synctest bubble the
+// waits of a push that talks to it take no time, and a busy machine cannot make a
+// credential expire: a socket would hold the bubble's clock still.
+func newClockedRegistry(t *testing.T) *tokenRegistry {
+	t.Helper()
+
+	r := makeTokenRegistry()
+	conns := make(memoryListener)
+	srv := &http.Server{Handler: r, ReadHeaderTimeout: time.Hour}
+	served := make(chan struct{})
+
+	go func() {
+		defer close(served)
+
+		_ = srv.Serve(conns)
+	}()
+
+	carrier := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		client, server := net.Pipe()
+
+		select {
+		case conns <- server:
+			return client, nil
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}}
+
+	t.Cleanup(func() {
+		carrier.CloseIdleConnections()
+
+		if err := srv.Close(); err != nil {
+			t.Error(err)
+		}
+
+		<-served
+	})
+
+	// go-containerregistry speaks plain HTTP to a name that ends in .localhost.
+	r.url, r.carrier = "http://registry.localhost", carrier
+
+	return r
+}
+
+// memoryListener hands a server the connections that are put into it.
+type memoryListener chan net.Conn
+
+func (l memoryListener) Accept() (net.Conn, error) {
+	conn, ok := <-l
+	if !ok {
+		return nil, net.ErrClosed
+	}
+
+	return conn, nil
+}
+
+func (l memoryListener) Close() error {
+	close(l)
+
+	return nil
+}
+
+func (l memoryListener) Addr() net.Addr { return &net.TCPAddr{} }
+
+func makeTokenRegistry() *tokenRegistry {
+	return &tokenRegistry{
+		inner:  ggcrregistry.New(ggcrregistry.Logger(log.New(io.Discard, "", 0))),
+		tokens: map[string]string{},
+		valid:  func(string) bool { return true },
+	}
+}
+
+func (r *tokenRegistry) host() string { return strings.TrimPrefix(r.url, "http://") }
 
 // holdOnce reports whether the manifest PUT is the first, to be held.
 func (r *tokenRegistry) holdOnce() bool {
@@ -83,7 +158,7 @@ func (r *tokenRegistry) challenge(w http.ResponseWriter) {
 	r.refusals++
 	r.mu.Unlock()
 
-	w.Header().Set("WWW-Authenticate", `Bearer realm="`+r.srv.URL+`/token",service="registry.test"`)
+	w.Header().Set("WWW-Authenticate", `Bearer realm="`+r.url+`/token",service="registry.test"`)
 	w.WriteHeader(http.StatusUnauthorized)
 }
 
@@ -196,7 +271,7 @@ func writeTestLayout(t *testing.T, layers int64) (dir, digest string) {
 }
 
 // tagDigest reads what the registry holds for ref with password.
-func tagDigest(t *testing.T, ref, password string) string {
+func tagDigest(t *testing.T, reg *tokenRegistry, ref, password string) string {
 	t.Helper()
 
 	parsed, err := name.NewTag(ref)
@@ -204,7 +279,7 @@ func tagDigest(t *testing.T, ref, password string) string {
 		t.Fatal(err)
 	}
 
-	desc, err := remote.Head(parsed, remote.WithAuth(authn.FromConfig(authn.AuthConfig{Username: "build", Password: password})))
+	desc, err := remote.Head(parsed, remote.WithTransport(reg.carrier), remote.WithAuth(authn.FromConfig(authn.AuthConfig{Username: "build", Password: password})))
 	if err != nil {
 		t.Fatalf("HEAD %s: %v", ref, err)
 	}
@@ -213,11 +288,10 @@ func tagDigest(t *testing.T, ref, password string) string {
 }
 
 // A credential is accepted for two clockTTL at most, and a step that takes
-// outlivesClock outlives it. The first is also how long a busy machine has to
-// answer a refusal with a new token: at 150 ms the push hook missed it.
+// outlivesClock outlives it. The clock is a synctest bubble's.
 const (
-	clockTTL      = 450 * time.Millisecond
-	outlivesClock = 1200 * time.Millisecond
+	clockTTL      = 5 * time.Minute
+	outlivesClock = 13 * time.Minute
 )
 
 // grantClock hands out the password of the current grant generation, the way
@@ -258,32 +332,34 @@ func (c *grantClock) accepts(password string) bool {
 func TestPushLayoutOutlivesItsCredential(t *testing.T) {
 	t.Parallel()
 
-	reg := newTokenRegistry(t)
-	clock := &grantClock{host: reg.host(), start: time.Now(), ttl: clockTTL}
-	reg.valid = clock.accepts
-	reg.uploadDelay = outlivesClock
+	synctest.Test(t, func(t *testing.T) {
+		reg := newClockedRegistry(t)
+		clock := &grantClock{host: reg.host(), start: time.Now(), ttl: clockTTL}
+		reg.valid = clock.accepts
+		reg.uploadDelay = outlivesClock
 
-	dir, want := writeTestLayout(t, 3)
-	ref := reg.host() + "/acme/web:build-0123456789abcdef"
+		dir, want := writeTestLayout(t, 3)
+		ref := reg.host() + "/acme/web:build-0123456789abcdef"
 
-	start := time.Now()
+		start := time.Now()
 
-	got, err := PushLayout(t.Context(), dir, ref, clock)
-	if err != nil {
-		t.Fatalf("PushLayout: %v", err)
-	}
+		got, err := pushLayout(t.Context(), reg.carrier, dir, ref, clock)
+		if err != nil {
+			t.Fatalf("PushLayout: %v", err)
+		}
 
-	if elapsed := time.Since(start); elapsed < 3*clock.ttl {
-		t.Fatalf("the push took %v, not longer than a credential lives (%v)", elapsed, 3*clock.ttl)
-	}
+		if elapsed := time.Since(start); elapsed < 3*clock.ttl {
+			t.Fatalf("the push took %v, not longer than a credential lives (%v)", elapsed, 3*clock.ttl)
+		}
 
-	if got != want {
-		t.Errorf("reported %s, want the layout's manifest %s", got, want)
-	}
+		if got != want {
+			t.Errorf("reported %s, want the layout's manifest %s", got, want)
+		}
 
-	if held := tagDigest(t, ref, "pass-"+strconv.Itoa(clock.generation())); held != got {
-		t.Errorf("the tag holds %s, the push reported %s", held, got)
-	}
+		if held := tagDigest(t, reg, ref, "pass-"+strconv.Itoa(clock.generation())); held != got {
+			t.Errorf("the tag holds %s, the push reported %s", held, got)
+		}
+	})
 }
 
 // TestPushLayoutReexchangesATokenRefusedWithoutAChallenge: zot refuses an
@@ -294,38 +370,40 @@ func TestPushLayoutOutlivesItsCredential(t *testing.T) {
 func TestPushLayoutReexchangesATokenRefusedWithoutAChallenge(t *testing.T) {
 	t.Parallel()
 
-	reg := newTokenRegistry(t)
-	clock := &grantClock{host: reg.host(), start: time.Now(), ttl: clockTTL}
-	reg.valid = clock.accepts
-	reg.uploadDelay = outlivesClock
-	reg.bareRefusal = true
-	reg.holdManifest = outlivesClock
+	synctest.Test(t, func(t *testing.T) {
+		reg := newClockedRegistry(t)
+		clock := &grantClock{host: reg.host(), start: time.Now(), ttl: clockTTL}
+		reg.valid = clock.accepts
+		reg.uploadDelay = outlivesClock
+		reg.bareRefusal = true
+		reg.holdManifest = outlivesClock
 
-	dir, want := writeTestLayout(t, 3)
-	ref := reg.host() + "/acme/web:build-3"
+		dir, want := writeTestLayout(t, 3)
+		ref := reg.host() + "/acme/web:build-3"
 
-	got, err := PushLayout(t.Context(), dir, ref, clock)
-	if err != nil {
-		t.Fatalf("PushLayout: %v", err)
-	}
+		got, err := pushLayout(t.Context(), reg.carrier, dir, ref, clock)
+		if err != nil {
+			t.Fatalf("PushLayout: %v", err)
+		}
 
-	reg.mu.Lock()
-	refusals, pings := reg.refusals, reg.pings
-	reg.mu.Unlock()
+		reg.mu.Lock()
+		refusals, pings := reg.refusals, reg.pings
+		reg.mu.Unlock()
 
-	// One attempt, then the digest read-back: every refusal was answered in
-	// place.
-	if attempts := pings - 1; refusals < 2 || attempts != 1 {
-		t.Errorf("refusals = %d, attempts = %d; want expired tokens refused mid-push and one attempt", refusals, attempts)
-	}
+		// One attempt, then the digest read-back: every refusal was answered in
+		// place.
+		if attempts := pings - 1; refusals < 2 || attempts != 1 {
+			t.Errorf("refusals = %d, attempts = %d; want expired tokens refused mid-push and one attempt", refusals, attempts)
+		}
 
-	if got != want {
-		t.Errorf("reported %s, want the layout's manifest %s", got, want)
-	}
+		if got != want {
+			t.Errorf("reported %s, want the layout's manifest %s", got, want)
+		}
 
-	if held := tagDigest(t, ref, "pass-"+strconv.Itoa(clock.generation())); held != got {
-		t.Errorf("the tag holds %s, the push reported %s", held, got)
-	}
+		if held := tagDigest(t, reg, ref, "pass-"+strconv.Itoa(clock.generation())); held != got {
+			t.Errorf("the tag holds %s, the push reported %s", held, got)
+		}
+	})
 }
 
 // TestPushLayoutFailsOnAFrozenCredential is the control: the same push with
@@ -333,16 +411,18 @@ func TestPushLayoutReexchangesATokenRefusedWithoutAChallenge(t *testing.T) {
 func TestPushLayoutFailsOnAFrozenCredential(t *testing.T) {
 	t.Parallel()
 
-	reg := newTokenRegistry(t)
-	clock := &grantClock{host: reg.host(), start: time.Now(), ttl: clockTTL, frozen: true}
-	reg.valid = clock.accepts
-	reg.uploadDelay = outlivesClock
+	synctest.Test(t, func(t *testing.T) {
+		reg := newClockedRegistry(t)
+		clock := &grantClock{host: reg.host(), start: time.Now(), ttl: clockTTL, frozen: true}
+		reg.valid = clock.accepts
+		reg.uploadDelay = outlivesClock
 
-	dir, _ := writeTestLayout(t, 3)
+		dir, _ := writeTestLayout(t, 3)
 
-	if _, err := PushLayout(t.Context(), dir, reg.host()+"/acme/web:build-1", clock); err == nil {
-		t.Fatal("a push on an ended credential succeeded")
-	}
+		if _, err := pushLayout(t.Context(), reg.carrier, dir, reg.host()+"/acme/web:build-1", clock); err == nil || !isCredentialRefused(err) {
+			t.Fatalf("a push on an ended credential: %v, want it refused", err)
+		}
+	})
 }
 
 // revocableGrant is a grant the registry can revoke early: Renew asks for a
@@ -419,7 +499,7 @@ func TestPushLayoutRenewsARefusedCredential(t *testing.T) {
 		t.Errorf("renewals = %d, digest %s; want 1 renewal and %s", grant.renewals, got, want)
 	}
 
-	if held := tagDigest(t, ref, "grant-1"); held != want {
+	if held := tagDigest(t, reg, ref, "grant-1"); held != want {
 		t.Errorf("the tag holds %s, want %s", held, want)
 	}
 }
