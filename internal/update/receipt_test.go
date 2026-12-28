@@ -6,7 +6,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 	"time"
 
@@ -234,7 +233,10 @@ func TestFailedBackgroundUpdateAsksTheUser(t *testing.T) {
 }
 
 // releases is a release source with one release, tagged as ours are.
-type releases struct{ tag, version string }
+type releases struct {
+	tag    string
+	assets []string
+}
 
 func (r releases) ListReleases(context.Context, selfupdate.Repository) ([]selfupdate.SourceRelease, error) {
 	return []selfupdate.SourceRelease{r}, nil
@@ -254,10 +256,12 @@ func (r releases) GetName() string         { return r.tag }
 func (releases) GetURL() string            { return "" }
 
 func (r releases) GetAssets() []selfupdate.SourceAsset {
-	return []selfupdate.SourceAsset{
-		asset{1, "musher_" + r.version + "_" + runtime.GOOS + "_" + runtime.GOARCH + ".tar.gz"},
-		asset{2, "checksums.txt"},
+	assets := make([]selfupdate.SourceAsset, 0, len(r.assets))
+	for i, name := range r.assets {
+		assets = append(assets, asset{int64(i + 1), name})
 	}
+
+	return assets
 }
 
 type asset struct {
@@ -273,7 +277,7 @@ func (asset) GetBrowserDownloadURL() string { return "" }
 func TestFindVersion(t *testing.T) {
 	t.Parallel()
 
-	updater, err := newUpdaterFrom(releases{tag: "v1.2.3", version: "1.2.3"})
+	updater, err := newUpdaterFrom(releases{tag: "v1.2.3", assets: fullArchives("1.2.3")}, "linux", "amd64")
 	if err != nil {
 		t.Fatal(err)
 	}
