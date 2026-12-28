@@ -202,12 +202,37 @@ type fakeEngine struct {
 	build     *runner.EngineBuild
 	source    string // the Dockerfile the unpacked source held
 	passwords []string
-	hold      time.Duration // between the first and the second credential read
-	waitCtx   bool          // block until ctx ends
-	refused   bool          // the registry refuses the first credential: renew it
+	renewed   bool // push again once the grant is a new one
+	waitCtx   bool // block until ctx ends
+	refused   bool // the registry refuses the first credential: renew it
 	err       error
 	digest    string
 	lines     []string
+}
+
+// awaitNewGrant waits until the password is another than the first one read. It asks
+// rather than counts on a renewal within a set time, which a busy machine misses.
+func (e *fakeEngine) awaitNewGrant(ctx context.Context, auth runner.RegistryAuth) error {
+	limit := time.After(time.Minute)
+
+	for {
+		_, pass, _, err := auth.Credentials(ctx, "registry.musher.test")
+		if err != nil {
+			return err //nolint:wrapcheck // the fake hands the grant's error back as the engine would
+		}
+
+		if pass != e.passwords[0] {
+			return nil
+		}
+
+		select {
+		case <-time.After(20 * time.Millisecond):
+		case <-limit:
+			return errors.New("the grant was not renewed within a minute")
+		case <-ctx.Done():
+			return ctx.Err() //nolint:wrapcheck // the build was stopped
+		}
+	}
 }
 
 func (e *fakeEngine) Build(ctx context.Context, b *runner.EngineBuild, auth runner.RegistryAuth, log runner.LogFunc) (string, error) {
@@ -272,11 +297,9 @@ func (e *fakeEngine) Build(ctx context.Context, b *runner.EngineBuild, auth runn
 		return "", build.AtStage(build.StageBuild, ctx.Err()) //nolint:wrapcheck // staged as the engine stages
 	}
 
-	if e.hold > 0 {
-		select {
-		case <-time.After(e.hold):
-		case <-ctx.Done():
-			return "", build.AtStage(build.StageInfrastructure, ctx.Err()) //nolint:wrapcheck // staged as the engine stages
+	if e.renewed {
+		if err := e.awaitNewGrant(ctx, auth); err != nil {
+			return "", err
 		}
 
 		if err := read(); err != nil {
@@ -475,10 +498,9 @@ func TestBuildRefreshesThePushGrantDuringALongBuild(t *testing.T) {
 	t.Parallel()
 
 	f := newFakeAPI(t)
-	// A 6s grant is renewed 5s before it ends, so a build that pushes 2s in
-	// must be handed a second one.
+	// A 6s grant is renewed 5s before it ends, so about a second in.
 	f.grantTTL = 6 * time.Second
-	engine := &fakeEngine{digest: pushedDigest, hold: 2 * time.Second}
+	engine := &fakeEngine{digest: pushedDigest, renewed: true}
 
 	if err := newBuilder(t, f, engine).Run(t.Context(), uuid.MustParse(buildID), ""); err != nil {
 		t.Fatalf("Run: %v", err)

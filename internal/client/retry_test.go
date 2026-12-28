@@ -530,15 +530,15 @@ func TestRetryStopsWhenDelayExceedsDeadline(t *testing.T) {
 	rec := &sleepRecorder{}
 	created := client.New(srv.URL, "key")
 
-	// A 5s backoff cannot fit in a 50ms budget: sleeping would guarantee a
+	// A 5m backoff cannot fit in a 1m budget: sleeping would guarantee a
 	// timeout, so the client must fail immediately instead.
 	client.SetRetryHooks(created, backoff.Policy{
 		Tries: 4,
-		Base:  5 * time.Second,
-		Max:   30 * time.Second,
+		Base:  5 * time.Minute,
+		Max:   10 * time.Minute,
 	}, rec.sleep)
 
-	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 
 	_, err := created.ListOrganizations(ctx)
