@@ -60,7 +60,22 @@ func convertApp(app *deployspec.App) (*projectDocuments, error) {
 		recipe = new(recipeOfApp(app.Spec.Workload.Build))
 	}
 
-	return newProjectDocuments(input, recipe)
+	documents, err := newProjectDocuments(input, recipe)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, key := range secretEnv(app) {
+		documents.askFor(envInputName(key), key)
+	}
+
+	return documents, nil
+}
+
+// supplyByParameter binds a node's input to a parameter of the same name.
+func supplyByParameter(blueprint map[string]any, slug, name, label string) {
+	ensureObject(object(blueprint, fieldSpec, fieldNodes, slug), fieldBindings)[name] = map[string]any{fieldParameter: name}
+	ensureObject(object(blueprint, fieldSpec), fieldParameters)[name] = map[string]any{"ui": map[string]any{"label": label}}
 }
 
 // inputOfApp is what deploying a musher.yaml asked for. Its environment and
@@ -118,6 +133,13 @@ type projectDocuments struct {
 	blueprint, component map[string]any
 	// repository is where the config says the component's image goes, or "".
 	repository string
+}
+
+// askFor takes an input's value out of the documents: the input becomes
+// sensitive, and a parameter of the blueprint supplies it.
+func (d *projectDocuments) askFor(name, label string) {
+	object(d.component, fieldSpec, fieldContract, fieldInputs, name)["sensitive"] = true
+	supplyByParameter(d.blueprint, d.slug, name, label)
 }
 
 // newProjectDocuments writes a deploy's intent as a project's documents. With a
@@ -256,8 +278,7 @@ func convertBuild(recipe *build.Recipe, component, blueprint map[string]any, slu
 			"schema":      map[string]any{"type": "string"},
 			"sensitive":   true,
 		}
-		ensureObject(object(blueprint, fieldSpec, fieldNodes, slug), fieldBindings)[name] = map[string]any{fieldParameter: name}
-		ensureObject(object(blueprint, fieldSpec), fieldParameters)[name] = map[string]any{"ui": map[string]any{"label": id}}
+		supplyByParameter(blueprint, slug, name, id)
 	}
 
 	workload := object(component, fieldSpec, fieldWorkload)
@@ -278,6 +299,11 @@ func lostFrom(app *deployspec.App) []string {
 
 	if app.Spec.Replicas > 1 {
 		lost = append(lost, "spec.replicas: pass --replicas "+strconv.Itoa(app.Spec.Replicas)+" to musher deploy")
+	}
+
+	for _, key := range secretEnv(app) {
+		lost = append(lost, "spec.workload.env."+key+": it looks like a secret, so its value was left out. "+
+			"Give it to the first deploy: musher deploy --env "+key+"=VALUE")
 	}
 
 	if app.Spec.Workload.Build == nil {
