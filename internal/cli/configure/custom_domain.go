@@ -1,4 +1,4 @@
-package main
+package configure
 
 import (
 	"context"
@@ -10,9 +10,12 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/client"
+	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/platform"
+	"github.com/musher-dev/musher-cli/internal/wording"
 )
 
 // customHostname is what the platform takes as a hostname.
@@ -23,44 +26,45 @@ var customHostname = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[
 var domainProofs = map[string]string{"txt": client.VerifyByTXT, "cname": client.VerifyByCNAME}
 
 // findsCustomDomain are the operations that finding a custom domain calls.
-var findsCustomDomain = also(findsDeployment, "list_deployment_custom_domains", "get_custom_domain")
+var findsCustomDomain = kit.Also(kit.FindsDeployment, "list_deployment_custom_domains", "get_custom_domain")
 
-func newCustomDomainCmd() *cobra.Command {
-	return newNounCmd("custom-domain", "Manage hostnames of your own for an app",
+// NewCustomDomain makes `musher custom-domain`.
+func NewCustomDomain(factory kit.Factory) *cobra.Command {
+	return kit.NewNounCmd("custom-domain", "Manage hostnames of your own for an app",
 		`List, get, create, verify and delete custom domains.
 
 A custom domain is a hostname of your own, such as shop.example.com, for a
 deployment. You prove that it is yours with a DNS record.
 
 `+platform.DomainsNotServedYet+`.`,
-		newCustomDomainListCmd(), newCustomDomainGetCmd(), newCustomDomainCreateCmd(), newCustomDomainVerifyCmd(),
-		newCustomDomainDeleteCmd())
+		newCustomDomainListCmd(factory), newCustomDomainGetCmd(factory), newCustomDomainCreateCmd(factory), newCustomDomainVerifyCmd(factory),
+		newCustomDomainDeleteCmd(factory))
 }
 
-func newCustomDomainListCmd() *cobra.Command {
-	return newListCmd(&listSpec[*platform.DomainInfo]{
+func newCustomDomainListCmd(factory kit.Factory) *cobra.Command {
+	return kit.NewListCmd(factory, &kit.ListSpec[*platform.DomainInfo]{
 		Use:          "list",
 		Short:        "List a deployment's custom domains",
 		Example:      `  musher custom-domain list --deployment shop`,
-		Operations:   also(findsDeployment, "list_deployment_custom_domains"),
+		Operations:   kit.Also(kit.FindsDeployment, "list_deployment_custom_domains"),
 		OfDeployment: true,
 		OnDeployment: true,
 		Things:       "custom domains",
 		Empty:        "No custom domains. Add one with 'musher custom-domain create <hostname>'.",
-		Columns: []column[*platform.DomainInfo]{
+		Columns: []kit.Column[*platform.DomainInfo]{
 			{Title: "HOSTNAME", Value: func(d **platform.DomainInfo) string { return (*d).Hostname }},
 			{Title: "STATUS", Value: func(d **platform.DomainInfo) string { return (*d).Status }},
 			{Title: "VERIFICATION", Value: func(d **platform.DomainInfo) string { return (*d).Verification }},
-			{Title: "CHECKED", Value: func(d **platform.DomainInfo) string { return formatTimestamp((*d).LastCheckedAt) }},
+			{Title: "CHECKED", Value: func(d **platform.DomainInfo) string { return wording.FormatTimestamp((*d).LastCheckedAt) }},
 		},
-		Fetch: func(ctx context.Context, c *call, page platform.PageInput) (*client.Page[*platform.DomainInfo], error) {
+		Fetch: func(ctx context.Context, c *kit.Call, page platform.PageInput) (*client.Page[*platform.DomainInfo], error) {
 			return c.ListCustomDomains(ctx, c.Target, page)
 		},
 	})
 }
 
-func newCustomDomainGetCmd() *cobra.Command {
-	return newGetCmd(&getSpec[*platform.DomainInfo]{
+func newCustomDomainGetCmd(factory kit.Factory) *cobra.Command {
+	return kit.NewGetCmd(factory, &kit.GetSpec[*platform.DomainInfo]{
 		Use:   "get <hostname>",
 		Short: "Get a custom domain and the DNS records it needs",
 		Long: `Get a custom domain of a deployment, and the DNS records that prove it is yours. With
@@ -70,17 +74,17 @@ an ID in place of the hostname, no deployment is needed.`,
 		OfDeployment: true,
 		OnDeployment: true,
 		ByID:         true,
-		Fetch: func(ctx context.Context, c *call) (*platform.DomainInfo, error) {
+		Fetch: func(ctx context.Context, c *kit.Call) (*platform.DomainInfo, error) {
 			return c.GetCustomDomain(ctx, c.Target, c.Name)
 		},
 		Text: func(out *output.Writer, domain *platform.DomainInfo) {
-			writeFields(out, [][2]string{
+			kit.WriteFields(out, [][2]string{
 				{"Hostname", domain.Hostname},
 				{"ID", domain.ID},
 				{"Status", domain.Status},
 				{"Verification", domain.Verification},
-				{"Checked", formatTimestamp(domain.LastCheckedAt)},
-				{"Verified", formatTimestamp(domain.VerifiedAt)},
+				{"Checked", wording.FormatTimestamp(domain.LastCheckedAt)},
+				{"Verified", wording.FormatTimestamp(domain.VerifiedAt)},
 			})
 
 			if len(domain.Records) > 0 {
@@ -103,13 +107,13 @@ func writeRecords(out *output.Writer, records []client.DNSRecord) {
 	_ = writer.Flush() //nolint:errcheck // a failed stdout flush is reported by the shell, not by us
 }
 
-func newCustomDomainCreateCmd() *cobra.Command {
+func newCustomDomainCreateCmd(factory kit.Factory) *cobra.Command {
 	var (
 		proof      string
 		deployment string
 	)
 
-	return newActionCmd(&actionSpec[*platform.DomainInfo]{
+	return kit.NewActionCmd(factory, &kit.ActionSpec[*platform.DomainInfo]{
 		Use:   "create <hostname>",
 		Short: "Add a hostname of your own to a deployment",
 		Long: `Add a hostname of your own to a deployment. The DNS records that prove it is yours go
@@ -118,7 +122,7 @@ to stdout. Add them where the domain is managed, and then run
 
 ` + platform.DomainsNotServedYet + `.`,
 		Example:      `  musher custom-domain create shop.example.com --deployment shop`,
-		Operations:   also(findsDeployment, "register_custom_domain"),
+		Operations:   kit.Also(kit.FindsDeployment, "register_custom_domain"),
 		OfDeployment: true,
 		OnDeployment: true,
 		Flags: func(set *pflag.FlagSet) {
@@ -126,15 +130,15 @@ to stdout. Add them where the domain is managed, and then run
 		},
 		Check: func() error {
 			if proof = strings.ToLower(proof); domainProofs[proof] == "" {
-				return usageFailure("--verify-by does not take "+proof, "Use txt or cname")
+				return clierrors.UsageFailure("--verify-by does not take "+proof, "Use txt or cname")
 			}
 
 			return nil
 		},
-		Run: func(ctx context.Context, c *call) (*platform.DomainInfo, error) {
+		Run: func(ctx context.Context, c *kit.Call) (*platform.DomainInfo, error) {
 			hostname := strings.ToLower(strings.TrimSuffix(c.Name, "."))
 			if !customHostname.MatchString(hostname) {
-				return nil, usageFailure(c.Name+" is not a hostname",
+				return nil, clierrors.UsageFailure(c.Name+" is not a hostname",
 					"Give only the name, such as shop.example.com, with no https:// and no wildcard")
 			}
 
@@ -162,8 +166,8 @@ func (n domainNarrator) Checking(domain *platform.DomainInfo) {
 	n.out.Warning("%s", platform.DomainsNotServedYet)
 }
 
-func newCustomDomainVerifyCmd() *cobra.Command {
-	return newActionCmd(&actionSpec[*platform.DomainInfo]{
+func newCustomDomainVerifyCmd(factory kit.Factory) *cobra.Command {
+	return kit.NewActionCmd(factory, &kit.ActionSpec[*platform.DomainInfo]{
 		Use:   "verify <hostname>",
 		Short: "Check the DNS records of a custom domain",
 		Long: `Ask Musher to look for the DNS records of a custom domain again, and wait for how that
@@ -172,12 +176,12 @@ goes. It fails when the check does, and lists the records Musher expects.
 
 ` + platform.DomainsNotServedYet + `.`,
 		Example:      `  musher custom-domain verify shop.example.com --deployment shop --timeout 5m`,
-		Operations:   also(findsCustomDomain, "verify_custom_domain"),
+		Operations:   kit.Also(findsCustomDomain, "verify_custom_domain"),
 		OfDeployment: true,
 		OnDeployment: true,
 		ByID:         true,
 		Rolls:        true,
-		Run: func(ctx context.Context, c *call) (*platform.DomainInfo, error) {
+		Run: func(ctx context.Context, c *kit.Call) (*platform.DomainInfo, error) {
 			domain, err := c.GetCustomDomain(ctx, c.Target, c.Name)
 			if err != nil {
 				return nil, err //nolint:wrapcheck // the use case says what failed
@@ -199,29 +203,29 @@ goes. It fails when the check does, and lists the records Musher expects.
 	})
 }
 
-func newCustomDomainDeleteCmd() *cobra.Command {
+func newCustomDomainDeleteCmd(factory kit.Factory) *cobra.Command {
 	var (
 		reason string
 		found  *platform.DomainInfo
 	)
 
-	return newActionCmd(&actionSpec[*platform.DomainInfo]{
+	return kit.NewActionCmd(factory, &kit.ActionSpec[*platform.DomainInfo]{
 		Use:   "delete <hostname>",
 		Short: "Take a custom domain off a deployment",
 		Long: `Delete a custom domain. The deployment goes on running at its Musher address. To add
 the hostname again you need new DNS records.`,
 		Example:      `  musher custom-domain delete shop.example.com --deployment shop`,
-		Operations:   also(findsCustomDomain, "retire_custom_domain"),
+		Operations:   kit.Also(findsCustomDomain, "retire_custom_domain"),
 		OfDeployment: true,
 		OnDeployment: true,
 		ByID:         true,
 		Flags: func(set *pflag.FlagSet) {
 			set.StringVar(&reason, "reason", "", "Why, for the audit log")
 		},
-		Confirm: func(ctx context.Context, c *call) (confirmation, error) {
+		Confirm: func(ctx context.Context, c *kit.Call) (kit.Confirmation, error) {
 			var err error
 			if found, err = c.GetCustomDomain(ctx, c.Target, c.Name); err != nil {
-				return confirmation{}, err //nolint:wrapcheck // the use case says what failed
+				return kit.Confirmation{}, err //nolint:wrapcheck // the use case says what failed
 			}
 
 			from := ""
@@ -229,11 +233,11 @@ the hostname again you need new DNS records.`,
 				from = " from " + c.Target.Name() + " (" + c.Target.Where() + ")"
 			}
 
-			return confirmation{
+			return kit.Confirmation{
 				Question: "Delete the custom domain " + found.Hostname + from + "? To add it again you need new DNS records.",
 			}, nil
 		},
-		Run: func(ctx context.Context, c *call) (*platform.DomainInfo, error) {
+		Run: func(ctx context.Context, c *kit.Call) (*platform.DomainInfo, error) {
 			return c.DeleteCustomDomain(ctx, found, strings.TrimSpace(reason))
 		},
 		Text: func(out *output.Writer, domain *platform.DomainInfo) {

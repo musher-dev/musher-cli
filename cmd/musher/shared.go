@@ -77,8 +77,6 @@ type (
 	actionSpec[T any]  = kit.ActionSpec[T]
 	confirmation       = kit.Confirmation
 	paramFlags         = kit.ParamFlags
-	valueFlags         = kit.ValueFlags
-	valueSource        = kit.ValueSource
 	deployErrorPayload = kit.DeployErrorPayload
 	deployInterrupt    = kit.DeployInterrupt
 )
@@ -89,12 +87,9 @@ var (
 	also               = kit.Also
 	askerFor           = kit.AskerFor
 	findsDeployment    = kit.FindsDeployment
-	looksLikeJSON      = kit.LooksLikeJSON
 	newNounCmd         = kit.NewNounCmd
-	newValuePrompter   = kit.NewValuePrompter
 	priceText          = kit.PriceText
 	runningParts       = kit.RunningParts
-	showValue          = kit.ShowValue
 	watchWithInterrupt = kit.WatchWithInterrupt
 	writeFields        = kit.WriteFields
 	writeJSONLine      = kit.WriteJSONLine

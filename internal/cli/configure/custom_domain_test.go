@@ -1,4 +1,4 @@
-package main
+package configure
 
 import (
 	"context"
@@ -78,7 +78,7 @@ func TestCustomDomainRead(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout, "HOSTNAME", "shop.example.com  PENDING  FAILED")
+	clitest.WantAll(t, stdout, "HOSTNAME", "shop.example.com  PENDING  FAILED")
 
 	for _, name := range []string{"shop.example.com", clitest.ReplicaID} {
 		stdout, _, err = runAgainst(t, someDomains(), "custom-domain", "get", name)
@@ -86,7 +86,7 @@ func TestCustomDomainRead(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		wantAll(t, stdout, "Hostname:", "TXT   _musher.shop.example.com  token-1")
+		clitest.WantAll(t, stdout, "Hostname:", "TXT   _musher.shop.example.com  token-1")
 	}
 }
 
@@ -100,7 +100,7 @@ func TestCustomDomainCreateGivesTheRecords(t *testing.T) {
 		t.Errorf("stdout = %q, want %q", stdout, want)
 	}
 
-	wantAll(t, stderr, "Added new.example.com to api", "musher custom-domain verify new.example.com --deployment api",
+	clitest.WantAll(t, stderr, "Added new.example.com to api", "musher custom-domain verify new.example.com --deployment api",
 		"does not check or serve custom domains yet")
 }
 
@@ -138,14 +138,14 @@ func TestCustomDomainVerify(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stderr, "Checking the DNS records", "shop.example.com is verified")
+	clitest.WantAll(t, stderr, "Checking the DNS records", "shop.example.com is verified")
 
 	api := someDomains()
 	api.checked = client.DomainFailed
 
 	_, _, err = runAgainst(t, api, args...)
-	failure := exitError(t, err, clierrors.ExitGeneral)
-	wantAll(t, failure.Message, "ended as FAILED", "does not say which records it found")
+	failure := clitest.ExitError(t, err, clierrors.ExitGeneral)
+	clitest.WantAll(t, failure.Message, "ended as FAILED", "does not say which records it found")
 
 	if want := "Expected: TXT _musher.shop.example.com token-1"; !slices.Equal(failure.Details, []string{want}) {
 		t.Errorf("details = %q, want %q", failure.Details, want)
@@ -156,7 +156,7 @@ func TestCustomDomainVerify(t *testing.T) {
 	args[len(args)-1] = "10ms"
 
 	_, _, err = runAgainst(t, api, args...)
-	exitError(t, err, clierrors.ExitTimeout)
+	clitest.ExitError(t, err, clierrors.ExitTimeout)
 
 	// What is verified already needs no check.
 	api = someDomains()

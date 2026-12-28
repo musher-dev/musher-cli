@@ -1,4 +1,4 @@
-package main
+package configure
 
 import (
 	"context"
@@ -165,14 +165,14 @@ func TestVolumeRead(t *testing.T) {
 	}
 
 	// A volume outlives the name of its deployment.
-	wantAll(t, stdout, "MOUNTED AT", "data     api         10 GiB", "3.0 GiB", "data     gone")
+	clitest.WantAll(t, stdout, "MOUNTED AT", "data     api         10 GiB", "3.0 GiB", "data     gone")
 
 	stdout, _, err = runAgainst(t, someVolumes(), "volume", "list", "--deployment", "api", "--json")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout, `"deployment":"api"`, `"isAttached":true`)
+	clitest.WantAll(t, stdout, `"deployment":"api"`, `"isAttached":true`)
 	clitest.WantNone(t, stdout, "gone")
 
 	stdout, _, err = runAgainst(t, someVolumes(), "volume", "get", "broken")
@@ -180,26 +180,26 @@ func TestVolumeRead(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout, "The storage refused it", "Attached:", "no")
+	clitest.WantAll(t, stdout, "The storage refused it", "Attached:", "no")
 
 	stdout, _, err = runAgainst(t, someVolumes(), "volume", "get", clitest.ReplicaID, "--json")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout, `"id":"`+clitest.ReplicaID+`"`, `"deployment":"api"`)
+	clitest.WantAll(t, stdout, `"id":"`+clitest.ReplicaID+`"`, `"deployment":"api"`)
 
 	stdout, _, err = runAgainst(t, someVolumes(), "shared-volume", "get", "files", "--json")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout, `"id":"shr-1"`, `"isAttached":null`)
+	clitest.WantAll(t, stdout, `"id":"shr-1"`, `"isAttached":null`)
 }
 
 func TestVolumeOfTheSameNameIsNotGuessed(t *testing.T) {
 	_, _, err := runAgainst(t, someVolumes(), "volume", "get", "data")
-	wantAll(t, exitError(t, err, clierrors.ExitUsage).Message, "2 volumes are named data", "vol-1  data  of api", "vol-4  data  of gone")
+	clitest.WantAll(t, clitest.ExitError(t, err, clierrors.ExitUsage).Message, "2 volumes are named data", "vol-1  data  of api", "vol-4  data  of gone")
 
 	if _, _, err = runAgainst(t, someVolumes(), "volume", "get", "data", "--deployment", "api"); err != nil {
 		t.Error(err)
@@ -242,11 +242,11 @@ func TestVolumeRefusals(t *testing.T) {
 
 func TestVolumeDeletionQuestion(t *testing.T) {
 	_, _, err := runAgainst(t, someVolumes(), "volume", "delete", "cache")
-	wantAll(t, exitError(t, err, clierrors.ExitConfirmation).Message, "cache of api (10 GiB, 3.0 GiB used, mounted at /data)",
+	clitest.WantAll(t, clitest.ExitError(t, err, clierrors.ExitConfirmation).Message, "cache of api (10 GiB, 3.0 GiB used, mounted at /data)",
 		"lost for good", "No replica has it now")
 
 	_, _, err = runAgainst(t, someVolumes(), "shared-volume", "delete", "files")
-	wantAll(t, exitError(t, err, clierrors.ExitConfirmation).Message, "files of api", "loses it at once")
+	clitest.WantAll(t, clitest.ExitError(t, err, clierrors.ExitConfirmation).Message, "files of api", "loses it at once")
 }
 
 func TestVolumeCreateFollows(t *testing.T) {
@@ -257,21 +257,21 @@ func TestVolumeCreateFollows(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stderr, "Created the volume data of api, and a replica has it at /data")
+	clitest.WantAll(t, stderr, "Created the volume data of api, and a replica has it at /data")
 
 	api := someVolumes()
 	api.ends = "FAILED"
 
 	_, _, err = runAgainst(t, api, args...)
-	failure := exitError(t, err, clierrors.ExitGeneral)
-	wantAll(t, failure.Message, "The storage is full")
-	wantAll(t, failure.Hint, "musher volume retry data --deployment api")
+	failure := clitest.ExitError(t, err, clierrors.ExitGeneral)
+	clitest.WantAll(t, failure.Message, "The storage is full")
+	clitest.WantAll(t, failure.Hint, "musher volume retry data --deployment api")
 
 	api = someVolumes()
 	api.ends = "AVAILABLE"
 
 	_, _, err = runAgainst(t, api, args...)
-	exitError(t, err, clierrors.ExitTimeout)
+	clitest.ExitError(t, err, clierrors.ExitTimeout)
 
 	// What does not run gets its volume later, and nobody waits for that.
 	api = someVolumes()
@@ -282,14 +282,14 @@ func TestVolumeCreateFollows(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stderr, "Accepted, and not finished yet", "It is made once the app runs")
+	clitest.WantAll(t, stderr, "Accepted, and not finished yet", "It is made once the app runs")
 
 	// It would be billed and never mounted.
 	api = someVolumes()
 	api.parts = []string{"web", "worker"}
 
 	_, _, err = runAgainst(t, api, args...)
-	wantAll(t, exitError(t, err, clierrors.ExitConflict).Hint, "musher shared-volume create")
+	clitest.WantAll(t, clitest.ExitError(t, err, clierrors.ExitConflict).Hint, "musher shared-volume create")
 
 	if len(api.Recorded()) != 0 {
 		t.Errorf("sent = %q, want nothing", api.Recorded())

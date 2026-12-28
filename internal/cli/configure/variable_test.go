@@ -1,4 +1,4 @@
-package main
+package configure
 
 import (
 	"context"
@@ -188,7 +188,7 @@ func TestVariablesNeverShowASecret(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			wantAll(t, stdout, want)
+			clitest.WantAll(t, stdout, want)
 			clitest.WantNone(t, stdout+stderr, "hunter")
 		})
 	}
@@ -200,7 +200,7 @@ func TestVariableRead(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout, "PATH", "cloud.region  eu     Staging       all environments")
+	clitest.WantAll(t, stdout, "PATH", "cloud.region  eu     Staging       all environments")
 	clitest.WantNone(t, stdout, "db.port")
 
 	stdout, _, err = runAgainst(t, someVariables(), "variable", "get", "cloud.region")
@@ -208,7 +208,7 @@ func TestVariableRead(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout, "Value:", "eu", "Value in Staging:", "us", "Where it runs")
+	clitest.WantAll(t, stdout, "Value:", "eu", "Value in Staging:", "us", "Where it runs")
 }
 
 func TestVariableChanges(t *testing.T) {
@@ -276,7 +276,7 @@ func TestVariableUpdateSaysWhatNeedsARefresh(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stderr, "musher deployment update api --refresh variables", "musher deployment update web --refresh variables")
+	clitest.WantAll(t, stderr, "musher deployment update api --refresh variables", "musher deployment update web --refresh variables")
 	clitest.WantNone(t, stderr, "update test", "update gone")
 
 	stdout, _, err := runAgainst(t, someVariables(), "variable", "update", "cloud.region", "--value", "asia", "--json")
@@ -284,21 +284,21 @@ func TestVariableUpdateSaysWhatNeedsARefresh(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout, `"path":"cloud.region"`, `"needsRefresh":["api","web"],"withoutValue":[]`)
+	clitest.WantAll(t, stdout, `"path":"cloud.region"`, `"needsRefresh":["api","web"],"withoutValue":[]`)
 
 	_, stderr, err = runAgainst(t, someVariables(), "variable", "update", "cloud.region", "--clear")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stderr, "There is no value for api, web any more")
+	clitest.WantAll(t, stderr, "There is no value for api, web any more")
 
 	_, stderr, err = runAgainst(t, someVariables(), "variable", "update", "db.port", "--value", "1")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stderr, "No deployment runs with an older value")
+	clitest.WantAll(t, stderr, "No deployment runs with an older value")
 
 	// The change is made, whether or not what reads it can be told.
 	api := someVariables()
@@ -309,22 +309,22 @@ func TestVariableUpdateSaysWhatNeedsARefresh(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout, `"needsRefresh":null`)
+	clitest.WantAll(t, stdout, `"needsRefresh":null`)
 }
 
 func TestVariableDeletionQuestion(t *testing.T) {
 	_, _, err := runAgainst(t, someVariables(), "variable", "delete", "cloud.region")
-	wantAll(t, exitError(t, err, clierrors.ExitConfirmation).Message,
+	clitest.WantAll(t, clitest.ExitError(t, err, clierrors.ExitConfirmation).Message,
 		"cloud.region and its values for Staging", "Read by api, test, web")
 
 	_, _, err = runAgainst(t, someVariables(), "variable", "delete", "db.port")
-	wantAll(t, exitError(t, err, clierrors.ExitConfirmation).Message, "No deployment reads it")
+	clitest.WantAll(t, clitest.ExitError(t, err, clierrors.ExitConfirmation).Message, "No deployment reads it")
 
 	api := someVariables()
 	api.unread = true
 
 	_, _, err = runAgainst(t, api, "variable", "delete", "db.port")
-	wantAll(t, exitError(t, err, clierrors.ExitConfirmation).Message, "could not tell")
+	clitest.WantAll(t, clitest.ExitError(t, err, clierrors.ExitConfirmation).Message, "could not tell")
 }
 
 func TestVariableThatExists(t *testing.T) {
@@ -334,7 +334,7 @@ func TestVariableThatExists(t *testing.T) {
 	}
 
 	_, _, err := runAgainst(t, api, "variable", "create", "db.port", "--value", "1")
-	wantAll(t, exitError(t, err, clierrors.ExitConflict).Hint, "musher variable update db.port")
+	clitest.WantAll(t, clitest.ExitError(t, err, clierrors.ExitConflict).Hint, "musher variable update db.port")
 }
 
 func TestCellOf(t *testing.T) {

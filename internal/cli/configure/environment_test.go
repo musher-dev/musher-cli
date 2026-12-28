@@ -1,4 +1,4 @@
-package main
+package configure
 
 import (
 	"context"
@@ -88,7 +88,7 @@ func TestEnvironmentList(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout, "SLUG", "production  Production  yes", "staging     Staging     no       2")
+	clitest.WantAll(t, stdout, "SLUG", "production  Production  yes", "staging     Staging     no       2")
 	clitest.WantNone(t, stdout, "old")
 
 	stdout, _, err = runAgainst(t, someEnvironments(), "environment", "list", "--archived", "--json")
@@ -96,7 +96,7 @@ func TestEnvironmentList(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout, `{"data":[{"id":"env-1","slug":"production"`, `"slug":"old"`, `"meta":`)
+	clitest.WantAll(t, stdout, `{"data":[{"id":"env-1","slug":"production"`, `"slug":"old"`, `"meta":`)
 }
 
 func TestEnvironmentGet(t *testing.T) {
@@ -105,7 +105,7 @@ func TestEnvironmentGet(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout, "Slug:", "staging", "env-2")
+	clitest.WantAll(t, stdout, "Slug:", "staging", "env-2")
 
 	// The active one wins over an archived one of the same name.
 	stdout, _, err = runAgainst(t, someEnvironments(), "environment", "get", "Preview", "--json")
@@ -113,7 +113,7 @@ func TestEnvironmentGet(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout, `"id":"env-3"`)
+	clitest.WantAll(t, stdout, `"id":"env-3"`)
 
 	// An archived one can still be read, and one of another organization cannot.
 	if _, _, err = runAgainst(t, someEnvironments(), "environment", "get", "old"); err != nil {
@@ -121,7 +121,7 @@ func TestEnvironmentGet(t *testing.T) {
 	}
 
 	_, _, err = runAgainst(t, someEnvironments(), "environment", "get", clitest.DeploymentID)
-	exitError(t, err, clierrors.ExitNotFound)
+	clitest.ExitError(t, err, clierrors.ExitNotFound)
 }
 
 func TestEnvironmentChanges(t *testing.T) {
@@ -154,7 +154,7 @@ func TestEnvironmentArchiveOfTheLastOne(t *testing.T) {
 	api.Refuse = &client.HTTPStatusError{Operation: "test", Status: 409}
 
 	_, _, err := runAgainst(t, api, "environment", "archive", "production", "--yes")
-	if cliErr := exitError(t, err, clierrors.ExitConflict); !strings.Contains(cliErr.Hint, "Another one must exist first") {
+	if cliErr := clitest.ExitError(t, err, clierrors.ExitConflict); !strings.Contains(cliErr.Hint, "Another one must exist first") {
 		t.Errorf("hint = %q", cliErr.Hint)
 	}
 }

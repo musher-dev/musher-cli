@@ -1,4 +1,4 @@
-package main
+package configure
 
 import (
 	"context"
@@ -63,7 +63,7 @@ func TestEndpointRead(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout,
+	clitest.WantAll(t, stdout,
 		"web/http", "https://web.example.app", "its managers, who sign in", "SERVING",
 		"everybody", "db.internal:5432", "only the app")
 
@@ -73,7 +73,7 @@ func TestEndpointRead(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		wantAll(t, stdout, `"id":"ep-1","name":"web/http"`, `"url":"https://web.example.app"`)
+		clitest.WantAll(t, stdout, `"id":"ep-1","name":"web/http"`, `"url":"https://web.example.app"`)
 	}
 
 	stdout, _, err = runAgainst(t, someEndpoints(), "endpoint", "get", "postgres")
@@ -81,7 +81,7 @@ func TestEndpointRead(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout, "db/postgres", "db.internal:5432")
+	clitest.WantAll(t, stdout, "db/postgres", "db.internal:5432")
 }
 
 func TestEndpointByIDNeedsNoDeployment(t *testing.T) {
@@ -92,10 +92,10 @@ func TestEndpointByIDNeedsNoDeployment(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout, "web/http")
+	clitest.WantAll(t, stdout, "web/http")
 
 	_, _, err = runAgainst(t, someEndpoints(), "endpoint", "get", clitest.DeploymentID)
-	exitError(t, err, clierrors.ExitNotFound)
+	clitest.ExitError(t, err, clierrors.ExitNotFound)
 }
 
 func TestEndpointChanges(t *testing.T) {
@@ -131,6 +131,6 @@ func TestEndpointChangeSaysWhatItMeans(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		wantAll(t, stderr, want)
+		clitest.WantAll(t, stderr, want)
 	}
 }

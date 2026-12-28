@@ -1,4 +1,4 @@
-package main
+package configure
 
 import (
 	"context"
@@ -83,7 +83,7 @@ func TestRegistryCredentialRead(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout, "REGISTRY", "ghcr.io    GitHub  acme      VERIFIED")
+	clitest.WantAll(t, stdout, "REGISTRY", "ghcr.io    GitHub  acme      VERIFIED")
 
 	api := someRegistries()
 	api.probe, api.reason = client.RegistryFailed, "unauthorized"
@@ -93,14 +93,14 @@ func TestRegistryCredentialRead(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout, "docker.io", "Password:  (secret)", "refuses the username or password")
+	clitest.WantAll(t, stdout, "docker.io", "Password:  (secret)", "refuses the username or password")
 
 	stdout, _, err = runAgainst(t, api, "registry-credential", "get", clitest.ReplicaID, "--json")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout, `"registryHost":"quay.io"`, `"lastVerificationErrorCode":"unauthorized"`)
+	clitest.WantAll(t, stdout, `"registryHost":"quay.io"`, `"lastVerificationErrorCode":"unauthorized"`)
 }
 
 func passwordFile(t *testing.T, text string) string {
@@ -163,11 +163,11 @@ func TestRegistryCredentialThatDoesNotWork(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			wantAll(t, stderr, "Stored the credential", want)
+			clitest.WantAll(t, stderr, "Stored the credential", want)
 			clitest.WantNone(t, stderr, "t0ken")
 
 			_, _, err = runAgainst(t, api, "registry-credential", "verify", "ghcr.io")
-			wantAll(t, exitError(t, err, clierrors.ExitGeneral).Message, want)
+			clitest.WantAll(t, clitest.ExitError(t, err, clierrors.ExitGeneral).Message, want)
 		})
 	}
 }
@@ -180,5 +180,5 @@ func TestRegistryCredentialThatExists(t *testing.T) {
 
 	_, _, err := runAgainst(t, api,
 		"registry-credential", "create", "ghcr.io", "--username", "acme", "--password-file", passwordFile(t, "x"))
-	wantAll(t, exitError(t, err, clierrors.ExitConflict).Hint, "musher registry-credential update ghcr.io")
+	clitest.WantAll(t, clitest.ExitError(t, err, clierrors.ExitConflict).Hint, "musher registry-credential update ghcr.io")
 }

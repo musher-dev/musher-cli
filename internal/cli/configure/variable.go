@@ -1,4 +1,4 @@
-package main
+package configure
 
 import (
 	"context"
@@ -10,9 +10,12 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/client"
+	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/platform"
+	"github.com/musher-dev/musher-cli/internal/wording"
 )
 
 // variablePath is what the platform takes as the path of a variable.
@@ -30,24 +33,25 @@ const everyEnvironment = "all"
 // The operations that finding a variable and telling who reads it call.
 var (
 	findsVariable = []string{"list_organizations", "list_environments", "get_variable", "list_variables"}
-	readsVariable = also(findsVariable, "list_deployments", "get_deployment_resolution")
+	readsVariable = kit.Also(findsVariable, "list_deployments", "get_deployment_resolution")
 )
 
-func newVariableCmd() *cobra.Command {
-	return newNounCmd("variable", "Manage the values that deployments share",
+// NewVariable makes `musher variable`.
+func NewVariable(factory kit.Factory) *cobra.Command {
+	return kit.NewNounCmd("variable", "Manage the values that deployments share",
 		`List, get, create, update and delete variables.
 
 A variable holds a value once for the whole organization, such as a region or an
 API key, and an app reads it by its path. An environment can have a value of its
 own. A deployment takes the values when it is made or refreshed, so a change
 reaches it with 'musher deployment update <name> --refresh variables'.`,
-		newVariableListCmd(), newVariableGetCmd(), newVariableCreateCmd(), newVariableUpdateCmd(), newVariableDeleteCmd())
+		newVariableListCmd(factory), newVariableGetCmd(factory), newVariableCreateCmd(factory), newVariableUpdateCmd(factory), newVariableDeleteCmd(factory))
 }
 
-func newVariableListCmd() *cobra.Command {
+func newVariableListCmd(factory kit.Factory) *cobra.Command {
 	search := ""
 
-	return newListCmd(&listSpec[*platform.VariableInfo]{
+	return kit.NewListCmd(factory, &kit.ListSpec[*platform.VariableInfo]{
 		Use:   "list",
 		Short: "List variables, without the value of a secret",
 		Example: `  musher variable list
@@ -58,14 +62,14 @@ func newVariableListCmd() *cobra.Command {
 		},
 		Things: "variables",
 		Empty:  "No variables. Create one with 'musher variable create <path>'.",
-		Columns: []column[*platform.VariableInfo]{
+		Columns: []kit.Column[*platform.VariableInfo]{
 			{Title: "PATH", Value: func(v **platform.VariableInfo) string { return (*v).Path }},
 			{Title: "VALUE", Value: func(v **platform.VariableInfo) string { return cellOf(valueOf(*v)) }},
 			{Title: "OWN VALUE IN", Value: func(v **platform.VariableInfo) string { return strings.Join(ownValueIn(*v), ", ") }},
 			{Title: "AVAILABLE IN", Value: func(v **platform.VariableInfo) string { return availableIn(*v) }},
-			{Title: "AGE", Value: func(v **platform.VariableInfo) string { return relativeAge((*v).UpdatedAt, time.Now()) }},
+			{Title: "AGE", Value: func(v **platform.VariableInfo) string { return wording.RelativeAge((*v).UpdatedAt, time.Now()) }},
 		},
-		Fetch: func(ctx context.Context, c *call, page platform.PageInput) (*client.Page[*platform.VariableInfo], error) {
+		Fetch: func(ctx context.Context, c *kit.Call, page platform.PageInput) (*client.Page[*platform.VariableInfo], error) {
 			return c.ListVariables(ctx, platform.ListVariablesInput{PageInput: page, Search: search})
 		},
 	})
@@ -76,7 +80,7 @@ const cellWidth = 40
 
 // cellOf fits a value into one cell of a table.
 func cellOf(text string) string {
-	line := []rune(firstLine(text))
+	line := []rune(wording.FirstLine(text))
 	if len(line) > cellWidth {
 		return string(line[:cellWidth]) + "..."
 	}
@@ -95,7 +99,7 @@ func valueOf(variable *platform.VariableInfo) string {
 	case variable.IsSecret:
 		return secretText
 	default:
-		return showValue(variable.Value)
+		return kit.ShowValue(variable.Value)
 	}
 }
 
@@ -116,8 +120,8 @@ func availableIn(variable *platform.VariableInfo) string {
 	return strings.Join(variable.Environments, ", ")
 }
 
-func newVariableGetCmd() *cobra.Command {
-	return newGetCmd(&getSpec[*platform.VariableInfo]{
+func newVariableGetCmd(factory kit.Factory) *cobra.Command {
+	return kit.NewGetCmd(factory, &kit.GetSpec[*platform.VariableInfo]{
 		Use:   "get <path>",
 		Short: "Get a variable and its values",
 		Long: `Get a variable: its value, and the ones that single environments read instead. The
@@ -125,7 +129,7 @@ value of a secret is never shown, not even to you.`,
 		Example: `  musher variable get cloud.region
   musher variable get cloud.region --json | jq -r .value`,
 		Operations: findsVariable,
-		Fetch: func(ctx context.Context, c *call) (*platform.VariableInfo, error) {
+		Fetch: func(ctx context.Context, c *kit.Call) (*platform.VariableInfo, error) {
 			return c.GetVariable(ctx, c.Name)
 		},
 		Text: func(out *output.Writer, variable *platform.VariableInfo) {
@@ -133,7 +137,7 @@ value of a secret is never shown, not even to you.`,
 				{"Path", variable.Path},
 				{"ID", variable.ID},
 				{"Description", variable.Description},
-				{"Secret", yesOrNo(variable.IsSecret)},
+				{"Secret", wording.YesOrNo(variable.IsSecret)},
 				{"Available in", availableIn(variable)},
 				{"Value", valueOf(variable)},
 			}
@@ -143,13 +147,13 @@ value of a secret is never shown, not even to you.`,
 
 				value := secretText
 				if !variable.IsSecret {
-					value = showValue(own.Value)
+					value = kit.ShowValue(own.Value)
 				}
 
 				fields = append(fields, [2]string{"Value in " + own.Environment, value})
 			}
 
-			writeFields(out, append(fields, [2]string{"Updated", formatTimestamp(variable.UpdatedAt)}))
+			kit.WriteFields(out, append(fields, [2]string{"Updated", wording.FormatTimestamp(variable.UpdatedAt)}))
 		},
 	})
 }
@@ -161,13 +165,13 @@ comes from --value, which your shell would remember.
 
 `
 
-func newVariableCreateCmd() *cobra.Command {
+func newVariableCreateCmd(factory kit.Factory) *cobra.Command {
 	var (
-		value valueFlags
+		value kit.ValueFlags
 		input platform.CreateVariableInput
 	)
 
-	return newActionCmd(&actionSpec[*platform.VariableChange]{
+	return kit.NewActionCmd(factory, &kit.ActionSpec[*platform.VariableChange]{
 		Use:   "create <path>",
 		Short: "Create a variable",
 		Long: `Create a variable at a path such as cloud.region, for apps to read. With --secret
@@ -195,21 +199,21 @@ or an object.`,
 
 			return value.Check()
 		},
-		Run: func(ctx context.Context, c *call) (*platform.VariableChange, error) {
+		Run: func(ctx context.Context, c *kit.Call) (*platform.VariableChange, error) {
 			if !variablePath.MatchString(c.Name) {
-				return nil, usageFailure(c.Name+" cannot be the path of a variable",
+				return nil, clierrors.UsageFailure(c.Name+" cannot be the path of a variable",
 					"Use words of letters and digits with dots between them, each starting with a lower-case letter, such as cloud.region")
 			}
 
 			var err error
 
 			input.Path = c.Name
-			if input.Value, err = value.Read(newValuePrompter(c.Out), c.Name, input.Secret, ""); err != nil {
+			if input.Value, err = value.Read(kit.NewValuePrompter(c.Out), c.Name, input.Secret, ""); err != nil {
 				return nil, err
 			}
 
-			if !input.Secret && value.Kind == "" && looksLikeJSON(input.Value) {
-				c.Out.Info("%s is stored as text. For an app that needs a number or true or false, use --type json", showValue(input.Value))
+			if !input.Secret && value.Kind == "" && kit.LooksLikeJSON(input.Value) {
+				c.Out.Info("%s is stored as text. For an app that needs a number or true or false, use --type json", kit.ShowValue(input.Value))
 			}
 
 			return c.CreateVariable(ctx, &input)
@@ -222,7 +226,7 @@ or an object.`,
 
 // variableUpdateFlags holds the parsed command line for `musher variable update`.
 type variableUpdateFlags struct {
-	valueFlags
+	kit.ValueFlags
 
 	environment string
 	cleared     bool
@@ -231,10 +235,10 @@ type variableUpdateFlags struct {
 	availableIn []string
 }
 
-func newVariableUpdateCmd() *cobra.Command {
+func newVariableUpdateCmd(factory kit.Factory) *cobra.Command {
 	flags := &variableUpdateFlags{}
 
-	return newActionCmd(&actionSpec[*platform.VariableChange]{
+	return kit.NewActionCmd(factory, &kit.ActionSpec[*platform.VariableChange]{
 		Use:   "update <path>",
 		Short: "Change a variable, and see what needs a refresh",
 		Long: `Change the value of a variable, or what else there is to it. Whatever you leave out
@@ -250,7 +254,7 @@ number, true, false, a list or an object.`,
   musher variable update cloud.region --value us-east --environment staging
   musher variable update cloud.region --clear --environment staging
   musher variable update smtp.password`,
-		Operations: also(readsVariable, "update_variable", "replace_variable_override", "delete_variable_override"),
+		Operations: kit.Also(readsVariable, "update_variable", "replace_variable_override", "delete_variable_override"),
 		Flags:      flags.register,
 		Check:      flags.check,
 		Run:        flags.run,
@@ -275,16 +279,16 @@ func (f *variableUpdateFlags) settings() bool {
 func (f *variableUpdateFlags) check() error {
 	switch {
 	case f.cleared && f.Given():
-		return usageFailure("The value cannot be both given and cleared", "Give a value or --clear")
+		return clierrors.UsageFailure("The value cannot be both given and cleared", "Give a value or --clear")
 	case f.environment != "" && f.settings():
-		return usageFailure("--environment changes only a value, and the other changes are for all environments",
+		return clierrors.UsageFailure("--environment changes only a value, and the other changes are for all environments",
 			"Run 'musher variable update' once for each")
 	default:
 		return f.Check()
 	}
 }
 
-func (f *variableUpdateFlags) run(ctx context.Context, c *call) (*platform.VariableChange, error) {
+func (f *variableUpdateFlags) run(ctx context.Context, c *kit.Call) (*platform.VariableChange, error) {
 	variable, err := c.GetVariable(ctx, c.Name)
 	if err != nil {
 		return nil, err //nolint:wrapcheck // the use case says what failed
@@ -310,7 +314,7 @@ func (f *variableUpdateFlags) run(ctx context.Context, c *call) (*platform.Varia
 	}
 
 	if f.Given() || (!f.cleared && !f.settings()) {
-		input.Value, err = f.Read(newValuePrompter(c.Out), variable.Path, variable.IsSecret || f.secret,
+		input.Value, err = f.Read(kit.NewValuePrompter(c.Out), variable.Path, variable.IsSecret || f.secret,
 			variable.ReplacedValue(input.Environment))
 		if err != nil {
 			return nil, err
@@ -348,10 +352,10 @@ func renderVariableChange(out *output.Writer, change *platform.VariableChange) {
 	}
 }
 
-func newVariableDeleteCmd() *cobra.Command {
+func newVariableDeleteCmd(factory kit.Factory) *cobra.Command {
 	var found *platform.VariableDeletion
 
-	return newActionCmd(&actionSpec[*platform.VariableDeletion]{
+	return kit.NewActionCmd(factory, &kit.ActionSpec[*platform.VariableDeletion]{
 		Use:   "delete <path>",
 		Short: "Delete a variable and all its values",
 		Long: `Delete a variable, with the values that single environments have.
@@ -359,16 +363,16 @@ func newVariableDeleteCmd() *cobra.Command {
 A deployment that reads it goes on with the value it has, and its next refresh
 fails. The question names those deployments.`,
 		Example:    `  musher variable delete cloud.region`,
-		Operations: also(readsVariable, "delete_variable"),
-		Confirm: func(ctx context.Context, c *call) (confirmation, error) {
+		Operations: kit.Also(readsVariable, "delete_variable"),
+		Confirm: func(ctx context.Context, c *kit.Call) (kit.Confirmation, error) {
 			var err error
 			if found, err = c.VariableToDelete(ctx, c.Name); err != nil {
-				return confirmation{}, err //nolint:wrapcheck // the use case says what failed
+				return kit.Confirmation{}, err //nolint:wrapcheck // the use case says what failed
 			}
 
-			return confirmation{Question: deletionQuestion(found)}, nil
+			return kit.Confirmation{Question: deletionQuestion(found)}, nil
 		},
-		Run: func(ctx context.Context, c *call) (*platform.VariableDeletion, error) {
+		Run: func(ctx context.Context, c *kit.Call) (*platform.VariableDeletion, error) {
 			return c.DeleteVariable(ctx, found)
 		},
 		Text: func(out *output.Writer, deletion *platform.VariableDeletion) {

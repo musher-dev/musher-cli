@@ -1,4 +1,4 @@
-package main
+package configure
 
 import (
 	"context"
@@ -7,9 +7,12 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/client"
+	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/platform"
+	"github.com/musher-dev/musher-cli/internal/wording"
 )
 
 // What --allow and --preview take.
@@ -21,37 +24,38 @@ const (
 )
 
 // findsEndpoint are the operations that finding an endpoint calls.
-var findsEndpoint = also(findsDeployment, "list_deployment_endpoints", "get_endpoint")
+var findsEndpoint = kit.Also(kit.FindsDeployment, "list_deployment_endpoints", "get_endpoint")
 
-func newEndpointCmd() *cobra.Command {
-	return newNounCmd("endpoint", "See an app's addresses and who may open them",
+// NewEndpoint makes `musher endpoint`.
+func NewEndpoint(factory kit.Factory) *cobra.Command {
+	return kit.NewNounCmd("endpoint", "See an app's addresses and who may open them",
 		`List, get and update endpoints.
 
 An endpoint is an address of a part of your app: a public URL, or one that only
 the app's other parts reach. The app's components make them, so there is nothing
 to create or delete here.`,
-		newEndpointListCmd(), newEndpointGetCmd(), newEndpointUpdateCmd())
+		newEndpointListCmd(factory), newEndpointGetCmd(factory), newEndpointUpdateCmd(factory))
 }
 
-func newEndpointListCmd() *cobra.Command {
-	return newListCmd(&listSpec[*platform.EndpointInfo]{
+func newEndpointListCmd(factory kit.Factory) *cobra.Command {
+	return kit.NewListCmd(factory, &kit.ListSpec[*platform.EndpointInfo]{
 		Use:          "list",
 		Short:        "List a deployment's endpoints",
 		Example:      `  musher endpoint list --deployment api`,
-		Operations:   also(findsDeployment, "list_deployment_endpoints"),
+		Operations:   kit.Also(kit.FindsDeployment, "list_deployment_endpoints"),
 		OfDeployment: true,
 		OnDeployment: true,
 		Whole:        true,
 		Things:       "endpoints",
 		Empty:        "This deployment has no endpoints.",
-		Columns: []column[*platform.EndpointInfo]{
+		Columns: []kit.Column[*platform.EndpointInfo]{
 			{Title: "NAME", Value: func(e **platform.EndpointInfo) string { return (*e).Name }},
 			{Title: "ADDRESS", Value: func(e **platform.EndpointInfo) string { return addressOf(*e) }},
 			{Title: "PROTOCOL", Value: func(e **platform.EndpointInfo) string { return (*e).Protocol }},
 			{Title: "WHO MAY OPEN IT", Value: func(e **platform.EndpointInfo) string { return viewersOf((*e).Access) }},
 			{Title: "SERVING", Value: func(e **platform.EndpointInfo) string { return (*e).ServingStatus }},
 		},
-		Fetch: func(ctx context.Context, c *call, _ platform.PageInput) (*client.Page[*platform.EndpointInfo], error) {
+		Fetch: func(ctx context.Context, c *kit.Call, _ platform.PageInput) (*client.Page[*platform.EndpointInfo], error) {
 			return c.ListEndpoints(ctx, c.Target)
 		},
 	})
@@ -79,8 +83,8 @@ func viewersOf(access *client.EndpointAccess) string {
 	}
 }
 
-func newEndpointGetCmd() *cobra.Command {
-	return newGetCmd(&getSpec[*platform.EndpointInfo]{
+func newEndpointGetCmd(factory kit.Factory) *cobra.Command {
+	return kit.NewGetCmd(factory, &kit.GetSpec[*platform.EndpointInfo]{
 		Use:   "get <endpoint>",
 		Short: "Get an endpoint and whether it answers",
 		Long: `Get an endpoint of a deployment, named by its part of the app, its own name, both, or
@@ -91,16 +95,16 @@ its URL. With an ID, no deployment is needed.`,
 		OfDeployment: true,
 		OnDeployment: true,
 		ByID:         true,
-		Fetch: func(ctx context.Context, c *call) (*platform.EndpointInfo, error) {
+		Fetch: func(ctx context.Context, c *kit.Call) (*platform.EndpointInfo, error) {
 			return c.GetEndpoint(ctx, c.Target, c.Name)
 		},
 		Text: func(out *output.Writer, endpoint *platform.EndpointInfo) {
 			serving := endpoint.ServingStatus
 			if endpoint.ServingMessage != "" {
-				serving += ": " + firstLine(endpoint.ServingMessage)
+				serving += ": " + wording.FirstLine(endpoint.ServingMessage)
 			}
 
-			writeFields(out, [][2]string{
+			kit.WriteFields(out, [][2]string{
 				{"Name", endpoint.Name},
 				{"ID", endpoint.ID},
 				{"URL", endpoint.URL},
@@ -114,10 +118,10 @@ its URL. With an ID, no deployment is needed.`,
 	})
 }
 
-func newEndpointUpdateCmd() *cobra.Command {
+func newEndpointUpdateCmd(factory kit.Factory) *cobra.Command {
 	allow, preview := "", ""
 
-	return newActionCmd(&actionSpec[*platform.EndpointInfo]{
+	return kit.NewActionCmd(factory, &kit.ActionSpec[*platform.EndpointInfo]{
 		Use:   "update <endpoint>",
 		Short: "Change who may open an endpoint, or its preview",
 		Long: `Change one of two things about an endpoint, at once and without a restart.
@@ -130,7 +134,7 @@ anybody it lets in full control of it, so mind who that is.
 --preview on allows them again.`,
 		Example: `  musher endpoint update web --deployment n8n --allow members
   musher endpoint update web --deployment n8n --preview off`,
-		Operations:   also(findsEndpoint, "set_endpoint_access_policy", "set_endpoint_preview_capture"),
+		Operations:   kit.Also(findsEndpoint, "set_endpoint_access_policy", "set_endpoint_preview_capture"),
 		OfDeployment: true,
 		OnDeployment: true,
 		ByID:         true,
@@ -143,18 +147,18 @@ anybody it lets in full control of it, so mind who that is.
 
 			switch {
 			case allow == "" && preview == "":
-				return usageFailure("Nothing to change", "Give --allow or --preview")
+				return clierrors.UsageFailure("Nothing to change", "Give --allow or --preview")
 			case allow != "" && preview != "":
-				return usageFailure("--allow and --preview cannot change in one command", "Run 'musher endpoint update' once for each")
+				return clierrors.UsageFailure("--allow and --preview cannot change in one command", "Run 'musher endpoint update' once for each")
 			case allow != "" && allow != allowManagers && allow != allowMembers:
-				return usageFailure("--allow does not take "+allow, "Use managers or members")
+				return clierrors.UsageFailure("--allow does not take "+allow, "Use managers or members")
 			case preview != "" && preview != previewOn && preview != previewOff:
-				return usageFailure("--preview does not take "+preview, "Use on or off")
+				return clierrors.UsageFailure("--preview does not take "+preview, "Use on or off")
 			default:
 				return nil
 			}
 		},
-		Run: func(ctx context.Context, c *call) (*platform.EndpointInfo, error) {
+		Run: func(ctx context.Context, c *kit.Call) (*platform.EndpointInfo, error) {
 			endpoint, err := c.GetEndpoint(ctx, c.Target, c.Name)
 			if err != nil {
 				return nil, err //nolint:wrapcheck // the use case says what failed
