@@ -9,13 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/spf13/cobra"
-
 	"github.com/musher-dev/musher-cli/internal/build"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
-	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/tui"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
@@ -459,19 +456,6 @@ func TestAMusherYAMLIsRefused(t *testing.T) {
 	}
 }
 
-func TestStatusNameFromAProjectBeingEdited(t *testing.T) {
-	inProject(t, map[string]string{".musher/blueprint.yaml": "a: ["})
-
-	if name, err := projectDeployment(discardWriter()); err != nil || name != "shop" {
-		t.Errorf("name = %q, %v, want the project's slug", name, err)
-	}
-
-	writeTestFile(t, filepath.Join(".musher", "config.yaml"), "a: [")
-
-	_, err := projectDeployment(discardWriter())
-	wantCLIError(t, err, clierrors.ExitUsage, "Name the deployment")
-}
-
 func TestBuildProject(t *testing.T) {
 	inProject(t, nil)
 
@@ -715,38 +699,4 @@ func TestTUIProject(t *testing.T) {
 
 	wantCLIError(t, builds.BuildDefaults(t.Context()).Err, clierrors.ExitInvalidSpec, "worker.yaml", "musher validate")
 	wantCLIError(t, svc.DeployDefaults(t.Context()).Err, clierrors.ExitInvalidSpec, "worker.yaml")
-}
-
-// TestDeploymentFlagDefaultsToTheProject checks --deployment, which a command for
-// something inside a deployment takes.
-func TestDeploymentFlagDefaultsToTheProject(t *testing.T) {
-	type widget struct{ Name string }
-
-	owner := ""
-	command := func() *cobra.Command {
-		return newGetCmd(&getSpec[widget]{
-			Use: "get <name>", Local: true, OfDeployment: true,
-			Fetch: func(_ context.Context, c *call) (widget, error) {
-				owner = c.Deployment
-
-				return widget{Name: c.Name}, nil
-			},
-			Text: func(*output.Writer, widget) {},
-		})
-	}
-
-	inProject(t, map[string]string{})
-
-	if _, _, err := execute(t, command(), false, "data"); err != nil || owner != "shop" {
-		t.Errorf("deployment = %q, %v, want the project's", owner, err)
-	}
-
-	if _, _, err := execute(t, command(), false, "data", "--deployment", "api"); err != nil || owner != "api" {
-		t.Errorf("deployment = %q, %v, want the flag's", owner, err)
-	}
-
-	t.Chdir(t.TempDir())
-
-	_, _, err := execute(t, command(), false, "data")
-	exitError(t, err, clierrors.ExitUsage)
 }

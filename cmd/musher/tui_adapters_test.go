@@ -14,6 +14,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/build"
 	"github.com/musher-dev/musher-cli/internal/build/core"
 	"github.com/musher-dev/musher-cli/internal/build/detect"
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/client/stream"
 	"github.com/musher-dev/musher-cli/internal/config"
@@ -74,7 +75,7 @@ func newFakePlatform() *fakePlatformAPI {
 				},
 				{Metadata: client.DeploymentMetadata{ID: "d2", Name: "old"}, Status: client.DeploymentStatus{Phase: platform.PhaseDeleted}},
 			},
-			endpoints: liveEndpoint(),
+			endpoints: clitest.LiveEndpoint(),
 			replicas:  []client.ReplicaGroup{{Node: "web", Desired: 1, Ready: 1}},
 			logs: []client.LogEntry{
 				{ID: "2", Message: "second"},

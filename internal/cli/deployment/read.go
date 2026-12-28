@@ -1,4 +1,4 @@
-package main
+package deployment
 
 import (
 	"context"
@@ -11,22 +11,25 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/client"
+	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/platform"
+	"github.com/musher-dev/musher-cli/internal/wording"
 )
 
-func newDeploymentGetCmd() *cobra.Command {
-	return newGetCmd(&getSpec[*platform.DeploymentInfo]{
+func newDeploymentGetCmd(factory kit.Factory) *cobra.Command {
+	return kit.NewGetCmd(factory, &kit.GetSpec[*platform.DeploymentInfo]{
 		Use:   "get [name]",
 		Short: "Get what a deployment is and where it runs",
 		Long: `Get a deployment: where it lives, what it runs, its address and when it stops by
 itself. How it does right now is 'musher deployment status'.`,
 		Example: `  musher deployment get api
   musher deployment get api --json | jq -r .id`,
-		Operations:   also(findsDeployment, "list_deployment_endpoints", "get_deployment_idle_stop"),
+		Operations:   kit.Also(kit.FindsDeployment, "list_deployment_endpoints", "get_deployment_idle_stop"),
 		OnDeployment: true,
-		Fetch: func(ctx context.Context, c *call) (*platform.DeploymentInfo, error) {
+		Fetch: func(ctx context.Context, c *kit.Call) (*platform.DeploymentInfo, error) {
 			return c.DescribeTarget(ctx, c.Target)
 		},
 		Text: renderDeploymentInfo,
@@ -39,7 +42,7 @@ func renderDeploymentInfo(out *output.Writer, info *platform.DeploymentInfo) {
 		url = *info.URL
 	}
 
-	writeFields(out, [][2]string{
+	kit.WriteFields(out, [][2]string{
 		{"Name", info.Name},
 		{"ID", info.ID},
 		{"Organization", info.Organization},
@@ -49,8 +52,8 @@ func renderDeploymentInfo(out *output.Writer, info *platform.DeploymentInfo) {
 		{"Blueprint", info.BlueprintID},
 		{"Revision", strconv.Itoa(info.BlueprintRevision)},
 		{"Idle stop", idleStopText(info.IdleStop)},
-		{"Created", formatTimestamp(info.CreatedAt)},
-		{"Updated", formatTimestamp(info.UpdatedAt)},
+		{"Created", wording.FormatTimestamp(info.CreatedAt)},
+		{"Updated", wording.FormatTimestamp(info.UpdatedAt)},
 	})
 }
 
@@ -65,28 +68,28 @@ func idleStopText(idle *client.IdleStop) string {
 	}
 }
 
-func newDeploymentActivityCmd() *cobra.Command {
+func newDeploymentActivityCmd(factory kit.Factory) *cobra.Command {
 	node := ""
 
-	return newListCmd(&listSpec[client.Activity]{
+	return kit.NewListCmd(factory, &kit.ListSpec[client.Activity]{
 		Use:   "activity [name]",
 		Short: "See what happened to a deployment and who did it",
 		Long:  `List what happened to a deployment, newest first, and who or what did it.`,
 		Example: `  musher deployment activity api
   musher deployment activity api --node web --limit 10`,
-		Operations:   also(findsDeployment, "list_deployment_activity"),
+		Operations:   kit.Also(kit.FindsDeployment, "list_deployment_activity"),
 		OnDeployment: true,
 		Flags: func(set *pflag.FlagSet) {
 			set.StringVar(&node, "node", "", "Only what happened to this part of the app")
 		},
 		Things: "entries",
 		Empty:  "Nothing has happened yet.",
-		Columns: []column[client.Activity]{
-			{Title: "WHEN", Value: func(a *client.Activity) string { return formatTimestamp(a.OccurredAt.Time) }},
+		Columns: []kit.Column[client.Activity]{
+			{Title: "WHEN", Value: func(a *client.Activity) string { return wording.FormatTimestamp(a.OccurredAt.Time) }},
 			{Title: "BY", Value: activityActor},
-			{Title: "WHAT", Value: func(a *client.Activity) string { return firstLine(a.Message()) }},
+			{Title: "WHAT", Value: func(a *client.Activity) string { return wording.FirstLine(a.Message()) }},
 		},
-		Fetch: func(ctx context.Context, c *call, page platform.PageInput) (*client.Page[client.Activity], error) {
+		Fetch: func(ctx context.Context, c *kit.Call, page platform.PageInput) (*client.Page[client.Activity], error) {
 			return c.ListActivity(ctx, c.Target, platform.ListActivityInput{PageInput: page, Node: node})
 		},
 	})
@@ -110,26 +113,26 @@ func wordOf(value string) string {
 	return strings.ToLower(strings.ReplaceAll(value, "_", " "))
 }
 
-func newDeploymentReleaseCmd() *cobra.Command {
-	return newNounCmd("release", "See the releases of a deployment",
+func newDeploymentReleaseCmd(factory kit.Factory) *cobra.Command {
+	return kit.NewNounCmd("release", "See the releases of a deployment",
 		`List the releases of a deployment.
 
 Every deploy, update and rollback makes a release. Go back to one with 'musher
 deployment rollback'.`,
-		newDeploymentReleaseListCmd())
+		newDeploymentReleaseListCmd(factory))
 }
 
-func newDeploymentReleaseListCmd() *cobra.Command {
-	return newListCmd(&listSpec[client.Release]{
+func newDeploymentReleaseListCmd(factory kit.Factory) *cobra.Command {
+	return kit.NewListCmd(factory, &kit.ListSpec[client.Release]{
 		Use:          "list",
 		Short:        "List a deployment's releases, newest first",
 		Example:      `  musher deployment release list --deployment api`,
-		Operations:   also(findsDeployment, "list_deployment_releases"),
+		Operations:   kit.Also(kit.FindsDeployment, "list_deployment_releases"),
 		OfDeployment: true,
 		OnDeployment: true,
 		Things:       "releases",
 		Empty:        "No releases yet.",
-		Columns: []column[client.Release]{
+		Columns: []kit.Column[client.Release]{
 			{Title: "RELEASE", Value: func(r *client.Release) string { return strconv.Itoa(r.Generation) }},
 			{Title: "STATE", Value: releaseState},
 			{Title: "REVISION", Value: func(r *client.Release) string {
@@ -140,10 +143,10 @@ func newDeploymentReleaseListCmd() *cobra.Command {
 				return strconv.Itoa(*r.BlueprintVersion)
 			}},
 			{Title: "MADE BY", Value: func(r *client.Release) string { return releaseTrigger(r.TriggerKind) }},
-			{Title: "AGE", Value: func(r *client.Release) string { return relativeAge(r.AppliedAt.Time, time.Now()) }},
-			{Title: "REASON", Value: func(r *client.Release) string { return firstLine(r.Reason) }},
+			{Title: "AGE", Value: func(r *client.Release) string { return wording.RelativeAge(r.AppliedAt.Time, time.Now()) }},
+			{Title: "REASON", Value: func(r *client.Release) string { return wording.FirstLine(r.Reason) }},
 		},
-		Fetch: func(ctx context.Context, c *call, page platform.PageInput) (*client.Page[client.Release], error) {
+		Fetch: func(ctx context.Context, c *kit.Call, page platform.PageInput) (*client.Page[client.Release], error) {
 			return c.ListReleases(ctx, c.Target, page)
 		},
 	})
@@ -173,13 +176,13 @@ func releaseTrigger(kind string) string {
 // defaultMetricsWindow is how far back metrics go unless --since says otherwise.
 const defaultMetricsWindow = time.Hour
 
-func newDeploymentMetricsCmd() *cobra.Command {
+func newDeploymentMetricsCmd(factory kit.Factory) *cobra.Command {
 	var (
 		since time.Duration
 		node  string
 	)
 
-	return newGetCmd(&getSpec[*client.Metrics]{
+	return kit.NewGetCmd(factory, &kit.GetSpec[*client.Metrics]{
 		Use:   "metrics [name]",
 		Short: "See what a deployment uses, over time",
 		Long: `Show the CPU, memory, traffic, response times, errors and storage of a deployment.
@@ -189,7 +192,7 @@ The table has the last value of each, its average and its peak in the window. Wi
 		Example: `  musher deployment metrics api
   musher deployment metrics api --since 24h --node web
   musher deployment metrics api --json | jq '.series[] | {kind, node, last: .points[-1].value}'`,
-		Operations:   also(findsDeployment, "get_deployment_metrics"),
+		Operations:   kit.Also(kit.FindsDeployment, "get_deployment_metrics"),
 		OnDeployment: true,
 		Flags: func(set *pflag.FlagSet) {
 			set.DurationVar(&since, "since", defaultMetricsWindow, "How far back to go, such as 30m or 24h; 720h at most")
@@ -197,12 +200,12 @@ The table has the last value of each, its average and its peak in the window. Wi
 		},
 		Check: func() error {
 			if since < time.Minute || since > platform.MaxMetricsWindow {
-				return usageFailure("--since must be between 1m and 720h", "Give a duration such as 30m or 24h")
+				return clierrors.UsageFailure("--since must be between 1m and 720h", "Give a duration such as 30m or 24h")
 			}
 
 			return nil
 		},
-		Fetch: func(ctx context.Context, c *call) (*client.Metrics, error) {
+		Fetch: func(ctx context.Context, c *kit.Call) (*client.Metrics, error) {
 			return c.GetMetrics(ctx, c.Target, since, node)
 		},
 		Text: renderMetrics,
@@ -212,7 +215,7 @@ The table has the last value of each, its average and its peak in the window. Wi
 func renderMetrics(out *output.Writer, metrics *client.Metrics) {
 	if len(metrics.Series) == 0 {
 		out.Muted("No metrics between %s and %s.",
-			formatTimestamp(metrics.WindowStart.Time), formatTimestamp(metrics.WindowEnd.Time))
+			wording.FormatTimestamp(metrics.WindowStart.Time), wording.FormatTimestamp(metrics.WindowEnd.Time))
 
 		return
 	}
@@ -227,7 +230,7 @@ func renderMetrics(out *output.Writer, metrics *client.Metrics) {
 
 		for _, value := range []float64{last, average, peak} {
 			if len(series.Points) == 0 {
-				cells = append(cells, emptyCell)
+				cells = append(cells, wording.EmptyCell)
 			} else {
 				cells = append(cells, metricValue(series.Unit, value))
 			}
@@ -238,7 +241,7 @@ func renderMetrics(out *output.Writer, metrics *client.Metrics) {
 
 	_ = writer.Flush() //nolint:errcheck // a failed stdout flush is reported by the shell, not by us
 
-	out.Muted("From %s to %s", formatTimestamp(metrics.WindowStart.Time), formatTimestamp(metrics.WindowEnd.Time))
+	out.Muted("From %s to %s", wording.FormatTimestamp(metrics.WindowStart.Time), wording.FormatTimestamp(metrics.WindowEnd.Time))
 }
 
 // summarize reduces a series to its last value, its average and its highest.
@@ -288,7 +291,7 @@ func metricSubject(series *client.MetricSeries) string {
 	case series.VolumeID != "":
 		return "volume " + shortID(series.VolumeID)
 	default:
-		return orDash(series.Node)
+		return wording.OrDash(series.Node)
 	}
 }
 
@@ -307,7 +310,7 @@ func metricValue(unit string, value float64) string {
 	case client.UnitPercent:
 		return strconv.FormatFloat(value, 'f', 1, 64) + "%"
 	case client.UnitBytes:
-		return bytesText(value)
+		return wording.BytesText(value)
 	case client.UnitRequestsPerSecond:
 		return strconv.FormatFloat(value, 'f', 2, 64) + "/s"
 	case client.UnitMilliseconds:

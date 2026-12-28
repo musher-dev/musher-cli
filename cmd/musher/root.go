@@ -13,6 +13,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/cli/catalog"
 	configcmd "github.com/musher-dev/musher-cli/internal/cli/config"
 	"github.com/musher-dev/musher-cli/internal/cli/configure"
+	"github.com/musher-dev/musher-cli/internal/cli/deployment"
 	"github.com/musher-dev/musher-cli/internal/cli/desk"
 	"github.com/musher-dev/musher-cli/internal/cli/machine"
 	"github.com/musher-dev/musher-cli/internal/cli/mcp"
@@ -209,7 +210,7 @@ func registerRootCommands(rootCmd *cobra.Command) {
 	)
 
 	addToGroup(rootCmd, groupProject, newInitCmd(), newValidateCmd(), newBuildCmd(), newDeployCmd())
-	addToGroup(rootCmd, groupRun, newDeploymentCmd(), newDeploymentStatusCmd(), newDeploymentLogsCmd(), newReplicaCmd(), agent.New(factory))
+	addToGroup(rootCmd, groupRun, deployment.New(factory), deployment.NewStatus(factory), deployment.NewLogs(factory), deployment.NewReplica(factory), agent.New(factory))
 	addToGroup(rootCmd, groupConfigure, configure.NewEnvironment(factory), configure.NewVariable(factory),
 		configure.NewCustomDomain(factory), configure.NewEndpoint(factory), configure.NewVolume(factory),
 		configure.NewSharedVolume(factory), configure.NewRegistryCredential(factory))

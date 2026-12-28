@@ -1,4 +1,4 @@
-package main
+package deployment
 
 import (
 	"encoding/json"
@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/client"
 )
 
@@ -22,7 +24,7 @@ func logEntry(message, severity, replica string) client.LogEntry {
 func TestLogTimestampsPrefixTheLine(t *testing.T) {
 	t.Parallel()
 
-	out, stdout, _ := testWriter(true, false)
+	out, stdout, _ := clitest.Writer(true, false)
 	entry := logEntry("hello", "INFO", "r1")
 
 	writeLogEntry(out, &entry, true)
@@ -36,7 +38,7 @@ func TestLogTimestampsPrefixTheLine(t *testing.T) {
 func TestLogJSONModeWritesOneObjectPerLine(t *testing.T) {
 	t.Parallel()
 
-	out, stdout, _ := testWriter(false, true)
+	out, stdout, _ := clitest.Writer(false, true)
 
 	for _, message := range []string{"first", "second"} {
 		entry := logEntry(message, "INFO", "r1")
@@ -59,7 +61,7 @@ func TestLogJSONModeWritesOneObjectPerLine(t *testing.T) {
 func TestLogsCommandShape(t *testing.T) {
 	t.Parallel()
 
-	cmd := newDeploymentLogsCmd()
+	cmd := NewLogs(kit.Factory{})
 
 	if cmd.Name() != "logs" {
 		t.Errorf("name = %q", cmd.Name())

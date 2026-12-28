@@ -7,6 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	"github.com/musher-dev/musher-cli/internal/output"
@@ -76,7 +77,7 @@ func runDeployApp(cmd *cobra.Command, args []string, flags *deployFlags) error {
 		return err
 	}
 
-	service, err := platformService(ctx)
+	service, err := kit.SignedIn(ctx)
 	if err != nil {
 		return err
 	}

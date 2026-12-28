@@ -1,4 +1,4 @@
-package main
+package deployment
 
 import (
 	"encoding/json"
@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/platform"
 )
@@ -30,7 +32,7 @@ func TestRenderStatusJSONIsOneObject(t *testing.T) {
 
 	detail := &platform.DeploymentDetail{
 		Deployment: deployment,
-		Endpoints:  liveEndpoint(),
+		Endpoints:  clitest.LiveEndpoint(),
 		Replicas: []client.ReplicaGroup{{
 			Node: "api",
 			Replicas: []client.Replica{{
@@ -39,9 +41,9 @@ func TestRenderStatusJSONIsOneObject(t *testing.T) {
 		}},
 	}
 
-	out, stdout, _ := testWriter(false, true)
+	out, stdout, _ := clitest.Writer(false, true)
 
-	if err := answer(out, newStatusPayload(detail, true), renderStatusHuman); err != nil {
+	if err := kit.Answer(out, newStatusPayload(detail, true), renderStatusHuman); err != nil {
 		t.Fatalf("answer() error = %v", err)
 	}
 
@@ -75,11 +77,11 @@ func TestRenderStatusHumanPutsOnlyTheURLOnStdout(t *testing.T) {
 
 	deployment := statusDeployment(platform.PhaseActive, platform.ReadinessReady)
 
-	detail := &platform.DeploymentDetail{Deployment: deployment, Endpoints: liveEndpoint()}
+	detail := &platform.DeploymentDetail{Deployment: deployment, Endpoints: clitest.LiveEndpoint()}
 
-	out, stdout, stderr := testWriter(true, false)
+	out, stdout, stderr := clitest.Writer(true, false)
 
-	if err := answer(out, newStatusPayload(detail, false), renderStatusHuman); err != nil {
+	if err := kit.Answer(out, newStatusPayload(detail, false), renderStatusHuman); err != nil {
 		t.Fatalf("answer() error = %v", err)
 	}
 
@@ -103,9 +105,9 @@ func TestRenderStatusShowsAFailure(t *testing.T) {
 	}
 	deployment.Status.AllowedActions = client.AllowedActions{{Action: "RETRY", IsAllowed: true}}
 
-	out, _, stderr := testWriter(true, false)
+	out, _, stderr := clitest.Writer(true, false)
 
-	if err := answer(out, newStatusPayload(&platform.DeploymentDetail{Deployment: deployment}, false), renderStatusHuman); err != nil {
+	if err := kit.Answer(out, newStatusPayload(&platform.DeploymentDetail{Deployment: deployment}, false), renderStatusHuman); err != nil {
 		t.Fatalf("answer() error = %v", err)
 	}
 
@@ -120,7 +122,7 @@ func TestRenderStatusShowsAFailure(t *testing.T) {
 func TestPhaseNarratorWritesToStderr(t *testing.T) {
 	t.Parallel()
 
-	out, stdout, stderr := testWriter(false, false)
+	out, stdout, stderr := clitest.Writer(false, false)
 	phaseNarrator{out}.PhaseChanged(time.Now(), platform.PhaseActive)
 
 	if stdout.Len() != 0 || !strings.Contains(stderr.String(), platform.PhaseActive) {
@@ -131,7 +133,7 @@ func TestPhaseNarratorWritesToStderr(t *testing.T) {
 func TestStatusCommandShape(t *testing.T) {
 	t.Parallel()
 
-	cmd := newDeploymentStatusCmd()
+	cmd := NewStatus(kit.Factory{})
 
 	if cmd.Name() != "status" {
 		t.Errorf("name = %q", cmd.Name())
@@ -175,9 +177,9 @@ func TestRenderStatusHumanTables(t *testing.T) {
 		},
 	}}}
 
-	out, stdout, stderr := testWriter(true, false)
+	out, stdout, stderr := clitest.Writer(true, false)
 
-	if err := answer(out, newStatusPayload(detail, true), renderStatusHuman); err != nil {
+	if err := kit.Answer(out, newStatusPayload(detail, true), renderStatusHuman); err != nil {
 		t.Fatalf("answer() error = %v", err)
 	}
 

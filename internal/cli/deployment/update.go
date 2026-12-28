@@ -1,4 +1,4 @@
-package main
+package deployment
 
 import (
 	"context"
@@ -9,7 +9,10 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
+	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	"github.com/musher-dev/musher-cli/internal/client"
+	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/platform"
 )
@@ -27,7 +30,7 @@ const (
 
 // updateFlags holds the parsed command line for `musher deployment update`.
 type updateFlags struct {
-	paramFlags
+	kit.ParamFlags
 
 	cleared  []string
 	revision int
@@ -39,10 +42,10 @@ type updateFlags struct {
 	idle   *client.IdleStopInput
 }
 
-func newDeploymentUpdateCmd() *cobra.Command {
+func newDeploymentUpdateCmd(factory kit.Factory) *cobra.Command {
 	flags := &updateFlags{}
 
-	return newActionCmd(&actionSpec[*platform.DeploymentChange]{
+	return kit.NewActionCmd(factory, &kit.ActionSpec[*platform.DeploymentChange]{
 		Use:   "update [name]",
 		Short: "Change a deployment's values, version or idle stop",
 		Long: `Change one of three things about a deployment. Whatever you leave out stays.
@@ -59,12 +62,12 @@ Its idle stop: --idle-stop 30m suspends it after 30 minutes with no request, and
 the next request starts it. It takes on and off too.
 
 Changed values and versions make a release, which restarts only the parts of the
-app they touch. To deploy a changed project, use 'musher deploy'.` + waitsHelp,
+app they touch. To deploy a changed project, use 'musher deploy'.` + kit.WaitsHelp,
 		Example: `  musher deployment update api --param logLevel=debug
   musher deployment update api --param-file apiToken=./token.txt
   musher deployment update api --refresh images
   musher deployment update api --idle-stop 30m`,
-		Operations: also(followsRelease,
+		Operations: kit.Also(followsRelease,
 			"get_blueprint_version_deploy_form", "edit_deployment_parameters", "update_deployment", "set_deployment_idle_stop"),
 		OnDeployment: true,
 		Rolls:        true,
@@ -87,7 +90,7 @@ func (f *updateFlags) register(set *pflag.FlagSet) {
 	set.IntVar(&f.revision, "revision", 0, "Blueprint revision to move to")
 	set.StringSliceVar(&f.refresh, "refresh", nil, "What to look up again: "+strings.ToLower(strings.Join(refreshScopes, ", ")))
 	set.StringVar(&f.idleStop, "idle-stop", "", "Stop after this long with no request, such as 30m, or on or off")
-	flagsNeedOffering(set, offeringIdle, "idle-stop")
+	meta.FlagsNeedOffering(set, meta.OfferingIdle, "idle-stop")
 }
 
 // check reads the flags, and refuses to change more than one thing at a time:
@@ -98,13 +101,13 @@ func (f *updateFlags) check() error {
 
 	switch asked := []bool{values, version, f.idleStop != ""}; {
 	case !slices.Contains(asked, true):
-		return usageFailure("Nothing to change",
+		return clierrors.UsageFailure("Nothing to change",
 			"Give --param, --param-file, --clear, --revision, --refresh or --idle-stop")
 	case slices.Index(asked, true) != lastTrue(asked):
-		return usageFailure("Values, the version and idle stop cannot change in one command",
+		return clierrors.UsageFailure("Values, the version and idle stop cannot change in one command",
 			"Run 'musher deployment update' once for each")
 	case f.revision < 0:
-		return usageFailure("--revision must be 1 or more", "Give the number of a revision of the blueprint")
+		return clierrors.UsageFailure("--revision must be 1 or more", "Give the number of a revision of the blueprint")
 	}
 
 	err := f.Check()
@@ -114,13 +117,13 @@ func (f *updateFlags) check() error {
 
 	for name := range f.Files {
 		if slices.Contains(f.cleared, name) {
-			return usageFailure(name+" is both set and cleared", "Give each value once")
+			return clierrors.UsageFailure(name+" is both set and cleared", "Give each value once")
 		}
 	}
 
 	for name := range f.Given {
 		if slices.Contains(f.cleared, name) {
-			return usageFailure(name+" is both set and cleared", "Give each value once")
+			return clierrors.UsageFailure(name+" is both set and cleared", "Give each value once")
 		}
 	}
 
@@ -149,7 +152,7 @@ func parseRefresh(words []string) ([]string, error) {
 	for _, word := range words {
 		scope := strings.ToUpper(strings.TrimSpace(word))
 		if !slices.Contains(refreshScopes, scope) {
-			return nil, usageFailure("--refresh does not take "+word,
+			return nil, clierrors.UsageFailure("--refresh does not take "+word,
 				"Use "+strings.ToLower(strings.Join(refreshScopes, ", ")))
 		}
 
@@ -171,13 +174,13 @@ func parseIdleStop(text string) (*client.IdleStopInput, error) {
 
 	window, err := time.ParseDuration(text)
 	if err != nil || window < time.Minute || window > 24*time.Hour || window%time.Minute != 0 {
-		return nil, usageFailure("--idle-stop does not take "+text, "Use whole minutes from 1m to 24h, such as 30m, or on or off")
+		return nil, clierrors.UsageFailure("--idle-stop does not take "+text, "Use whole minutes from 1m to 24h, such as 30m, or on or off")
 	}
 
 	return &client.IdleStopInput{Enabled: true, WindowMinutes: int(window.Minutes())}, nil
 }
 
-func (f *updateFlags) run(ctx context.Context, c *call) (*platform.DeploymentChange, error) {
+func (f *updateFlags) run(ctx context.Context, c *kit.Call) (*platform.DeploymentChange, error) {
 	if f.idle != nil {
 		return c.SetIdleStop(ctx, c.Target, *f.idle) //nolint:wrapcheck // the use case says what failed
 	}
@@ -199,7 +202,7 @@ func (f *updateFlags) run(ctx context.Context, c *call) (*platform.DeploymentCha
 }
 
 // values reads the values to set, each as the type the app takes.
-func (f *updateFlags) values(ctx context.Context, c *call) (map[string]any, error) {
+func (f *updateFlags) values(ctx context.Context, c *kit.Call) (map[string]any, error) {
 	form, err := c.DeployForm(ctx, c.Target)
 	if err != nil {
 		return nil, err //nolint:wrapcheck // the use case says what failed
@@ -214,7 +217,7 @@ func (f *updateFlags) values(ctx context.Context, c *call) (map[string]any, erro
 
 	for name, text := range texts {
 		if strings.TrimSpace(text) == "" {
-			return nil, usageFailure("The value of "+name+" is empty", "Return it to its default with --clear "+name)
+			return nil, clierrors.UsageFailure("The value of "+name+" is empty", "Return it to its default with --clear "+name)
 		}
 
 		if values[name], err = platform.ParameterValue(platform.FormField(form, name), name, text); err != nil {

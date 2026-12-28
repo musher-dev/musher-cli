@@ -1,4 +1,5 @@
-package main
+// Package deployment makes the commands that see and operate the apps an organization runs.
+package deployment
 
 import (
 	"context"
@@ -7,29 +8,32 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/platform"
+	"github.com/musher-dev/musher-cli/internal/wording"
 )
 
-func newDeploymentCmd() *cobra.Command {
-	return newNounCmd("deployment", "See and operate the apps you run",
+// New makes `musher deployment`.
+func New(factory kit.Factory) *cobra.Command {
+	return kit.NewNounCmd("deployment", "See and operate the apps you run",
 		`List your deployments, see how one does, and change what it does.
 
 A deployment is an app running on Musher. Create one, or deploy a new version of
 it, with 'musher deploy'. A command that is given no name takes the deployment of
 the project here.`,
-		newDeploymentListCmd(), newDeploymentGetCmd(), newDeploymentStatusCmd(), newDeploymentLogsCmd(),
-		newDeploymentMetricsCmd(), newDeploymentActivityCmd(),
-		newDeploymentUpdateCmd(), newDeploymentRestartCmd(), newDeploymentRedeployCmd(), newDeploymentRollbackCmd(),
-		newDeploymentSuspendCmd(), newDeploymentResumeCmd(), newDeploymentRetryCmd(), newDeploymentCancelCmd(),
-		newDeploymentDeleteCmd(), newDeploymentReleaseCmd(), newDeploymentCredentialCmd(),
+		newDeploymentListCmd(factory), newDeploymentGetCmd(factory), NewStatus(factory), NewLogs(factory),
+		newDeploymentMetricsCmd(factory), newDeploymentActivityCmd(factory),
+		newDeploymentUpdateCmd(factory), newDeploymentRestartCmd(factory), newDeploymentRedeployCmd(factory), newDeploymentRollbackCmd(factory),
+		newDeploymentSuspendCmd(factory), newDeploymentResumeCmd(factory), newDeploymentRetryCmd(factory), newDeploymentCancelCmd(factory),
+		newDeploymentDeleteCmd(factory), newDeploymentReleaseCmd(factory), newDeploymentCredentialCmd(factory),
 	)
 }
 
-func newDeploymentListCmd() *cobra.Command {
+func newDeploymentListCmd(factory kit.Factory) *cobra.Command {
 	environment := ""
 
-	return newListCmd(&listSpec[platform.DeploymentSummary]{
+	return kit.NewListCmd(factory, &kit.ListSpec[platform.DeploymentSummary]{
 		Use:   "list",
 		Short: "List deployments",
 		Long: `List the deployments in the active organization, newest first.
@@ -45,15 +49,15 @@ the deployments are in data, and meta says whether there are more.`,
 		},
 		Things: "deployments",
 		Empty:  "No deployments yet. Create one with 'musher deploy'.",
-		Columns: []column[platform.DeploymentSummary]{
+		Columns: []kit.Column[platform.DeploymentSummary]{
 			{Title: "NAME", Value: func(d *platform.DeploymentSummary) string { return d.Name }},
 			{Title: "PHASE", Value: func(d *platform.DeploymentSummary) string { return d.Phase }},
 			{Title: "HEALTH", Value: func(d *platform.DeploymentSummary) string { return d.Health }},
 			{Title: "READY", Value: func(d *platform.DeploymentSummary) string { return d.Readiness }},
 			{Title: "ENVIRONMENT", Value: func(d *platform.DeploymentSummary) string { return d.Environment }},
-			{Title: "AGE", Value: func(d *platform.DeploymentSummary) string { return relativeAge(d.CreatedAt, time.Now()) }},
+			{Title: "AGE", Value: func(d *platform.DeploymentSummary) string { return wording.RelativeAge(d.CreatedAt, time.Now()) }},
 		},
-		Fetch: func(ctx context.Context, c *call, page platform.PageInput) (*client.Page[platform.DeploymentSummary], error) {
+		Fetch: func(ctx context.Context, c *kit.Call, page platform.PageInput) (*client.Page[platform.DeploymentSummary], error) {
 			return c.ListDeployments(ctx, platform.ListDeploymentsInput{PageInput: page, Environment: environment})
 		},
 	})

@@ -1,4 +1,4 @@
-package main
+package deployment
 
 import (
 	"context"
@@ -8,9 +8,12 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
+	"github.com/musher-dev/musher-cli/internal/cli/source"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/platform"
+	"github.com/musher-dev/musher-cli/internal/wording"
 )
 
 // defaultLogTail is how many lines a bare `musher logs` shows.
@@ -24,12 +27,12 @@ type logsFlags struct {
 	query      platform.LogQuery
 }
 
-// newDeploymentLogsCmd builds `musher deployment logs`, and `musher logs`, which
+// NewLogs builds `musher deployment logs`, and `musher logs`, which
 // is the same command under a shorter name.
-func newDeploymentLogsCmd() *cobra.Command {
+func NewLogs(factory kit.Factory) *cobra.Command {
 	flags := &logsFlags{}
 
-	return newRunCmd(&commandSpec{
+	return kit.NewRunCmd(factory, &kit.CommandSpec{
 		Use:   "logs [name]",
 		Short: "Read a deployment's logs",
 		Long: `Print recent log lines for a deployment, or follow them live.
@@ -54,8 +57,8 @@ stderr. With --json each line is an object of its own.`,
 			set.IntVarP(&flags.tail, "tail", "n", defaultLogTail, "Number of recent lines to show")
 			set.BoolVar(&flags.timestamps, "timestamps", false, "Prefix each line with its timestamp")
 		},
-		Default: projectDeployment,
-	}, func(ctx context.Context, c *call) error { return runLogs(ctx, c, flags) })
+		Default: source.ProjectDeployment,
+	}, func(ctx context.Context, c *kit.Call) error { return runLogs(ctx, c, flags) })
 }
 
 // logPayload is one machine-readable log line.
@@ -67,7 +70,7 @@ type logPayload struct {
 	Message   string `json:"message"`
 }
 
-func runLogs(ctx context.Context, c *call, flags *logsFlags) error {
+func runLogs(ctx context.Context, c *kit.Call, flags *logsFlags) error {
 	deployment, err := c.GetDeployment(ctx, c.Name)
 	if err != nil {
 		return err //nolint:wrapcheck // the use case says what failed
@@ -89,7 +92,7 @@ func runLogs(ctx context.Context, c *call, flags *logsFlags) error {
 	}
 
 	// Ctrl-C ends the tail and is not an error: it has no end of its own.
-	tailCtx, _, stop := watchWithInterrupt(ctx, c.Out, "")
+	tailCtx, _, stop := kit.WatchWithInterrupt(ctx, c.Out, "")
 	defer stop()
 
 	return c.TailLogs(tailCtx, deployment.Metadata.ID, flags.query, write) //nolint:wrapcheck // the use case says what failed
@@ -98,8 +101,8 @@ func runLogs(ctx context.Context, c *call, flags *logsFlags) error {
 // writeLogEntry renders one line to stdout.
 func writeLogEntry(out *output.Writer, entry *client.LogEntry, timestamps bool) {
 	if out.JSON {
-		_ = writeJSONLine(out, logPayload{ //nolint:errcheck // a broken stdout is reported by the shell
-			Timestamp: formatTimestamp(entry.Timestamp.Time),
+		_ = kit.WriteJSONLine(out, logPayload{ //nolint:errcheck // a broken stdout is reported by the shell
+			Timestamp: wording.FormatTimestamp(entry.Timestamp.Time),
 			Severity:  entry.Severity,
 			Stream:    entry.Stream,
 			Replica:   entry.ReplicaID,

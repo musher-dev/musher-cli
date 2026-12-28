@@ -1,4 +1,4 @@
-package main
+package deployment
 
 import (
 	"context"
@@ -211,7 +211,7 @@ func TestChangesSayWhatTheyDid(t *testing.T) {
 				t.Errorf("sent = %q, want %q", api.sent, test.sent)
 			}
 
-			wantAll(t, stderr, test.said...)
+			clitest.WantAll(t, stderr, test.said...)
 		})
 	}
 }
@@ -258,7 +258,7 @@ func TestNothingIsDestroyedUnasked(t *testing.T) {
 			api := running()
 
 			_, _, err := runAgainst(t, api, strings.Fields(args)...)
-			exitError(t, err, code)
+			clitest.ExitError(t, err, code)
 
 			if len(api.sent) > 0 {
 				t.Errorf("sent = %q, want nothing", api.sent)
@@ -273,12 +273,12 @@ func TestQuestionNamesWhatItDestroys(t *testing.T) {
 	clitest.InProject(t, "api")
 
 	_, _, err := runAgainst(t, running(), "deployment", "delete")
-	cliErr := exitError(t, err, clierrors.ExitConfirmation)
-	wantAll(t, cliErr.Message, "Delete api (organization Acme, environment Production)?", "volumes and all data")
+	cliErr := clitest.ExitError(t, err, clierrors.ExitConfirmation)
+	clitest.WantAll(t, cliErr.Message, "Delete api (organization Acme, environment Production)?", "volumes and all data")
 
 	_, _, err = runAgainst(t, running(), "deployment", "suspend")
-	cliErr = exitError(t, err, clierrors.ExitConfirmation)
-	wantAll(t, cliErr.Message, "Suspend api", "volumes and data are kept")
+	cliErr = clitest.ExitError(t, err, clierrors.ExitConfirmation)
+	clitest.WantAll(t, cliErr.Message, "Suspend api", "volumes and data are kept")
 }
 
 func TestDefaultsToTheProject(t *testing.T) {
@@ -326,7 +326,7 @@ func TestUpdateFlags(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			exitError(t, flags.check(), clierrors.ExitUsage)
+			clitest.ExitError(t, flags.check(), clierrors.ExitUsage)
 		})
 	}
 
@@ -358,7 +358,7 @@ func TestReadsADeployment(t *testing.T) {
 			t.Errorf("%s: %v, %s", args, err, stderr)
 		}
 
-		wantAll(t, stdout, want...)
+		clitest.WantAll(t, stdout, want...)
 
 		if strings.Contains(stdout, "hunter2") {
 			t.Errorf("%s shows a secret", args)

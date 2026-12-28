@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/client/stream"
 	"github.com/musher-dev/musher-cli/internal/config"
@@ -220,19 +221,11 @@ func (s *stubAPI) ListActivity(
 
 func (s *stubAPI) DeploymentEvents(string) (stream.Minter, stream.Opener) { return nil, nil }
 
-func liveEndpoint() []client.Endpoint {
-	return []client.Endpoint{{
-		PublicURL:  "https://api.acme.dev",
-		Visibility: client.VisibilityPublic,
-		State:      client.EndpointStateActive,
-	}}
-}
-
 func settledAPI() *stubAPI {
 	return &stubAPI{
 		phase:     platform.PhaseActive,
 		readiness: platform.ReadinessReady,
-		endpoints: liveEndpoint(),
+		endpoints: clitest.LiveEndpoint(),
 	}
 }
 
