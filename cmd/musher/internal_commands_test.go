@@ -49,7 +49,7 @@ func internalCommandsPage(root *cobra.Command) []byte {
 # Internal commands
 
 These commands are hidden from `+"`musher --help`"+` and from the product docs, because another program starts them.
-[Runner mode](../runner-mode.md) says what they exchange with it.
+[Runner mode](runner-mode.md) says what they exchange with it.
 `)
 
 	var walk func(cmd *cobra.Command, hidden bool)

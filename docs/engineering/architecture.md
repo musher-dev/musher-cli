@@ -39,19 +39,19 @@ flowchart LR
 | Client | Builds, deploys and looks after apps, as commands or as the interactive UI | [Command conventions](command-conventions.md) |
 | Worklist | Keeps a desk's work in a file on this machine. Agents change it over MCP, and people read it | [Desk work](desk-work.md) |
 | Reporter | Tells Musher how an agent on this machine is | [Decision 0003](../decisions/0003-the-cli-reports-how-an-agent-is-and-never-acts-on-it.md) |
-| Runner | Fetches and builds source inside an isolation guest | [Runner mode](runner-mode.md) |
+| Runner | Fetches and builds source inside an isolation guest | [Runner mode](runner-mode.md), [its commands](internal-commands.md) |
 
 It is **not a control plane**. The platform decides what a deployment is and what happens to it. The CLI sends what
 somebody wants and shows what came of it. It also installs no service: whatever starts a long-running command keeps it
 running.
 
-There is no second program for the long-running jobs. Two programs would mean two installs, two updaters and versions
-that disagree.
+There is no second program for the long-running jobs
+([decision 0004](../decisions/0004-one-program-whose-commands-declare-how-they-run.md)).
 
 ## Command lifecycles
 
 Most commands run once and answer. Some run until they are stopped, and some must not touch a person's settings. Each
-command that is not ordinary says so with the annotation `musher.dev/lifecycle`, declared in `cmd/musher/lifecycle.go`.
+command that is not ordinary says so with `withLifecycle`, in `cmd/musher/lifecycle.go`.
 
 | Property | Meaning |
 | --- | --- |
@@ -65,7 +65,7 @@ none. A command takes the lifecycle of the nearest parent that declares one, and
 
 | Command | `Service` | `NoConfig` | `NoUpdates` | `RootOK` | Why |
 | --- | --- | --- | --- | --- | --- |
-| `mcp` | Yes | Yes | Yes | | An agent starts it, and stdout is the protocol |
+| `mcp serve` | Yes | Yes | Yes | | An agent starts it, and stdout is the protocol |
 | `agent report`, `agent link` | Yes | | Yes | | Nobody watches it, and the binary is in use |
 | `runner` | | Yes | Yes | | It reads only the guest's environment |
 | `work`, `validate` | | | Yes | | It is local work |
@@ -205,11 +205,11 @@ The package prints nothing, reads no credential, restarts nothing and chooses no
 
 To add a service command:
 
-1. **Declare it** with `Service`, and with `NoUpdates`, because a binary in use must not look for its replacement. Add
+1. **Declare it** with `withLifecycle` and `Service`, and with `NoUpdates`, because a binary in use must not look for its replacement. Add
    `NoConfig` when it has a credential of its own.
 2. **Write the loop** in a package of its own under `internal/`. Give it the calls it may make as functions, as
    `agenthealth.Run` is given `send`. It then needs no client and is easy to test.
-3. **Take the context** from `service.Context`. Stopping is not a failure, so exit 0. Finish within 10 seconds, because a
+3. **Take the context** from `service.Context`. A policy test refuses SIGTERM anywhere else. Stopping is not a failure, so exit 0. Finish within 10 seconds, because a
    supervisor often kills after that.
 4. **Keep stdout for the protocol**, or leave it empty. Say trouble on stderr once, when it begins, and once when it is
    over. Never print one line for each try.
@@ -261,4 +261,4 @@ that program is a script inside each agent template. The idea is to make it a co
   command.
 - Whether a template pins a version of the CLI or takes the newest.
 - Which exit codes tell its launcher not to start it again.
-- Pelorus decision 0198 says the bridge ships inside the template. It has to be amended first.
+- The platform's design has the bridge ship inside the template. That has to change first.

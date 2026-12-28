@@ -68,7 +68,7 @@ const (
 // CLIError with it.
 
 // ExitCode is one exit code of the public commands. Runner mode has more, which
-// docs/runner-mode.md lists.
+// docs/engineering/runner-mode.md lists.
 type ExitCode struct {
 	Code int
 	// Name is the stable code of an error that has none of its own. Like the exit
