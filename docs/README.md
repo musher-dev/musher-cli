@@ -17,7 +17,6 @@ These pages are for people who work on the CLI. How to use it is on [docs.musher
 
 | Page | Holds |
 | --- | --- |
-| [Checking a project](validate.md) | What `musher validate` checks, and what it prints |
 | [`contracts/cli/commands.json`](../contracts/cli/commands.json) | Every public command with its flags and help, the exit codes, the variables and the settings. Generated from the code. The reference on docs.musher.dev is made from it |
 
 To set up a development environment, see [CONTRIBUTING.md](../.github/CONTRIBUTING.md). The rules that hold for every

@@ -1,4 +1,4 @@
-# documented global flags (README Global Flags table)
+# documented global flags
 
 # --json flag
 exec $MUSHER_BIN --no-color --no-input --json version
