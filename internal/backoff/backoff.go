@@ -38,15 +38,19 @@ type Policy struct {
 	Tries int
 	// Base is the wait after the first failure. Each one after it is twice as long.
 	Base time.Duration
-	// Max is the longest wait, also when the other side asks for a longer one.
+	// Max is the longest wait of the policy's own.
 	Max time.Duration
+	// MaxAsked is the longest wait that the other side can ask for, as with
+	// Retry-After, where that is more than Max.
+	MaxAsked time.Duration
 	// Spread is how chance changes the wait.
 	Spread Spread
 }
 
 // Delay is how long to wait after a number of failures in a row, the first being
 // 1. A positive asked is what the other side asked for, as with Retry-After. It
-// is taken in place of the policy's own wait, exactly, but no longer than Max.
+// is taken in place of the policy's own wait, and chance does not change it. What is
+// TooLong is cut, for a caller that goes on all the same.
 func (p Policy) Delay(failures int, asked time.Duration) time.Duration {
 	return p.DelayWith(Random, failures, asked)
 }
@@ -54,7 +58,7 @@ func (p Policy) Delay(failures int, asked time.Duration) time.Duration {
 // DelayWith is Delay with a chance of the caller's own, a number in [0,1).
 func (p Policy) DelayWith(random func() float64, failures int, asked time.Duration) time.Duration {
 	if asked > 0 {
-		return min(asked, p.Max)
+		return min(asked, p.longestAsked())
 	}
 
 	wait := min(p.Base, p.Max)
@@ -84,6 +88,12 @@ func (p Policy) DelayWith(random func() float64, failures int, asked time.Durati
 		return wait
 	}
 }
+
+// TooLong reports whether the other side asked for more than the policy waits. Who
+// must not come back earlier than asked does not try again then.
+func (p Policy) TooLong(asked time.Duration) bool { return asked > p.longestAsked() }
+
+func (p Policy) longestAsked() time.Duration { return max(p.Max, p.MaxAsked) }
 
 // Random is a number in [0,1). It only spreads waits, and is no secret.
 func Random() float64 {

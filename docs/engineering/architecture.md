@@ -240,6 +240,10 @@ To add a service command:
 Every wait that grows from one try to the next, here and elsewhere, comes from a named policy in `internal/backoff`.
 `internal/policy/backoff_test.go` refuses a policy, a growing wait or an import of `math/rand` anywhere else.
 
+Where a policy honors `Retry-After`, it never comes back earlier than asked. A request to the public API waits up to a
+minute, and fails at once when more is asked, with the time in the error's hint. The health reporter waits up to an hour.
+Event streams and the runner do not read the header.
+
 Other loops that try again have rules of their own, and stay apart on purpose. The runner never works past its
 deadline. An event stream needs a new ticket for each connection. A deploy detaches at the first Ctrl-C and leaves
 the rollout going.

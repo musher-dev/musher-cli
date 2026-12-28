@@ -3,6 +3,7 @@ package client
 import (
 	"bytes"
 	"io"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -83,7 +84,10 @@ func parseRetryAfter(header string, now time.Time) time.Duration {
 			return 0
 		}
 
-		return time.Duration(seconds) * time.Second
+		// More than a duration holds must not turn into a short one.
+		const most = math.MaxInt64 / int(time.Second)
+
+		return time.Duration(min(seconds, most)) * time.Second
 	}
 
 	when := parseHTTPDate(trimmed)

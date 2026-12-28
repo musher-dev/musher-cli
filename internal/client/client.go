@@ -104,6 +104,21 @@ func (e *HTTPStatusError) RequestIDValue() string { return e.RequestID }
 // TraceIDValue returns the distributed trace ID when available.
 func (e *HTTPStatusError) TraceIDValue() string { return e.TraceID }
 
+// HintValue says when to try again, if the server asked for a wait. It is rounded
+// up, so that nobody comes back early.
+func (e *HTTPStatusError) HintValue() string {
+	if e.RetryAfter <= 0 {
+		return ""
+	}
+
+	wait := e.RetryAfter.Truncate(time.Second)
+	if wait < e.RetryAfter {
+		wait += time.Second
+	}
+
+	return "Musher asked for " + wait.String() + " before another try"
+}
+
 // ExitCode returns the CLI exit code implied by the failure.
 func (e *HTTPStatusError) ExitCode() int {
 	if e.Problem != nil {
@@ -299,7 +314,7 @@ func unexpectedStatus(operation string, resp *http.Response) error {
 		RequestID:  strings.TrimSpace(resp.Header.Get("X-Request-ID")),
 		TraceID:    problem.TraceID,
 		Detail:     detail,
-		RetryAfter: parseRetryAfter(resp.Header.Get("Retry-After"), time.Now()),
+		RetryAfter: retryAfterFrom(resp),
 		Problem:    problem,
 	}
 }
