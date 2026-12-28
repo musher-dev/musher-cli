@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.6](https://github.com/musher-dev/musher-cli/compare/v0.8.5...v0.8.6) (2026-12-28)
+
+
+### Bug Fixes
+
+* **auth:** wait for a renewal before saying that nobody is signed in ([#233](https://github.com/musher-dev/musher-cli/issues/233)) ([7edf332](https://github.com/musher-dev/musher-cli/commit/7edf332433a1636f66545080164ad3dfcc2d2b5f))
+
 ## [0.8.5](https://github.com/musher-dev/musher-cli/compare/v0.8.4...v0.8.5) (2026-12-28)
 
 
