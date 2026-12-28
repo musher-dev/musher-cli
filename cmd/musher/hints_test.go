@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -30,13 +31,24 @@ func TestMessagesNameWhatExists(t *testing.T) {
 
 	var files []string
 
+	// "." with what is below it, so that a command that moves is still read.
 	for _, dir := range []string{".", "../../internal/platform", "../../internal/workflow", "../../internal/doctor"} {
-		found, err := filepath.Glob(filepath.Join(dir, "*.go"))
+		before := len(files)
+
+		err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+			if err == nil && !entry.IsDir() && strings.HasSuffix(path, ".go") {
+				files = append(files, path)
+			}
+
+			return err
+		})
 		if err != nil {
 			t.Fatal(err)
 		}
 
-		files = append(files, found...)
+		if len(files) == before {
+			t.Fatalf("%s has no Go file, so nothing would be checked", dir)
+		}
 	}
 
 	for _, file := range files {

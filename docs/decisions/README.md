@@ -10,3 +10,4 @@ YAML frontmatter, then Context, Decision, Consequences and Enforcement.
 | [0002](0002-agents-change-a-local-worklist-over-mcp.md) | Agents change a local worklist over MCP, and people only read it | proposed |
 | [0003](0003-the-cli-reports-how-an-agent-is-and-never-acts-on-it.md) | The CLI reports how an agent is, and never acts on it | proposed |
 | [0004](0004-one-program-whose-commands-declare-how-they-run.md) | One program, whose commands declare how they run | proposed |
+| [0005](0005-one-table-says-what-may-import-what.md) | One table says what may import what | accepted |

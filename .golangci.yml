@@ -128,57 +128,10 @@ linters:
         - performance
         - opinionated
     depguard:
+      # Only bans of other people's packages, for the ones with one door. What our own
+      # packages may import is in internal/policy/layers_test.go, and nowhere else
+      # (docs/decisions/0005).
       rules:
-        internal_no_cmd_import:
-          files:
-            - "**/internal/*.go"
-            - "**/internal/**/*.go"
-          deny:
-            - pkg: github.com/musher-dev/musher-cli/cmd/musher
-              desc: internal packages must not import cmd/musher
-        platform_no_presentation:
-          files:
-            - "**/internal/client/*.go"
-            - "**/internal/client/**/*.go"
-            - "**/internal/auth/*.go"
-            - "**/internal/auth/**/*.go"
-            - "**/internal/oauth/*.go"
-            - "**/internal/oauth/**/*.go"
-            - "**/internal/config/*.go"
-            - "**/internal/config/**/*.go"
-            - "**/internal/update/*.go"
-            - "**/internal/update/**/*.go"
-            - "**/internal/errors/*.go"
-            - "**/internal/errors/**/*.go"
-            - "**/internal/buildinfo/*.go"
-            - "**/internal/buildinfo/**/*.go"
-            - "**/internal/terminal/*.go"
-            - "**/internal/terminal/**/*.go"
-            - "**/internal/paths/*.go"
-            - "**/internal/paths/**/*.go"
-            - "**/internal/observability/*.go"
-            - "**/internal/observability/**/*.go"
-            - "**/internal/workflow/*.go"
-            - "**/internal/workflow/**/*.go"
-            - "**/internal/deployspec/*.go"
-            - "**/internal/deployspec/**/*.go"
-            - "**/internal/document/*.go"
-            - "**/internal/document/**/*.go"
-            - "**/internal/project/*.go"
-            - "**/internal/project/**/*.go"
-            - "**/internal/valueschema/*.go"
-            - "**/internal/valueschema/**/*.go"
-            - "**/internal/build/*.go"
-            - "**/internal/build/**/*.go"
-            - "**/internal/platform/*.go"
-            - "**/internal/platform/**/*.go"
-            - "**/internal/markdown/*.go"
-            - "**/internal/markdown/**/*.go"
-          deny:
-            - pkg: github.com/musher-dev/musher-cli/internal/output
-              desc: platform/core packages must not depend on output
-            - pkg: github.com/musher-dev/musher-cli/internal/prompt
-              desc: platform/core packages must not depend on prompt
         use_cases_no_front_end:
           # The commands and the interactive UI call the same use cases, so
           # neither one's library may shape them.
@@ -190,10 +143,6 @@ linters:
               desc: a use case takes typed input, never a command
             - pkg: charm.land
               desc: a use case reports through platform.Events, never to a screen
-            - pkg: github.com/musher-dev/musher-cli/internal/tui
-              desc: use cases must not depend on the interactive UI
-            - pkg: github.com/musher-dev/musher-cli/internal/workflow
-              desc: the deploy workflow calls the use cases, not the other way round
         build_engine_isolation:
           # The container toolchains (BuildKit, pack, the docker CLI and Engine
           # client, go-containerregistry) are a large dependency surface. Only
@@ -212,66 +161,12 @@ linters:
               desc: only internal/build may import the docker CLI packages
             - pkg: github.com/google/go-containerregistry
               desc: only internal/build may import go-containerregistry
-        testutil_no_production:
-          files:
-            - "!**/*_test.go"
-          deny:
-            - pkg: github.com/musher-dev/musher-cli/internal/testutil
-              desc: testutil is for tests only and must not be imported by production code
-        doctor_no_output:
-          files:
-            - "**/internal/doctor/*.go"
-            - "**/internal/doctor/**/*.go"
-          deny:
-            - pkg: github.com/musher-dev/musher-cli/internal/output
-              desc: doctor package must remain output-agnostic
-        client_isolation:
-          files:
-            - "**/internal/client/*.go"
-            - "**/internal/client/**/*.go"
-          deny:
-            - pkg: github.com/musher-dev/musher-cli/internal/deploy
-              desc: client is transport only and must not import use-case packages
-            - pkg: github.com/musher-dev/musher-cli/internal/workflow
-              desc: client is transport only and must not import use-case packages
-        stream_isolation:
-          # depguard matches absolute paths, so scoped globs need a `**` prefix.
-          files:
-            - "**/internal/client/stream/*.go"
-            - "**/internal/client/stream/**/*.go"
-          deny:
-            - pkg: github.com/musher-dev/musher-cli/internal/output
-              desc: the SSE stream client is transport only and must not depend on output
-            - pkg: github.com/musher-dev/musher-cli/internal/prompt
-              desc: the SSE stream client is transport only and must not depend on prompt
-            - pkg: github.com/musher-dev/musher-cli/internal/workflow
-              desc: the SSE stream client is transport only and must not import use-case packages
-        runner_mode_isolation:
-          # Runner mode speaks only /runner/v1 with the run attempt token
-          # (internal/policy TestRunnerModeReachesNoV1Client checks the whole
-          # import graph; this catches a direct import at lint time).
-          files:
-            - "**/internal/runner/*.go"
-            - "**/internal/runner/**/*.go"
-          deny:
-            - pkg: github.com/musher-dev/musher-cli/internal/client
-              desc: runner mode never calls the /v1 surface
-            - pkg: github.com/musher-dev/musher-cli/internal/auth
-              desc: runner mode authenticates only with the run attempt token
-            - pkg: github.com/musher-dev/musher-cli/internal/config
-              desc: runner mode reads only the guest's environment
-            - pkg: github.com/musher-dev/musher-cli/internal/update
-              desc: runner mode never checks for updates
-            - pkg: github.com/musher-dev/musher-cli/internal/workflow
-              desc: a workflow calls the /v1 surface
         service_isolation:
           # What services have in common knows none of them.
           files:
             - "**/internal/service/*.go"
             - "**/internal/service/**/*.go"
           deny:
-            - pkg: github.com/musher-dev/musher-cli
-              desc: a service uses this package, never the other way round
             - pkg: github.com/spf13/cobra
               desc: a command decides what an end means
             - pkg: net/http
@@ -288,14 +183,6 @@ linters:
               desc: the health reporter is given the call it makes
             - pkg: github.com/spf13/cobra
               desc: the health reporter takes typed input, never a command
-            - pkg: github.com/musher-dev/musher-cli/internal/deskwork
-              desc: what is on the worklist is never reported
-            - pkg: github.com/musher-dev/musher-cli/internal/platform
-              desc: the health reporter is given the call it makes
-            - pkg: github.com/musher-dev/musher-cli/internal/auth
-              desc: the health reporter never sees a credential
-            - pkg: github.com/musher-dev/musher-cli/internal/output
-              desc: the command prints, and the reporter says what
         worklist_isolation:
           # The worklist is local and has no front end of its own. What it must
           # not reach through another package is in internal/policy
@@ -310,16 +197,6 @@ linters:
               desc: the worklist never uses the network
             - pkg: github.com/spf13/cobra
               desc: the worklist takes typed input, never a command
-            - pkg: github.com/musher-dev/musher-cli/internal/client
-              desc: the worklist never calls the platform
-            - pkg: github.com/musher-dev/musher-cli/internal/auth
-              desc: the worklist works signed out
-            - pkg: github.com/musher-dev/musher-cli/internal/config
-              desc: the worklist reads no configuration
-            - pkg: github.com/musher-dev/musher-cli/internal/output
-              desc: stdout belongs to the MCP protocol, and the commands print the views
-            - pkg: github.com/musher-dev/musher-cli/internal/prompt
-              desc: no person is at an MCP server's terminal
         sqlite_isolation:
           files:
             - "**/*.go"
@@ -334,36 +211,6 @@ linters:
           deny:
             - pkg: github.com/modelcontextprotocol/go-sdk
               desc: only internal/mcpserver may import the MCP SDK
-        cmd_no_net_http:
-          files:
-            - "**/cmd/musher/*.go"
-            - "**/cmd/musher/**/*.go"
-          deny:
-            - pkg: net/http
-              desc: cmd/ must use internal/client for HTTP, not net/http directly
-        tui_isolation:
-          files:
-            - "**/internal/tui/*.go"
-            - "**/internal/tui/**/*.go"
-          deny:
-            - pkg: github.com/musher-dev/musher-cli/internal/output
-              desc: TUI has own rendering via bubbletea
-            - pkg: github.com/musher-dev/musher-cli/internal/prompt
-              desc: TUI has own prompting via bubbletea
-        output_no_tui:
-          files:
-            - "**/internal/output/*.go"
-            - "**/internal/output/**/*.go"
-          deny:
-            - pkg: github.com/musher-dev/musher-cli/internal/tui
-              desc: output must not depend on the TUI layer
-        prompt_no_tui:
-          files:
-            - "**/internal/prompt/*.go"
-            - "**/internal/prompt/**/*.go"
-          deny:
-            - pkg: github.com/musher-dev/musher-cli/internal/tui
-              desc: prompt must not depend on the TUI layer
     forbidigo:
       analyze-types: true
       forbid:

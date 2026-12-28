@@ -125,7 +125,8 @@ depend on its environment, exit codes and documents.
 - **Retired config keys are reported**, never ignored (`config.RetiredKeyReason`).
 - **The interactive UI** declares narrow interfaces, which `cmd/musher` adapts. Never store a `context.Context` in a struct.
   It does not import `workflow`, so the build engine stays out of its tests.
-- **A new package** is classified in `internal/policy/policy_test.go`, or the build fails.
+- **A new package** gets a layer in `internal/policy/layers_test.go`, or the build fails. Widening that table is an
+  architecture change: say why in the pull request.
 
 ## Development
 
