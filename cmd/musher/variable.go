@@ -205,7 +205,7 @@ or an object.`,
 
 			input.Path = c.Name
 			if input.Value, err = value.Read(newValuePrompter(c.Out), c.Name, input.Secret, ""); err != nil {
-				return nil, err //nolint:wrapcheck // the kit says what is wrong
+				return nil, err
 			}
 
 			if !input.Secret && value.Kind == "" && looksLikeJSON(input.Value) {
@@ -280,7 +280,7 @@ func (f *variableUpdateFlags) check() error {
 		return usageFailure("--environment changes only a value, and the other changes are for all environments",
 			"Run 'musher variable update' once for each")
 	default:
-		return f.Check() //nolint:wrapcheck // the kit says what is wrong
+		return f.Check()
 	}
 }
 
@@ -313,7 +313,7 @@ func (f *variableUpdateFlags) run(ctx context.Context, c *call) (*platform.Varia
 		input.Value, err = f.Read(newValuePrompter(c.Out), variable.Path, variable.IsSecret || f.secret,
 			variable.ReplacedValue(input.Environment))
 		if err != nil {
-			return nil, err //nolint:wrapcheck // the kit says what is wrong
+			return nil, err
 		}
 	}
 

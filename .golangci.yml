@@ -81,6 +81,11 @@ linters:
     wrapcheck:
       ignore-package-globs:
         - github.com/musher-dev/musher-cli/internal/errors  # Its constructors are the wrapping
+        # What the commands share: their errors are already written for the person.
+        - github.com/musher-dev/musher-cli/internal/cli/kit
+        - github.com/musher-dev/musher-cli/internal/cli/meta
+        - github.com/musher-dev/musher-cli/internal/cli/source
+        - github.com/musher-dev/musher-cli/internal/session
     modernize:
       disable:
         - errorsastype  # New with Go 1.26's errors.AsType; rewriting every errors.As is a change of its own

@@ -18,5 +18,5 @@ var (
 )
 
 func answer[T any](out *output.Writer, item T, text func(*output.Writer, T)) error {
-	return kit.Answer(out, item, text) //nolint:wrapcheck // the kit says what is wrong
+	return kit.Answer(out, item, text)
 }

@@ -92,7 +92,7 @@ const passwordFileFlag = "--password-file"
 func readPassword(out *output.Writer, host, path string) (string, error) {
 	source := &valueSource{What: "The password or token for " + host, Secret: true, Path: path, Flag: passwordFileFlag}
 
-	return source.Read(newValuePrompter(out)) //nolint:wrapcheck // the kit says what is wrong
+	return source.Read(newValuePrompter(out))
 }
 
 func newRegistryCredentialCreateCmd() *cobra.Command {

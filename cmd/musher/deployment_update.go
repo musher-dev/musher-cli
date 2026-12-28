@@ -109,7 +109,7 @@ func (f *updateFlags) check() error {
 
 	err := f.Check()
 	if err != nil {
-		return err //nolint:wrapcheck // the kit says what is wrong
+		return err
 	}
 
 	for name := range f.Files {
@@ -207,7 +207,7 @@ func (f *updateFlags) values(ctx context.Context, c *call) (map[string]any, erro
 
 	texts, err := f.Texts(form)
 	if err != nil {
-		return nil, err //nolint:wrapcheck // the kit says what is wrong
+		return nil, err
 	}
 
 	values := make(map[string]any, len(texts))
