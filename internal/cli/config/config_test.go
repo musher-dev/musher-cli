@@ -1,11 +1,13 @@
-package main
+package config
 
 import (
 	"testing"
+
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
 )
 
 func TestNewConfigCmd(t *testing.T) {
-	cmd := newConfigCmd()
+	cmd := New(kit.Factory{})
 
 	if cmd.Use != "config" {
 		t.Errorf("Use = %q, want %q", cmd.Use, "config")
@@ -28,7 +30,7 @@ func TestNewConfigCmd(t *testing.T) {
 }
 
 func TestConfigGetRequiresArg(t *testing.T) {
-	cmd := newConfigGetCmd()
+	cmd := newConfigGetCmd(kit.Factory{})
 	cmd.SetArgs([]string{})
 
 	err := cmd.Execute()
@@ -38,7 +40,7 @@ func TestConfigGetRequiresArg(t *testing.T) {
 }
 
 func TestConfigSetRequiresTwoArgs(t *testing.T) {
-	cmd := newConfigSetCmd()
+	cmd := newConfigSetCmd(kit.Factory{})
 	cmd.SetArgs([]string{"only-one"})
 
 	err := cmd.Execute()

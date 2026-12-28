@@ -1,4 +1,4 @@
-package main
+package config
 
 import (
 	"context"
@@ -7,14 +7,17 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
+	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/platform"
+	"github.com/musher-dev/musher-cli/internal/wording"
 )
 
-func newConfigProfileCmd() *cobra.Command {
+func newConfigProfileCmd(factory kit.Factory) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "profile",
 		Short: "Manage configuration profiles",
@@ -25,17 +28,17 @@ environments. The default profile uses ~/.config/musher/config.yaml.
 Named profiles use ~/.config/musher/profiles/<name>/config.yaml.
 
 Select a profile with --profile <name> or MUSHER_PROFILE=<name>.`,
-		Args: groupArgs,
+		Args: meta.GroupArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return cmd.Help()
 		},
 	}
 
 	cmd.AddCommand(
-		newConfigProfileListCmd(),
-		newConfigProfileGetCmd(),
-		newConfigProfileCreateCmd(),
-		newConfigProfileDeleteCmd(),
+		newConfigProfileListCmd(factory),
+		newConfigProfileGetCmd(factory),
+		newConfigProfileCreateCmd(factory),
+		newConfigProfileDeleteCmd(factory),
 	)
 
 	return cmd
@@ -49,25 +52,25 @@ type profileState struct {
 	Config string `json:"config,omitempty"`
 }
 
-func newConfigProfileListCmd() *cobra.Command {
-	return newListCmd(&listSpec[profileState]{
+func newConfigProfileListCmd(factory kit.Factory) *cobra.Command {
+	return kit.NewListCmd(factory, &kit.ListSpec[profileState]{
 		Use:     "list",
 		Short:   "List available profiles",
 		Example: `  musher config profile list`,
 		Local:   true,
 		Things:  "profiles",
 		Empty:   "No profiles yet. Create one with 'musher config profile create'.",
-		Columns: []column[profileState]{
+		Columns: []kit.Column[profileState]{
 			{Title: "NAME", Value: func(p *profileState) string { return p.Name }},
 			{Title: "ACTIVE", Value: func(p *profileState) string {
 				if p.Active {
-					return yesText
+					return wording.YesText
 				}
 
 				return ""
 			}},
 		},
-		Fetch: func(ctx context.Context, _ *call, _ platform.PageInput) (*client.Page[profileState], error) {
+		Fetch: func(ctx context.Context, _ *kit.Call, _ platform.PageInput) (*client.Page[profileState], error) {
 			names, err := config.ListProfiles()
 			if err != nil {
 				return nil, clierrors.ConfigFailed("list profiles", err)
@@ -85,21 +88,21 @@ func newConfigProfileListCmd() *cobra.Command {
 	})
 }
 
-func newConfigProfileGetCmd() *cobra.Command {
-	return newGetCmd(&getSpec[profileState]{
+func newConfigProfileGetCmd(factory kit.Factory) *cobra.Command {
+	return kit.NewGetCmd(factory, &kit.GetSpec[profileState]{
 		Use:     "get",
 		Short:   "Show the active profile",
 		Example: `  musher config profile get`,
 		Local:   true,
-		Fetch: func(ctx context.Context, _ *call) (profileState, error) {
+		Fetch: func(ctx context.Context, _ *kit.Call) (profileState, error) {
 			return profileState{Name: config.FromContext(ctx).ActiveProfileName(), Active: true}, nil
 		},
 		Text: func(out *output.Writer, profile profileState) { out.Print("%s\n", profile.Name) },
 	})
 }
 
-func newConfigProfileCreateCmd() *cobra.Command {
-	return newActionCmd(&actionSpec[profileState]{
+func newConfigProfileCreateCmd(factory kit.Factory) *cobra.Command {
+	return kit.NewActionCmd(factory, &kit.ActionSpec[profileState]{
 		Use:     "create <name>",
 		Short:   "Create a new profile",
 		Example: `  musher config profile create staging`,
@@ -118,11 +121,11 @@ func newConfigProfileCreateCmd() *cobra.Command {
 	})
 }
 
-func createProfile(_ context.Context, c *call) (profileState, error) {
+func createProfile(_ context.Context, c *kit.Call) (profileState, error) {
 	created := profileState{Name: c.Name}
 
 	if c.Name == config.DefaultProfile {
-		return created, usageFailure("Cannot create a profile named 'default'", "Give the profile another name")
+		return created, clierrors.UsageFailure("Cannot create a profile named 'default'", "Give the profile another name")
 	}
 
 	if err := config.LoadWithProfile(c.Name).Set("api.url", config.DefaultAPIURL); err != nil {
@@ -136,16 +139,16 @@ func createProfile(_ context.Context, c *call) (profileState, error) {
 	return created, nil
 }
 
-func newConfigProfileDeleteCmd() *cobra.Command {
-	return newActionCmd(&actionSpec[profileState]{
+func newConfigProfileDeleteCmd(factory kit.Factory) *cobra.Command {
+	return kit.NewActionCmd(factory, &kit.ActionSpec[profileState]{
 		Use:     "delete <name>",
 		Short:   "Delete a profile",
 		Example: `  musher config profile delete staging`,
 		Local:   true,
-		Confirm: func(_ context.Context, c *call) (confirmation, error) {
-			return confirmation{Question: "Delete the profile " + c.Name + " and its settings?"}, nil
+		Confirm: func(_ context.Context, c *kit.Call) (kit.Confirmation, error) {
+			return kit.Confirmation{Question: "Delete the profile " + c.Name + " and its settings?"}, nil
 		},
-		Run: func(_ context.Context, c *call) (profileState, error) {
+		Run: func(_ context.Context, c *kit.Call) (profileState, error) {
 			names, err := config.ListProfiles()
 			if err != nil {
 				return profileState{}, clierrors.ConfigFailed("list profiles", err)

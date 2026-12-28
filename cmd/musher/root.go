@@ -8,6 +8,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/musher-dev/musher-cli/internal/buildinfo"
+	configcmd "github.com/musher-dev/musher-cli/internal/cli/config"
 	"github.com/musher-dev/musher-cli/internal/config"
 	"github.com/musher-dev/musher-cli/internal/env"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
@@ -206,7 +207,7 @@ func registerRootCommands(rootCmd *cobra.Command) {
 	addToGroup(rootCmd, groupDiscover, newListingCmd(), newBlueprintCmd(), newComponentCmd())
 	addToGroup(rootCmd, groupOrganization, newDeskCmd())
 	addToGroup(rootCmd, groupMachine, newWorkCmd(),
-		newAuthCmd(), newConfigCmd(), newDoctorCmd(), newUpdateCmd(), newVersionCmd(), newCompletionCmd())
+		newAuthCmd(), configcmd.New(factory), newDoctorCmd(), newUpdateCmd(), newVersionCmd(), newCompletionCmd())
 	addToGroup(rootCmd, groupAgents, newMCPCmd())
 
 	// Runner mode, hidden: the host agent runs it inside an isolation guest.

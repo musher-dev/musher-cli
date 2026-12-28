@@ -1,4 +1,4 @@
-package main
+package config
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
@@ -17,13 +18,13 @@ type configValue struct {
 	Value any    `json:"value"`
 }
 
-func newConfigGetCmd() *cobra.Command {
-	return newGetCmd(&getSpec[configValue]{
+func newConfigGetCmd(factory kit.Factory) *cobra.Command {
+	return kit.NewGetCmd(factory, &kit.GetSpec[configValue]{
 		Use:     "get <key>",
 		Short:   "Get a configuration value",
 		Example: `  musher config get api.url`,
 		Local:   true,
-		Fetch: func(ctx context.Context, c *call) (configValue, error) {
+		Fetch: func(ctx context.Context, c *kit.Call) (configValue, error) {
 			value := config.FromContext(ctx).Get(c.Name)
 			if value == nil {
 				return configValue{}, &clierrors.CLIError{

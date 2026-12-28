@@ -88,7 +88,7 @@ An arrow means "may import". Every layer may import the foundation, and none may
 
 ```mermaid
 flowchart TD
-    cmd["<b>Commands</b><br/>cmd/musher, internal/cli/kit,<br/>internal/cli/meta, internal/cli/source,<br/>internal/cli/clitest"]
+    cmd["<b>Commands</b><br/>cmd/musher, internal/cli/kit, internal/cli/meta,<br/>internal/cli/source, internal/cli/clitest, internal/cli/config"]
     front["<b>Presentation</b><br/>output, prompt, tui, doctor"]
     cases["<b>Use cases</b><br/>platform, workflow, runner,<br/>deskwork, mcpserver, agenthealth"]
     docs["<b>Documents</b><br/>project, document, valueschema,<br/>deployspec, markdown"]
@@ -139,6 +139,7 @@ All are under `internal/`.
 | `cli/kit` | What the commands are made with: the constructors, asking, values from a flag or a file, and following a deployment |
 | `cli/meta` | What a command says about itself: its arguments, how it runs, the operations it calls, the offering it needs |
 | `cli/source` | The project a command works on: finding it, reading it and saying what is wrong with it |
+| `cli/config` | `musher config` |
 | `cli/clitest` | What the tests of the commands share |
 | `platform` | The use cases of the platform's resources, one file each: lookup, paging, waiting, what a failure means |
 | `workflow` | Deploying and building a project, and what `init` writes |
@@ -239,9 +240,10 @@ the rollout going.
 
 ## Known tangles
 
-- **`cmd/musher` is one large package.** The commands and the adapters of the interactive UI are all in `package main`, so
-  nothing keeps them apart. What they share has packages of its own under `internal/cli`, and `cmd/musher/shared.go` gives
-  those the names used here. Put new logic in `internal/`.
+- **`cmd/musher` still holds most commands.** They and the adapters of the interactive UI are all in `package main`, so
+  nothing keeps them apart. The nouns move out one at a time, each to a package under `internal/cli` that may import what
+  the commands share and no other noun. `cmd/musher/shared.go` gives the shared parts the names used by the nouns that are
+  left. Put new logic in `internal/`.
 - **Two things are called work.** `musher work` is the local worklist, and `musher desk work` is the desk's worklist on
   the platform. They share no code and are not synchronized.
 - **Every copy carries the build engine.** BuildKit, Buildpacks and the Docker client are linked into the one binary, so

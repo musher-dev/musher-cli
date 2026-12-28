@@ -1,4 +1,4 @@
-package main
+package config
 
 import (
 	"context"
@@ -8,24 +8,25 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	"github.com/musher-dev/musher-cli/internal/platform"
 )
 
-func newConfigListCmd() *cobra.Command {
-	return newListCmd(&listSpec[configValue]{
+func newConfigListCmd(factory kit.Factory) *cobra.Command {
+	return kit.NewListCmd(factory, &kit.ListSpec[configValue]{
 		Use:     "list",
 		Short:   "List all configuration values",
 		Example: `  musher config list`,
 		Local:   true,
 		Things:  "settings",
 		Empty:   "Nothing is configured.",
-		Columns: []column[configValue]{
+		Columns: []kit.Column[configValue]{
 			{Title: "KEY", Value: func(s *configValue) string { return s.Key }},
 			{Title: "VALUE", Value: func(s *configValue) string { return fmt.Sprint(s.Value) }},
 		},
-		Fetch: func(ctx context.Context, _ *call, _ platform.PageInput) (*client.Page[configValue], error) {
+		Fetch: func(ctx context.Context, _ *kit.Call, _ platform.PageInput) (*client.Page[configValue], error) {
 			settings := flattenMap("", config.FromContext(ctx).All())
 			list := &client.Page[configValue]{Data: make([]configValue, 0, len(settings))}
 

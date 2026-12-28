@@ -1,4 +1,4 @@
-package main
+package config
 
 import (
 	"context"
@@ -6,13 +6,14 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 )
 
-func newConfigSetCmd() *cobra.Command {
-	return newActionCmd(&actionSpec[configValue]{
+func newConfigSetCmd(factory kit.Factory) *cobra.Command {
+	return kit.NewActionCmd(factory, &kit.ActionSpec[configValue]{
 		Use:     "set <key> <value>",
 		Short:   "Set a configuration value",
 		Example: `  musher config set context.organization acme`,
@@ -24,7 +25,7 @@ func newConfigSetCmd() *cobra.Command {
 	})
 }
 
-func setConfig(ctx context.Context, c *call) (configValue, error) {
+func setConfig(ctx context.Context, c *kit.Call) (configValue, error) {
 	setting := configValue{Key: c.Args[0], Value: c.Args[1]}
 
 	// A retired key is not a typo, and writing it would give the user a
