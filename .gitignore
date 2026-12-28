@@ -37,9 +37,8 @@ Thumbs.db
 # env file
 .env
 
-# Claude Code — ignore everything inside except CLAUDE.md
-.claude/**
-!.claude/CLAUDE.md
+# Claude Code — local settings. What agents read is AGENTS.md
+.claude/
 
 # Local tooling/cache (workspace-specific)
 .tools/

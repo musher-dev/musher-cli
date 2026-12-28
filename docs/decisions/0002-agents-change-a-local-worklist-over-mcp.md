@@ -16,7 +16,7 @@ out, and with several agent sessions on one machine at once.
 People already have a place to steer work: the issue tracker it comes from. A second place to edit it would become a
 second issue tracker.
 
-The CLI is "not a control plane" (`.claude/CLAUDE.md`): the platform's state machines are the platform's. The worklist's
+The CLI is "not a control plane" (`AGENTS.md`): the platform's state machines are the platform's. The worklist's
 rules are a public specification that any program can implement, and this one keeps its state on this machine.
 
 ## Decision

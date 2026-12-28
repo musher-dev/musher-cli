@@ -1,0 +1,142 @@
+# Musher CLI: notes for agents
+
+@README.md
+
+The line above is a Claude Code import. Another agent opens [README.md](README.md) itself. The README says what the CLI
+does, and this file holds only what limits a change.
+
+- How it is put together, and what may import what: [docs/engineering/architecture.md](docs/engineering/architecture.md).
+- How a command is named and behaves: [docs/engineering/command-conventions.md](docs/engineering/command-conventions.md).
+- Why it is this way: [docs/decisions/](docs/decisions/README.md).
+- Every other page: [docs/README.md](docs/README.md).
+
+## What this is
+
+**IS**: a client. It works out what is meant here, sends it to the platform and shows what comes of it.
+**IS NOT**: a control plane. Policy and the state of a deployment are the platform's alone. Never implement them again here.
+**ALSO**: the keeper of a desk's local worklist. That state is this machine's and its rules are the specification's
+(desk v2 §13), so it is no copy of a platform state machine.
+
+## Platform (read this before changing `internal/client`)
+
+The platform removed the bundle registry (ADR 0062). `/v1/bundles/*`, `/v1/namespaces/*/bundles/*` and the OCI proxy
+answer 404. Do not bring the bundle, hub, cache or harness commands back: `task check:contracts` asserts they stay gone.
+
+Domain model: **Organization → Environment → Blueprint (Components) → Deployment → Replicas**. There is no `Application`:
+a Deployment *is* the app. A Release is one version a deployment ran, and exists only inside it.
+
+- **Auth**: `Authorization: Bearer mush_{8}.{43}`, or a browser sign-in's access token. `GET /v1/organizations` says who
+  is signed in. `/v1/publisher/me` and `/v1/runner/me` are gone. `/agent/v1/*` belongs to the host agent, not to us.
+- **API keys are accepted on write routes**, as a signed-in session is.
+- **Errors are RFC 9457** `application/problem+json`. The stable token is the last part of `type`.
+- **Every image tag is accepted** (COMP-SRC-002). The CLI checks only the *grammar* of a reference and **warns** about
+  floating tags (`latest`, `main`) and bare references. Never refuse one the platform accepts.
+- **Deploy speaks the v2 documents.** `musher deploy --image` compiles its flags into a component and a blueprint
+  (`internal/workflow/compile.go`), has the component validated before any write, and then converges by natural key: the
+  slug of the component and blueprint, and the name of the deployment. An unchanged deploy writes nothing.
+- **A `.musher/` project deploys the documents as written.** `internal/workflow/project.go` works on raw documents, never
+  on the client's structs, which would drop a field they do not know. The component file named after the project keeps
+  the project's slug, so an app deployed before projects is updated and not duplicated.
+- **Nothing runs from a `musher.yaml` (`kind: App`).** Every command refuses one and names `musher init`, which converts it
+  (`workflow.ConvertApp`). `convert_test.go` compares the result with `testdata/published`, recorded before that deploy was
+  removed. Never regenerate those. The one difference is the readiness probe `compile.go` adds, because the platform
+  refuses a public HTTP-family endpoint without one (`ERR_READINESS_REQUIRED`).
+- **`musher init` only adds.** It writes `config.yaml` last, because that file makes the others a project, so an
+  interrupted run can be repeated. It never replaces a file without `--force`, nor writes through a symbolic link.
+- **An event stream takes a ticket**: mint one signed in, then stream with `?ticket=` and **no** Authorization header. A
+  ticket works once and lasts 10 seconds, so every reconnect mints a new one. Heartbeats are bare `: ping` *comments*.
+  These routes are not in the OpenAPI document, so they cannot be generated.
+- **Every write carries an `Idempotency-Key`**, so the client retries writes as it does reads. A key made for each run
+  cannot make a second run safe. That comes from natural keys: read before writing, accept a 409, and adopt the
+  `componentId` or `blueprintId` that a `resource-conflict` names.
+- **The client's types are written by hand.** `contract_test.go` holds them to a released platform-api. A new route joins
+  `OPERATIONS` in `scripts/public_contract.py` and the table in that test.
+
+## Builds (read this before changing `internal/build`)
+
+`musher build` and `musher deploy` build **on this machine** and push to the person's own registry. The platform can build
+a `git` source itself where that is switched on, and it refuses an `upload` source
+(`GIT_SOURCE_UNSUPPORTED`, `UPLOAD_SOURCE_UNSUPPORTED`). Only runner mode builds for it.
+
+- The recipe is `spec.workload.build` of a component, and `spec.images` of the project's config says where each image goes.
+  The recipe is **never sent**: the platform gets `source.image: repo:tag@sha256:…` and no `build`.
+- A recipe is **never guessed at build time** (COMP-BUILD-007). `musher init` detects one and *writes* it.
+- Only `internal/build` may import BuildKit, pack, Docker or go-containerregistry. Drivers sit behind `core.Builder`, so a
+  driver that builds elsewhere can replace them without changing the commands.
+- The default platform is `linux/amd64`, which the compute hosts are.
+- The digest deployed is the pushed **manifest** digest, never an image ID.
+- From a clean checkout an image's times are the commit's (`Request.SourceDate`, `SOURCE_DATE_EPOCH` first), so that a
+  rebuild keeps its digest. Put nothing in an image that varies between two builds.
+- Pelorus exclusion **X-19** and bet B-08 are in tension with local builds. Keep recipes true to the specification, so
+  that building on the platform stays possible.
+
+## Runner mode (read this before changing `internal/runner`)
+
+[docs/engineering/runner-mode.md](docs/engineering/runner-mode.md) is the reference. The host agent and the platform
+depend on its environment, exit codes and documents.
+
+- **One credential and one API**: the run attempt token (`MUSHER_API_KEY`, `mush_run_…`) and `/runner/v1`, through the
+  client generated from the vendored `runner.json` (`task generate:runner-client`; `task check:runner-client` fails on
+  drift). `internal/runner` must never reach `client`, `auth`, `config`, `update` or `workflow`.
+- **A 401 or 404 fences**: stop and report nothing. **Never work past `deadlineAt`** or the token's expiry.
+- Use the generated `...JSONBody` union types with the `WithBody` calls for `:reportFetch` and `:reportResult`. The
+  generated `...JSONRequestBody` aliases marshal to `{}`.
+- Buildpacks run on BuildKit (`internal/build/cnb`) in OCI layout mode, and the runner pushes the layout. No registry
+  credential is ever inside the build, and no cache crosses builds.
+
+## Local worklist (read this before changing `internal/deskwork`)
+
+[docs/engineering/desk-work.md](docs/engineering/desk-work.md) is the reference.
+
+- **Every rule is in `deskwork.Service`.** Tools and commands call it and add none. It passes the specification's cases in
+  `internal/deskwork/testdata`: change the specification first, then copy them again.
+- **People read and agents write.** Never add a command that edits a worklist.
+- **No network and no sign-in**, not even through another package.
+- **Under `musher mcp`, stdout is the protocol.** Nothing else may write to it.
+- **Never edit a shipped migration** in `sqlitestore/schema.go`. Append one, also when only the item's JSON gains a field.
+- An item's text may come from a stranger. A view prints it through `oneLine` or `paragraph`, and a tool's answer carries
+  the data notice.
+
+## Agents (read this before changing `internal/agenthealth` or signing in)
+
+- **The reporter reads and never acts**, and sends only versions, times, counts and fixed words
+  ([decision 0003](docs/decisions/0003-the-cli-reports-how-an-agent-is-and-never-acts-on-it.md)).
+- **Supervisors depend on it.** Do not change exit codes 2, 14 and 16, how many lines it says on stderr, that it ends
+  within 10 seconds of SIGTERM, or that `--help` works for `agent report` and `agent link`.
+- **`auth login --agent` signs an agent in as itself.** Never send its name to an API that does not advertise it, nor keep
+  a sign-in that turned out to act as a person. Either would leave the agent working under somebody else's name.
+- Access tokens last 10 minutes, so a request takes a `client.Bearer`, which renews them under a file lock.
+
+## Code patterns
+
+- **Naming**: `musher <noun> [<noun>] <verb>`, words from `contracts/cli/vocabulary.json`, no aliases, and the API
+  operations named. Use the constructors in `cmd/musher/command.go`. `command_policy_test.go` enforces it.
+- **Lifecycle**: a command that keeps running, reads no config or looks for no update declares it
+  (`cmd/musher/lifecycle.go`). Never test a command's path in the root's hooks.
+- **stdout is the answer, stderr is the story.** Print through `output.FromContext(cmd.Context())`. With `--json`, stderr
+  has nothing but the error object, so `out.Info` is silent. A command that must talk to somebody uses `out.ForPerson()`.
+- **Errors**: use `CLIError` from `internal/errors`, and wrap with `clierrors.Errorf("context: %w", err)`. `fmt.Errorf` is
+  banned. The [exit codes](docs/engineering/command-conventions.md#exit-codes) never change meaning, and 7 is never reused.
+- **401 is not 403.** A credential that signs in but lacks a permission is valid. Calling it bad sends people to replace a
+  key that works.
+- **Overrides, not environment changes.** `--api-url`, `--api-key`, `--profile` and `--org` go through `config.Overrides`.
+  The API key stays outside viper, so `Config.Set` can never write it to disk.
+- **Secrets never come from a flag's value.** `cmd/musher/value.go` reads them.
+- **Retired config keys are reported**, never ignored (`config.RetiredKeyReason`).
+- **The interactive UI** declares narrow interfaces, which `cmd/musher` adapts. Never store a `context.Context` in a struct.
+  It does not import `workflow`, so the build engine stays out of its tests.
+- **A new package** is classified in `internal/policy/policy_test.go`, or the build fails.
+
+## Development
+
+```bash
+task check              # Everything CI checks
+task check:test         # Tests only
+task check:policy       # The architecture's rules
+task contracts:generate # Rewrite commands.json after changing a command or flag
+task contracts:check    # Hold the commands to that list and to the naming standard
+task fmt                # Format
+```
+
+Run golangci-lint with the Go version that `go.mod` pins, because a newer one breaks its type check. Build tests that need
+Docker are behind a tag: `go test -tags integration ./internal/build/...`.
