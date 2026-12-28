@@ -14,6 +14,10 @@ import (
 	"github.com/musher-dev/musher-cli/internal/terminal"
 )
 
+// The first writer without color turns color off for the whole process. That
+// happens here, before any test runs, so that parallel tests only read it.
+var _ = DiscardWriter()
+
 // Writer builds an output.Writer over buffers with a chosen TTY mode.
 func Writer(isTTY, asJSON bool) (writer *output.Writer, stdoutBuf, stderrBuf *bytes.Buffer) {
 	stdoutBuf = &bytes.Buffer{}
