@@ -33,7 +33,8 @@ func TestMessagesNameWhatExists(t *testing.T) {
 
 	// "." with what is below it, so that a command that moves is still read.
 	for _, dir := range []string{
-		".", "../../internal/cli", "../../internal/platform", "../../internal/workflow", "../../internal/doctor",
+		".", "../../internal/cli", "../../internal/session",
+		"../../internal/platform", "../../internal/workflow", "../../internal/doctor",
 	} {
 		before := len(files)
 

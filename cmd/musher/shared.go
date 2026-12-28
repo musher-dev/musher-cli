@@ -3,6 +3,7 @@ package main
 import (
 	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/session"
 	"github.com/musher-dev/musher-cli/internal/wording"
 )
 
@@ -58,4 +59,14 @@ var (
 	usageFailure      = clierrors.UsageFailure
 	wireWord          = meta.WireWord
 	withLifecycle     = meta.WithLifecycle
+)
+
+// Signing in.
+var (
+	browserSession          = session.BrowserSession
+	isStoredAPIKey          = session.IsStoredAPIKey
+	newAPIClientFromContext = session.NewAPIClientFromContext
+	newPublicAPIClient      = session.NewPublicAPIClient
+	requireAuthFromContext  = session.RequireAuthFromContext
+	storedSessionFrom       = session.StoredSessionFrom
 )

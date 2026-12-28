@@ -92,7 +92,7 @@ flowchart TD
     front["<b>Presentation</b><br/>output, prompt, tui, doctor"]
     cases["<b>Use cases</b><br/>platform, workflow, runner,<br/>deskwork, mcpserver, agenthealth"]
     docs["<b>Documents</b><br/>project, document, valueschema,<br/>deployspec, markdown"]
-    engines["<b>Engines and state</b><br/>client, build, oauth,<br/>auth, config, update"]
+    engines["<b>Engines and state</b><br/>client, build, oauth,<br/>auth, session, config, update"]
     base["<b>Foundation</b><br/>errors, env, paths, safeio, terminal,<br/>validate, observability, buildinfo, service, wording"]
 
     cmd --> front
@@ -151,6 +151,7 @@ All are under `internal/`.
 | `client` | The HTTP client of the public API, written by hand and held to the released contract. `client/stream` follows an event stream |
 | `build` | Local image builds: BuildKit, Buildpacks, registries and recipe detection |
 | `oauth`, `auth` | Signing in with a browser, and keeping credentials |
+| `session` | The credential and API client a command signs in with, and renewing a sign-in that expired |
 | `config` | Settings, profiles and what overrides them |
 | `update` | Self-update from GitHub Releases |
 | `output`, `prompt`, `tui`, `doctor` | Printing, asking, the interactive UI and the diagnostic checks |

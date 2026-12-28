@@ -55,12 +55,13 @@ var musher = architecture{
 		"internal/project":     documents,
 		"internal/valueschema": documents,
 
-		"internal/auth":   engines,
-		"internal/build":  engines,
-		"internal/client": engines,
-		"internal/config": engines,
-		"internal/oauth":  engines,
-		"internal/update": engines,
+		"internal/auth":    engines,
+		"internal/build":   engines,
+		"internal/client":  engines,
+		"internal/config":  engines,
+		"internal/oauth":   engines,
+		"internal/session": engines,
+		"internal/update":  engines,
 
 		"internal/agenthealth": useCases,
 		"internal/deskwork":    useCases,
@@ -100,7 +101,8 @@ var musher = architecture{
 		"internal/project":     {"internal/document", "internal/markdown", "internal/valueschema"},
 		"internal/valueschema": {"internal/document"},
 
-		"internal/auth": {"internal/oauth"},
+		"internal/auth":    {"internal/oauth"},
+		"internal/session": {"internal/auth", "internal/client", "internal/config", "internal/oauth"},
 
 		"internal/mcpserver": {"internal/deskwork"},
 		"internal/workflow":  {"internal/platform"},
