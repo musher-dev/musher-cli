@@ -888,6 +888,70 @@
         "title": "SourceSnapshotFetchResponse",
         "type": "object"
       },
+      "ValidationErrorItem": {
+        "additionalProperties": true,
+        "description": "One field-level failure of a refused request.\n\nOpen to members a route adds (a ``code``, say): the four declared here are\nthe ones a client can rely on when present.",
+        "properties": {
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The offending field as a dotted path (body.name, query.limit), or null when the failure names none.",
+            "example": "body.name",
+            "title": "Field"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Why the value was refused, or null when the failure gives no reason.",
+            "example": "String should have at least 1 character",
+            "title": "Message"
+          },
+          "pointer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "RFC 6901 JSON pointer to the offending value in what the client sent: the request body over HTTP, the tool's arguments over MCP. Null when the failure is not inside that document, such as a query parameter.",
+            "example": "/name",
+            "title": "Pointer"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The kind of failure (string_too_short, missing), or null when unclassified.",
+            "example": "string_too_short",
+            "title": "Type"
+          }
+        },
+        "title": "ValidationErrorItem",
+        "type": "object"
+      },
       "ValidationErrorResponse": {
         "description": "Response schema for a request that failed validation (422 ``validation-error``).\n\nExtends ProblemDetail with field-level error information.",
         "properties": {
@@ -901,8 +965,7 @@
             "anyOf": [
               {
                 "items": {
-                  "additionalProperties": true,
-                  "type": "object"
+                  "$ref": "#/components/schemas/ValidationErrorItem"
                 },
                 "type": "array"
               },
@@ -911,16 +974,18 @@
               }
             ],
             "default": null,
-            "description": "Field-level validation failures, each naming the offending field (a dotted path), the reason, and the failure's type, or null when absent.",
+            "description": "Field-level validation failures, each naming the offending field (a dotted path), a JSON pointer to it in the body, the reason, and the failure's type, or null when absent.",
             "example": [
               {
                 "field": "body.name",
                 "message": "String should have at least 1 character",
+                "pointer": "/name",
                 "type": "string_too_short"
               },
               {
                 "field": "body.parameters.region",
                 "message": "Field required",
+                "pointer": "/parameters/region",
                 "type": "missing"
               }
             ],
@@ -1004,7 +1069,7 @@
     "contact": {
       "email": "engineering@musher.dev",
       "name": "Musher Engineering",
-      "url": "https://docs.musher.dev"
+      "url": "https://docs.musher.dev/"
     },
     "description": "> **Beta**: This API is in beta. Endpoints and request/response shapes may change with advance notice.",
     "title": "Musher Runner API",
@@ -1746,758 +1811,6 @@
           "runner"
         ]
       }
-    },
-    "/agent/v1/runner/me": {
-      "get": {
-        "deprecated": true,
-        "description": "Return the authenticated caller's identity.\n\nUsed by the Musher CLI (`musher auth status`) to display the current credential's\nname, type, and organization. Accepts `mush_*` keys.",
-        "operationId": "get_runner_identity",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RunnerIdentityResponse"
-                }
-              }
-            },
-            "description": "Runner identity"
-          },
-          "401": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailResponse"
-                }
-              }
-            },
-            "description": "Invalid or missing authentication"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailResponse"
-                }
-              }
-            },
-            "description": "Organization not found"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailResponse"
-                }
-              }
-            },
-            "description": "An RFC 9457 problem document. Returned for any error status this operation does not document explicitly."
-          }
-        },
-        "security": [
-          {
-            "RunnerApiKey": []
-          }
-        ],
-        "summary": "Get runner identity",
-        "tags": [
-          "runner"
-        ],
-        "x-sunset": "2027-04-01"
-      }
-    },
-    "/agent/v1/runner/me:bootstrap": {
-      "get": {
-        "deprecated": true,
-        "description": "Single startup call for the Mush CLI. Returns identity, merged user preferences,\nand org policies in one response.",
-        "operationId": "bootstrap_runner",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RunnerBootstrapResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailResponse"
-                }
-              }
-            },
-            "description": "Not authenticated"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailResponse"
-                }
-              }
-            },
-            "description": "Insufficient permissions"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailResponse"
-                }
-              }
-            },
-            "description": "An RFC 9457 problem document. Returned for any error status this operation does not document explicitly."
-          }
-        },
-        "security": [
-          {
-            "RunnerApiKey": []
-          }
-        ],
-        "summary": "Bootstrap runner configuration",
-        "tags": [
-          "runner"
-        ],
-        "x-sunset": "2027-04-01"
-      }
-    },
-    "/agent/v1/runner/source-snapshots/{snapshot_id}/assignment": {
-      "get": {
-        "deprecated": true,
-        "operationId": "get_source_snapshot_assignment",
-        "parameters": [
-          {
-            "description": "The source snapshot.",
-            "in": "path",
-            "name": "snapshot_id",
-            "required": true,
-            "schema": {
-              "description": "The source snapshot.",
-              "format": "uuid",
-              "title": "Snapshot Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SourceSnapshotAssignmentResponse"
-                }
-              }
-            },
-            "description": "The commit to fetch and a token that reads the one repository."
-          },
-          "401": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailResponse"
-                }
-              }
-            },
-            "description": "Not authenticated with the credential the route takes."
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailResponse"
-                }
-              }
-            },
-            "description": "The resource does not exist, or the run attempt token is not for it."
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
-                }
-              }
-            },
-            "description": "The request failed validation (`validation-error`)."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailResponse"
-                }
-              }
-            },
-            "description": "An RFC 9457 problem document. Returned for any error status this operation does not document explicitly."
-          }
-        },
-        "security": [
-          {
-            "RunAttemptToken": []
-          }
-        ],
-        "summary": "Get a source snapshot's assignment",
-        "tags": [
-          "runner"
-        ],
-        "x-sunset": "2027-04-01"
-      }
-    },
-    "/agent/v1/runner/source-snapshots/{snapshot_id}:openArchiveUpload": {
-      "post": {
-        "deprecated": true,
-        "operationId": "open_source_snapshot_archive_upload",
-        "parameters": [
-          {
-            "description": "The source snapshot.",
-            "in": "path",
-            "name": "snapshot_id",
-            "required": true,
-            "schema": {
-              "description": "The source snapshot.",
-              "format": "uuid",
-              "title": "Snapshot Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OpenArchiveUploadRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ArchiveUploadResponse"
-                }
-              }
-            },
-            "description": "A presigned upload that accepts only the declared archive."
-          },
-          "401": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailResponse"
-                }
-              }
-            },
-            "description": "Not authenticated with the credential the route takes."
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailResponse"
-                }
-              }
-            },
-            "description": "The resource does not exist, or the run attempt token is not for it."
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
-                }
-              }
-            },
-            "description": "The request failed validation (`validation-error`)."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailResponse"
-                }
-              }
-            },
-            "description": "An RFC 9457 problem document. Returned for any error status this operation does not document explicitly."
-          }
-        },
-        "security": [
-          {
-            "RunAttemptToken": []
-          }
-        ],
-        "summary": "Open a source snapshot's archive upload",
-        "tags": [
-          "runner"
-        ],
-        "x-sunset": "2027-04-01"
-      }
-    },
-    "/agent/v1/runner/source-snapshots/{snapshot_id}:reportFetch": {
-      "post": {
-        "deprecated": true,
-        "operationId": "report_source_snapshot_fetch",
-        "parameters": [
-          {
-            "description": "The source snapshot.",
-            "in": "path",
-            "name": "snapshot_id",
-            "required": true,
-            "schema": {
-              "description": "The source snapshot.",
-              "format": "uuid",
-              "title": "Snapshot Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "discriminator": {
-                  "mapping": {
-                    "FAILED": "#/components/schemas/FailedFetchReport",
-                    "FETCHED": "#/components/schemas/FetchedReport"
-                  },
-                  "propertyName": "outcome"
-                },
-                "oneOf": [
-                  {
-                    "$ref": "#/components/schemas/FetchedReport"
-                  },
-                  {
-                    "$ref": "#/components/schemas/FailedFetchReport"
-                  }
-                ],
-                "title": "Body"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SourceSnapshotFetchResponse"
-                }
-              }
-            },
-            "description": "The snapshot: VERIFYING while the API reads its stored archive, FETCHED once it has, or FAILED."
-          },
-          "401": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailResponse"
-                }
-              }
-            },
-            "description": "Not authenticated with the credential the route takes."
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailResponse"
-                }
-              }
-            },
-            "description": "The resource does not exist, or the run attempt token is not for it."
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
-                }
-              }
-            },
-            "description": "The request failed validation (`validation-error`)."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailResponse"
-                }
-              }
-            },
-            "description": "An RFC 9457 problem document. Returned for any error status this operation does not document explicitly."
-          }
-        },
-        "security": [
-          {
-            "RunAttemptToken": []
-          }
-        ],
-        "summary": "Report a source snapshot's fetch",
-        "tags": [
-          "runner"
-        ],
-        "x-sunset": "2027-04-01"
-      }
-    },
-    "/agent/v1/runner/image-builds/{build_id}/assignment": {
-      "get": {
-        "deprecated": true,
-        "operationId": "get_image_build_assignment",
-        "parameters": [
-          {
-            "description": "The image build.",
-            "in": "path",
-            "name": "build_id",
-            "required": true,
-            "schema": {
-              "description": "The image build.",
-              "format": "uuid",
-              "title": "Build Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ImageBuildAssignmentResponse"
-                }
-              }
-            },
-            "description": "What to build, from which archive, with which secrets, and where to push."
-          },
-          "401": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailResponse"
-                }
-              }
-            },
-            "description": "Not authenticated with the credential the route takes."
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailResponse"
-                }
-              }
-            },
-            "description": "The resource does not exist, or the run attempt token is not for it."
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
-                }
-              }
-            },
-            "description": "The request failed validation (`validation-error`)."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailResponse"
-                }
-              }
-            },
-            "description": "An RFC 9457 problem document. Returned for any error status this operation does not document explicitly."
-          }
-        },
-        "security": [
-          {
-            "RunAttemptToken": []
-          }
-        ],
-        "summary": "Get an image build's assignment",
-        "tags": [
-          "runner"
-        ],
-        "x-sunset": "2027-04-01"
-      }
-    },
-    "/agent/v1/runner/image-builds/{build_id}:grantPushAccess": {
-      "post": {
-        "deprecated": true,
-        "operationId": "grant_image_build_push_access",
-        "parameters": [
-          {
-            "description": "The image build.",
-            "in": "path",
-            "name": "build_id",
-            "required": true,
-            "schema": {
-              "description": "The image build.",
-              "format": "uuid",
-              "title": "Build Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushAccessResponse"
-                }
-              }
-            },
-            "description": "Registry credentials for the build's one repository, for minutes."
-          },
-          "401": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailResponse"
-                }
-              }
-            },
-            "description": "Not authenticated with the credential the route takes."
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailResponse"
-                }
-              }
-            },
-            "description": "The resource does not exist, or the run attempt token is not for it."
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
-                }
-              }
-            },
-            "description": "The request failed validation (`validation-error`)."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailResponse"
-                }
-              }
-            },
-            "description": "An RFC 9457 problem document. Returned for any error status this operation does not document explicitly."
-          }
-        },
-        "security": [
-          {
-            "RunAttemptToken": []
-          }
-        ],
-        "summary": "Grant an image build push access",
-        "tags": [
-          "runner"
-        ],
-        "x-sunset": "2027-04-01"
-      }
-    },
-    "/agent/v1/runner/image-builds/{build_id}:reportResult": {
-      "post": {
-        "deprecated": true,
-        "operationId": "report_image_build_result",
-        "parameters": [
-          {
-            "description": "The image build.",
-            "in": "path",
-            "name": "build_id",
-            "required": true,
-            "schema": {
-              "description": "The image build.",
-              "format": "uuid",
-              "title": "Build Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "discriminator": {
-                  "mapping": {
-                    "FAILED": "#/components/schemas/FailedBuildReport",
-                    "PUSHED": "#/components/schemas/PushedReport"
-                  },
-                  "propertyName": "outcome"
-                },
-                "oneOf": [
-                  {
-                    "$ref": "#/components/schemas/PushedReport"
-                  },
-                  {
-                    "$ref": "#/components/schemas/FailedBuildReport"
-                  }
-                ],
-                "title": "Body"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ImageBuildResultResponse"
-                }
-              }
-            },
-            "description": "The build: ATTESTING once its pushed image is recorded, or FAILED."
-          },
-          "401": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailResponse"
-                }
-              }
-            },
-            "description": "Not authenticated with the credential the route takes."
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailResponse"
-                }
-              }
-            },
-            "description": "The resource does not exist, or the run attempt token is not for it."
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
-                }
-              }
-            },
-            "description": "The request failed validation (`validation-error`)."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailResponse"
-                }
-              }
-            },
-            "description": "An RFC 9457 problem document. Returned for any error status this operation does not document explicitly."
-          }
-        },
-        "security": [
-          {
-            "RunAttemptToken": []
-          }
-        ],
-        "summary": "Report an image build's result",
-        "tags": [
-          "runner"
-        ],
-        "x-sunset": "2027-04-01"
-      }
-    },
-    "/agent/v1/runner/image-builds/{build_id}/log-lines": {
-      "post": {
-        "deprecated": true,
-        "operationId": "create_image_build_log_lines",
-        "parameters": [
-          {
-            "description": "The image build.",
-            "in": "path",
-            "name": "build_id",
-            "required": true,
-            "schema": {
-              "description": "The image build.",
-              "format": "uuid",
-              "title": "Build Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateBuildLogLinesRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BuildLogLinesAcceptedResponse"
-                }
-              }
-            },
-            "description": "What the batch added to the build's log."
-          },
-          "401": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailResponse"
-                }
-              }
-            },
-            "description": "Not authenticated with the credential the route takes."
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
-                }
-              }
-            },
-            "description": "The request failed validation (`validation-error`)."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailResponse"
-                }
-              }
-            },
-            "description": "An RFC 9457 problem document. Returned for any error status this operation does not document explicitly."
-          }
-        },
-        "security": [
-          {
-            "RunAttemptToken": []
-          }
-        ],
-        "summary": "Create image build log lines",
-        "tags": [
-          "runner"
-        ],
-        "x-sunset": "2027-04-01"
-      }
     }
   },
   "servers": [
@@ -2511,13 +1824,6 @@
       "description": "Runner machine endpoints covering identity, configuration, registration, and heartbeat reports.",
       "name": "runner",
       "x-displayName": "Runner Machines"
-    }
-  ],
-  "x-scalar-environments": [
-    {
-      "description": "Production",
-      "name": "production",
-      "url": "https://api.musher.dev"
     }
   ],
   "x-tagGroups": [
