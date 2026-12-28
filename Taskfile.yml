@@ -552,10 +552,12 @@ tasks:
 
   check:pre-push:
     desc: Run the pre-push verification suite
-    deps:
-      - check:policy
-      - check:lint
-      - check:test
+    # In turn, the quickest first. Each uses every CPU, so side by side they took
+    # longer in a new worktree, the linter ran out of time and tests missed theirs.
+    cmds:
+      - task: check:policy
+      - task: check:lint
+      - task: check:test
 
   check:release:
     desc: Validate the checked-in GoReleaser configuration
