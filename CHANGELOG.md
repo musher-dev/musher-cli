@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.8.0](https://github.com/musher-dev/musher-cli/compare/v0.7.6...v0.8.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* **cli:** the links of `musher desk work` have to be https. On a platform with worklists, work that somebody else or nobody holds cannot be ended, and work with an open check cannot end as done.
+
+### Features
+
+* **cli:** keep a desk's work on the platform's worklist ([#204](https://github.com/musher-dev/musher-cli/issues/204)) ([ce516ba](https://github.com/musher-dev/musher-cli/commit/ce516ba76bc1e0802ebad0a87aef220263dd12b5))
+
 ## [0.7.6](https://github.com/musher-dev/musher-cli/compare/v0.7.5...v0.7.6) (2026-12-27)
 
 
