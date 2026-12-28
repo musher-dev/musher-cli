@@ -263,7 +263,8 @@ func buildkitCase(t *testing.T) {
 	z.assertPushed(t, f, false, false)
 }
 
-// assertPushed checks the push reported, renewed and re-exchanged; with
+// assertPushed checks the push reported, renewed and re-exchanged. The realm
+// must have refused a grant with wantRefusal and none without it; with
 // wantChallenge, zot must also have refused an expired token mid-push.
 func (z *bearerZot) assertPushed(t *testing.T, f *fakeAPI, wantRefusal, wantChallenge bool) {
 	t.Helper()
@@ -317,8 +318,10 @@ func (z *bearerZot) assertPushed(t *testing.T, f *fakeAPI, wantRefusal, wantChal
 		t.Errorf("no token was exchanged with a grant issued during the push")
 	}
 
-	if wantRefusal && refusals < 1 {
-		t.Errorf("the realm refused no grant; Renew was not exercised")
+	// Renewing on refusal would also finish a push whose grant was due, so
+	// only the lack of a refusal shows that the grant was renewed in time.
+	if (refusals > 0) != wantRefusal {
+		t.Errorf("the realm refused %d grants; want a refusal: %t", refusals, wantRefusal)
 	}
 
 	token := mintToken(t, z.key, z.host, "reader", time.Minute, []accessEntry{{Type: "repository", Name: zotRepository, Actions: []string{"pull"}}})
