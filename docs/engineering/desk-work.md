@@ -9,7 +9,8 @@ specifications. Why the CLI works this way is in
 [decision 0002](../decisions/0002-agents-change-a-local-worklist-over-mcp.md).
 
 `musher desk work` is something else: the desk's worklist on the Musher platform, which needs a sign-in. The two are not
-synchronized.
+synchronized yet. The file has room for what a sync has to know
+([decision 0006](../decisions/0006-the-worklist-is-local-first-and-a-separate-program-syncs-it.md)), and no command uses it.
 
 ## See the work
 
@@ -98,7 +99,31 @@ network share.
 - Any number of sessions can use it at once. Each change takes the write lock before it reads, so none is lost. A
   session that is killed halfway leaves nothing half done.
 - Nothing is deleted. Every change is a line in a log that is only added to, with who made it and when.
-- An older `musher` refuses a file that a newer one has changed, and says to update.
+- Different versions of `musher` can use one file, until one of its desks is connected to Musher. That raises the file from
+  version 2 to 3, which an older `musher` refuses, naming both versions. There is no way back. No command connects a desk
+  yet. Opening, reading and changing work never does.
+
+## What a sync will use
+
+`internal/deskwork` has it, without a command yet. None of it reaches the network.
+
+| Part | Does |
+| --- | --- |
+| `Service.Connect` | Says which desk on Musher the list is kept for, and mints the list's id. The first time, it raises the file to version 3 |
+| `Service.Settle` | Writes down an answer of Musher's in one transaction: the list's number, the last line applied, what became of each item, and items as Musher has them |
+| `Service.Unsent` | Reads in one transaction the lines Musher lacks, the items they touched as they are now, the order and the limit |
+
+- **An imported item is a line of the log with the role `HOST`** and the action `import`. It is never sent. Lines of the
+  same item before it are not sent either, because Musher's version has replaced what they did.
+- **Results, evidence and reasons are sent whole.** Of any other text a line has only the field's name, in `fields`. The
+  cut is made in `Unsent`, and the log here keeps everything.
+- **An item can have another id and ref on Musher.** `Unsent` answers with Musher's, and everything else with the ones here.
+- **A change that was not applied leaves a mark** with the reason and Musher's version. `list_work` and `get_work` show it as
+  `notApplied`, until a later change of the item is applied. The item here stays as the agent left it, unless it is closed on
+  Musher, and goes with its next change.
+
+Whoever calls `Connect` has to say first that every `musher` on the machine must be new enough. A server of an older one that
+is running answers `UNAVAILABLE` to each call from then on, until it is updated and started again.
 
 ## Change the rules
 

@@ -248,8 +248,8 @@ flowchart LR
   `--api-key` win over both, and are never written to disk.
 - **The reporter** signs in as the agent, never as a person. It can only read how the agent is
   ([decision 0003](../decisions/0003-the-cli-reports-how-an-agent-is-and-never-acts-on-it.md)).
-- **The worklist** needs no credential and sends nothing anywhere
-  ([decision 0002](../decisions/0002-agents-change-a-local-worklist-over-mcp.md)).
+- **The worklist** needs no credential and sends nothing anywhere. A sync will be a program of its own
+  ([decision 0006](../decisions/0006-the-worklist-is-local-first-and-a-separate-program-syncs-it.md)).
 - **The runner** has one token, for one attempt, and gives it to no other host ([its rules](runner-mode.md#rules)).
 - **The chat bridge** has the relay's key, which it gives to the relay alone and hides from the agent beside it as far as
   it can ([what that does not cover](chat-bridge.md#the-key)).

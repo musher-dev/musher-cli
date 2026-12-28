@@ -93,7 +93,8 @@ depend on its environment, exit codes and documents.
 - **Every rule is in `deskwork.Service`.** Tools and commands call it and add none. It passes the specification's cases in
   `internal/deskwork/testdata`: change the specification first, then copy them again.
 - **People read and agents write.** Never add a command that edits a worklist.
-- **No network and no sign-in**, not even through another package.
+- **No network and no sign-in**, not even through another package. A sync is a program of its own
+  ([decision 0006](docs/decisions/0006-the-worklist-is-local-first-and-a-separate-program-syncs-it.md)).
 - **Under `musher mcp`, stdout is the protocol.** Nothing else may write to it.
 - **Never edit a shipped migration** in `sqlitestore/schema.go`. Append one, also when only the item's JSON gains a field.
 - An item's text may come from a stranger. A view prints it through `oneLine` or `paragraph`, and a tool's answer carries
