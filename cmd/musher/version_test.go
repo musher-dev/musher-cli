@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/musher-dev/musher-cli/internal/buildinfo"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/terminal"
 )
@@ -41,12 +42,12 @@ func TestVersionCmdPath(t *testing.T) {
 }
 
 func TestVersionCmdTextOutput(t *testing.T) {
-	// Save and restore version vars.
-	origVersion, origCommit, origDate := version, commit, date
-	version, commit, date = "1.2.3", "abc123", "2025-01-01"
+	// Save and restore the build information.
+	origVersion, origCommit, origDate := buildinfo.Version, buildinfo.Commit, buildinfo.Date
+	buildinfo.Version, buildinfo.Commit, buildinfo.Date = "1.2.3", "abc123", "2025-01-01"
 
 	defer func() {
-		version, commit, date = origVersion, origCommit, origDate
+		buildinfo.Version, buildinfo.Commit, buildinfo.Date = origVersion, origCommit, origDate
 	}()
 
 	var stdout bytes.Buffer
@@ -78,11 +79,11 @@ func TestVersionCmdTextOutput(t *testing.T) {
 }
 
 func TestVersionCmdJSONOutput(t *testing.T) {
-	origVersion, origCommit, origDate := version, commit, date
-	version, commit, date = "2.0.0", "def456", "2025-06-15"
+	origVersion, origCommit, origDate := buildinfo.Version, buildinfo.Commit, buildinfo.Date
+	buildinfo.Version, buildinfo.Commit, buildinfo.Date = "2.0.0", "def456", "2025-06-15"
 
 	defer func() {
-		version, commit, date = origVersion, origCommit, origDate
+		buildinfo.Version, buildinfo.Commit, buildinfo.Date = origVersion, origCommit, origDate
 	}()
 
 	var stdout bytes.Buffer

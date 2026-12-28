@@ -191,12 +191,6 @@ func signInAs(ctx context.Context, out *output.Writer, spec *project.Agent, appr
 	return nil
 }
 
-func exitsWith(err error, code int) bool {
-	var cliErr *clierrors.CLIError
-
-	return clierrors.As(err, &cliErr) && cliErr.Code == code
-}
-
 // askToSignIn signs the agent in with a person's approval.
 func askToSignIn(ctx context.Context, out *output.Writer, spec *project.Agent, approve approval) error {
 	// A spec allows longer ones than a sign-in does.

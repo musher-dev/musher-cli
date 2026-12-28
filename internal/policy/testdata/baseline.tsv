@@ -4,7 +4,7 @@ cmd/musher	14501
 cmd/musher/auth_login.go:newAuthLoginCmd	101
 cmd/musher/auth_login_browser.go:runBrowserLogin	89
 cmd/musher/build.go	528
-cmd/musher/deploy.go	790
+cmd/musher/deploy.go	702
 cmd/musher/deploy.go:newDeployCmd	86
 cmd/musher/init.go	704
 cmd/musher/library.go	578

@@ -275,14 +275,3 @@ func renderReplicaTable(out *output.Writer, replicas []replicaPayload) {
 
 	_ = writer.Flush() //nolint:errcheck // a failed stderr flush is not actionable
 }
-
-// projectDeployment names the deployment of the project around the working
-// directory, for a command that was given none.
-func projectDeployment(out *output.Writer) (string, error) {
-	name, err := deploymentNameHere(out)
-	if err != nil || name != "" {
-		return name, err
-	}
-
-	return "", usageFailure("No deployment name", "Name the deployment, or run this from a project")
-}

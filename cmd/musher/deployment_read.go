@@ -54,16 +54,6 @@ func renderDeploymentInfo(out *output.Writer, info *platform.DeploymentInfo) {
 	})
 }
 
-// writeFields writes names and their values to stdout, one on each line.
-func writeFields(out *output.Writer, fields [][2]string) {
-	writer := tabwriter.NewWriter(out.Out, 0, 0, 2, ' ', 0)
-	for _, field := range fields {
-		fmt.Fprintf(writer, "%s:\t%s\n", field[0], orDash(field[1]))
-	}
-
-	_ = writer.Flush() //nolint:errcheck // a failed stdout flush is reported by the shell, not by us
-}
-
 func idleStopText(idle *client.IdleStop) string {
 	switch {
 	case idle == nil:
@@ -102,13 +92,6 @@ func newDeploymentActivityCmd() *cobra.Command {
 	})
 }
 
-// firstLine keeps a table to one line for each row.
-func firstLine(text string) string {
-	line, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
-
-	return line
-}
-
 func activityActor(entry *client.Activity) string {
 	if entry.Actor.Label != "" {
 		return entry.Actor.Label
@@ -128,20 +111,12 @@ func wordOf(value string) string {
 }
 
 func newDeploymentReleaseCmd() *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "release",
-		Short: "See the releases of a deployment",
-		Long: `List the releases of a deployment.
+	return newNounCmd("release", "See the releases of a deployment",
+		`List the releases of a deployment.
 
 Every deploy, update and rollback makes a release. Go back to one with 'musher
 deployment rollback'.`,
-		Args: groupArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
-	}
-
-	cmd.AddCommand(newDeploymentReleaseListCmd())
-
-	return cmd
+		newDeploymentReleaseListCmd())
 }
 
 func newDeploymentReleaseListCmd() *cobra.Command {
@@ -340,22 +315,4 @@ func metricValue(unit string, value float64) string {
 	default:
 		return strconv.FormatFloat(value, 'g', -1, 64)
 	}
-}
-
-func bytesText(value float64) string {
-	const step = 1024
-
-	units := []string{"B", "KiB", "MiB", "GiB", "TiB"}
-	unit := 0
-
-	for value >= step && unit < len(units)-1 {
-		value /= step
-		unit++
-	}
-
-	if unit == 0 {
-		return strconv.FormatFloat(value, 'f', 0, 64) + " B"
-	}
-
-	return strconv.FormatFloat(value, 'f', 1, 64) + " " + units[unit]
 }

@@ -17,10 +17,6 @@ import (
 // deployErrorCodePrefix namespaces platform deployment codes in CLI output.
 const deployErrorCodePrefix = "ERR-DEPLOY-"
 
-// stampLayout is the wall-clock prefix used in non-interactive output, where
-// lines are append-only and a reader needs to know when each one happened.
-const stampLayout = "15:04:05"
-
 // stepLabels turn the workflow's stable step ids into human text. The ids are
 // the contract; the words are not.
 var stepLabels = map[string]string{
@@ -126,17 +122,6 @@ func (d *deployReporter) prefix() string {
 	}
 
 	return d.now().UTC().Format(stampLayout) + " "
-}
-
-// deployErrorPayload is the machine-readable form of a deployment failure.
-type deployErrorPayload struct {
-	Code        string `json:"code"`
-	Title       string `json:"title"`
-	Detail      string `json:"detail"`
-	Remediation string `json:"remediation"`
-	Origin      string `json:"origin"`
-	IsRetryable bool   `json:"isRetryable"`
-	CanRetry    bool   `json:"canRetry"`
 }
 
 // deployPayload is the single JSON object `musher deploy --json` writes.
@@ -410,33 +395,4 @@ func deploymentFailedError(deployErr *workflow.DeployError, name string) error {
 	}
 
 	return cliErr
-}
-
-// messageOr returns value, or fallback when value is blank.
-func messageOr(value, fallback string) string {
-	if strings.TrimSpace(value) == "" {
-		return fallback
-	}
-
-	return value
-}
-
-// relativeAge renders a timestamp as a compact age, or "-" when unknown.
-func relativeAge(when, now time.Time) string {
-	if when.IsZero() {
-		return "-"
-	}
-
-	elapsed := max(now.Sub(when), 0)
-
-	switch {
-	case elapsed < time.Minute:
-		return strconv.Itoa(int(elapsed.Seconds())) + "s"
-	case elapsed < time.Hour:
-		return strconv.Itoa(int(elapsed.Minutes())) + "m"
-	case elapsed < 24*time.Hour:
-		return strconv.Itoa(int(elapsed.Hours())) + "h"
-	default:
-		return strconv.Itoa(int(elapsed.Hours()/24)) + "d"
-	}
 }

@@ -30,6 +30,7 @@ func run() (exitCode int) {
 
 	buildinfo.Version = version
 	buildinfo.Commit = commit
+	buildinfo.Date = date
 
 	out := defaultOutput()
 

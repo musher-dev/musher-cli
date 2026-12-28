@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/musher-dev/musher-cli/internal/auth"
+	"github.com/musher-dev/musher-cli/internal/buildinfo"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	"github.com/musher-dev/musher-cli/internal/output"
@@ -226,7 +227,7 @@ func TestBuildHomeDepsWithCredential(t *testing.T) {
 		t.Fatal("expected an identity loader when a credential is present")
 	}
 
-	if deps.Config == nil || deps.Version != version {
+	if deps.Config == nil || deps.Version != buildinfo.Version {
 		t.Errorf("deps not populated: %+v", deps)
 	}
 }

@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"strings"
 	"text/tabwriter"
 
@@ -29,9 +28,6 @@ import (
 // listPageSize is how many items a list shows unless --limit or --all says
 // otherwise: a screenful and then some.
 const listPageSize = 50
-
-// emptyCell is what a table prints when the platform sent nothing.
-const emptyCell = "-"
 
 // commandSpec is what every command says about itself.
 type commandSpec struct {
@@ -242,15 +238,6 @@ func newNounCmd(use, short, long string, commands ...*cobra.Command) *cobra.Comm
 	return cmd
 }
 
-// argumentsOf reads the argument validator from a usage line.
-func argumentsOf(use string) cobra.PositionalArgs {
-	required, optional := strings.Count(use, "<"), strings.Count(use, "[")
-
-	return func(cmd *cobra.Command, args []string) error {
-		return countArgs(cmd, args, required, required+optional)
-	}
-}
-
 // column is one column of a list's table.
 type column[T any] struct {
 	Title string
@@ -451,35 +438,26 @@ func writeJSONLine(out *output.Writer, value any) error {
 	return nil
 }
 
-// usageFailure is a command line that is wrong.
-func usageFailure(message, hint string) error {
-	return &clierrors.CLIError{Message: message, Hint: hint, Code: clierrors.ExitUsage}
-}
-
-// noArgs accepts no arguments.
-func noArgs(cmd *cobra.Command, args []string) error {
-	return countArgs(cmd, args, 0, 0)
-}
-
-// countArgs is Cobra's argument count check with the usage exit code.
-func countArgs(cmd *cobra.Command, args []string, least, most int) error {
-	if len(args) >= least && len(args) <= most {
-		return nil
+// writeFields writes names and their values to stdout, one on each line.
+func writeFields(out *output.Writer, fields [][2]string) {
+	writer := tabwriter.NewWriter(out.Out, 0, 0, 2, ' ', 0)
+	for _, field := range fields {
+		fmt.Fprintf(writer, "%s:\t%s\n", field[0], orDash(field[1]))
 	}
 
-	wants := "exactly " + strconv.Itoa(most) + " arguments"
+	_ = writer.Flush() //nolint:errcheck // a failed stdout flush is reported by the shell, not by us
+}
 
-	switch {
-	case most == 0:
-		wants = "no arguments"
-	case least == 0:
-		wants = "at most one argument"
-	case most == 1:
-		wants = "exactly one argument"
-	}
+// waitsHelp ends the help of a command that rolls something out.
+const waitsHelp = `
 
-	return usageFailure(
-		fmt.Sprintf("'%s' takes %s, and got %d", cmd.CommandPath(), wants, len(args)),
-		fmt.Sprintf("Usage: %s\nRun '%s --help' for details", cmd.UseLine(), cmd.CommandPath()),
-	)
+It waits until the change is done and fails if the change does. --no-wait returns
+at once. Stopping the command does not stop the change.`
+
+// findsDeployment are the operations that looking up a command's deployment calls.
+var findsDeployment = []string{"list_organizations", "get_deployment_by_name", "get_deployment", "list_environments"}
+
+// also adds operations to a shared list, such as the one above.
+func also(shared []string, operations ...string) []string {
+	return append(append([]string{}, shared...), operations...)
 }

@@ -2,11 +2,9 @@ package main
 
 import (
 	"context"
-	"os"
-	"os/signal"
+	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -28,10 +26,6 @@ import (
 // SIGINT (128 + 2). It is not in internal/errors because it is not a Musher
 // exit code: it is the shell's.
 const exitInterrupted = clierrors.ExitInterrupted
-
-// doubleInterruptWindow is how quickly a second Ctrl-C means "stop pretending
-// to be graceful".
-const doubleInterruptWindow = 2 * time.Second
 
 // waitTargets maps the --wait-for vocabulary onto the workflow's target.
 var waitTargets = map[string]platform.WaitTarget{
@@ -434,6 +428,55 @@ func newProjectInput(source *project.Project, cfg *config.Config) *workflow.Depl
 	}
 }
 
+// askRepositories asks where to push each image that the project builds and
+// nothing says where to. The answers are for this run: the config is a shared
+// file, so its owner is told what to add. Without a prompter the project stays
+// as it is, and ProjectBuilds then says what is missing.
+func askRepositories(out *output.Writer, prompter initPrompter, source *project.Project, fallback string) error {
+	if prompter == nil {
+		return nil
+	}
+
+	// An error here is about where images go, which is what is asked.
+	builds, _ := workflow.ProjectBuilds(source, "", fallback, nil) //nolint:errcheck // see above
+
+	var answers []string
+
+	for i := range builds {
+		if builds[i].Recipe.Repository != "" {
+			continue
+		}
+
+		answer, err := prompter.Input("Image repository to push "+builds[i].Name+" to (e.g. ghcr.io/acme/"+builds[i].Name+")", "")
+		if err != nil {
+			return clierrors.Wrap(clierrors.ExitGeneral, "Could not read the image repository", err)
+		}
+
+		if answer = strings.TrimSpace(answer); answer == "" {
+			return nil
+		}
+
+		if err := deployspec.ValidateRepository(answer); err != nil {
+			return clierrors.Wrap(clierrors.ExitUsage, "Invalid image repository", err).
+				WithHint("Give a repository without a tag, like ghcr.io/acme/" + builds[i].Name)
+		}
+
+		if source.Images == nil {
+			source.Images = map[string]string{}
+		}
+
+		source.Images[builds[i].Name] = answer
+		answers = append(answers, builds[i].Name+": "+answer)
+	}
+
+	if len(answers) > 0 {
+		out.Info("To push there every time, add to spec.images in %s: %s",
+			shown(filepath.Join(source.Directory, project.ConfigFile)), strings.Join(answers, ", "))
+	}
+
+	return nil
+}
+
 // applyDeployFlags overlays the command line onto the request.
 func applyDeployFlags(input *workflow.DeployInput, flags *deployFlags) {
 	overlay := []struct {
@@ -623,137 +666,6 @@ func environmentLabel(name string) string {
 	}
 
 	return name
-}
-
-// deployInterrupt turns Ctrl-C into a detach instead of a cancellation.
-//
-// A deployment is server-side work: canceling the CLI does not and must not
-// cancel it. The first interrupt therefore stops watching and says so; only a
-// second, deliberate one within a couple of seconds gives up on the process
-// itself.
-type deployInterrupt struct {
-	mu    sync.Mutex
-	first time.Time
-	hard  bool
-	// building is set while the deploy builds its image. A build is local
-	// work, so an interrupt then cancels it instead of detaching.
-	building bool
-}
-
-// setBuilding records whether a local build is running.
-func (d *deployInterrupt) setBuilding(building bool) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-
-	d.building = building
-}
-
-// cancelBuild reports whether a build was running, and if so turns the
-// interrupt into an abort.
-func (d *deployInterrupt) cancelBuild() bool {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-
-	if d.building {
-		d.hard = true
-	}
-
-	return d.building
-}
-
-// record notes an interrupt and reports whether it was the deliberate second.
-func (d *deployInterrupt) record(now time.Time) bool {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-
-	if !d.first.IsZero() && now.Sub(d.first) <= doubleInterruptWindow {
-		d.hard = true
-
-		return true
-	}
-
-	d.first = now
-
-	return false
-}
-
-// interrupted reports whether the watch was detached by a first interrupt.
-func (d *deployInterrupt) interrupted() bool {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-
-	return !d.first.IsZero() && !d.hard
-}
-
-// aborted reports whether a second interrupt asked the process to give up.
-func (d *deployInterrupt) aborted() bool {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-
-	return d.hard
-}
-
-// watchWithInterrupt derives a watch context that a SIGINT detaches from.
-func watchWithInterrupt(
-	ctx context.Context,
-	out *output.Writer,
-	name string,
-) (context.Context, *deployInterrupt, func()) {
-	guard := &deployInterrupt{}
-	watchCtx, cancel := context.WithCancel(ctx)
-
-	signals := make(chan os.Signal, 2)
-	signal.Notify(signals, os.Interrupt)
-
-	done := make(chan struct{})
-
-	go func() {
-		for {
-			select {
-			case <-done:
-				return
-			case <-signals:
-				if guard.cancelBuild() {
-					out.Errorln()
-					out.Warning("Build canceled. Nothing was deployed.")
-					signal.Stop(signals)
-					cancel()
-
-					return
-				}
-
-				if guard.record(time.Now()) {
-					// Hand SIGINT back to the runtime so a third one always
-					// terminates, even if the watch is wedged.
-					signal.Stop(signals)
-					cancel()
-
-					return
-				}
-
-				renderDetachNotice(out, name)
-				cancel()
-			}
-		}
-	}()
-
-	var once sync.Once
-
-	return watchCtx, guard, func() {
-		once.Do(func() {
-			signal.Stop(signals)
-			close(done)
-			cancel()
-		})
-	}
-}
-
-// renderDetachNotice explains, on stderr, that the deployment outlives the CLI.
-func renderDetachNotice(out *output.Writer, name string) {
-	out.Errorln()
-	out.Warning("Stopped watching. The deployment is still running.")
-	out.Muted("  Follow it:  musher status %s --watch", name)
-	out.Muted("  Read logs:  musher logs %s --follow", name)
 }
 
 // buildAwareReporter tells the interrupt guard when the deploy is building,

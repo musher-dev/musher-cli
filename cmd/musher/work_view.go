@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/charmbracelet/x/ansi"
 
@@ -341,32 +340,6 @@ func align(rows [][]string) []string {
 	}
 
 	return lines
-}
-
-// phrase is a word of the contract as a person reads it: IN_PROGRESS is "in
-// progress".
-func phrase(word string) string { return strings.ReplaceAll(plainWord(word), "-", " ") }
-
-// oneLine makes a text from an item safe to print in a line: every run of white
-// space is one space, and what steers a terminal or reorders its text is gone.
-func oneLine(text string) string { return strings.Join(strings.Fields(plainText(text)), " ") }
-
-// paragraph is oneLine for a text that keeps its lines.
-func paragraph(text string) string { return strings.TrimSpace(plainText(text)) }
-
-func plainText(text string) string {
-	return strings.Map(func(char rune) rune {
-		switch {
-		case char == '\n':
-			return char
-		case char == '\t':
-			return ' '
-		case unicode.IsControl(char), unicode.Is(unicode.Bidi_Control, char):
-			return -1
-		default:
-			return char
-		}
-	}, text)
 }
 
 // screen draws a text over the one before it.

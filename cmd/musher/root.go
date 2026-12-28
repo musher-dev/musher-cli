@@ -228,30 +228,3 @@ func validateAPIURL(raw string) (string, error) {
 
 	return validatedURL, nil
 }
-
-// movedCommands names the new form of commands that were renamed. They are not
-// aliases: the old name fails, and says what to type.
-var movedCommands = map[string]string{
-	"musher list":                  "musher deployment list",
-	"musher ls":                    "musher deployment list",
-	"musher config profile active": "musher config profile get",
-}
-
-// groupArgs is the argument validator of a command that only holds others: any
-// argument is a subcommand it does not have.
-func groupArgs(cmd *cobra.Command, args []string) error {
-	if len(args) == 0 {
-		return nil
-	}
-
-	hint := fmt.Sprintf("Run '%s --help' for its commands", cmd.CommandPath())
-	if moved, ok := movedCommands[cmd.CommandPath()+" "+args[0]]; ok {
-		hint = fmt.Sprintf("Use '%s'", moved)
-	}
-
-	return &clierrors.CLIError{
-		Message: fmt.Sprintf("Unknown command '%s' for '%s'", args[0], cmd.CommandPath()),
-		Hint:    hint,
-		Code:    clierrors.ExitUsage,
-	}
-}

@@ -4,14 +4,15 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/musher-dev/musher-cli/internal/deployspec"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/project"
-	"github.com/musher-dev/musher-cli/internal/workflow"
 )
 
 // deploySource is what a directory says to build and deploy.
@@ -89,19 +90,19 @@ func sameDirectory(one, other string) bool {
 }
 
 // shown is a path as this command writes one, on every system.
-func shown(path string) string { return printable(filepath.ToSlash(path)) }
+func shown(file string) string { return printable(filepath.ToSlash(file)) }
 
 // fromWorkingDirectory is a path relative to the working directory, or the
 // path itself when there is no way from one to the other.
-func fromWorkingDirectory(path string) string {
+func fromWorkingDirectory(target string) string {
 	directory, err := os.Getwd()
 	if err != nil {
-		return path
+		return target
 	}
 
-	relative, err := filepath.Rel(directory, path)
+	relative, err := filepath.Rel(directory, target)
 	if err != nil {
-		return path
+		return target
 	}
 
 	return relative
@@ -149,55 +150,6 @@ func openProject(out *output.Writer, directory string) (*project.Project, error)
 	}
 }
 
-// askRepositories asks where to push each image that the project builds and
-// nothing says where to. The answers are for this run: the config is a shared
-// file, so its owner is told what to add. Without a prompter the project stays
-// as it is, and ProjectBuilds then says what is missing.
-func askRepositories(out *output.Writer, prompter initPrompter, source *project.Project, fallback string) error {
-	if prompter == nil {
-		return nil
-	}
-
-	// An error here is about where images go, which is what is asked.
-	builds, _ := workflow.ProjectBuilds(source, "", fallback, nil) //nolint:errcheck // see above
-
-	var answers []string
-
-	for i := range builds {
-		if builds[i].Recipe.Repository != "" {
-			continue
-		}
-
-		answer, err := prompter.Input("Image repository to push "+builds[i].Name+" to (e.g. ghcr.io/acme/"+builds[i].Name+")", "")
-		if err != nil {
-			return clierrors.Wrap(clierrors.ExitGeneral, "Could not read the image repository", err)
-		}
-
-		if answer = strings.TrimSpace(answer); answer == "" {
-			return nil
-		}
-
-		if err := deployspec.ValidateRepository(answer); err != nil {
-			return clierrors.Wrap(clierrors.ExitUsage, "Invalid image repository", err).
-				WithHint("Give a repository without a tag, like ghcr.io/acme/" + builds[i].Name)
-		}
-
-		if source.Images == nil {
-			source.Images = map[string]string{}
-		}
-
-		source.Images[builds[i].Name] = answer
-		answers = append(answers, builds[i].Name+": "+answer)
-	}
-
-	if len(answers) > 0 {
-		out.Info("To push there every time, add to spec.images in %s: %s",
-			shown(filepath.Join(source.Directory, project.ConfigFile)), strings.Join(answers, ", "))
-	}
-
-	return nil
-}
-
 // deploymentNameHere is the slug of the project around the working directory,
 // or empty when there is none.
 func deploymentNameHere(out *output.Writer) (string, error) {
@@ -214,4 +166,124 @@ func deploymentNameHere(out *output.Writer) (string, error) {
 	found.warn(out)
 
 	return slug, nil
+}
+
+// projectDeployment names the deployment of the project around the working
+// directory, for a command that was given none.
+func projectDeployment(out *output.Writer) (string, error) {
+	name, err := deploymentNameHere(out)
+	if err != nil || name != "" {
+		return name, err
+	}
+
+	return "", usageFailure("No deployment name", "Name the deployment, or run this from a project")
+}
+
+func validateFailure(err error) error {
+	var known *clierrors.CLIError
+	if clierrors.As(err, &known) {
+		return err
+	}
+
+	var incomplete *project.IncompleteError
+	if errors.As(err, &incomplete) {
+		return &clierrors.CLIError{
+			Message: "The project is incomplete: " + printable(filepath.ToSlash(incomplete.Directory)) + " has no " + project.ConfigFile,
+			Hint:    "Run 'musher init' to write it, or add one that states specVersion: v2, kind: PROJECT, metadata.slug and spec: {}",
+			Code:    clierrors.ExitInvalidSpec,
+		}
+	}
+
+	var unusable *project.PathError
+	if errors.As(err, &unusable) {
+		return clierrors.New(clierrors.ExitUsage, printable(filepath.ToSlash(unusable.Path))+" "+unusable.Reason)
+	}
+
+	return clierrors.Wrap(clierrors.ExitGeneral, "Could not check the documents", err)
+}
+
+// invalidDocuments says how many documents of a report are invalid, and how
+// many projects are incomplete.
+func invalidDocuments(report *project.Report) string {
+	invalid := 0
+
+	for i := range report.Documents {
+		if report.Documents[i].Status == project.StatusInvalid {
+			invalid++
+		}
+	}
+
+	documents := fmt.Sprintf("%d of %s invalid", invalid, counted(len(report.Documents), "document is", "documents are"))
+	incomplete := counted(len(report.Incomplete), "project has", "projects have") + " no " + project.ConfigFile
+
+	switch {
+	case len(report.Incomplete) == 0:
+		return documents
+	case invalid == 0:
+		return incomplete
+	default:
+		return documents + ", and " + incomplete
+	}
+}
+
+// problems are the lines that say what is wrong, one for each problem.
+func problems(report *project.Report) []string {
+	invalid := map[string]bool{}
+	for i := range report.Documents {
+		invalid[report.Documents[i].File] = report.Documents[i].Status == project.StatusInvalid
+	}
+
+	var lines []string
+
+	for _, directory := range report.Incomplete {
+		lines = append(lines, printable(directory)+": error: the project is incomplete, and was not checked: it has no "+project.ConfigFile)
+	}
+
+	for i := range report.Documents {
+		result := &report.Documents[i]
+
+		for j := range result.Diagnostics {
+			if !reportedElsewhere(invalid, result.File, &result.Diagnostics[j]) {
+				lines = append(lines, problem(&result.Diagnostics[j]))
+			}
+		}
+	}
+
+	return lines
+}
+
+// reportedElsewhere says whether a problem only repeats that another file is
+// invalid, when that file's own problems are listed too.
+func reportedElsewhere(invalid map[string]bool, file string, diagnostic *project.Diagnostic) bool {
+	if !diagnostic.Repeats() {
+		return false
+	}
+
+	for _, related := range diagnostic.Related {
+		if !invalid[path.Join(path.Dir(file), related.Artifact)] {
+			return false
+		}
+	}
+
+	return true
+}
+
+// problem is a diagnostic on one line, in the form editors and CI logs link to.
+func problem(diagnostic *project.Diagnostic) string {
+	place := printable(diagnostic.File)
+	if diagnostic.Line > 0 {
+		place += ":" + strconv.Itoa(diagnostic.Line)
+	}
+
+	if diagnostic.Column > 0 {
+		place += ":" + strconv.Itoa(diagnostic.Column)
+	}
+
+	where := string(diagnostic.Code)
+	if diagnostic.Pointer != "" {
+		where += " " + printable(diagnostic.Pointer)
+	}
+
+	return fmt.Sprintf("%s: %s: %s [%s]",
+		place, strings.ToLower(string(diagnostic.Severity)), printable(diagnostic.Message), where)
 }

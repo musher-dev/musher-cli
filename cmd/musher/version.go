@@ -5,6 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/musher-dev/musher-cli/internal/buildinfo"
 	"github.com/musher-dev/musher-cli/internal/output"
 )
 
@@ -23,7 +24,7 @@ func newVersionCmd() *cobra.Command {
 		Example: `  musher version`,
 		Local:   true,
 		Fetch: func(context.Context, *call) (VersionInfo, error) {
-			return VersionInfo{Version: version, Commit: commit, Date: date}, nil
+			return VersionInfo{Version: buildinfo.Version, Commit: buildinfo.Commit, Date: buildinfo.Date}, nil
 		},
 		Text: func(out *output.Writer, info VersionInfo) {
 			out.Print("musher %s\n", info.Version)
