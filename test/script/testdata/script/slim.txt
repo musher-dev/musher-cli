@@ -1,0 +1,54 @@
+[full] skip 'it is about what the slim edition lacks'
+
+# on its own it prints its help, with the commands it has and no other
+exec $MUSHER_BIN --no-color
+stdout 'The slim edition of musher'
+stdout '^  mcp +Give an agent'
+stdout '^  desk +'
+stdout '^  agent +'
+stdout '^  auth +'
+stdout '^  version +'
+! stdout '^  (deploy|build|init|config|doctor|update|work|completion|runner) '
+! stdout '--no-tui'
+
+# a script that says --no-tui works with both editions
+exec $MUSHER_BIN --no-tui version
+stdout '^  edition: slim$'
+exec $MUSHER_BIN version --json
+stdout '"edition":"slim"'
+
+# a command it lacks is refused, whatever follows it
+! exec $MUSHER_BIN deploy --image nginx:1.29 --port 80
+! stdout .
+stderr 'This is the slim edition of musher, which has no ''deploy'''
+stderr 'The full edition has it: https://'
+! exec $MUSHER_BIN update --help
+stderr 'which has no ''update'''
+! exec $MUSHER_BIN runner build
+stderr 'which has no ''runner'''
+! exec $MUSHER_BIN --json build .
+! stdout .
+stderr '^{"error":{"code":"ERR-USAGE","exitCode":64,.*}}$'
+
+# an API that cannot be reached
+env MUSHER_API_KEY=key
+! exec $MUSHER_BIN --json --api-url http://127.0.0.1:1 desk list
+! stdout .
+stderr '^{"error":{"code":"ERR-NETWORK","exitCode":3,.*}}$'
+! exec $MUSHER_BIN --no-color desk list
+stderr 'The API may be down'
+! stderr 'doctor'
+
+# a hint names no command it lacks
+! exec $MUSHER_BIN --no-color agent link broken
+stderr 'run this command again'
+! stderr 'musher validate'
+! exec $MUSHER_BIN --no-color mcp serve --desk support --role worker --name d2-w1
+stderr 'A coordinator sees it with list_work'
+
+-- broken/agent.yaml --
+specVersion: v2
+kind: AGENT
+metadata: {slug: broken}
+spec:
+  profil: {displayName: Balto}

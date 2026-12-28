@@ -1,3 +1,5 @@
+[slim] skip 'it has no completion'
+
 # documented completion command
 exec $MUSHER_BIN --no-color --no-input completion bash
 stdout 'bash completion'

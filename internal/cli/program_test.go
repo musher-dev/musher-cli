@@ -8,6 +8,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/musher-dev/musher-cli/internal/cli/clitest"
+	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/testutil"
 )
@@ -67,4 +68,44 @@ func TestProgramIsWhatItIsGiven(t *testing.T) {
 	}
 
 	clitest.WantAll(t, run(nil, "secret"), "ran secret")
+}
+
+// seenUpdates counts what the root command asks of it.
+type seenUpdates struct{ looked, told int }
+
+func (u *seenUpdates) Look() { u.looked++ }
+
+func (u *seenUpdates) Tell(*output.Writer) { u.told++ }
+
+// TestUpdatesRunBesideOrdinaryCommands also runs a program that has none, which must
+// neither look nor fail.
+func TestUpdatesRunBesideOrdinaryCommands(t *testing.T) {
+	testutil.OverridePaths(t, t.TempDir())
+
+	updates := &seenUpdates{}
+
+	for _, test := range []struct {
+		updates  Updates
+		declared meta.Lifecycle
+		want     seenUpdates
+	}{
+		{nil, meta.Lifecycle{}, seenUpdates{}},
+		{updates, meta.Lifecycle{NoUpdates: true}, seenUpdates{}},
+		{updates, meta.Lifecycle{NoConfig: true}, seenUpdates{}},
+		{updates, meta.Lifecycle{}, seenUpdates{looked: 1, told: 1}},
+	} {
+		out, _, _ := clitest.Writer(false, false)
+		hello := meta.WithLifecycle(&cobra.Command{Use: "hello", Run: func(*cobra.Command, []string) {}}, test.declared)
+
+		root := NewRoot(out, &Program{Groups: []Group{{ID: "one", Title: "One:", Commands: []*cobra.Command{hello}}}, Updates: test.updates})
+		root.SetArgs([]string{"hello"})
+
+		if err := root.ExecuteContext(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+
+		if *updates != test.want {
+			t.Errorf("%+v: updates = %+v, want %+v", test.declared, *updates, test.want)
+		}
+	}
 }

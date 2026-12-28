@@ -1,0 +1,42 @@
+package main
+
+import (
+	"github.com/spf13/cobra"
+
+	"github.com/musher-dev/musher-cli/internal/cli"
+	"github.com/musher-dev/musher-cli/internal/cli/agent"
+	"github.com/musher-dev/musher-cli/internal/cli/auth"
+	"github.com/musher-dev/musher-cli/internal/cli/desk"
+	"github.com/musher-dev/musher-cli/internal/cli/mcp"
+	versioncmd "github.com/musher-dev/musher-cli/internal/cli/version"
+)
+
+// slimLacks are the root commands of the full edition that the slim one has not. The
+// packages that make them are not linked, so a test compares this with them.
+var slimLacks = []string{
+	"init", "validate", "build", "deploy",
+	"deployment", "status", "logs", "replica",
+	"environment", "variable", "custom-domain", "endpoint", "volume", "shared-volume", "registry-credential",
+	"listing", "blueprint", "component",
+	"work", "config", "doctor", "update", "completion",
+	"runner",
+}
+
+// newSlimProgram lists the commands of the slim edition, for images in which agents work
+// (docs/decisions/0007). It has no tag, so that the tests of the full edition see it.
+func newSlimProgram() *cli.Program {
+	return &cli.Program{
+		Long: `The slim edition of musher, for images in which agents work.
+
+It serves a desk's worklist to an agent, works at a desk, signs an agent in and
+reports how it is. It does not update itself. The full edition has every command:
+https://github.com/musher-dev/musher-cli#install`,
+		Groups: []cli.Group{
+			{ID: groupRun, Title: "Run:", Commands: []*cobra.Command{agent.New(factory)}},
+			{ID: groupOrganization, Title: "Organization:", Commands: []*cobra.Command{desk.New(factory)}},
+			{ID: groupMachine, Title: "This machine:", Commands: []*cobra.Command{auth.New(factory), versioncmd.New(factory)}},
+			{ID: groupAgents, Title: "For agents:", Commands: []*cobra.Command{mcp.New()}},
+		},
+		Lacks: slimLacks,
+	}
+}

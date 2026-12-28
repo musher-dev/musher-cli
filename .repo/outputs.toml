@@ -11,7 +11,7 @@ schema_version = 2
 [[outputs]]
 id = "binaries"
 kind = "bundle"
-description = "Each vX.Y.Z release: the musher binary for linux, darwin and windows on amd64 and arm64, built with CGO off (so linux/amd64 is the static binary host-images bakes into the musher-build-runner guest), checksums.txt, install.sh and install.ps1, and the runner self-test schema."
+description = "Each vX.Y.Z release: the musher binary for linux, darwin and windows on amd64 and arm64, built with CGO off (so linux/amd64 is the static binary host-images bakes into the musher-build-runner guest), the slim edition for linux on both (musher_X.Y.Z_linux_<arch>_slim.tar.gz, for images in which agents work), one checksums.txt for all, install.sh and install.ps1, and the runner self-test schema."
 source = "cmd/musher/"
 publish_workflow = "release.yml"
 location = "https://github.com/musher-dev/musher-cli/releases"

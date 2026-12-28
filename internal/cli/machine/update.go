@@ -1,5 +1,5 @@
 // Package machine makes the commands about this copy of musher and the machine it is
-// on: doctor, update, version and completion.
+// on: doctor, update and completion. It also looks for a new version beside others.
 package machine
 
 import (

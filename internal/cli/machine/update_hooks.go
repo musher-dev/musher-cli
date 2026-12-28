@@ -1,4 +1,4 @@
-package cli
+package machine
 
 import (
 	"sync"
@@ -9,6 +9,15 @@ import (
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/update"
 )
+
+// Updates looks for a new version of musher beside a command, and says so after it.
+type Updates struct{}
+
+// Look starts looking, and does not wait for the answer.
+func (Updates) Look() { maybeStartAgent(buildinfo.Version) }
+
+// Tell says what was found.
+func (Updates) Tell(out *output.Writer) { renderUpdateNotice(out, buildinfo.Version) }
 
 var agentWG sync.WaitGroup //nolint:gochecknoglobals // lifecycle coordination between pre/post run hooks
 

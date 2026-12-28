@@ -1,3 +1,5 @@
+[slim] skip 'slim.txt has its help'
+
 # documented global flags
 
 # --json flag

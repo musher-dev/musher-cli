@@ -1,3 +1,5 @@
+[slim] skip 'it has no validate or deploy'
+
 # deploy and build find the project as validate does, and refuse an invalid one
 # with the same lines, before anything is built
 cd broken/src

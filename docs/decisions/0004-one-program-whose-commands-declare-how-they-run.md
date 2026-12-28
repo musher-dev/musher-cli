@@ -7,6 +7,9 @@ deciders: ["@justinmerrell"]
 
 # 0004 — One program, whose commands declare how they run
 
+Amended by [0007](0007-a-slim-edition-for-images-in-which-agents-work.md): the program is also built with a shorter list
+of commands.
+
 ## Context
 
 `musher` is a tool that people run, and also software that other programs keep running: the host agent starts

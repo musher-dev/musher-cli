@@ -27,9 +27,16 @@ func init() {
 // Program is what one build of the CLI is made of. The root command knows no command:
 // a program gives it them.
 type Program struct {
+	// Long is what its help begins with. Without one it is the full edition's.
+	Long   string
 	Groups []Group
 	// Hidden are the commands that no help lists.
 	Hidden []*cobra.Command
+	// Lacks are the root commands of the full edition that this one has not. Each fails
+	// and says so, or it would read as a typing error.
+	Lacks []string
+	// Updates looks for a new version of the program. Without it nothing does.
+	Updates Updates
 	// Home is what the program opens when it is run on its own. Without one it prints help.
 	Home Home
 }
@@ -39,6 +46,14 @@ type Group struct {
 	ID       string
 	Title    string
 	Commands []*cobra.Command
+}
+
+// Updates runs beside every command that leaves room for it (meta.Lifecycle).
+type Updates interface {
+	// Look starts looking for a new version, and does not wait for the answer.
+	Look()
+	// Tell says that there is one.
+	Tell(out *output.Writer)
 }
 
 // Home is an interactive UI.
@@ -51,6 +66,7 @@ type Home interface {
 // root is the state of the root command while a command line runs.
 type root struct {
 	out       *output.Writer
+	updates   Updates
 	home      Home
 	flags     rootFlags
 	apiURL    string
@@ -60,7 +76,7 @@ type root struct {
 
 // NewRoot returns the root command of a program, which writes to out.
 func NewRoot(out *output.Writer, program *Program) *cobra.Command {
-	r := &root{out: out, home: program.Home}
+	r := &root{out: out, updates: program.Updates, home: program.Home}
 
 	rootCmd := &cobra.Command{
 		Use:   "musher",
@@ -95,7 +111,36 @@ terminal to open the interactive UI.`,
 
 	rootCmd.AddCommand(program.Hidden...)
 
+	for _, name := range program.Lacks {
+		rootCmd.AddCommand(newLackingCmd(name))
+	}
+
+	if program.Long != "" {
+		rootCmd.Long = program.Long
+	}
+
+	if program.Home == nil {
+		_ = rootCmd.PersistentFlags().MarkHidden("no-tui") //nolint:errcheck // MarkHidden cannot fail for registered flags
+	}
+
 	return rootCmd
+}
+
+// newLackingCmd stands for a command that only the full edition has. It reads no flag, so
+// that its --help fails too. A help text and exit code 0 would say that it is there.
+func newLackingCmd(name string) *cobra.Command {
+	const install = "https://github.com/musher-dev/musher-cli#install"
+
+	refuse := func(*cobra.Command, []string) error {
+		return clierrors.UsageFailure(
+			fmt.Sprintf("This is the %s edition of musher, which has no '%s'", buildinfo.Edition, name),
+			"The full edition has it: "+install)
+	}
+
+	cmd := &cobra.Command{Use: name, Hidden: true, DisableFlagParsing: true, Args: refuse, RunE: refuse}
+	cmd.SetHelpTemplate("Only the full edition of musher has '" + name + "': " + install + "\n") // for `musher help <name>`
+
+	return cmd
 }
 
 func (r *root) addFlags(rootCmd *cobra.Command) {
@@ -155,17 +200,17 @@ func (r *root) before(cmd *cobra.Command, _ []string) error {
 	cfg := config.LoadWithOverrides(overrides)
 	cmd.SetContext(config.WithContext(cmd.Context(), cfg))
 
-	if !runs.NoUpdates {
-		maybeStartAgent(buildinfo.Version)
+	if r.updates != nil && !runs.NoUpdates {
+		r.updates.Look()
 	}
 
 	return nil
 }
 
 // after runs after every command that did not fail.
-func (*root) after(cmd *cobra.Command, _ []string) error {
-	if runs := meta.LifecycleOf(cmd); !runs.NoConfig && !runs.NoUpdates {
-		renderUpdateNotice(output.FromContext(cmd.Context()), buildinfo.Version)
+func (r *root) after(cmd *cobra.Command, _ []string) error {
+	if runs := meta.LifecycleOf(cmd); r.updates != nil && !runs.NoConfig && !runs.NoUpdates {
+		r.updates.Tell(output.FromContext(cmd.Context()))
 	}
 
 	return nil

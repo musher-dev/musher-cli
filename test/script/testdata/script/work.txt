@@ -1,3 +1,5 @@
+[slim] skip 'it has no work'
+
 # The worklist works signed out and offline, and looking makes nothing.
 
 exec $MUSHER_BIN --no-color --no-input work list

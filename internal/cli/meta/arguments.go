@@ -60,6 +60,14 @@ var MovedCommands = map[string]string{
 	"musher config profile active": "musher config profile get",
 }
 
+// hasCommand reports whether the program has a command, written with its `musher`. An
+// edition can lack what a renamed command is called now.
+func hasCommand(root *cobra.Command, path string) bool {
+	_, rest, err := root.Find(strings.Fields(path)[1:])
+
+	return err == nil && len(rest) == 0
+}
+
 // GroupArgs is the argument validator of a command that only holds others: any
 // argument is a subcommand it does not have.
 func GroupArgs(cmd *cobra.Command, args []string) error {
@@ -68,7 +76,7 @@ func GroupArgs(cmd *cobra.Command, args []string) error {
 	}
 
 	hint := fmt.Sprintf("Run '%s --help' for its commands", cmd.CommandPath())
-	if moved, ok := MovedCommands[cmd.CommandPath()+" "+args[0]]; ok {
+	if moved, ok := MovedCommands[cmd.CommandPath()+" "+args[0]]; ok && hasCommand(cmd.Root(), moved) {
 		hint = fmt.Sprintf("Use '%s'", moved)
 	}
 

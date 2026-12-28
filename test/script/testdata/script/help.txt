@@ -1,3 +1,5 @@
+[slim] skip 'slim.txt has its help'
+
 # root help stays stable and readable in a real process
 exec $MUSHER_BIN --no-color --no-input --help
 stdout 'Deploy and manage containerized applications on the Musher platform'

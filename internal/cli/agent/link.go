@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/pflag"
 
 	"github.com/musher-dev/musher-cli/internal/auth"
+	"github.com/musher-dev/musher-cli/internal/buildinfo"
 	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	"github.com/musher-dev/musher-cli/internal/cli/signin"
@@ -37,8 +38,10 @@ func newAgentLinkCmd(factory kit.Factory) *cobra.Command {
 		Long: `Put the agent whose spec is in this folder under Agents in Musher, and keep it
 there while it runs. Run it beside the agent. In order, it:
 
-  1. checks the agent's spec, .musher/agent.yaml, as 'musher validate' does. A path
-     names another file, or a folder that holds one;
+` + buildinfo.ByEdition(`  1. checks the agent's spec, .musher/agent.yaml, as 'musher validate' does. A path
+     names another file, or a folder that holds one;`,
+			`  1. checks the agent's spec, .musher/agent.yaml. A path names another file, or a
+     folder that holds one;`) + `
   2. signs the agent in as itself, if this machine has no sign-in yet. A person in
      your organization approves it in the browser. In a container or over SSH the
      browser cannot come back to this machine: --no-browser prints a link whose page
@@ -108,7 +111,9 @@ func readAgentSpec(out *output.Writer, path string) (*project.Agent, error) {
 	if spec == nil {
 		return nil, &clierrors.CLIError{
 			Message: "The agent's spec is not valid, so nothing was sent: " + shown,
-			Hint:    "Fix the problems listed above, and check it again with 'musher validate " + shown + "'",
+			Hint: buildinfo.ByEdition(
+				"Fix the problems listed above, and check it again with 'musher validate "+shown+"'",
+				"Fix the problems listed above, and run this command again"),
 			Details: source.Problems(report),
 			Code:    clierrors.ExitInvalidSpec,
 		}

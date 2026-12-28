@@ -1,3 +1,5 @@
+[slim] skip 'it has no config, init or build'
+
 # documented subcommand groups exist with expected verbs
 
 # auth subcommands

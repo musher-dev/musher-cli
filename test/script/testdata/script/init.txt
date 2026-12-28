@@ -1,3 +1,5 @@
+[slim] skip 'it has no init'
+
 # init writes a project, and stdout has a line for each file
 exec $MUSHER_BIN --no-color --no-input init app --repository ghcr.io/acme/web --port 3000
 cmp stdout created.txt
