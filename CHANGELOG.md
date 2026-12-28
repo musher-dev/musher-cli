@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.8.12](https://github.com/musher-dev/musher-cli/compare/v0.8.11...v0.8.12) (2026-12-28)
+
+
+### Features
+
+* **validate:** accept whom an agent asks to act as ([#253](https://github.com/musher-dev/musher-cli/issues/253)) ([d1a6a8a](https://github.com/musher-dev/musher-cli/commit/d1a6a8ae1bb76c9e8839bfa5c464d07da48fb540))
+
+
+### Bug Fixes
+
+* **cli:** sign an agent in with a name and title of up to 200 characters ([#251](https://github.com/musher-dev/musher-cli/issues/251)) ([b15bc1e](https://github.com/musher-dev/musher-cli/commit/b15bc1e29f568371516d5454d1e90b542b303df0))
+
 ## [0.8.11](https://github.com/musher-dev/musher-cli/compare/v0.8.10...v0.8.11) (2026-12-28)
 
 
