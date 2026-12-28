@@ -182,7 +182,7 @@ All are under `internal/`.
 | `wording` | How values and texts read on a terminal: ages, sizes, a stranger's text |
 | `policy`, `testutil` | Tests of the architecture, and helpers for tests |
 
-`observability` also has an OpenTelemetry setup. No command calls it, so the CLI sends no telemetry.
+The CLI sends no telemetry.
 
 ## Trust
 

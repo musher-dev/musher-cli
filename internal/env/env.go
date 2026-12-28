@@ -105,13 +105,6 @@ const (
 	// DockerConfig is the docker configuration directory; runner mode points
 	// it at a private directory on the scratch disk.
 	DockerConfig = "DOCKER_CONFIG"
-
-	// OTELServiceName overrides the OpenTelemetry service.name resource attribute.
-	OTELServiceName = "OTEL_SERVICE_NAME"
-	// OTELEnvironment overrides the deployment.environment resource attribute.
-	OTELEnvironment = "OTEL_ENVIRONMENT"
-	// OTELEnabled gates whether telemetry is exported.
-	OTELEnabled = "OTEL_ENABLED"
 )
 
 // Get returns the value of the named environment variable, or "" if unset.

@@ -10,21 +10,18 @@ import (
 
 // unpublished are the variables no person is told to set, and why.
 var unpublished = map[string]string{
-	APIURL:          "a configuration key has it",
-	InputsFile:      "runner mode",
-	ResultsFile:     "runner mode",
-	RegistryHost:    "runner mode",
-	TmpDir:          "the system's",
-	XDGRuntimeDir:   "the system's",
-	SSHConnection:   "the system's",
-	Display:         "the system's",
-	WaylandDisplay:  "the system's",
-	WSLDistro:       "the system's",
-	SudoUser:        "the system's",
-	Term:            "the system's",
-	OTELServiceName: "for tracing the CLI itself",
-	OTELEnvironment: "for tracing the CLI itself",
-	OTELEnabled:     "for tracing the CLI itself",
+	APIURL:         "a configuration key has it",
+	InputsFile:     "runner mode",
+	ResultsFile:    "runner mode",
+	RegistryHost:   "runner mode",
+	TmpDir:         "the system's",
+	XDGRuntimeDir:  "the system's",
+	SSHConnection:  "the system's",
+	Display:        "the system's",
+	WaylandDisplay: "the system's",
+	WSLDistro:      "the system's",
+	SudoUser:       "the system's",
+	Term:           "the system's",
 }
 
 // TestEveryVariableIsPublishedOrNot makes a new variable a decision.
