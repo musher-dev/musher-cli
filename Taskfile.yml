@@ -17,8 +17,8 @@ vars:
   # It may only come down.
   MAX_BINARY_MB: '62'
   # The total coverage floor `check:coverage:floor` enforces, locally and in CI.
-  # Override one run with `task check:coverage:floor COVERAGE_THRESHOLD=80`.
-  COVERAGE_THRESHOLD: '78'
+  # Override one run with `task check:coverage:floor COVERAGE_THRESHOLD=90`.
+  COVERAGE_THRESHOLD: '85'
   # `go test` starts packages in the order it is given them, and these two take
   # longest. Listed last, test/script ran alone for the final 17 to 37 seconds.
   TEST_PACKAGES: ./test/script ./cmd/musher ./...
@@ -538,10 +538,12 @@ tasks:
   check:test-cover:
     desc: Run tests with coverage
     cmds:
-      - go test -v -race -coverprofile=coverage.all {{.TEST_PACKAGES}}
-      # What only the tests use is no part of the program, and no test of its own
-      # runs it: the total is of what we ship.
-      - grep -vE '/internal/(testutil|cli/clitest)/' coverage.all > coverage.out
+      # A line counts as covered whichever package's tests ran it. Every package reports on
+      # all of them, so awk adds up what they say of each block, and leaves out test helpers.
+      - go test -v -race -coverpkg=./cmd/...,./internal/... -coverprofile=coverage.all {{.TEST_PACKAGES}}
+      - >-
+        awk 'NR == 1 { print; next } !/\/internal\/(testutil|cli\/clitest)\// { runs[$1 " " $2] += $3 }
+        END { for (block in runs) print block, runs[block] }' coverage.all > coverage.out
       - rm coverage.all
       - go tool cover -html=coverage.out -o coverage.html
 
