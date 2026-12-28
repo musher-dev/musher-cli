@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.3](https://github.com/musher-dev/musher-cli/compare/v0.8.2...v0.8.3) (2026-12-28)
+
+
+### Bug Fixes
+
+* **update:** pick only the full edition's archive ([#215](https://github.com/musher-dev/musher-cli/issues/215)) ([8d11296](https://github.com/musher-dev/musher-cli/commit/8d11296057f4836f52509148e2d24f7a354b363a))
+
 ## [0.8.2](https://github.com/musher-dev/musher-cli/compare/v0.8.1...v0.8.2) (2026-12-28)
 
 
