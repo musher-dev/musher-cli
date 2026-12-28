@@ -1,0 +1,1254 @@
+{
+ "run-approval-deny": {
+  "calls": [
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/api/sessions/api_1796600620_073ac8a6",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": null,
+    "body": null
+   },
+   {
+    "method": "POST",
+    "url": "http://127.0.0.1:8642/v1/runs",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "body": {
+     "input": "hello",
+     "session_id": "api_1796600620_073ac8a6"
+    }
+   },
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/v1/runs/run_6cb8ee79f91340a38531ceeea2d1f974/events",
+    "authorization": "Bearer test-key",
+    "accept": "text/event-stream",
+    "idempotencyKey": null,
+    "body": null
+   },
+   {
+    "method": "POST",
+    "url": "http://127.0.0.1:8642/v1/runs/run_6cb8ee79f91340a38531ceeea2d1f974/approval",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": null,
+    "body": {
+     "request_id": "70991bd7e97a43a8b099fda6502eea26",
+     "execution_generation": 2,
+     "choice": "deny"
+    }
+   },
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/api/sessions/api_1796600620_073ac8a6",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": null,
+    "body": null
+   }
+  ],
+  "events": [
+   {
+    "type": "turn.started",
+    "threadId": "api_1796600620_073ac8a6",
+    "turnId": "run_6cb8ee79f91340a38531ceeea2d1f974",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+   },
+   {
+    "type": "tool.started",
+    "threadId": "api_1796600620_073ac8a6",
+    "turnId": "run_6cb8ee79f91340a38531ceeea2d1f974",
+    "toolCallId": "call_13",
+    "name": "terminal",
+    "summary": "rm -r /tmp/musher-approval-probe"
+   },
+   {
+    "type": "approval.requested",
+    "threadId": "api_1796600620_073ac8a6",
+    "turnId": "run_6cb8ee79f91340a38531ceeea2d1f974",
+    "approvalId": "70991bd7e97a43a8b099fda6502eea26",
+    "kind": "command",
+    "summary": "rm -r /tmp/musher-approval-probe",
+    "choices": [
+     "once",
+     "deny",
+     "always"
+    ],
+    "expiresAt": null
+   },
+   {
+    "type": "approval.settled",
+    "threadId": "api_1796600620_073ac8a6",
+    "turnId": "run_6cb8ee79f91340a38531ceeea2d1f974",
+    "approvalId": "70991bd7e97a43a8b099fda6502eea26",
+    "choice": null
+   },
+   {
+    "type": "tool.completed",
+    "threadId": "api_1796600620_073ac8a6",
+    "turnId": "run_6cb8ee79f91340a38531ceeea2d1f974",
+    "toolCallId": "call_13",
+    "name": "terminal",
+    "status": "error"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "api_1796600620_073ac8a6",
+    "turnId": "run_6cb8ee79f91340a38531ceeea2d1f974",
+    "text": "\n\nI read t"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "api_1796600620_073ac8a6",
+    "turnId": "run_6cb8ee79f91340a38531ceeea2d1f974",
+    "text": "he file."
+   },
+   {
+    "type": "message.delta",
+    "threadId": "api_1796600620_073ac8a6",
+    "turnId": "run_6cb8ee79f91340a38531ceeea2d1f974",
+    "text": " The stu"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "api_1796600620_073ac8a6",
+    "turnId": "run_6cb8ee79f91340a38531ceeea2d1f974",
+    "text": "b says: "
+   },
+   {
+    "type": "message.delta",
+    "threadId": "api_1796600620_073ac8a6",
+    "turnId": "run_6cb8ee79f91340a38531ceeea2d1f974",
+    "text": "done rea"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "api_1796600620_073ac8a6",
+    "turnId": "run_6cb8ee79f91340a38531ceeea2d1f974",
+    "text": "ding."
+   },
+   {
+    "type": "turn.completed",
+    "threadId": "api_1796600620_073ac8a6",
+    "turnId": "run_6cb8ee79f91340a38531ceeea2d1f974",
+    "text": "I read the file. The stub says: done reading.",
+    "usage": {
+     "inputTokens": 20803,
+     "outputTokens": 24,
+     "cacheReadTokens": 0,
+     "cacheWriteTokens": 0,
+     "modelCalls": 2
+    }
+   }
+  ],
+  "result": {
+   "type": "command.result",
+   "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+   "ok": true,
+   "result": {
+    "turnId": "run_6cb8ee79f91340a38531ceeea2d1f974"
+   }
+  }
+ },
+ "run-approval-once": {
+  "calls": [
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/api/sessions/api_1796600620_073ac8a6",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": null,
+    "body": null
+   },
+   {
+    "method": "POST",
+    "url": "http://127.0.0.1:8642/v1/runs",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "body": {
+     "input": "hello",
+     "session_id": "api_1796600620_073ac8a6"
+    }
+   },
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/v1/runs/run_5af2ff3238424512ac8c3d9b81ffea2d/events",
+    "authorization": "Bearer test-key",
+    "accept": "text/event-stream",
+    "idempotencyKey": null,
+    "body": null
+   },
+   {
+    "method": "POST",
+    "url": "http://127.0.0.1:8642/v1/runs/run_5af2ff3238424512ac8c3d9b81ffea2d/approval",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": null,
+    "body": {
+     "request_id": "30d26339b0524bf39a4c6f1780dd3ce4",
+     "execution_generation": 1,
+     "choice": "once"
+    }
+   },
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/api/sessions/api_1796600620_073ac8a6",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": null,
+    "body": null
+   }
+  ],
+  "events": [
+   {
+    "type": "turn.started",
+    "threadId": "api_1796600620_073ac8a6",
+    "turnId": "run_5af2ff3238424512ac8c3d9b81ffea2d",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+   },
+   {
+    "type": "tool.started",
+    "threadId": "api_1796600620_073ac8a6",
+    "turnId": "run_5af2ff3238424512ac8c3d9b81ffea2d",
+    "toolCallId": "call_9",
+    "name": "terminal",
+    "summary": "rm -r /tmp/musher-approval-probe"
+   },
+   {
+    "type": "approval.requested",
+    "threadId": "api_1796600620_073ac8a6",
+    "turnId": "run_5af2ff3238424512ac8c3d9b81ffea2d",
+    "approvalId": "30d26339b0524bf39a4c6f1780dd3ce4",
+    "kind": "command",
+    "summary": "rm -r /tmp/musher-approval-probe",
+    "choices": [
+     "once",
+     "deny",
+     "always"
+    ],
+    "expiresAt": null
+   },
+   {
+    "type": "approval.settled",
+    "threadId": "api_1796600620_073ac8a6",
+    "turnId": "run_5af2ff3238424512ac8c3d9b81ffea2d",
+    "approvalId": "30d26339b0524bf39a4c6f1780dd3ce4",
+    "choice": null
+   },
+   {
+    "type": "tool.completed",
+    "threadId": "api_1796600620_073ac8a6",
+    "turnId": "run_5af2ff3238424512ac8c3d9b81ffea2d",
+    "toolCallId": "call_9",
+    "name": "terminal",
+    "status": "error"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "api_1796600620_073ac8a6",
+    "turnId": "run_5af2ff3238424512ac8c3d9b81ffea2d",
+    "text": "\n\nI read t"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "api_1796600620_073ac8a6",
+    "turnId": "run_5af2ff3238424512ac8c3d9b81ffea2d",
+    "text": "he file."
+   },
+   {
+    "type": "message.delta",
+    "threadId": "api_1796600620_073ac8a6",
+    "turnId": "run_5af2ff3238424512ac8c3d9b81ffea2d",
+    "text": " The stu"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "api_1796600620_073ac8a6",
+    "turnId": "run_5af2ff3238424512ac8c3d9b81ffea2d",
+    "text": "b says: "
+   },
+   {
+    "type": "message.delta",
+    "threadId": "api_1796600620_073ac8a6",
+    "turnId": "run_5af2ff3238424512ac8c3d9b81ffea2d",
+    "text": "done rea"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "api_1796600620_073ac8a6",
+    "turnId": "run_5af2ff3238424512ac8c3d9b81ffea2d",
+    "text": "ding."
+   },
+   {
+    "type": "turn.completed",
+    "threadId": "api_1796600620_073ac8a6",
+    "turnId": "run_5af2ff3238424512ac8c3d9b81ffea2d",
+    "text": "I read the file. The stub says: done reading.",
+    "usage": {
+     "inputTokens": 20449,
+     "outputTokens": 24,
+     "cacheReadTokens": 0,
+     "cacheWriteTokens": 0,
+     "modelCalls": 2
+    }
+   }
+  ],
+  "result": {
+   "type": "command.result",
+   "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+   "ok": true,
+   "result": {
+    "turnId": "run_5af2ff3238424512ac8c3d9b81ffea2d"
+   }
+  }
+ },
+ "run-cancelled": {
+  "calls": [
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/api/sessions/api_1",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": null,
+    "body": null
+   },
+   {
+    "method": "POST",
+    "url": "http://127.0.0.1:8642/v1/runs",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "body": {
+     "input": "hello",
+     "session_id": "api_1"
+    }
+   },
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/v1/runs/r1/events",
+    "authorization": "Bearer test-key",
+    "accept": "text/event-stream",
+    "idempotencyKey": null,
+    "body": null
+   }
+  ],
+  "events": [
+   {
+    "type": "turn.started",
+    "threadId": "api_1",
+    "turnId": "r1",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+   },
+   {
+    "type": "turn.aborted",
+    "threadId": "api_1",
+    "turnId": "r1"
+   }
+  ],
+  "result": {
+   "type": "command.result",
+   "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+   "ok": true,
+   "result": {
+    "turnId": "r1"
+   }
+  }
+ },
+ "run-edges": {
+  "calls": [
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/api/sessions/api_1",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": null,
+    "body": null
+   },
+   {
+    "method": "POST",
+    "url": "http://127.0.0.1:8642/v1/runs",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "body": {
+     "input": "hello",
+     "session_id": "api_1"
+    }
+   },
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/v1/runs/run%201%2F%C3%A9/events",
+    "authorization": "Bearer test-key",
+    "accept": "text/event-stream",
+    "idempotencyKey": null,
+    "body": null
+   },
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/api/sessions/api_1",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": null,
+    "body": null
+   }
+  ],
+  "events": [
+   {
+    "type": "turn.started",
+    "threadId": "api_1",
+    "turnId": "run 1/é",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "api_1",
+    "turnId": "run 1/é",
+    "text": "é😀 <a> &  "
+   },
+   {
+    "type": "tool.started",
+    "threadId": "api_1",
+    "turnId": "run 1/é",
+    "toolCallId": null,
+    "name": null,
+    "summary": null
+   },
+   {
+    "type": "tool.started",
+    "threadId": "api_1",
+    "turnId": "run 1/é",
+    "toolCallId": null,
+    "name": null,
+    "summary": null
+   },
+   {
+    "type": "tool.completed",
+    "threadId": "api_1",
+    "turnId": "run 1/é",
+    "toolCallId": null,
+    "name": "t",
+    "status": "error"
+   },
+   {
+    "type": "tool.completed",
+    "threadId": "api_1",
+    "turnId": "run 1/é",
+    "toolCallId": null,
+    "name": "t",
+    "status": "ok"
+   },
+   {
+    "type": "approval.requested",
+    "threadId": "api_1",
+    "turnId": "run 1/é",
+    "approvalId": "a1",
+    "kind": "command",
+    "summary": "what for",
+    "choices": [
+     "once",
+     "deny"
+    ],
+    "expiresAt": null
+   },
+   {
+    "type": "approval.requested",
+    "threadId": "api_1",
+    "turnId": "run 1/é",
+    "approvalId": "a2",
+    "kind": "command",
+    "summary": "ls",
+    "choices": [
+     "deny",
+     "always"
+    ],
+    "expiresAt": null
+   },
+   {
+    "type": "approval.settled",
+    "threadId": "api_1",
+    "turnId": "run 1/é",
+    "approvalId": "a1",
+    "choice": "always"
+   },
+   {
+    "type": "approval.settled",
+    "threadId": "api_1",
+    "turnId": "run 1/é",
+    "approvalId": "a1",
+    "choice": null
+   },
+   {
+    "type": "turn.completed",
+    "threadId": "api_1",
+    "turnId": "run 1/é",
+    "text": null,
+    "usage": {
+     "inputTokens": 1,
+     "outputTokens": null,
+     "cacheReadTokens": 4,
+     "cacheWriteTokens": 3,
+     "modelCalls": 3
+    }
+   }
+  ],
+  "result": {
+   "type": "command.result",
+   "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+   "ok": true,
+   "result": {
+    "turnId": "run 1/é"
+   }
+  }
+ },
+ "run-failed-silently": {
+  "calls": [
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/api/sessions/api_1",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": null,
+    "body": null
+   },
+   {
+    "method": "POST",
+    "url": "http://127.0.0.1:8642/v1/runs",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "body": {
+     "input": "hello",
+     "session_id": "api_1"
+    }
+   },
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/v1/runs/r1/events",
+    "authorization": "Bearer test-key",
+    "accept": "text/event-stream",
+    "idempotencyKey": null,
+    "body": null
+   }
+  ],
+  "events": [
+   {
+    "type": "turn.started",
+    "threadId": "api_1",
+    "turnId": "r1",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+   },
+   {
+    "type": "turn.failed",
+    "threadId": "api_1",
+    "turnId": "r1",
+    "problem": {
+     "code": "harness-error",
+     "detail": "the run failed"
+    }
+   }
+  ],
+  "result": {
+   "type": "command.result",
+   "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+   "ok": true,
+   "result": {
+    "turnId": "r1"
+   }
+  }
+ },
+ "run-failed": {
+  "calls": [
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/api/sessions/api_1",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": null,
+    "body": null
+   },
+   {
+    "method": "POST",
+    "url": "http://127.0.0.1:8642/v1/runs",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "body": {
+     "input": "hello",
+     "session_id": "api_1"
+    }
+   },
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/v1/runs/r1/events",
+    "authorization": "Bearer test-key",
+    "accept": "text/event-stream",
+    "idempotencyKey": null,
+    "body": null
+   }
+  ],
+  "events": [
+   {
+    "type": "turn.started",
+    "threadId": "api_1",
+    "turnId": "r1",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+   },
+   {
+    "type": "turn.failed",
+    "threadId": "api_1",
+    "turnId": "r1",
+    "problem": {
+     "code": "harness-error",
+     "detail": "boom"
+    }
+   }
+  ],
+  "result": {
+   "type": "command.result",
+   "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+   "ok": true,
+   "result": {
+    "turnId": "r1"
+   }
+  }
+ },
+ "run-interrupted": {
+  "calls": [
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/api/sessions/api_1",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": null,
+    "body": null
+   },
+   {
+    "method": "POST",
+    "url": "http://127.0.0.1:8642/v1/runs",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "body": {
+     "input": "hello",
+     "session_id": "api_1"
+    }
+   },
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/v1/runs/r1/events",
+    "authorization": "Bearer test-key",
+    "accept": "text/event-stream",
+    "idempotencyKey": null,
+    "body": null
+   }
+  ],
+  "events": [
+   {
+    "type": "turn.started",
+    "threadId": "api_1",
+    "turnId": "r1",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+   },
+   {
+    "type": "turn.aborted",
+    "threadId": "api_1",
+    "turnId": "r1"
+   }
+  ],
+  "result": {
+   "type": "command.result",
+   "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+   "ok": true,
+   "result": {
+    "turnId": "r1"
+   }
+  }
+ },
+ "run-text": {
+  "calls": [
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/api/sessions/api_1796599545_00618b2f",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": null,
+    "body": null
+   },
+   {
+    "method": "POST",
+    "url": "http://127.0.0.1:8642/v1/runs",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "body": {
+     "input": "hello",
+     "session_id": "api_1796599545_00618b2f"
+    }
+   },
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/v1/runs/run_0ab0a4bd1ba54d32a790a8e22df865a9/events",
+    "authorization": "Bearer test-key",
+    "accept": "text/event-stream",
+    "idempotencyKey": null,
+    "body": null
+   },
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/api/sessions/api_1796599545_00618b2f",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": null,
+    "body": null
+   }
+  ],
+  "events": [
+   {
+    "type": "turn.started",
+    "threadId": "api_1796599545_00618b2f",
+    "turnId": "run_0ab0a4bd1ba54d32a790a8e22df865a9",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "api_1796599545_00618b2f",
+    "turnId": "run_0ab0a4bd1ba54d32a790a8e22df865a9",
+    "text": "Hello fr"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "api_1796599545_00618b2f",
+    "turnId": "run_0ab0a4bd1ba54d32a790a8e22df865a9",
+    "text": "om the s"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "api_1796599545_00618b2f",
+    "turnId": "run_0ab0a4bd1ba54d32a790a8e22df865a9",
+    "text": "tub mode"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "api_1796599545_00618b2f",
+    "turnId": "run_0ab0a4bd1ba54d32a790a8e22df865a9",
+    "text": "l. You s"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "api_1796599545_00618b2f",
+    "turnId": "run_0ab0a4bd1ba54d32a790a8e22df865a9",
+    "text": "aid: Hel"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "api_1796599545_00618b2f",
+    "turnId": "run_0ab0a4bd1ba54d32a790a8e22df865a9",
+    "text": "lo, firs"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "api_1796599545_00618b2f",
+    "turnId": "run_0ab0a4bd1ba54d32a790a8e22df865a9",
+    "text": "t turn."
+   },
+   {
+    "type": "turn.completed",
+    "threadId": "api_1796599545_00618b2f",
+    "turnId": "run_0ab0a4bd1ba54d32a790a8e22df865a9",
+    "text": "Hello from the stub model. You said: Hello, first turn.",
+    "usage": {
+     "inputTokens": 10164,
+     "outputTokens": 12,
+     "cacheReadTokens": 0,
+     "cacheWriteTokens": 0,
+     "modelCalls": 1
+    }
+   }
+  ],
+  "result": {
+   "type": "command.result",
+   "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+   "ok": true,
+   "result": {
+    "turnId": "run_0ab0a4bd1ba54d32a790a8e22df865a9"
+   }
+  }
+ },
+ "run-tool": {
+  "calls": [
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/api/sessions/api_1796599545_00618b2f",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": null,
+    "body": null
+   },
+   {
+    "method": "POST",
+    "url": "http://127.0.0.1:8642/v1/runs",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "body": {
+     "input": "hello",
+     "session_id": "api_1796599545_00618b2f"
+    }
+   },
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/v1/runs/run_a5adecdf972c4d809bcb0de4d573fd5e/events",
+    "authorization": "Bearer test-key",
+    "accept": "text/event-stream",
+    "idempotencyKey": null,
+    "body": null
+   },
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/api/sessions/api_1796599545_00618b2f",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": null,
+    "body": null
+   }
+  ],
+  "events": [
+   {
+    "type": "turn.started",
+    "threadId": "api_1796599545_00618b2f",
+    "turnId": "run_a5adecdf972c4d809bcb0de4d573fd5e",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+   },
+   {
+    "type": "tool.started",
+    "threadId": "api_1796599545_00618b2f",
+    "turnId": "run_a5adecdf972c4d809bcb0de4d573fd5e",
+    "toolCallId": "call_9",
+    "name": "read_file",
+    "summary": "hostname"
+   },
+   {
+    "type": "tool.completed",
+    "threadId": "api_1796599545_00618b2f",
+    "turnId": "run_a5adecdf972c4d809bcb0de4d573fd5e",
+    "toolCallId": "call_9",
+    "name": "read_file",
+    "status": "ok"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "api_1796599545_00618b2f",
+    "turnId": "run_a5adecdf972c4d809bcb0de4d573fd5e",
+    "text": "\n\nI read t"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "api_1796599545_00618b2f",
+    "turnId": "run_a5adecdf972c4d809bcb0de4d573fd5e",
+    "text": "he file."
+   },
+   {
+    "type": "message.delta",
+    "threadId": "api_1796599545_00618b2f",
+    "turnId": "run_a5adecdf972c4d809bcb0de4d573fd5e",
+    "text": " The stu"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "api_1796599545_00618b2f",
+    "turnId": "run_a5adecdf972c4d809bcb0de4d573fd5e",
+    "text": "b says: "
+   },
+   {
+    "type": "message.delta",
+    "threadId": "api_1796599545_00618b2f",
+    "turnId": "run_a5adecdf972c4d809bcb0de4d573fd5e",
+    "text": "done rea"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "api_1796599545_00618b2f",
+    "turnId": "run_a5adecdf972c4d809bcb0de4d573fd5e",
+    "text": "ding."
+   },
+   {
+    "type": "turn.completed",
+    "threadId": "api_1796599545_00618b2f",
+    "turnId": "run_a5adecdf972c4d809bcb0de4d573fd5e",
+    "text": "I read the file. The stub says: done reading.",
+    "usage": {
+     "inputTokens": 20503,
+     "outputTokens": 24,
+     "cacheReadTokens": 0,
+     "cacheWriteTokens": 0,
+     "modelCalls": 2
+    }
+   }
+  ],
+  "result": {
+   "type": "command.result",
+   "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+   "ok": true,
+   "result": {
+    "turnId": "run_a5adecdf972c4d809bcb0de4d573fd5e"
+   }
+  }
+ },
+ "run-unfinished": {
+  "calls": [
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/api/sessions/api_1",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": null,
+    "body": null
+   },
+   {
+    "method": "POST",
+    "url": "http://127.0.0.1:8642/v1/runs",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "body": {
+     "input": "hello",
+     "session_id": "api_1"
+    }
+   },
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/v1/runs/r1/events",
+    "authorization": "Bearer test-key",
+    "accept": "text/event-stream",
+    "idempotencyKey": null,
+    "body": null
+   }
+  ],
+  "events": [
+   {
+    "type": "turn.started",
+    "threadId": "api_1",
+    "turnId": "r1",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "api_1",
+    "turnId": "r1",
+    "text": "so far"
+   },
+   {
+    "type": "turn.failed",
+    "threadId": "api_1",
+    "turnId": "r1",
+    "problem": {
+     "code": "harness-error",
+     "detail": "the run's event stream ended before the run did"
+    }
+   }
+  ],
+  "result": {
+   "type": "command.result",
+   "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+   "ok": true,
+   "result": {
+    "turnId": "r1"
+   }
+  }
+ },
+ "run-without-usage": {
+  "calls": [
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/api/sessions/api_1",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": null,
+    "body": null
+   },
+   {
+    "method": "POST",
+    "url": "http://127.0.0.1:8642/v1/runs",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "body": {
+     "input": "hello",
+     "session_id": "api_1"
+    }
+   },
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/v1/runs/r1/events",
+    "authorization": "Bearer test-key",
+    "accept": "text/event-stream",
+    "idempotencyKey": null,
+    "body": null
+   },
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/api/sessions/api_1",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": null,
+    "body": null
+   }
+  ],
+  "events": [
+   {
+    "type": "turn.started",
+    "threadId": "api_1",
+    "turnId": "r1",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+   },
+   {
+    "type": "turn.completed",
+    "threadId": "api_1",
+    "turnId": "r1",
+    "text": "done",
+    "usage": null
+   }
+  ],
+  "result": {
+   "type": "command.result",
+   "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+   "ok": true,
+   "result": {
+    "turnId": "r1"
+   }
+  }
+ },
+ "messages": {
+  "result": {
+   "type": "command.result",
+   "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+   "ok": true,
+   "result": {
+    "messages": [
+     {
+      "id": "1",
+      "createdAt": "2026-12-06T23:25:46.063Z",
+      "role": "user",
+      "text": "Hello, first turn.",
+      "origin": "member",
+      "note": null
+     },
+     {
+      "id": "2",
+      "createdAt": "2026-12-06T23:25:53.948Z",
+      "role": "assistant",
+      "text": "Hello from the stub model. You said: Hello, first turn."
+     },
+     {
+      "id": "4",
+      "createdAt": "2026-12-06T23:26:03.284Z",
+      "role": "user",
+      "text": "Second turn: please use a TOOL to read a file.",
+      "origin": "member",
+      "note": null
+     },
+     {
+      "id": "6",
+      "createdAt": "2026-12-06T23:26:04.007Z",
+      "role": "tool",
+      "text": "{\"content\": \"1|e481912999de\", \"total_lines\": 1, \"file_size\": 13, \"truncated\": false, \"is_binary\": false, \"is_image\": false, \"not_found\": false}",
+      "toolName": "read_file"
+     },
+     {
+      "id": "7",
+      "createdAt": "2026-12-06T23:26:04.349Z",
+      "role": "assistant",
+      "text": "I read the file. The stub says: done reading."
+     },
+     {
+      "id": "8",
+      "createdAt": "2026-12-06T23:26:05.714Z",
+      "role": "user",
+      "text": "Third turn, just text.",
+      "origin": "member",
+      "note": null
+     },
+     {
+      "id": "9",
+      "createdAt": "2026-12-06T23:26:06.334Z",
+      "role": "assistant",
+      "text": "Hello from the stub model. You said: Third turn, just text."
+     }
+    ]
+   }
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/api/sessions/api_1",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": null,
+    "body": null
+   },
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/api/sessions/api_1/messages?limit=200&order=oldest",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": null,
+    "body": null
+   }
+  ],
+  "events": []
+ },
+ "history-edges": {
+  "result": {
+   "type": "command.result",
+   "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+   "ok": true,
+   "result": {
+    "messages": [
+     {
+      "id": "0",
+      "createdAt": "2026-12-06T23:25:45.499Z",
+      "role": "user",
+      "text": "ab",
+      "origin": "member",
+      "note": null
+     },
+     {
+      "id": "x",
+      "createdAt": "2026-12-06T23:25:45.499Z",
+      "role": "assistant",
+      "text": "c"
+     },
+     {
+      "id": "3",
+      "createdAt": "2026-12-28T00:00:00Z",
+      "role": "tool",
+      "text": "",
+      "toolName": null
+     }
+    ]
+   }
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/api/sessions/api_1",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": null,
+    "body": null
+   },
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/api/sessions/api_1/messages?limit=200&order=oldest",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": null,
+    "body": null
+   }
+  ],
+  "events": []
+ },
+ "threads": {
+  "result": {
+   "type": "command.result",
+   "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+   "ok": true,
+   "result": {
+    "threads": [
+     {
+      "id": "api_1796599545_00618b2f",
+      "title": null,
+      "createdAt": "2026-12-06T23:25:45.499Z",
+      "updatedAt": "2026-12-06T23:25:45.499Z"
+     }
+    ]
+   }
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/api/sessions?source=api_server&limit=200",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": null,
+    "body": null
+   }
+  ],
+  "events": []
+ },
+ "create": {
+  "result": {
+   "type": "command.result",
+   "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "api_9"
+    }
+   }
+  },
+  "calls": [
+   {
+    "method": "POST",
+    "url": "http://127.0.0.1:8642/api/sessions",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": null,
+    "body": {}
+   }
+  ],
+  "events": []
+ },
+ "abort": {
+  "result": {
+   "type": "command.result",
+   "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+   "ok": true,
+   "result": {}
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/api/sessions/api_1",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": null,
+    "body": null
+   },
+   {
+    "method": "POST",
+    "url": "http://127.0.0.1:8642/v1/runs/r1/stop",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": null,
+    "body": {}
+   }
+  ],
+  "events": []
+ },
+ "foreign": {
+  "result": {
+   "type": "command.result",
+   "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+   "ok": false,
+   "error": {
+    "code": "not-found",
+    "detail": "no such thread"
+   }
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "url": "http://127.0.0.1:8642/api/sessions/tg_1",
+    "authorization": "Bearer test-key",
+    "accept": null,
+    "idempotencyKey": null,
+    "body": null
+   }
+  ],
+  "events": []
+ }
+}

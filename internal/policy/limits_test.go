@@ -22,11 +22,12 @@ import (
 // talksHTTP are the packages that may import net/http and are no client of a
 // platform API, and why. Those clients are in the table in apis_test.go.
 var talksHTTP = map[string]string{
-	"internal/oauth":          "signing in with a browser",
-	"internal/runner":         "wraps the runner API's client, and makes the transfers a run is given",
-	"internal/build/registry": "pushing an image",
-	"internal/workflow":       "only the names of status codes; to be removed",
-	"internal/testutil":       "the servers that tests talk to",
+	"internal/chatbridge/hermes": "the agent's harness, on the loopback address",
+	"internal/oauth":             "signing in with a browser",
+	"internal/runner":            "wraps the runner API's client, and makes the transfers a run is given",
+	"internal/build/registry":    "pushing an image",
+	"internal/workflow":          "only the names of status codes; to be removed",
+	"internal/testutil":          "the servers that tests talk to",
 
 	"internal/testutil/bridgetest": "the relay that tests of the chat bridge talk to",
 }

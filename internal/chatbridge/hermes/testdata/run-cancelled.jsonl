@@ -1,0 +1,4 @@
+{"sessions":{"data":[{"id":"api_1"}]}}
+{"runs":{"run_id":"r1"}}
+{"sse":{"event":"run.cancelled"}}
+{"sessions":{"data":[]}}
