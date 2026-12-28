@@ -40,6 +40,10 @@ type fakeWorklist struct {
 	lose map[string]bool
 	// fail is what every call answers.
 	fail error
+	// refuse is what the next call of a name answers, and it changes nothing.
+	refuse map[string]error
+	// lists counts the pages that were read.
+	lists int
 	// writes are the calls that change something.
 	writes []string
 }
@@ -78,6 +82,8 @@ func (f *fakeWorklist) find(ref string) *client.WorkItem {
 func (f *fakeWorklist) ListWorkItems(
 	_ context.Context, _, _, phase string, limit int, cursor string,
 ) (*client.Page[client.WorkItem], error) {
+	f.lists++
+
 	if f.fail != nil {
 		return nil, f.fail
 	}
@@ -152,6 +158,12 @@ func (f *fakeWorklist) AddWorkItem(
 func (f *fakeWorklist) TakeWorkItem(_ context.Context, _, _, ref string) (*client.WorkItem, error) {
 	item := f.find(ref)
 
+	if err := f.refuse["take"]; err != nil {
+		delete(f.refuse, "take")
+
+		return nil, err
+	}
+
 	switch {
 	case item.Phase == client.WorkClosed:
 		return nil, refused(client.RefusalWrongPhase)
@@ -160,6 +172,7 @@ func (f *fakeWorklist) TakeWorkItem(_ context.Context, _, _, ref string) (*clien
 	}
 
 	item.Phase, item.Holder = client.WorkInProgress, &me
+	item.StartedAt = client.APITime{Time: time.Now()}
 
 	return f.done("take", item)
 }
@@ -201,6 +214,7 @@ func held(number int, holder *client.DeskHolder) client.WorkItem {
 
 	if holder != nil {
 		item.Phase, item.Holder = client.WorkInProgress, holder
+		item.StartedAt = client.APITime{Time: time.Now()}
 	}
 
 	return item
@@ -502,12 +516,22 @@ func TestListWork(t *testing.T) {
 	done, dropped := held(2, &me), held(3, &me)
 	done.Phase, done.Outcome = client.WorkClosed, client.OutcomeCompleted
 	dropped.Phase, dropped.Outcome = client.WorkClosed, client.OutcomeNotPlanned
-	api := &fakeWorklist{items: []client.WorkItem{done, dropped, held(1, &me), held(4, nil)}}
+
+	// Nobody ever took this one.
+	untaken := held(5, nil)
+	untaken.Phase, untaken.Outcome = client.WorkClosed, client.OutcomeNotPlanned
+
+	// Somebody took this one and gave it back.
+	returned := held(6, nil)
+	returned.Phase, returned.StartedAt = client.WorkReady, client.APITime{Time: time.Now()}
+
+	api := &fakeWorklist{items: []client.WorkItem{held(4, nil), returned, done, untaken, dropped, held(1, &me)}}
 
 	tests := map[string][]string{
-		"":                      {workID(1), workID(4), workID(2), workID(3)},
+		"":                      {workID(1), workID(2), workID(3)},
 		platform.WorkInProgress: {workID(1)},
 		client.WorkBacklog:      {workID(4)},
+		client.WorkReady:        {workID(6)},
 		platform.WorkDone:       {workID(2)},
 		platform.WorkUnfinished: {workID(3)},
 	}
@@ -534,6 +558,124 @@ func TestListWork(t *testing.T) {
 	})
 	if err != nil || len(page.Data) != 1 || page.Data[0].ID != workID(3) {
 		t.Errorf("page = %+v, %v", page, err)
+	}
+}
+
+// Few requests find a few records among many others, and going on from the cursor
+// skips none.
+func TestListWorkReadsWholePages(t *testing.T) {
+	t.Parallel()
+
+	api := &fakeWorklist{}
+
+	var want []string
+
+	for number := range 300 {
+		item := held(number, &me)
+		item.Phase, item.Outcome = client.WorkClosed, client.OutcomeCompleted
+
+		if number%60 == 59 {
+			item.Outcome = client.OutcomeNotPlanned
+			want = append(want, item.ID)
+		}
+
+		api.items = append(api.items, item)
+	}
+
+	for limit, most := range map[int]int{1: 2, 2: 3, 50: 3} {
+		var ids []string
+
+		input := platform.ListWorkInput{Limit: limit, Desk: testDeskID, Phase: platform.WorkUnfinished}
+
+		for {
+			api.lists = 0
+
+			page, err := onList(api).ListWork(t.Context(), input)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if len(page.Data) > limit || api.lists > most {
+				t.Errorf("limit %d: %d records in %d requests, want at most %d", limit, len(page.Data), api.lists, most)
+			}
+
+			for index := range page.Data {
+				ids = append(ids, page.Data[index].ID)
+			}
+
+			if !page.Meta.HasMore {
+				break
+			}
+
+			input.Cursor = page.Meta.NextCursor
+		}
+
+		if !slices.Equal(ids, want) {
+			t.Errorf("limit %d: ids = %v, want %v", limit, ids, want)
+		}
+	}
+}
+
+func TestWorkRecordTellsTheWorkLinkFromResults(t *testing.T) {
+	t.Parallel()
+
+	const result = "https://example.com/14"
+
+	// A teammate added it without a link.
+	bare := held(1, &me)
+	bare.Links = nil
+
+	record, err := onList(&fakeWorklist{items: []client.WorkItem{bare}}).EndWork(t.Context(), testDeskID, "w-0001",
+		&platform.EndWorkInput{EndsAs: platform.WorkDone, ResultLinks: []string{result}})
+	if err != nil || record.WorkLink != "" || !slices.Equal(record.ResultLinks, []string{result}) {
+		t.Errorf("EndWork() = %+v, %v", record, err)
+	}
+
+	// platform-api copied it, and its work link was not https.
+	copied := held(1, &me)
+	copied.Links = []client.WorkItemLink{{Link: result}}
+	copied.Notes = "Kind of work: Fix\nLink: http://example.com/12\nLink: http://example.com/13"
+
+	record = platform.WorkRecordOf(&copied)
+	if record.WorkLink != "http://example.com/12" || !slices.Equal(record.ResultLinks, []string{result}) {
+		t.Errorf("copied record = %+v", record)
+	}
+}
+
+func TestTakeWorkSaysTheItemIsOnTheList(t *testing.T) {
+	t.Parallel()
+
+	api := &fakeWorklist{refuse: map[string]error{"take": &client.HTTPStatusError{Status: 503}}}
+
+	_, err := take(t, api)
+	if cliErr := wantCode(t, err, (&client.HTTPStatusError{Status: 503}).ExitCode()); !strings.Contains(cliErr.Message, "on the worklist as w-0001") ||
+		!strings.Contains(cliErr.Hint, "safe to run the same command again") {
+		t.Errorf("error = %+v", cliErr)
+	}
+
+	record, err := take(t, api)
+	if err != nil || record.ID != workID(1) || len(api.items) != 1 {
+		t.Errorf("second take = %+v, %v, with %d items", record, err, len(api.items))
+	}
+
+	// The platform still answers the first key with an item that has ended since.
+	api = &fakeWorklist{refuse: map[string]error{"take": refused(client.RefusalWrongPhase)}}
+	_, err = take(t, api)
+	wantMessage(t, err, clierrors.ExitConflict, "has already ended")
+}
+
+func TestEndWorkNobodyHoldsSaysHowToTakeIt(t *testing.T) {
+	t.Parallel()
+
+	bare := held(1, nil)
+	bare.Links = nil
+
+	for hint, item := range map[string]client.WorkItem{"Take it first": held(1, nil), "no https link": bare} {
+		_, err := onList(&fakeWorklist{items: []client.WorkItem{item}}).EndWork(
+			t.Context(), testDeskID, "w-0001", &platform.EndWorkInput{EndsAs: platform.WorkDone})
+		if cliErr := wantCode(t, err, clierrors.ExitConflict); !strings.Contains(cliErr.Hint, hint) {
+			t.Errorf("hint = %q, want %q", cliErr.Hint, hint)
+		}
 	}
 }
 

@@ -43,6 +43,11 @@ const (
 	// workLinkLabel tells the link of where the work lives from those to its
 	// results. platform-api gave it to the work it copied too.
 	workLinkLabel = "Where the work lives"
+	// resultLabel marks a link that `end` added, which is never where the work lives.
+	resultLabel = "Result"
+	// notedLink starts a line of the notes with a link that platform-api copied and a
+	// worklist does not take, because it is not https.
+	notedLink = "Link: "
 
 	maxWorkResult = 2000
 	maxWorkLinks  = 20
@@ -87,17 +92,12 @@ func WorkRecordOf(item *client.WorkItem) *WorkRecord {
 		record.Checks = []client.WorkItemCheck{}
 	}
 
-	lives := slices.IndexFunc(item.Links, func(link client.WorkItemLink) bool { return link.Label == workLinkLabel })
-	if lives < 0 && item.Source != nil && item.Source.Link != "" {
-		record.WorkLink = item.Source.Link
-	} else {
-		lives = max(lives, 0)
-	}
+	var lives int
+
+	record.WorkLink, lives = whereItLives(item)
 
 	for index := range item.Links {
-		if index == lives {
-			record.WorkLink = item.Links[index].Link
-		} else {
+		if index != lives {
 			record.ResultLinks = append(record.ResultLinks, item.Links[index].Link)
 		}
 	}
@@ -126,45 +126,70 @@ func WorkRecordOf(item *client.WorkItem) *WorkRecord {
 	return record
 }
 
+// whereItLives is the link of where the work lives, and its place in the item's links,
+// or -1 when it is not one of them.
+func whereItLives(item *client.WorkItem) (link string, index int) {
+	withLabel := func(label string) int {
+		return slices.IndexFunc(item.Links, func(link client.WorkItemLink) bool { return link.Label == label })
+	}
+
+	if index = withLabel(workLinkLabel); index >= 0 {
+		return item.Links[index].Link, index
+	}
+
+	if item.Source != nil && item.Source.Link != "" {
+		return item.Source.Link, -1
+	}
+
+	// platform-api noted a copied record's work link before the links of its results.
+	for line := range strings.Lines(item.Notes) {
+		if noted, ok := strings.CutPrefix(line, notedLink); ok {
+			return strings.TrimSpace(noted), -1
+		}
+	}
+
+	index = slices.IndexFunc(item.Links, func(link client.WorkItemLink) bool { return link.Label != resultLabel })
+	if index < 0 {
+		return "", -1
+	}
+
+	return item.Links[index].Link, index
+}
+
 // ListWorkInput selects the work at a desk.
 type ListWorkInput struct {
 	PageInput
 
 	Desk string
-	// Phase is a state of a WorkRecord. Empty is any.
+	// Phase is a state of a WorkRecord. Empty is any but client.WorkBacklog and
+	// client.WorkReady.
 	Phase string
 }
 
-// ListWork lists the work at a desk: the open items in the worklist's order, then
-// what has ended, the last ended first.
+// selects reports whether the list has the record. Work that nobody took is there only
+// when its phase is asked for: a record was always of work somebody took, and scripts
+// read when.
+func (i *ListWorkInput) selects(record *WorkRecord) bool {
+	switch record.Phase {
+	case client.WorkBacklog, client.WorkReady:
+		return i.Phase == record.Phase
+	default:
+		return (i.Phase == "" || i.Phase == record.Phase) && !record.TakenAt.IsZero()
+	}
+}
+
+// ListWork lists the work somebody took at a desk: what is in progress in the
+// worklist's order, then what has ended, the last ended first. With the phase, it lists
+// what nobody holds.
 func (s *Service) ListWork(ctx context.Context, input ListWorkInput) (*client.Page[WorkRecord], error) {
 	place, err := s.desk(ctx, input.Desk)
 	if err != nil {
 		return nil, err
 	}
 
-	phase := input.Phase
-	if phase == WorkDone || phase == WorkUnfinished {
-		phase = client.WorkClosed
-	}
-
 	page, err := client.Collect(ctx, input.Limit, input.Cursor,
 		func(ctx context.Context, limit int, cursor string) (*client.Page[WorkRecord], error) {
-			items, listErr := s.api.ListWorkItems(ctx, place.orgID, place.id, phase, limit, cursor)
-			if listErr != nil {
-				return nil, listErr //nolint:wrapcheck // said below, for every page
-			}
-
-			records := &client.Page[WorkRecord]{Meta: items.Meta}
-
-			for index := range items.Data {
-				// The API tells done from unfinished in the outcome, which it does not filter by.
-				if record := WorkRecordOf(&items.Data[index]); input.Phase == "" || record.Phase == input.Phase {
-					records.Data = append(records.Data, *record)
-				}
-			}
-
-			return records, nil
+			return s.selectWork(ctx, place, &input, limit, cursor)
 		})
 	if err == nil {
 		return page, nil
@@ -176,6 +201,54 @@ func (s *Service) ListWork(ctx context.Context, input ListWorkInput) (*client.Pa
 	}
 
 	return nil, err
+}
+
+// selectWork reads one page of the worklist and keeps the records the input selects,
+// at most limit of them. The API filters by a phase of its own only.
+func (s *Service) selectWork(
+	ctx context.Context, place deskPlace, input *ListWorkInput, limit int, cursor string,
+) (*client.Page[WorkRecord], error) {
+	phase, size := input.Phase, limit
+
+	switch phase {
+	case WorkDone, WorkUnfinished:
+		phase, size = client.WorkClosed, client.MaxPageSize
+	case "":
+		size = client.MaxPageSize
+	}
+
+	for {
+		items, err := s.api.ListWorkItems(ctx, place.orgID, place.id, phase, size, cursor)
+		if err != nil {
+			return nil, err //nolint:wrapcheck // ListWork says it, for every page
+		}
+
+		records := &client.Page[WorkRecord]{Meta: items.Meta}
+		cut := 0
+
+		for index := range items.Data {
+			record := WorkRecordOf(&items.Data[index])
+			if !input.selects(record) {
+				continue
+			}
+
+			if len(records.Data) == limit {
+				cut = index
+
+				break
+			}
+
+			records.Data = append(records.Data, *record)
+		}
+
+		if cut == 0 || cut >= size {
+			return records, nil
+		}
+
+		// The page has more than there is room for, and its cursor would skip them. One
+		// that ends before the first of those has the right cursor.
+		size = cut
+	}
 }
 
 // GetWork reads one piece of a desk's work, by its id or its ref.
@@ -284,10 +357,12 @@ func (s *Service) TakeWork(ctx context.Context, wanted string, input TakeWorkInp
 		open = []string{added.Ref}
 	}
 
-	for _, ref := range open {
+	var last string
+
+	for _, last = range open {
 		var item *client.WorkItem
 
-		item, err = s.api.TakeWorkItem(ctx, place.orgID, place.id, ref)
+		item, err = s.api.TakeWorkItem(ctx, place.orgID, place.id, last)
 		if err == nil {
 			return WorkRecordOf(item), nil
 		}
@@ -297,7 +372,7 @@ func (s *Service) TakeWork(ctx context.Context, wanted string, input TakeWorkInp
 		}
 	}
 
-	return nil, takeFailure(place, err)
+	return nil, listedFailure(place, last, err)
 }
 
 // sameWork finds the refs of the open items that are the work already, and the id
@@ -338,6 +413,28 @@ func takeKey(place deskPlace, input TakeWorkInput, ended string) string {
 	named := strings.Join([]string{"musher desk work take", place.orgID, place.id, input.Title, input.WorkLink, ended}, "\x00")
 
 	return uuid.NewSHA1(uuid.NameSpaceURL, []byte(named)).String()
+}
+
+// listedFailure is why an item that is on the worklist could not be taken.
+func listedFailure(place deskPlace, ref string, err error) error {
+	var statusErr *client.HTTPStatusError
+
+	switch {
+	case refusalOf(err) == client.RefusalWrongPhase:
+		return workConflict("The work "+ref+" with this title and link has already ended",
+			"If this is new work, take it with another title")
+	case IsNotFound(err), refusalOf(err) == client.RefusalAlreadyTaken, !errors.As(err, &statusErr):
+		return takeFailure(place, err)
+	}
+
+	failure := Failure("The work is on the worklist as "+ref+", but you could not take it", err)
+
+	var cliErr *clierrors.CLIError
+	if errors.As(failure, &cliErr) {
+		return cliErr.WithHint("It is safe to run the same command again: it finds this item and adds no other")
+	}
+
+	return failure
 }
 
 func takeFailure(place deskPlace, err error) error {
@@ -445,8 +542,7 @@ func (s *Service) EndWork(ctx context.Context, wanted, work string, input *EndWo
 		return nil, workConflict("The work has already ended, and cannot be ended again or changed",
 			"See how with 'musher desk work get "+work+" --desk "+place.wanted+"'")
 	case item.Phase != client.WorkInProgress:
-		return nil, workConflict("Nobody holds this work, so there is nothing to end",
-			"Take it first, with the title and link it has: 'musher desk work take --desk "+place.wanted+" --title … --link …'")
+		return nil, nobodyHolds(place, item)
 	case closing.Outcome == client.OutcomeCompleted && len(openChecks(item)) > 0:
 		return nil, checksOpen(item, nil)
 	case len(links) > maxWorkLinks:
@@ -467,6 +563,19 @@ func (s *Service) EndWork(ctx context.Context, wanted, work string, input *EndWo
 	}
 
 	return WorkRecordOf(closed), nil
+}
+
+// nobodyHolds refuses to end an item that is not taken, and says how to take it. The
+// CLI finds an item to take by its link, which has to be https.
+func nobodyHolds(place deskPlace, item *client.WorkItem) error {
+	hint := "This CLI cannot take it either, because it has no https link. Whoever looks after the worklist has to give it one"
+
+	link, _ := whereItLives(item)
+	if strings.HasPrefix(link, "https://") {
+		hint = "Take it first, with the title and link it has: 'musher desk work take --desk " + place.wanted + " --title … --link …'"
+	}
+
+	return workConflict("Nobody holds this work, so there is nothing to end", hint)
 }
 
 // addResultLinks gives the item its links, if they are more than it has. Everybody
@@ -495,7 +604,7 @@ func withLinks(has []client.WorkItemLink, more []string) []client.WorkItemLink {
 	for _, added := range more {
 		added = strings.TrimSpace(added)
 		if !slices.ContainsFunc(links, func(link client.WorkItemLink) bool { return link.Link == added }) {
-			links = append(links, client.WorkItemLink{Link: added})
+			links = append(links, client.WorkItemLink{Link: added, Label: resultLabel})
 		}
 	}
 
@@ -578,7 +687,8 @@ func (s *Service) worklistFailure(ctx context.Context, place deskPlace, message 
 		return Failure(message, err)
 	}
 
-	if _, recordsErr := s.api.ListWorkRecords(ctx, place.orgID, place.id, "", 1, ""); recordsErr == nil {
+	_, recordsErr := s.api.ListWorkRecords(ctx, place.orgID, place.id, "", 1, "")
+	if recordsErr == nil {
 		return &clierrors.CLIError{
 			Message: "This Musher does not have worklists yet",
 			Hint:    "It needs platform API 52.0.0 or later. 'musher desk work list', 'take' and 'end' work without it",
@@ -587,9 +697,17 @@ func (s *Service) worklistFailure(ctx context.Context, place deskPlace, message 
 		}
 	}
 
-	if _, listErr := s.api.ListDesks(ctx, place.orgID, 1, ""); IsNotFound(listErr) {
-		return noDesks(err)
+	// Any answer but a 404 says nothing of the desk, and may be gone the next time.
+	if !IsNotFound(recordsErr) {
+		return Failure(message, recordsErr)
 	}
 
-	return noSuchDesk(place.wanted)
+	switch _, listErr := s.api.ListDesks(ctx, place.orgID, 1, ""); {
+	case IsNotFound(listErr):
+		return noDesks(err)
+	case listErr != nil:
+		return Failure(message, listErr)
+	default:
+		return noSuchDesk(place.wanted)
+	}
 }

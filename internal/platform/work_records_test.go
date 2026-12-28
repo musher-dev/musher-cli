@@ -3,6 +3,7 @@ package platform_test
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/musher-dev/musher-cli/internal/client"
@@ -18,8 +19,8 @@ type olderPlatform struct {
 	phase  string
 	taken  client.TakeWorkRecordInput
 	ended  *client.EndWorkRecordInput
-	// endErr is what ending answers.
-	endErr error
+	// listErr, takeErr and endErr are what the old routes answer.
+	listErr, takeErr, endErr error
 }
 
 func older() *olderPlatform {
@@ -36,6 +37,10 @@ func (f *olderPlatform) ListWorkRecords(
 ) (*client.Page[client.WorkRecord], error) {
 	f.phase = phase
 
+	if f.listErr != nil {
+		return nil, f.listErr
+	}
+
 	return &client.Page[client.WorkRecord]{Data: []client.WorkRecord{f.record}}, nil
 }
 
@@ -44,7 +49,7 @@ func (f *olderPlatform) TakeWorkRecord(
 ) (*client.WorkRecord, error) {
 	f.taken = input
 
-	return &f.record, nil
+	return &f.record, f.takeErr
 }
 
 func (f *olderPlatform) EndWorkRecord(
@@ -114,4 +119,58 @@ func TestDeskWorkRefusalsBeforeWorklists(t *testing.T) {
 
 	_, err = service.GetWork(t.Context(), testDeskID, workID(1))
 	wantMessage(t, err, clierrors.ExitNotFound, "does not have worklists yet")
+}
+
+// Without worklists a second take records the work again, so nothing may suggest one.
+func TestTakeWithoutAnAnswerBeforeWorklists(t *testing.T) {
+	t.Parallel()
+
+	for _, lost := range []error{
+		&client.RequestError{Operation: "take", Cause: context.DeadlineExceeded},
+		&client.HTTPStatusError{Status: 502},
+	} {
+		api := older()
+		api.takeErr = lost
+
+		_, err := platform.New(api, platform.Scope{}).TakeWork(
+			t.Context(), testDeskID, platform.TakeWorkInput{Title: testTitle, WorkLink: testLink})
+
+		var cliErr *clierrors.CLIError
+		if !clierrors.As(err, &cliErr) || !strings.Contains(cliErr.Hint, "--phase in-progress") ||
+			strings.Contains(cliErr.Hint, "Run the same command again") {
+			t.Errorf("error = %+v", err)
+		}
+	}
+}
+
+// An old route that fails says nothing of the desk.
+func TestFailedLookForTheOldRouteIsReported(t *testing.T) {
+	t.Parallel()
+
+	for code, failure := range map[int]error{
+		clierrors.ExitTimeout:                             &client.RequestError{Operation: "list", Cause: context.DeadlineExceeded},
+		clierrors.ExitPermission:                          &client.HTTPStatusError{Status: 403},
+		(&client.HTTPStatusError{Status: 503}).ExitCode(): &client.HTTPStatusError{Status: 503},
+	} {
+		api := older()
+		api.listErr = failure
+		service := platform.New(api, platform.Scope{})
+
+		_, err := service.ListWork(t.Context(), platform.ListWorkInput{Desk: testDeskID})
+		wantMessage(t, err, code, "Could not list the desk's work")
+
+		_, err = service.TakeWork(t.Context(), testDeskID, platform.TakeWorkInput{Title: testTitle, WorkLink: testLink})
+		wantMessage(t, err, code, "nothing was taken")
+
+		if api.taken.Title != "" {
+			t.Error("the work was taken")
+		}
+	}
+
+	// So does a failure to list the desks.
+	api := older()
+	api.listErr, api.err = notFound(), &client.HTTPStatusError{Status: 503}
+
+	_, err := platform.New(api, platform.Scope{}).ListWork(t.Context(), platform.ListWorkInput{Desk: testDeskID})
+	wantMessage(t, err, (&client.HTTPStatusError{Status: 503}).ExitCode(), "Could not list the desk's work")
 }

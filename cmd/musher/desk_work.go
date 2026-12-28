@@ -50,9 +50,12 @@ func newDeskWorkListCmd() *cobra.Command {
 
 	return newListCmd(&listSpec[platform.WorkRecord]{
 		Use:   "list",
-		Short: "List a desk's work, open work first",
-		Long: `List a desk's work: what is open, in the order of its worklist, and then what has
-ended, the last ended first.`,
+		Short: "List the work taken at a desk, in progress first",
+		Long: `List the work that somebody took at a desk: what is in progress, in the order of the
+desk's worklist, and then what has ended, the last ended first.
+
+Work on the worklist that nobody holds is listed with --phase backlog, before it is
+shaped, and --phase ready, after.`,
 		Example: `  musher desk work list --desk product-engineering
   musher desk work list --desk product-engineering --phase in-progress --json`,
 		Operations: []string{"list_organizations", "list_desks", "list_work_items"},
@@ -95,7 +98,7 @@ func newDeskWorkGetCmd() *cobra.Command {
 		Long: `Get a piece of work by its id or its ref: what it is, where it stands, and the checks
 that say when it is done.
 
---json prints the worklist's own item.`,
+--json prints these with the worklist's own names, which are not those of list.`,
 		Example:    `  musher desk work get w-7k3f --desk product-engineering`,
 		Operations: []string{"list_organizations", "list_desks", "list_work_items", "get_work_item"},
 		Flags:      func(set *pflag.FlagSet) { addDeskFlag(set, &desk) },
@@ -163,7 +166,10 @@ func newDeskWorkTakeCmd() *cobra.Command {
 --link is where the work lives, such as the issue it answers. It has to be https.
 
 An open item of the worklist with this title and link is taken as it is. If there
-is none, one is added. So running the same command again takes nothing twice.`,
+is none, one is added. So running the same command again takes nothing twice.
+
+A platform API before 52.0.0 has no worklists. There, every run records the work once
+more.`,
 		Example: `  musher desk work take --desk product-engineering \
     --title "Keep filters when switching tabs" --link https://github.com/acme/app/issues/12`,
 		Operations: []string{

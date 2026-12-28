@@ -2824,7 +2824,7 @@
     },
     {
       "path": "musher desk work list",
-      "short": "List a desk's work, open work first",
+      "short": "List the work taken at a desk, in progress first",
       "usage": "musher desk work list [flags]",
       "aliases": [],
       "group": "",
