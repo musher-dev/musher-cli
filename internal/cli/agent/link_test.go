@@ -156,11 +156,11 @@ func TestARefusedApprovalEndsTheLink(t *testing.T) {
 }
 
 func TestASpecThatASignInCannotCarry(t *testing.T) {
-	long := strings.Repeat("x", 121)
+	const hidden = "Bal\u200bto"
 
 	for field, spec := range map[string]string{
-		"displayName": strings.Replace(baltoSpec, "Balto", long, 1),
-		"title":       strings.Replace(baltoSpec, "Looks after the platform", long, 1),
+		"displayName": strings.Replace(baltoSpec, "Balto", hidden, 1),
+		"title":       strings.Replace(baltoSpec, "Looks after the platform", hidden, 1),
 	} {
 		t.Run(field, func(t *testing.T) {
 			fake := newLinkPlatform(t, spec)

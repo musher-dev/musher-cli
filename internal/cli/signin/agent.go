@@ -20,11 +20,12 @@ const (
 	UsageNoBrowser = "Print the sign-in link instead of opening a browser"
 )
 
-// The platform's own limits. It ignores a name or title that breaks its rule, and
-// would then ask for something else without a word.
+// The platform's own limits, in Unicode code points, and the agent specification's. It
+// ignores a name or title that breaks its rule, and would then ask for something else
+// without a word.
 const (
-	AgentNameLimit  = 64
-	AgentTitleLimit = 120
+	AgentNameLimit  = 200
+	AgentTitleLimit = 200
 )
 
 // IsOneLine is the platform's rule for a name that is shown to people.
