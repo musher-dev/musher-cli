@@ -1,4 +1,4 @@
-package main
+package catalog
 
 import (
 	"context"
@@ -12,7 +12,6 @@ import (
 	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
-	"github.com/musher-dev/musher-cli/internal/platform"
 )
 
 // fakeLibrary is an organization with a blueprint and a component named shop, each
@@ -275,7 +274,7 @@ func TestLibraryReads(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			wantAll(t, stdout, wants...)
+			clitest.WantAll(t, stdout, wants...)
 		})
 	}
 }
@@ -289,9 +288,9 @@ func TestListingGetSaysHowToDeploy(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout, "could not be read")
+	clitest.WantAll(t, stdout, "could not be read")
 	clitest.WantNone(t, stdout, "hidden-default")
-	wantAll(t, stderr, "musher deploy --listing memos --param title=VALUE --param-file password=PATH'")
+	clitest.WantAll(t, stderr, "musher deploy --listing memos --param title=VALUE --param-file password=PATH'")
 }
 
 func TestLibraryChanges(t *testing.T) {
@@ -343,7 +342,7 @@ func TestPublishSaysWhatIsWrongWithTheDraft(t *testing.T) {
 		api.problems = []client.SpecDiagnostic{broken}
 
 		_, _, err := runAgainst(t, api, kind, "version", "publish", "3", "--"+kind, "shop", "--yes")
-		if failure := exitError(t, err, clierrors.ExitInvalidSpec); !slices.Contains(failure.Details, "/spec: is empty [ERR_X]") {
+		if failure := clitest.ExitError(t, err, clierrors.ExitInvalidSpec); !slices.Contains(failure.Details, "/spec: is empty [ERR_X]") {
 			t.Errorf("details = %q", failure.Details)
 		}
 	}
@@ -363,7 +362,7 @@ func TestPublishSaysWhatIsWrongWithTheDraft(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 
-	wantAll(t, strings.Join(failure.Details, "\n"), "/spec/nodes: names no component [ERR_Y]", "needs a published component [R1]")
+	clitest.WantAll(t, strings.Join(failure.Details, "\n"), "/spec/nodes: names no component [ERR_Y]", "needs a published component [R1]")
 }
 
 func TestDeleteNamesWhatUsesIt(t *testing.T) {
@@ -375,7 +374,7 @@ func TestDeleteNamesWhatUsesIt(t *testing.T) {
 
 	_, _, err := runAgainst(t, api, "blueprint", "delete", "shop", "--yes")
 
-	failure := exitError(t, err, clierrors.ExitConflict)
+	failure := clitest.ExitError(t, err, clierrors.ExitConflict)
 	if got := strings.Join(failure.Details, "; "); got != "deployment shop-prod; listing shop-app" {
 		t.Errorf("details = %q", got)
 	}
@@ -389,7 +388,7 @@ func TestQuestionsSayWhoIsAffected(t *testing.T) {
 		"component version withdraw 2 --component shop": {"blueprint store, version 4"},
 	} {
 		_, stderr, err := runAgainst(t, aLibrary(), strings.Fields(args)...)
-		wantAll(t, stderr+err.Error(), wants...)
+		clitest.WantAll(t, stderr+err.Error(), wants...)
 	}
 }
 
@@ -414,7 +413,7 @@ func TestCreateFromAFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stderr, "version 3 as a draft", "cannot be published yet", "/spec: is empty [ERR_X]")
+	clitest.WantAll(t, stderr, "version 3 as a draft", "cannot be published yet", "/spec: is empty [ERR_X]")
 
 	if got := strings.Join(api.Recorded(), ""); got != "create blueprint org-1 notes" {
 		t.Errorf("sent = %q", got)
@@ -428,62 +427,7 @@ func TestCreateFromAFile(t *testing.T) {
 	} {
 		_, _, err = runAgainst(t, aLibrary(), "blueprint", "create", "other", "--file", name)
 
-		exitError(t, err, code)
-	}
-}
-
-func TestPrepareApp(t *testing.T) {
-	secret := filepath.Join(t.TempDir(), "password")
-	if err := os.WriteFile(secret, []byte("hunter2\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	out, _, stderr := testWriter(false, false)
-	service := platform.New(aLibrary(), platform.Scope{})
-
-	flags := func(listing, blueprint string, params ...string) *deployFlags {
-		made := &deployFlags{listing: listing, blueprint: blueprint, Params: params, ParamFiles: []string{"password=" + secret}}
-		if err := made.Check(); err != nil {
-			t.Fatal(err)
-		}
-
-		return made
-	}
-
-	input, err := prepareApp(t.Context(), out, service, nil, flags("", "shop", "title=Hi", "typo=1"))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	app := input.App
-	if input.Name != "shop" || app.BlueprintID != "it-1" || app.Revision != 2 || app.ListingID != "" ||
-		app.Parameters["title"] != "Hi" || app.Parameters["password"] != "hunter2" {
-		t.Errorf("input = %+v, app = %+v", input, app)
-	}
-
-	wantAll(t, stderr.String(), "does not ask for typo")
-
-	input, err = prepareApp(t.Context(), out, service, []string{"mine"}, flags("memos", "", "title=Hi"))
-	if err != nil || input.Name != "mine" || input.App.ListingID != "li-1" {
-		t.Errorf("input = %+v, err = %v", input, err)
-	}
-
-	_, err = prepareApp(t.Context(), out, service, nil, &deployFlags{
-		listing: "memos", Given: map[string]string{"password": "hunter2"},
-	})
-	if failure := exitError(t, err, clierrors.ExitUsage); strings.Contains(failure.Error()+failure.Hint, "hunter2") {
-		t.Errorf("err = %v repeats the secret", err)
-	}
-
-	for want, refused := range map[string]*deployFlags{
-		"component, not an app":         {listing: "redis-part"},
-		"fresh has no published":        {blueprint: "fresh"},
-		"only a published one can be":   {blueprint: "shop", revision: 3},
-		"needs a value for title, pass": {blueprint: "shop"},
-	} {
-		if _, err = prepareApp(t.Context(), out, service, nil, refused); err == nil || !strings.Contains(err.Error(), want) {
-			t.Errorf("err = %v, want %q", err, want)
-		}
+		clitest.ExitError(t, err, code)
 	}
 }
 

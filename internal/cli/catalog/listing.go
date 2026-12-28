@@ -1,4 +1,4 @@
-package main
+package catalog
 
 import (
 	"context"
@@ -9,13 +9,17 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/client"
+	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/platform"
+	"github.com/musher-dev/musher-cli/internal/wording"
 )
 
-func newListingCmd() *cobra.Command {
-	return newNounCmd("listing", "Find apps in the catalog",
+// NewListing makes `musher listing`.
+func NewListing(factory kit.Factory) *cobra.Command {
+	return kit.NewNounCmd("listing", "Find apps in the catalog",
 		`Find an app in the catalog, and see what it needs and costs before you deploy it.
 
   musher listing list --search notes
@@ -23,16 +27,16 @@ func newListingCmd() *cobra.Command {
   musher deploy --listing memos
 
 The catalog also lists components, the parts to build a blueprint of your own with.`,
-		newListingListCmd(), newListingGetCmd())
+		newListingListCmd(factory), newListingGetCmd(factory))
 }
 
-func newListingListCmd() *cobra.Command {
+func newListingListCmd(factory kit.Factory) *cobra.Command {
 	var (
 		input    platform.ListListingsInput
 		category string
 	)
 
-	return newListCmd(&listSpec[client.Listing]{
+	return kit.NewListCmd(factory, &kit.ListSpec[client.Listing]{
 		Use:   "list",
 		Short: "List and search the apps in the catalog",
 		Long: `List the apps in the catalog, those Musher recommends first. --search looks in their
@@ -52,20 +56,20 @@ names and one-line summaries, for the words as you write them.`,
 			input.Category = strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(category), "-", "_"))
 
 			if input.Category != "" && !slices.Contains(client.ListingCategories, input.Category) {
-				return usageFailure("The catalog has no category "+category, "Use "+strings.Join(categoryWords(), ", "))
+				return clierrors.UsageFailure("The catalog has no category "+category, "Use "+strings.Join(categoryWords(), ", "))
 			}
 
 			return nil
 		},
 		Things: "listings",
 		Empty:  "Nothing in the catalog matches. Try another word with --search, or 'musher listing list' for everything.",
-		Columns: []column[client.Listing]{
+		Columns: []kit.Column[client.Listing]{
 			{Title: "SLUG", Value: func(l *client.Listing) string { return l.Slug }},
 			{Title: "NAME", Value: func(l *client.Listing) string { return l.DisplayName }},
 			{Title: "CATEGORY", Value: func(l *client.Listing) string { return categoryWord(l.Category) }},
-			{Title: "ABOUT", Value: func(l *client.Listing) string { return firstLine(l.Summary) }},
+			{Title: "ABOUT", Value: func(l *client.Listing) string { return wording.FirstLine(l.Summary) }},
 		},
-		Fetch: func(ctx context.Context, c *call, page platform.PageInput) (*client.Page[client.Listing], error) {
+		Fetch: func(ctx context.Context, c *kit.Call, page platform.PageInput) (*client.Page[client.Listing], error) {
 			input.PageInput = page
 
 			return c.ListListings(ctx, input)
@@ -87,8 +91,8 @@ func categoryWords() []string {
 	return words
 }
 
-func newListingGetCmd() *cobra.Command {
-	return newGetCmd(&getSpec[*platform.ListingDetails]{
+func newListingGetCmd(factory kit.Factory) *cobra.Command {
+	return kit.NewGetCmd(factory, &kit.GetSpec[*platform.ListingDetails]{
 		Use:   "get <listing>",
 		Short: "Show what an app is, what it needs and what it costs",
 		Long: `Show an app of the catalog by its slug or ID: what it is, what running it costs, and
@@ -102,7 +106,7 @@ are billed apart and are not in it.`,
 			"get_catalog_listing", "get_catalog_listing_by_slug", "get_catalog_listing_cost_estimate",
 			"get_blueprint_version_deploy_form",
 		},
-		Fetch: func(ctx context.Context, c *call) (*platform.ListingDetails, error) {
+		Fetch: func(ctx context.Context, c *kit.Call) (*platform.ListingDetails, error) {
 			return c.DescribeListing(ctx, c.Name)
 		},
 		Text: writeListing,
@@ -114,7 +118,7 @@ func writeListing(out *output.Writer, listing *platform.ListingDetails) {
 		{"Slug", listing.Slug},
 		{"Name", listing.DisplayName},
 		{"ID", listing.ID},
-		{"About", firstLine(listing.Summary)},
+		{"About", wording.FirstLine(listing.Summary)},
 		{"Category", categoryWord(listing.Category)},
 		{"Stage", strings.ToLower(listing.LifecycleStage)},
 		{"License", listing.License},
@@ -126,24 +130,24 @@ func writeListing(out *output.Writer, listing *platform.ListingDetails) {
 	}
 
 	if listing.ItemType != client.ListingBlueprint {
-		writeFields(out, fields)
+		kit.WriteFields(out, fields)
 		out.Info("It is a part to build with. Copy it with 'musher component create %s --listing %s'", listing.Slug, listing.Slug)
 
 		return
 	}
 
 	if listing.Hardware != nil {
-		fields = append(fields, [2]string{"Needs a GPU", yesOrNo(listing.Hardware.RequiresGPU)})
+		fields = append(fields, [2]string{"Needs a GPU", wording.YesOrNo(listing.Hardware.RequiresGPU)})
 	}
 
 	if listing.Cost != nil {
 		fields = append(fields,
-			[2]string{"Runs", strings.Join(runningParts(listing.Cost), ", ")}, [2]string{"Cost", priceText(listing.Cost)})
+			[2]string{"Runs", strings.Join(kit.RunningParts(listing.Cost), ", ")}, [2]string{"Cost", kit.PriceText(listing.Cost)})
 	} else {
 		fields = append(fields, [2]string{"Cost", "could not be read"})
 	}
 
-	writeFields(out, fields)
+	kit.WriteFields(out, fields)
 	writeValues(out, listing.Values)
 
 	command := []string{"musher deploy --listing", listing.Slug}
@@ -177,9 +181,9 @@ func writeValues(out *output.Writer, values []client.DeployField) {
 	for index := range values {
 		field := &values[index]
 
-		out.Print("  %s: %s (%s)\n", field.Name, messageOr(field.Label, field.Name), strings.Join(valueTraits(field), ", "))
+		out.Print("  %s: %s (%s)\n", field.Name, wording.MessageOr(field.Label, field.Name), strings.Join(valueTraits(field), ", "))
 
-		if about := firstLine(field.Description); about != "" {
+		if about := wording.FirstLine(field.Description); about != "" {
 			out.Print("      %s\n", about)
 		}
 	}
@@ -219,7 +223,7 @@ func valueTraits(field *client.DeployField) []string {
 // plain is a JSON value as --param takes it.
 func plain(value any) string {
 	if text, ok := value.(string); ok {
-		return messageOr(text, `""`)
+		return wording.MessageOr(text, `""`)
 	}
 
 	encoded, err := json.Marshal(value)

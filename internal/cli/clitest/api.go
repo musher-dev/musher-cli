@@ -17,29 +17,29 @@ import (
 // kit's own tests use this package, so it cannot name the kit.
 type Service = func(ctx context.Context) (*platform.Service, error)
 
-// RunAgainst runs a whole command line against a scripted API. build makes the
-// commands it can name, which are the ones of the package under test.
-func RunAgainst(
-	t *testing.T, build func(service Service) []*cobra.Command, api platform.API, args ...string,
-) (stdout, stderr string, err error) {
-	t.Helper()
-
-	out, stdoutBuf, stderrBuf := Writer(false, slices.Contains(args, "--json"))
-
-	root := &cobra.Command{Use: "musher", SilenceErrors: true, SilenceUsage: true}
-	root.PersistentFlags().Bool("json", false, "")
-	root.AddCommand(build(func(context.Context) (*platform.Service, error) {
-		return platform.New(api, platform.Scope{}), nil
-	})...)
-	root.SetArgs(args)
-
-	err = root.ExecuteContext(out.WithContext(t.Context()))
-
-	return stdoutBuf.String(), stderrBuf.String(), err
-}
-
 // Runner runs a whole command line against a scripted API.
 type Runner func(t *testing.T, api platform.API, args ...string) (stdout, stderr string, err error)
+
+// Against is a Runner of the commands that build makes, which are the ones of the
+// package under test.
+func Against(build func(service Service) []*cobra.Command) Runner {
+	return func(t *testing.T, api platform.API, args ...string) (stdout, stderr string, err error) {
+		t.Helper()
+
+		out, stdoutBuf, stderrBuf := Writer(false, slices.Contains(args, "--json"))
+
+		root := &cobra.Command{Use: "musher", SilenceErrors: true, SilenceUsage: true}
+		root.PersistentFlags().Bool("json", false, "")
+		root.AddCommand(build(func(context.Context) (*platform.Service, error) {
+			return platform.New(api, platform.Scope{}), nil
+		})...)
+		root.SetArgs(args)
+
+		err = root.ExecuteContext(out.WithContext(t.Context()))
+
+		return stdoutBuf.String(), stderrBuf.String(), err
+	}
+}
 
 // Recorder is the part of a fake API that keeps what it is asked to change, and
 // can refuse it.

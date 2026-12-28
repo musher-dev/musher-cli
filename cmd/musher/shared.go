@@ -93,7 +93,6 @@ var (
 	newNounCmd         = kit.NewNounCmd
 	newValuePrompter   = kit.NewValuePrompter
 	priceText          = kit.PriceText
-	readValue          = kit.ReadValue
 	runningParts       = kit.RunningParts
 	showValue          = kit.ShowValue
 	watchWithInterrupt = kit.WatchWithInterrupt

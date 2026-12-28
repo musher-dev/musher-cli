@@ -1,13 +1,12 @@
 # What is over a limit of internal/policy/limits_test.go: name, tab, lines. Lower a number or remove a line, and never
 # raise or add one.
-cmd/musher	12288
+cmd/musher	11480
 cmd/musher/auth_login.go:newAuthLoginCmd	101
 cmd/musher/auth_login_browser.go:runBrowserLogin	89
 cmd/musher/build.go	528
 cmd/musher/deploy.go	702
 cmd/musher/deploy.go:newDeployCmd	86
 cmd/musher/init.go	704
-cmd/musher/library.go	578
 cmd/musher/root.go:newRootCmdWithOutput	104
 cmd/musher/tui_adapters.go	690
 internal/build/cnb/cnb.go:solve	85
