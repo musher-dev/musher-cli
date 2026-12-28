@@ -9,6 +9,7 @@ import (
 
 	"github.com/musher-dev/musher-cli/internal/env"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/wording"
 )
 
 // What a command line may say: how many arguments, which words, and what a flag or
@@ -98,7 +99,7 @@ func wireWord(flag, typed string, allowed ...string) (string, error) {
 			return word, nil
 		}
 
-		words = append(words, plainWord(word))
+		words = append(words, wording.PlainWord(word))
 	}
 
 	return "", usageFailure(flag+" does not take "+typed, "Use one of: "+strings.Join(words, ", "))

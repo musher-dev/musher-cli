@@ -1,4 +1,4 @@
-package main
+package wording
 
 import (
 	"testing"
@@ -8,17 +8,17 @@ import (
 func TestOrDashAndFormatTimestamp(t *testing.T) {
 	t.Parallel()
 
-	if orDash("  ") != emptyCell || orDash("x") != "x" {
+	if OrDash("  ") != EmptyCell || OrDash("x") != "x" {
 		t.Error("orDash is wrong")
 	}
 
-	if formatTimestamp(time.Time{}) != "" {
+	if FormatTimestamp(time.Time{}) != "" {
 		t.Error("the zero time must render as empty")
 	}
 
 	when := time.Date(2026, 4, 1, 10, 0, 0, 0, time.UTC)
-	if formatTimestamp(when) != "2026-04-01T10:00:00Z" {
-		t.Errorf("formatTimestamp() = %q", formatTimestamp(when))
+	if FormatTimestamp(when) != "2026-04-01T10:00:00Z" {
+		t.Errorf("formatTimestamp() = %q", FormatTimestamp(when))
 	}
 }
 
@@ -43,7 +43,7 @@ func TestRelativeAge(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			if got := relativeAge(tt.when, now); got != tt.want {
+			if got := RelativeAge(tt.when, now); got != tt.want {
 				t.Errorf("relativeAge() = %q, want %q", got, tt.want)
 			}
 		})
@@ -53,11 +53,11 @@ func TestRelativeAge(t *testing.T) {
 func TestMessageOr(t *testing.T) {
 	t.Parallel()
 
-	if messageOr("  ", "fallback") != "fallback" {
+	if MessageOr("  ", "fallback") != "fallback" {
 		t.Error("blank must fall back")
 	}
 
-	if messageOr("value", "fallback") != "value" {
+	if MessageOr("value", "fallback") != "value" {
 		t.Error("non-blank must win")
 	}
 }

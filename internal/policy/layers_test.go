@@ -47,6 +47,7 @@ var musher = architecture{
 		"internal/service":       foundation,
 		"internal/terminal":      foundation,
 		"internal/validate":      foundation,
+		"internal/wording":       foundation,
 
 		"internal/deployspec":  documents,
 		"internal/document":    documents,

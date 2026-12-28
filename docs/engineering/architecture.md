@@ -93,7 +93,7 @@ flowchart TD
     cases["<b>Use cases</b><br/>platform, workflow, runner,<br/>deskwork, mcpserver, agenthealth"]
     docs["<b>Documents</b><br/>project, document, valueschema,<br/>deployspec, markdown"]
     engines["<b>Engines and state</b><br/>client, build, oauth,<br/>auth, config, update"]
-    base["<b>Foundation</b><br/>errors, env, paths, safeio, terminal,<br/>validate, observability, buildinfo, service"]
+    base["<b>Foundation</b><br/>errors, env, paths, safeio, terminal,<br/>validate, observability, buildinfo, service, wording"]
 
     cmd --> front
     cmd --> cases
@@ -155,6 +155,7 @@ All are under `internal/`.
 | `service` | What every long-running command needs, below |
 | `errors`, `env`, `paths` | Exit codes, every environment variable, and where files go |
 | `safeio`, `terminal`, `observability`, `buildinfo` | Safe file access, terminal detection, logs, and the build's version |
+| `wording` | How values and texts read on a terminal: ages, sizes, a stranger's text |
 | `policy`, `testutil` | Tests of the architecture, and helpers for tests |
 
 `observability` also has an OpenTelemetry setup. No command calls it, so the CLI sends no telemetry.

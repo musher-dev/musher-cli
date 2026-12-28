@@ -15,6 +15,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/platform"
 	"github.com/musher-dev/musher-cli/internal/prompt"
 	"github.com/musher-dev/musher-cli/internal/safeio"
+	"github.com/musher-dev/musher-cli/internal/wording"
 )
 
 // paramFlags give the values of a blueprint's parameters: --param on the command
@@ -132,7 +133,7 @@ func askerFor(out *output.Writer) platform.ParameterAsker {
 
 // askFor asks for one value. No answer is an empty one.
 func askFor(field *client.DeployField, prompter valuePrompter) (string, error) {
-	label := messageOr(field.Label, field.Name)
+	label := wording.MessageOr(field.Label, field.Name)
 	if field.Description != "" {
 		label += " (" + field.Description + ")"
 	}

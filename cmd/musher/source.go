@@ -13,6 +13,7 @@ import (
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/project"
+	"github.com/musher-dev/musher-cli/internal/wording"
 )
 
 // deploySource is what a directory says to build and deploy.
@@ -90,7 +91,7 @@ func sameDirectory(one, other string) bool {
 }
 
 // shown is a path as this command writes one, on every system.
-func shown(file string) string { return printable(filepath.ToSlash(file)) }
+func shown(file string) string { return wording.Printable(filepath.ToSlash(file)) }
 
 // fromWorkingDirectory is a path relative to the working directory, or the
 // path itself when there is no way from one to the other.
@@ -188,7 +189,7 @@ func validateFailure(err error) error {
 	var incomplete *project.IncompleteError
 	if errors.As(err, &incomplete) {
 		return &clierrors.CLIError{
-			Message: "The project is incomplete: " + printable(filepath.ToSlash(incomplete.Directory)) + " has no " + project.ConfigFile,
+			Message: "The project is incomplete: " + wording.Printable(filepath.ToSlash(incomplete.Directory)) + " has no " + project.ConfigFile,
 			Hint:    "Run 'musher init' to write it, or add one that states specVersion: v2, kind: PROJECT, metadata.slug and spec: {}",
 			Code:    clierrors.ExitInvalidSpec,
 		}
@@ -196,7 +197,7 @@ func validateFailure(err error) error {
 
 	var unusable *project.PathError
 	if errors.As(err, &unusable) {
-		return clierrors.New(clierrors.ExitUsage, printable(filepath.ToSlash(unusable.Path))+" "+unusable.Reason)
+		return clierrors.New(clierrors.ExitUsage, wording.Printable(filepath.ToSlash(unusable.Path))+" "+unusable.Reason)
 	}
 
 	return clierrors.Wrap(clierrors.ExitGeneral, "Could not check the documents", err)
@@ -213,8 +214,8 @@ func invalidDocuments(report *project.Report) string {
 		}
 	}
 
-	documents := fmt.Sprintf("%d of %s invalid", invalid, counted(len(report.Documents), "document is", "documents are"))
-	incomplete := counted(len(report.Incomplete), "project has", "projects have") + " no " + project.ConfigFile
+	documents := fmt.Sprintf("%d of %s invalid", invalid, wording.Counted(len(report.Documents), "document is", "documents are"))
+	incomplete := wording.Counted(len(report.Incomplete), "project has", "projects have") + " no " + project.ConfigFile
 
 	switch {
 	case len(report.Incomplete) == 0:
@@ -236,7 +237,7 @@ func problems(report *project.Report) []string {
 	var lines []string
 
 	for _, directory := range report.Incomplete {
-		lines = append(lines, printable(directory)+": error: the project is incomplete, and was not checked: it has no "+project.ConfigFile)
+		lines = append(lines, wording.Printable(directory)+": error: the project is incomplete, and was not checked: it has no "+project.ConfigFile)
 	}
 
 	for i := range report.Documents {
@@ -270,7 +271,7 @@ func reportedElsewhere(invalid map[string]bool, file string, diagnostic *project
 
 // problem is a diagnostic on one line, in the form editors and CI logs link to.
 func problem(diagnostic *project.Diagnostic) string {
-	place := printable(diagnostic.File)
+	place := wording.Printable(diagnostic.File)
 	if diagnostic.Line > 0 {
 		place += ":" + strconv.Itoa(diagnostic.Line)
 	}
@@ -281,9 +282,9 @@ func problem(diagnostic *project.Diagnostic) string {
 
 	where := string(diagnostic.Code)
 	if diagnostic.Pointer != "" {
-		where += " " + printable(diagnostic.Pointer)
+		where += " " + wording.Printable(diagnostic.Pointer)
 	}
 
 	return fmt.Sprintf("%s: %s: %s [%s]",
-		place, strings.ToLower(string(diagnostic.Severity)), printable(diagnostic.Message), where)
+		place, strings.ToLower(string(diagnostic.Severity)), wording.Printable(diagnostic.Message), where)
 }

@@ -13,6 +13,7 @@ import (
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/platform"
+	"github.com/musher-dev/musher-cli/internal/wording"
 )
 
 // The constructors every command for a resource is made with. They own what must
@@ -336,7 +337,7 @@ func renderTable[T any](out *output.Writer, spec *listSpec[T], page *client.Page
 
 	for row := range page.Data {
 		for index := range spec.Columns {
-			cells[index] = orDash(spec.Columns[index].Value(&page.Data[row]))
+			cells[index] = wording.OrDash(spec.Columns[index].Value(&page.Data[row]))
 		}
 
 		fmt.Fprintln(writer, strings.Join(cells, "\t"))
@@ -442,7 +443,7 @@ func writeJSONLine(out *output.Writer, value any) error {
 func writeFields(out *output.Writer, fields [][2]string) {
 	writer := tabwriter.NewWriter(out.Out, 0, 0, 2, ' ', 0)
 	for _, field := range fields {
-		fmt.Fprintf(writer, "%s:\t%s\n", field[0], orDash(field[1]))
+		fmt.Fprintf(writer, "%s:\t%s\n", field[0], wording.OrDash(field[1]))
 	}
 
 	_ = writer.Flush() //nolint:errcheck // a failed stdout flush is reported by the shell, not by us
