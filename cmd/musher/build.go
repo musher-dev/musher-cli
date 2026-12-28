@@ -290,10 +290,10 @@ func resolveBuilds(out *output.Writer, args []string, flags *buildFlags, cfg *co
 		return nil, err
 	}
 
-	found.warn(out)
+	found.Warn(out)
 
-	if found.project != "" {
-		return resolveProjectBuilds(out, found.project, flags, cfg)
+	if found.Project != "" {
+		return resolveProjectBuilds(out, found.Project, flags, cfg)
 	}
 
 	return resolveOneOffBuild(directory, &clierrors.CLIError{

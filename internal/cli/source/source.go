@@ -1,4 +1,6 @@
-package main
+// Package source is the project a command works on: finding it from a directory,
+// reading it, and saying what is wrong with it.
+package source
 
 import (
 	"errors"
@@ -16,48 +18,48 @@ import (
 	"github.com/musher-dev/musher-cli/internal/wording"
 )
 
-// deploySource is what a directory says to build and deploy.
-type deploySource struct {
-	// project is the .musher/ directory of the project around the directory,
+// DeploySource is what a directory says to build and deploy.
+type DeploySource struct {
+	// Project is the .musher/ directory of the project around the directory,
 	// relative to the working directory when it can be. It is empty when there
 	// is none.
-	project string
-	// warning says what was passed over, or is empty.
-	warning string
+	Project string
+	// Warning says what was passed over, or is empty.
+	Warning string
 }
 
-// warn writes the warning, if there is one.
-func (s *deploySource) warn(out *output.Writer) {
-	if s.warning != "" {
-		out.Warning("%s", s.warning)
+// Warn writes the warning, if there is one.
+func (s *DeploySource) Warn(out *output.Writer) {
+	if s.Warning != "" {
+		out.Warning("%s", s.Warning)
 	}
 }
 
-// findSource looks for a project as validate does. A musher.yaml is not read
+// FindSource looks for a project as validate does. A musher.yaml is not read
 // any more. In a project's own directory it is what init converted, and it is
 // passed over. Anywhere else it is refused, also below a project: that project
 // is another app than the one the file describes.
-func findSource(directory string) (deploySource, error) {
+func FindSource(directory string) (DeploySource, error) {
 	file := deployspec.Discover(directory)
 
 	root, err := project.Find(directory)
 
 	var incomplete *project.IncompleteError
 	if err != nil && (file == "" || !errors.As(err, &incomplete)) {
-		return deploySource{}, validateFailure(err)
+		return DeploySource{}, ValidateFailure(err)
 	}
 
-	if file != "" && (err != nil || root == "" || !sameDirectory(filepath.Dir(root), directory)) {
-		return deploySource{}, retiredFile(directory, file)
+	if file != "" && (err != nil || root == "" || !SameDirectory(filepath.Dir(root), directory)) {
+		return DeploySource{}, retiredFile(directory, file)
 	}
 
 	if root == "" {
-		return deploySource{}, nil
+		return DeploySource{}, nil
 	}
 
-	found := deploySource{project: fromWorkingDirectory(root)}
+	found := DeploySource{Project: fromWorkingDirectory(root)}
 	if file != "" {
-		found.warning = fmt.Sprintf("Using the project in %s. Nothing reads %s any more: delete it", shown(found.project), shown(file))
+		found.Warning = fmt.Sprintf("Using the project in %s. Nothing reads %s any more: delete it", Shown(found.Project), Shown(file))
 	}
 
 	return found, nil
@@ -67,19 +69,19 @@ func findSource(directory string) (deploySource, error) {
 func retiredFile(directory, file string) error {
 	command := "musher init"
 	if filepath.Clean(directory) != "." {
-		command += " " + shown(directory)
+		command += " " + Shown(directory)
 	}
 
 	return &clierrors.CLIError{
-		Message: shown(file) + " is not read any more: a project is a " + project.Directory + "/ directory",
+		Message: Shown(file) + " is not read any more: a project is a " + project.Directory + "/ directory",
 		Hint:    "Run '" + command + "' to convert it. Deploying the project updates the same app",
 		Code:    clierrors.ExitUsage,
 	}
 }
 
-// sameDirectory reports whether two paths name one directory. They are
+// SameDirectory reports whether two paths name one directory. They are
 // compared as files, because either can go through a symbolic link.
-func sameDirectory(one, other string) bool {
+func SameDirectory(one, other string) bool {
 	first, err := os.Stat(one)
 	if err != nil {
 		return false
@@ -90,8 +92,8 @@ func sameDirectory(one, other string) bool {
 	return err == nil && os.SameFile(first, second)
 }
 
-// shown is a path as this command writes one, on every system.
-func shown(file string) string { return wording.Printable(filepath.ToSlash(file)) }
+// Shown is a path as this command writes one, on every system.
+func Shown(file string) string { return wording.Printable(filepath.ToSlash(file)) }
 
 // fromWorkingDirectory is a path relative to the working directory, or the
 // path itself when there is no way from one to the other.
@@ -109,38 +111,38 @@ func fromWorkingDirectory(target string) string {
 	return relative
 }
 
-// invalidProjectError is a project with a document that is not valid.
-type invalidProjectError struct{ report *project.Report }
+// InvalidProjectError is a project with a document that is not valid.
+type InvalidProjectError struct{ Report *project.Report }
 
-func (e *invalidProjectError) Error() string { return invalidDocuments(e.report) }
+func (e *InvalidProjectError) Error() string { return InvalidDocuments(e.Report) }
 
-// loadProject reads and checks a project. An INCOMPLETE one is returned: an
+// LoadProject reads and checks a project. An INCOMPLETE one is returned: an
 // image that has not been built yet is why a project is built.
-func loadProject(directory string) (*project.Project, error) {
+func LoadProject(directory string) (*project.Project, error) {
 	loaded, report, err := project.Load(directory)
 	if err != nil {
-		return nil, validateFailure(err)
+		return nil, ValidateFailure(err)
 	}
 
 	if loaded == nil {
-		return nil, &invalidProjectError{report: report}
+		return nil, &InvalidProjectError{Report: report}
 	}
 
 	return loaded, nil
 }
 
-// openProject is loadProject for a command: it writes the problems that
+// OpenProject is LoadProject for a command: it writes the problems that
 // validate would list. They go to stderr, because stdout has only the answer
 // of build and deploy.
-func openProject(out *output.Writer, directory string) (*project.Project, error) {
-	loaded, err := loadProject(directory)
+func OpenProject(out *output.Writer, directory string) (*project.Project, error) {
+	loaded, err := LoadProject(directory)
 
-	var invalid *invalidProjectError
+	var invalid *InvalidProjectError
 	if !errors.As(err, &invalid) {
 		return loaded, err
 	}
 
-	for _, line := range problems(invalid.report) {
+	for _, line := range Problems(invalid.Report) {
 		out.Errorln(line)
 	}
 
@@ -154,24 +156,24 @@ func openProject(out *output.Writer, directory string) (*project.Project, error)
 // deploymentNameHere is the slug of the project around the working directory,
 // or empty when there is none.
 func deploymentNameHere(out *output.Writer) (string, error) {
-	found, err := findSource(".")
-	if err != nil || found.project == "" {
+	found, err := FindSource(".")
+	if err != nil || found.Project == "" {
 		return "", err
 	}
 
-	slug, err := project.Slug(found.project)
+	slug, err := project.Slug(found.Project)
 	if err != nil {
-		return "", validateFailure(err)
+		return "", ValidateFailure(err)
 	}
 
-	found.warn(out)
+	found.Warn(out)
 
 	return slug, nil
 }
 
-// projectDeployment names the deployment of the project around the working
+// ProjectDeployment names the deployment of the project around the working
 // directory, for a command that was given none.
-func projectDeployment(out *output.Writer) (string, error) {
+func ProjectDeployment(out *output.Writer) (string, error) {
 	name, err := deploymentNameHere(out)
 	if err != nil || name != "" {
 		return name, err
@@ -180,7 +182,8 @@ func projectDeployment(out *output.Writer) (string, error) {
 	return "", clierrors.UsageFailure("No deployment name", "Name the deployment, or run this from a project")
 }
 
-func validateFailure(err error) error {
+// ValidateFailure is an error of finding or reading a project, as the commands say it.
+func ValidateFailure(err error) error {
 	var known *clierrors.CLIError
 	if clierrors.As(err, &known) {
 		return err
@@ -203,9 +206,9 @@ func validateFailure(err error) error {
 	return clierrors.Wrap(clierrors.ExitGeneral, "Could not check the documents", err)
 }
 
-// invalidDocuments says how many documents of a report are invalid, and how
+// InvalidDocuments says how many documents of a report are invalid, and how
 // many projects are incomplete.
-func invalidDocuments(report *project.Report) string {
+func InvalidDocuments(report *project.Report) string {
 	invalid := 0
 
 	for i := range report.Documents {
@@ -227,8 +230,8 @@ func invalidDocuments(report *project.Report) string {
 	}
 }
 
-// problems are the lines that say what is wrong, one for each problem.
-func problems(report *project.Report) []string {
+// Problems are the lines that say what is wrong, one for each problem.
+func Problems(report *project.Report) []string {
 	invalid := map[string]bool{}
 	for i := range report.Documents {
 		invalid[report.Documents[i].File] = report.Documents[i].Status == project.StatusInvalid
@@ -245,7 +248,7 @@ func problems(report *project.Report) []string {
 
 		for j := range result.Diagnostics {
 			if !reportedElsewhere(invalid, result.File, &result.Diagnostics[j]) {
-				lines = append(lines, problem(&result.Diagnostics[j]))
+				lines = append(lines, Problem(&result.Diagnostics[j]))
 			}
 		}
 	}
@@ -269,8 +272,8 @@ func reportedElsewhere(invalid map[string]bool, file string, diagnostic *project
 	return true
 }
 
-// problem is a diagnostic on one line, in the form editors and CI logs link to.
-func problem(diagnostic *project.Diagnostic) string {
+// Problem is a diagnostic on one line, in the form editors and CI logs link to.
+func Problem(diagnostic *project.Diagnostic) string {
 	place := wording.Printable(diagnostic.File)
 	if diagnostic.Line > 0 {
 		place += ":" + strconv.Itoa(diagnostic.Line)

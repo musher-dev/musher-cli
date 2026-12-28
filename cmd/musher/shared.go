@@ -2,6 +2,7 @@ package main
 
 import (
 	"github.com/musher-dev/musher-cli/internal/cli/meta"
+	"github.com/musher-dev/musher-cli/internal/cli/source"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/session"
 	"github.com/musher-dev/musher-cli/internal/wording"
@@ -59,6 +60,22 @@ var (
 	usageFailure      = clierrors.UsageFailure
 	wireWord          = meta.WireWord
 	withLifecycle     = meta.WithLifecycle
+)
+
+// The project a command works on.
+type invalidProjectError = source.InvalidProjectError
+
+var (
+	findSource        = source.FindSource
+	invalidDocuments  = source.InvalidDocuments
+	loadProject       = source.LoadProject
+	openProject       = source.OpenProject
+	problem           = source.Problem
+	problems          = source.Problems
+	projectDeployment = source.ProjectDeployment
+	sameDirectory     = source.SameDirectory
+	shown             = source.Shown
+	validateFailure   = source.ValidateFailure
 )
 
 // Signing in.

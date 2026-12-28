@@ -162,10 +162,10 @@ func (b *tuiBuild) BuildDefaults(context.Context) tui.BuildDefaults {
 		return defaults
 	}
 
-	defaults.Warning = found.warning
+	defaults.Warning = found.Warning
 
-	if found.project != "" {
-		b.projectDefaults(&defaults, found.project)
+	if found.Project != "" {
+		b.projectDefaults(&defaults, found.Project)
 	}
 
 	return defaults
@@ -208,7 +208,7 @@ func tuiProject(directory string) (*project.Project, error) {
 	var invalid *invalidProjectError
 	if errors.As(err, &invalid) {
 		message := invalid.Error()
-		if lines := problems(invalid.report); len(lines) > 0 {
+		if lines := problems(invalid.Report); len(lines) > 0 {
 			message = lines[0]
 		}
 
@@ -264,8 +264,8 @@ func (b *tuiBuild) recipe(repository string) (recipe *build.Recipe, root string,
 		return nil, "", err
 	}
 
-	if found.project != "" {
-		source, loadErr := tuiProject(found.project)
+	if found.Project != "" {
+		source, loadErr := tuiProject(found.Project)
 		if loadErr != nil {
 			return nil, "", loadErr
 		}
@@ -316,10 +316,10 @@ func (d *tuiDeploy) DeployDefaults(context.Context) tui.DeployDefaults {
 		return tui.DeployDefaults{Err: err}
 	}
 
-	defaults := tui.DeployDefaults{Warning: found.warning}
+	defaults := tui.DeployDefaults{Warning: found.Warning}
 
-	if found.project != "" {
-		d.projectDefaults(&defaults, found.project)
+	if found.Project != "" {
+		d.projectDefaults(&defaults, found.Project)
 
 		return defaults
 	}

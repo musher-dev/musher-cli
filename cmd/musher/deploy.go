@@ -282,7 +282,7 @@ func resolveDeployInput(
 		return nil, err
 	}
 
-	if found.project == "" {
+	if found.Project == "" {
 		return nil, &clierrors.CLIError{
 			Message: "Nothing to deploy",
 			Hint:    "Run 'musher init' to write a project here, or pass --image",
@@ -290,9 +290,9 @@ func resolveDeployInput(
 		}
 	}
 
-	found.warn(out)
+	found.Warn(out)
 
-	return resolveProjectInput(out, found.project, args, flags, cfg)
+	return resolveProjectInput(out, found.Project, args, flags, cfg)
 }
 
 // resolveImageInput is the request to deploy an image that exists, as the
@@ -308,8 +308,8 @@ func resolveImageInput(
 		}
 	}
 
-	if found, err := findSource("."); err == nil && found.project != "" {
-		out.Warning("Not using the project in %s: --image deploys an image without its documents", shown(found.project))
+	if found, err := findSource("."); err == nil && found.Project != "" {
+		out.Warning("Not using the project in %s: --image deploys an image without its documents", shown(found.Project))
 	}
 
 	input := newDeployInput(cfg)

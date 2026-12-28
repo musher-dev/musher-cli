@@ -88,7 +88,7 @@ An arrow means "may import". Every layer may import the foundation, and none may
 
 ```mermaid
 flowchart TD
-    cmd["<b>Commands</b><br/>cmd/musher, internal/cli/meta, internal/cli/clitest"]
+    cmd["<b>Commands</b><br/>cmd/musher, internal/cli/meta,<br/>internal/cli/source, internal/cli/clitest"]
     front["<b>Presentation</b><br/>output, prompt, tui, doctor"]
     cases["<b>Use cases</b><br/>platform, workflow, runner,<br/>deskwork, mcpserver, agenthealth"]
     docs["<b>Documents</b><br/>project, document, valueschema,<br/>deployspec, markdown"]
@@ -137,6 +137,7 @@ All are under `internal/`.
 | Package | Holds |
 | --- | --- |
 | `cli/meta` | What a command says about itself: its arguments, how it runs, the operations it calls, the offering it needs |
+| `cli/source` | The project a command works on: finding it, reading it and saying what is wrong with it |
 | `cli/clitest` | What the tests of the commands share |
 | `platform` | The use cases of the platform's resources, one file each: lookup, paging, waiting, what a failure means |
 | `workflow` | Deploying and building a project, and what `init` writes |
