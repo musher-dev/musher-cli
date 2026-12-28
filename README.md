@@ -375,8 +375,9 @@ signed in with.
 | `musher desk get <desk>` | Show what a desk is for, what its staff do and what they must be able to reach |
 | `musher desk staff <desk>` | Staff a desk as the account you are signed in with; `--through` says what you do the work through |
 | `musher desk leave <desk>` | Stop staffing a desk |
-| `musher desk work list --desk <desk>` | List a desk's work, in progress first |
-| `musher desk work take --desk <desk>` | Take a piece of work; stdout is its id |
+| `musher desk work list --desk <desk>` | List the work taken at a desk, in progress first |
+| `musher desk work get <work-id> --desk <desk>` | Show a piece of work and the checks that say when it is done |
+| `musher desk work take --desk <desk>` | Take a piece of work, added to the desk's worklist if it is not there; stdout is its id |
 | `musher desk work end <work-id> --desk <desk>` | Say how work you took ended |
 
 ### This machine

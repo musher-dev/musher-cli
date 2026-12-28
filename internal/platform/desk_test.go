@@ -2,7 +2,6 @@ package platform_test
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 
@@ -17,18 +16,14 @@ const testDeskID = "01a2910d-84a0-7600-86ec-9db963a0661f"
 type fakeDesks struct {
 	platform.API
 
-	desks  map[string]*client.Page[client.DeskSummary]
-	mine   map[string]*client.Page[client.Staffing]
-	desk   *client.Desk
-	work   *client.Page[client.WorkRecord]
-	record *client.WorkRecord
+	desks map[string]*client.Page[client.DeskSummary]
+	mine  map[string]*client.Page[client.Staffing]
+	desk  *client.Desk
 	// err fails every route but the lists of desks and of staffings, and staffErr
 	// only the staffing itself.
 	err, staffErr error
 
 	asked []string
-	taken client.TakeWorkInput
-	ended *client.EndWorkInput
 }
 
 func (f *fakeDesks) ListOrganizations(context.Context) ([]client.Organization, error) {
@@ -74,24 +69,11 @@ func (f *fakeDesks) EndStaffing(_ context.Context, _, deskID, staffingID string)
 	return &client.Staffing{ID: staffingID, DeskID: deskID}, f.err
 }
 
-func (f *fakeDesks) ListWork(
-	_ context.Context, _, deskID, phase string, _ int, cursor string,
+// ListWorkRecords is gone from a platform that has worklists.
+func (*fakeDesks) ListWorkRecords(
+	context.Context, string, string, string, int, string,
 ) (*client.Page[client.WorkRecord], error) {
-	f.asked = append(f.asked, strings.Join([]string{"work", deskID, phase, cursor}, " "))
-
-	return f.work, f.err
-}
-
-func (f *fakeDesks) TakeWork(_ context.Context, _, _ string, input client.TakeWorkInput) (*client.WorkRecord, error) {
-	f.taken = input
-
-	return f.record, f.err
-}
-
-func (f *fakeDesks) EndWork(_ context.Context, _, _, _ string, input *client.EndWorkInput) (*client.WorkRecord, error) {
-	f.ended = input
-
-	return f.record, f.err
+	return nil, notFound()
 }
 
 // last is the newest request.
@@ -247,48 +229,4 @@ func TestLeaveDesk(t *testing.T) {
 
 	_, err := desksOf(&fakeDesks{}).LeaveDesk(t.Context(), testDeskID)
 	wantMessage(t, err, clierrors.ExitNotFound, "You do not staff the desk")
-}
-
-func TestDeskWork(t *testing.T) {
-	t.Parallel()
-
-	record := &client.WorkRecord{ID: "work-1", Title: "Keep filters"}
-	api := &fakeDesks{record: record, work: &client.Page[client.WorkRecord]{Data: []client.WorkRecord{*record}}}
-	service := desksOf(api)
-
-	page, err := service.ListWork(t.Context(), platform.ListWorkInput{
-		Limit: 5, Cursor: "next", Desk: testDeskID, Phase: client.WorkInProgress,
-	})
-	if err != nil || len(page.Data) != 1 || !slices.Equal(api.asked, []string{"work " + testDeskID + " IN_PROGRESS next"}) {
-		t.Errorf("ListWork() = %+v, %v, asked %v", page, err, api.asked)
-	}
-
-	input := client.TakeWorkInput{Title: "Keep filters", WorkLink: "https://example.com/12"}
-	if got, takeErr := service.TakeWork(t.Context(), testDeskID, input); takeErr != nil || got != record || api.taken != input {
-		t.Errorf("TakeWork() = %+v, %v, taken %+v", got, takeErr, api.taken)
-	}
-
-	end := &client.EndWorkInput{EndsAs: client.WorkDone}
-	if got, endErr := service.EndWork(t.Context(), testDeskID, "work-1", end); endErr != nil || got != record || api.ended != end {
-		t.Errorf("EndWork() = %+v, %v", got, endErr)
-	}
-
-	api.err = notFound()
-
-	_, err = service.ListWork(t.Context(), platform.ListWorkInput{Desk: testDeskID})
-	wantMessage(t, err, clierrors.ExitNotFound, "No desk with")
-
-	_, err = service.TakeWork(t.Context(), testDeskID, input)
-	wantMessage(t, err, clierrors.ExitNotFound, "You do not staff the desk")
-
-	_, err = service.EndWork(t.Context(), testDeskID, "work-1", end)
-	wantMessage(t, err, clierrors.ExitNotFound, "You took no work with the id work-1")
-
-	api.err = &client.HTTPStatusError{Status: 403}
-
-	_, err = service.TakeWork(t.Context(), testDeskID, input)
-	wantMessage(t, err, clierrors.ExitPermission, "Could not take the work")
-
-	_, err = service.EndWork(t.Context(), testDeskID, "work-1", end)
-	wantMessage(t, err, clierrors.ExitPermission, "Could not end the work")
 }

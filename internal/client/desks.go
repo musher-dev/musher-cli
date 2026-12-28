@@ -12,15 +12,6 @@ const (
 	routeDeskStaffings = "/v1/organizations/{org}/desks/{desk}/staffings"
 	routeStaffingEnd   = "/v1/organizations/{org}/desks/{desk}/staffings/{id}:end"
 	routeOwnStaffings  = "/v1/organizations/{org}/desk-staffings/mine"
-	routeDeskWork      = "/v1/organizations/{org}/desks/{desk}/work"
-	routeDeskWorkEnd   = "/v1/organizations/{org}/desks/{desk}/work/{id}:end"
-)
-
-// The states a work record can be in.
-const (
-	WorkInProgress = "IN_PROGRESS"
-	WorkDone       = "DONE"
-	WorkUnfinished = "UNFINISHED"
 )
 
 // StaffingActive is the phase of a staffing that has not ended.
@@ -100,40 +91,11 @@ type Staffing struct {
 	DoneThrough string `json:"doneThrough,omitempty"`
 }
 
-// WorkRecord is one piece of work taken at a desk, as whoever took it
-// reported it.
-type WorkRecord struct {
-	ID               string   `json:"id"`
-	DeskID           string   `json:"deskId"`
-	Title            string   `json:"title"`
-	WorkLink         string   `json:"workLink"`
-	Phase            string   `json:"phase"`
-	UnfinishedReason string   `json:"unfinishedReason,omitempty"`
-	Summary          string   `json:"summary,omitempty"`
-	ResultLinks      []string `json:"resultLinks"`
-	TakenAt          APITime  `json:"takenAt"`
-	EndedAt          APITime  `json:"endedAt,omitzero"`
-}
-
 // staffDeskInput staffs a desk. It names no agent, which makes the caller the
 // one who staffs it.
 type staffDeskInput struct {
 	Trust       string `json:"trust"`
 	DoneThrough string `json:"doneThrough,omitempty"`
-}
-
-// TakeWorkInput names a piece of work and where it lives.
-type TakeWorkInput struct {
-	Title    string `json:"title"`
-	WorkLink string `json:"workLink"`
-}
-
-// EndWorkInput says how a piece of work ended.
-type EndWorkInput struct {
-	EndsAs           string   `json:"endsAs"`
-	UnfinishedReason string   `json:"unfinishedReason,omitempty"`
-	Summary          string   `json:"summary,omitempty"`
-	ResultLinks      []string `json:"resultLinks,omitempty"`
 }
 
 // ListDesks returns one page of the organization's desks.
@@ -199,52 +161,4 @@ func (c *Client) EndStaffing(ctx context.Context, orgID, deskID, staffingID stri
 	})
 
 	return staffing, err
-}
-
-// ListWork returns one page of a desk's work, in progress first. An empty
-// phase asks for all of it.
-func (c *Client) ListWork(
-	ctx context.Context, orgID, deskID, phase string, limit int, cursor string,
-) (*Page[WorkRecord], error) {
-	query := pageQuery(limit, cursor)
-	if phase != "" {
-		query.Set("phase", phase)
-	}
-
-	page, _, err := do[Page[WorkRecord]](ctx, c, request{
-		method: http.MethodGet,
-		path:   []string{"v1", "organizations", orgID, "desks", deskID, "work"},
-		query:  query,
-		op:     routeDeskWork,
-	})
-
-	return page, err
-}
-
-// TakeWork records that the caller took a piece of work at a desk they staff.
-func (c *Client) TakeWork(
-	ctx context.Context, orgID, deskID string, input TakeWorkInput,
-) (*WorkRecord, error) {
-	record, _, err := do[WorkRecord](ctx, c, request{
-		method: http.MethodPost,
-		path:   []string{"v1", "organizations", orgID, "desks", deskID, "work"},
-		body:   input,
-		op:     routeDeskWork,
-	})
-
-	return record, err
-}
-
-// EndWork ends a piece of work the caller took.
-func (c *Client) EndWork(
-	ctx context.Context, orgID, deskID, workID string, input *EndWorkInput,
-) (*WorkRecord, error) {
-	record, _, err := do[WorkRecord](ctx, c, request{
-		method: http.MethodPost,
-		path:   []string{"v1", "organizations", orgID, "desks", deskID, "work", workID + ":end"},
-		body:   input,
-		op:     routeDeskWorkEnd,
-	})
-
-	return record, err
 }

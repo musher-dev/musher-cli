@@ -8,7 +8,8 @@ Nobody has to be signed in, and nothing is sent anywhere. What an item is and ho
 specifications. Why the CLI works this way is in
 [decision 0002](decisions/0002-agents-change-a-local-worklist-over-mcp.md).
 
-`musher desk work` is something else: records of work on the Musher platform, which need a sign-in.
+`musher desk work` is something else: the desk's worklist on the Musher platform, which needs a sign-in. The two are not
+synchronized.
 
 ## See the work
 

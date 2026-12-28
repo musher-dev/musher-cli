@@ -174,7 +174,8 @@ docs/desk-work.md is the reference.
   a flag. `configure_test.go` has the test helpers they share
 - `desk.go`, `desk_work.go` — staff a desk and record its work. The caller is the
   one who staffs it, so no command names an agent. The use cases are in
-  `internal/platform/desk.go`
+  `internal/platform/desk.go`, and in `worklist.go` for its work: the flags and
+  `--json` of `desk work` are older than the worklist, and that file maps them
 - `work.go`, `work_view.go` — `musher work`, the local worklist as people see it.
   `mcp.go` — `musher mcp serve`, how agents change it
 - `root_tui.go`, `tui_adapters.go` — TUI launch decision and service adapters

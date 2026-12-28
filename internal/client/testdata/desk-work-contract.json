@@ -1,0 +1,383 @@
+{
+ "components": {
+  "schemas": {
+   "DeskHolderResponse": {
+    "properties": {
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/DeskPartyKind"
+     }
+    },
+    "required": [
+     "id",
+     "kind"
+    ],
+    "type": "object"
+   },
+   "DeskPartyKind": {
+    "enum": [
+     "MEMBER",
+     "AGENT"
+    ],
+    "type": "string"
+   },
+   "EndWorkRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "endsAs": {
+      "$ref": "#/components/schemas/WorkRecordPhase"
+     },
+     "resultLinks": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "summary": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "unfinishedReason": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/WorkUnfinishedReason"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "endsAs"
+    ],
+    "type": "object"
+   },
+   "PaginationMeta": {
+    "properties": {
+     "hasMore": {
+      "type": "boolean"
+     },
+     "nextCursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "hasMore"
+    ],
+    "type": "object"
+   },
+   "TakeWorkRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "title": {
+      "type": "string"
+     },
+     "workKey": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "workLink": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "title",
+     "workLink"
+    ],
+    "type": "object"
+   },
+   "WorkRecordListResponse": {
+    "properties": {
+     "data": {
+      "items": {
+       "$ref": "#/components/schemas/WorkRecordResponse"
+      },
+      "type": "array"
+     },
+     "meta": {
+      "$ref": "#/components/schemas/PaginationMeta"
+     }
+    },
+    "required": [
+     "data",
+     "meta"
+    ],
+    "type": "object"
+   },
+   "WorkRecordPhase": {
+    "enum": [
+     "IN_PROGRESS",
+     "DONE",
+     "UNFINISHED"
+    ],
+    "type": "string"
+   },
+   "WorkRecordResponse": {
+    "properties": {
+     "agentId": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "deskId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "endedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "holder": {
+      "$ref": "#/components/schemas/DeskHolderResponse"
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "kindOfWorkName": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "phase": {
+      "$ref": "#/components/schemas/WorkRecordPhase"
+     },
+     "resultLinks": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "summary": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "takenAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "unfinishedReason": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/WorkUnfinishedReason"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "workKey": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "workLink": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "agentId",
+     "deskId",
+     "endedAt",
+     "holder",
+     "id",
+     "kindOfWorkName",
+     "phase",
+     "resultLinks",
+     "summary",
+     "takenAt",
+     "title",
+     "unfinishedReason",
+     "workKey",
+     "workLink"
+    ],
+    "type": "object"
+   },
+   "WorkUnfinishedReason": {
+    "enum": [
+     "BLOCKED",
+     "HANDED_BACK",
+     "DROPPED"
+    ],
+    "type": "string"
+   }
+  }
+ },
+ "paths": {
+  "/v1/organizations/{}/desks/{}/work": {
+   "get": {
+    "operationId": "list_work",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "phase",
+      "schema": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/WorkRecordPhase"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "work_key",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "cursor",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorkRecordListResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "take_work",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TakeWorkRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorkRecordResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/desks/{}/work/{}:end": {
+   "post": {
+    "operationId": "end_work",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EndWorkRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorkRecordResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "sha256": "d5c3fe343a4512ed2474fdf02d96cd480452ea029b2d19726495ed4ae8c4182c",
+ "source": "platform-api/contracts/openapi/public.json",
+ "version": "51.0.1"
+}

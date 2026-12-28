@@ -48,6 +48,10 @@ type request struct {
 	// caller has a schedule of its own, and does not repeat a request but sends a
 	// newer one.
 	once bool
+
+	// key is the Idempotency-Key of a write that running the same command again has
+	// to repeat. Without one, a new key is made for each request.
+	key string
 }
 
 // resolveURL builds the absolute URL for a request.
@@ -144,8 +148,14 @@ func (c *Client) setRequestHeaders(req *http.Request, r *request, hasBody bool) 
 		// Every write route replays the answer it gave to a key, so a write can
 		// be sent again. The key is minted here, once for all the attempts. It
 		// cannot make running the same command again idempotent: deploy still
-		// converges on natural keys (slug, deployment name) for that.
-		req.Header.Set("Idempotency-Key", uuid.NewString())
+		// converges on natural keys (slug, deployment name) for that. A request that
+		// has a key of its own keeps it.
+		key := r.key
+		if key == "" {
+			key = uuid.NewString()
+		}
+
+		req.Header.Set("Idempotency-Key", key)
 	}
 
 	req.Header.Set("Accept", acceptHeader)

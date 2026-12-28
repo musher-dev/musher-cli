@@ -70,9 +70,10 @@ MAPPED = {
     "desk get": "get_desk",
     "desk staff": "staff_desk",
     "desk leave": "end_staffing list_own_desk_staffings",
-    "desk work list": "list_work",
-    "desk work take": "take_work",
-    "desk work end": "end_work",
+    "desk work list": "list_work_items",
+    "desk work get": "get_work_item",
+    "desk work take": "add_work_item take_work_item",
+    "desk work end": "close_work_item",
     "environment list": "list_environments",
     "environment get": "get_environment",
     "environment create": "create_environment",
@@ -177,7 +178,7 @@ COMMANDS = {
     "custom-domain list": "list_custom_domains",
     "desk create": "open_desk",
     "desk update": "change_desk_channels change_desk_charter change_desk_details",
-    "desk work get": "get_work",
+    "desk work update": "describe_work_item",
     # Billing
     "balance get": "get_organization_balance get_organization_balance_history",
     "usage get": "get_organization_spend_summary get_organization_usage_breakdown get_organization_usage_summary",
@@ -208,8 +209,9 @@ OPERATION_GROUPS = {
         validate_blueprint
     """,
     "organization": """
-        add_kind_of_work change_kind_of_work close_desk confirm_access_requirements create_publication
-        get_agent_staffing list_desk_staffings list_staffings read_staffed_desk remove_kind_of_work
+        close_desk confirm_access_requirements create_publication decline_access_request
+        get_agent_staffing list_access_requests list_desk_staffings list_staffings mark_access_given
+        read_staffed_desk request_access
         report_desk_access
     """,
     "billing": """
@@ -244,7 +246,7 @@ TAG_GROUPS = {
         ai-models custom-models gateway-models inference-gateways inference-keys inference-requests llm-connections
         model-provider-accounts model-providers model-routers models private-models
     """,
-    "organization": "organization-features permissions",
+    "organization": "desk-worklist organization-features permissions",
     "reference": "locations",
     "sharing": "invited-viewers viewer-links",
     "support": "feature-requests files support-tickets ticket-drafts",
