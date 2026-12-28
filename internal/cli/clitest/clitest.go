@@ -4,11 +4,14 @@ package clitest
 
 import (
 	"bytes"
+	"io"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/spf13/cobra"
 
+	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/terminal"
@@ -53,6 +56,36 @@ func Execute(t *testing.T, cmd *cobra.Command, asJSON bool, args ...string) (std
 	err = cmd.Execute()
 
 	return stdoutBuf.String(), stderrBuf.String(), err
+}
+
+// ExecuteOnline runs a command line that signs in by itself: with the configuration of
+// the environment, and nobody at the terminal. What it says goes to stderr, where a test
+// can have a person read it.
+func ExecuteOnline(t *testing.T, cmd *cobra.Command, stderr io.Writer, args ...string) (stdout string, err error) {
+	t.Helper()
+
+	var answer bytes.Buffer
+
+	out := output.NewWriter(&answer, stderr, &terminal.Info{})
+	out.JSON, out.NoInput = slices.Contains(args, "--json"), true
+
+	root := newRoot(cmd)
+	root.SetArgs(args)
+
+	err = root.ExecuteContext(config.WithContext(out.WithContext(t.Context()), config.LoadWithOverrides(config.Overrides{})))
+
+	return answer.String(), err
+}
+
+// newRoot is as much of the program's own root as the tests of a noun need.
+func newRoot(commands ...*cobra.Command) *cobra.Command {
+	root := &cobra.Command{Use: "musher", SilenceErrors: true, SilenceUsage: true}
+	root.PersistentFlags().Bool("json", false, "")
+	// The program's own root also answers a flag it does not know with a usage error.
+	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return clierrors.UsageFailure(err.Error(), "") })
+	root.AddCommand(commands...)
+
+	return root
 }
 
 // ExitError checks that err exits with code, and returns it.

@@ -1,7 +1,9 @@
-package main
+package auth
 
 import (
 	"testing"
+
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
 )
 
 func TestNewAuthLoginCmdFlags(t *testing.T) {
@@ -27,7 +29,7 @@ func TestNewAuthLogoutCmdUse(t *testing.T) {
 }
 
 func TestNewAuthStatusCmdUse(t *testing.T) {
-	cmd := newAuthStatusCmd()
+	cmd := newAuthStatusCmd(kit.Factory{})
 	if cmd.Use != "status" {
 		t.Errorf("Use = %q, want %q", cmd.Use, "status")
 	}

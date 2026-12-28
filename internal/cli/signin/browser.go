@@ -1,4 +1,6 @@
-package main
+// Package signin signs a person or an agent in and keeps the session, for the commands
+// and the home screen alike.
+package signin
 
 import (
 	"context"
@@ -13,6 +15,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/oauth"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/prompt"
+	"github.com/musher-dev/musher-cli/internal/session"
 	"github.com/musher-dev/musher-cli/internal/terminal"
 )
 
@@ -22,12 +25,12 @@ const signInPatience = 10 * time.Minute
 // revokePatience bounds how long ending a sign-in that is not kept may take.
 const revokePatience = 10 * time.Second
 
-// runBrowserLogin signs the person in on Musher's own pages and stores the
+// InBrowser signs the person in on Musher's own pages and stores the
 // session. With an agent, the person approves that it acts as itself, and any other
 // outcome is an error that leaves the stored credentials as they were. It answers
 // the agent that the sign-in acts as, which the person may have renamed, or nil
 // for a person.
-func runBrowserLogin(
+func InBrowser(
 	parent context.Context, out *output.Writer, openBrowser bool, agent *oauth.Agent,
 ) (*client.Agent, error) {
 	cfg := config.FromContext(parent)
@@ -37,52 +40,14 @@ func runBrowserLogin(
 		return nil, clierrors.ConfigFailed("initialize HTTP client", err)
 	}
 
-	ctx, cancel := context.WithTimeout(parent, signInPatience)
-	defer cancel()
+	signIn := &oauth.SignIn{HTTP: httpClient, APIURL: cfg.APIURL(), Agent: agent}
 
-	asked := false
-
-	signIn := &oauth.SignIn{
-		HTTP:   httpClient,
-		APIURL: cfg.APIURL(),
-		Agent:  agent,
-		Invite: func(link string, opened, shows bool) {
-			inviteToSignIn(out, link, opened, shows)
-
-			asked = shows
-		},
-		Again: func(reason error) {
-			out.Debug("a pasted code was refused: %v", reason)
-			person := out.ForPerson()
-			person.Warning("That code was not accepted. Copy the whole code, or open the link again for a new one.")
-			person.Print("Code: ")
-		},
-	}
-
-	if openBrowser {
-		signIn.Open = func(link string) bool { return terminal.OpenBrowser(ctx, link) }
-	}
-
-	if interactive := prompt.New(out); interactive.CanPrompt() {
-		lines, stop := interactive.Lines()
-		defer stop()
-
-		signIn.Pasted = lines
-	}
-
-	server, tokens, err := signIn.Run(ctx)
-
-	// The cursor may still be behind "Code: ". What follows, a warning or an
-	// error included, starts on a line of its own.
-	if asked {
-		out.Error("\n")
-	}
-
+	server, tokens, err := approvedInBrowser(parent, out, signIn, openBrowser)
 	if err != nil {
 		return nil, signInFailed(err, cfg.APIURL(), agent != nil)
 	}
 
-	stored := browserSession(server, tokens, time.Now())
+	stored := session.BrowserSession(server, tokens, time.Now())
 	api := client.NewWithHTTPClient(cfg.APIURL(), stored.AccessToken, httpClient)
 	signedIn := "Signed in"
 
@@ -115,6 +80,50 @@ func runBrowserLogin(
 	}
 
 	return acting, nil
+}
+
+// approvedInBrowser shows a person where to sign in, and waits until they did.
+func approvedInBrowser(
+	parent context.Context, out *output.Writer, signIn *oauth.SignIn, openBrowser bool,
+) (*oauth.Server, *oauth.Tokens, error) {
+	ctx, cancel := context.WithTimeout(parent, signInPatience)
+	defer cancel()
+
+	asked := false
+
+	signIn.Invite = func(link string, opened, shows bool) {
+		inviteToSignIn(out, link, opened, shows)
+
+		asked = shows
+	}
+
+	signIn.Again = func(reason error) {
+		out.Debug("a pasted code was refused: %v", reason)
+		person := out.ForPerson()
+		person.Warning("That code was not accepted. Copy the whole code, or open the link again for a new one.")
+		person.Print("Code: ")
+	}
+
+	if openBrowser {
+		signIn.Open = func(link string) bool { return terminal.OpenBrowser(ctx, link) }
+	}
+
+	if interactive := prompt.New(out); interactive.CanPrompt() {
+		lines, stop := interactive.Lines()
+		defer stop()
+
+		signIn.Pasted = lines
+	}
+
+	server, tokens, err := signIn.Run(ctx)
+
+	// The cursor may still be behind "Code: ". What follows, a warning or an
+	// error included, starts on a line of its own.
+	if asked {
+		out.Error("\n")
+	}
+
+	return server, tokens, err //nolint:wrapcheck // signInFailed reads its type
 }
 
 // inviteToSignIn says where to sign in. The link is written even with --quiet:

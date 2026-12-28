@@ -8,6 +8,8 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/musher-dev/musher-cli/internal/buildinfo"
+	"github.com/musher-dev/musher-cli/internal/cli/agent"
+	"github.com/musher-dev/musher-cli/internal/cli/auth"
 	"github.com/musher-dev/musher-cli/internal/cli/catalog"
 	configcmd "github.com/musher-dev/musher-cli/internal/cli/config"
 	"github.com/musher-dev/musher-cli/internal/cli/configure"
@@ -207,14 +209,14 @@ func registerRootCommands(rootCmd *cobra.Command) {
 	)
 
 	addToGroup(rootCmd, groupProject, newInitCmd(), newValidateCmd(), newBuildCmd(), newDeployCmd())
-	addToGroup(rootCmd, groupRun, newDeploymentCmd(), newDeploymentStatusCmd(), newDeploymentLogsCmd(), newReplicaCmd(), newAgentCmd())
+	addToGroup(rootCmd, groupRun, newDeploymentCmd(), newDeploymentStatusCmd(), newDeploymentLogsCmd(), newReplicaCmd(), agent.New(factory))
 	addToGroup(rootCmd, groupConfigure, configure.NewEnvironment(factory), configure.NewVariable(factory),
 		configure.NewCustomDomain(factory), configure.NewEndpoint(factory), configure.NewVolume(factory),
 		configure.NewSharedVolume(factory), configure.NewRegistryCredential(factory))
 	addToGroup(rootCmd, groupDiscover, catalog.NewListing(factory), catalog.NewBlueprint(factory), catalog.NewComponent(factory))
 	addToGroup(rootCmd, groupOrganization, desk.New(factory))
 	addToGroup(rootCmd, groupMachine, newWorkCmd(),
-		newAuthCmd(), configcmd.New(factory), machine.NewDoctor(factory), machine.NewUpdate(),
+		auth.New(factory), configcmd.New(factory), machine.NewDoctor(factory), machine.NewUpdate(),
 		machine.NewVersion(factory), machine.NewCompletion())
 	addToGroup(rootCmd, groupAgents, mcp.New())
 

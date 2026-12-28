@@ -1,4 +1,4 @@
-package main
+package auth
 
 import (
 	"context"
@@ -7,6 +7,8 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/musher-dev/musher-cli/internal/auth"
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
+	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	"github.com/musher-dev/musher-cli/internal/env"
@@ -22,8 +24,8 @@ func newAuthLogoutCmd() *cobra.Command {
 
 The session is also revoked on the server when it can be reached.`,
 		Example:     `  musher auth logout`,
-		Args:        noArgs,
-		Annotations: calls("delete_user_session"),
+		Args:        meta.NoArgs,
+		Annotations: meta.Calls("delete_user_session"),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := output.FromContext(cmd.Context())
 			cfg := config.FromContext(cmd.Context())
@@ -55,7 +57,7 @@ func runLogout(ctx context.Context, out *output.Writer, cfg *config.Config) erro
 	}
 
 	if out.JSON {
-		return writeJSONLine(out, signInStateOf(cfg, false))
+		return kit.WriteJSONLine(out, signInStateOf(cfg, false))
 	}
 
 	out.Success("Credentials removed")

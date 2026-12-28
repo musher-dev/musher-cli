@@ -88,7 +88,7 @@ An arrow means "may import". Every layer may import the foundation, and none may
 
 ```mermaid
 flowchart TD
-    cmd["<b>Commands</b><br/>cmd/musher, internal/cli/kit, internal/cli/meta,<br/>internal/cli/source, internal/cli/clitest, internal/cli/catalog,<br/>internal/cli/config, internal/cli/configure, internal/cli/desk,<br/>internal/cli/machine, internal/cli/mcp, internal/cli/runner"]
+    cmd["<b>Commands</b><br/>cmd/musher, internal/cli/kit, internal/cli/meta,<br/>internal/cli/source, internal/cli/signin, internal/cli/clitest,<br/>internal/cli/agent, internal/cli/auth, internal/cli/catalog,<br/>internal/cli/config, internal/cli/configure, internal/cli/desk,<br/>internal/cli/machine, internal/cli/mcp, internal/cli/runner"]
     front["<b>Presentation</b><br/>output, prompt, tui, doctor"]
     cases["<b>Use cases</b><br/>platform, workflow, runner,<br/>deskwork, mcpserver, agenthealth"]
     docs["<b>Documents</b><br/>project, document, valueschema,<br/>deployspec, markdown"]
@@ -146,6 +146,9 @@ All are under `internal/`.
 | `cli/machine` | `musher doctor`, `update`, `version` and `completion` |
 | `cli/mcp` | `musher mcp`, and the worklist file it opens at the first call that needs it |
 | `cli/desk` | `musher desk`, and the worklist a desk keeps on the platform |
+| `cli/signin` | Signing in: in the browser or with a password, as a person or as an agent, and which agent a sign-in acts as |
+| `cli/auth` | `musher auth`, and storing an API key |
+| `cli/agent` | `musher agent report` and `musher agent link` |
 | `cli/clitest` | What the tests of the commands share |
 | `platform` | The use cases of the platform's resources, one file each: lookup, paging, waiting, what a failure means |
 | `workflow` | Deploying and building a project, and what `init` writes |

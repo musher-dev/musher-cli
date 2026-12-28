@@ -1,4 +1,4 @@
-package main
+package agent
 
 import (
 	"context"
@@ -11,6 +11,10 @@ import (
 	"github.com/spf13/pflag"
 
 	"github.com/musher-dev/musher-cli/internal/auth"
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
+	"github.com/musher-dev/musher-cli/internal/cli/meta"
+	"github.com/musher-dev/musher-cli/internal/cli/signin"
+	"github.com/musher-dev/musher-cli/internal/cli/source"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
@@ -18,14 +22,16 @@ import (
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/project"
 	"github.com/musher-dev/musher-cli/internal/prompt"
+	"github.com/musher-dev/musher-cli/internal/session"
+	"github.com/musher-dev/musher-cli/internal/wording"
 )
 
-func newAgentLinkCmd() *cobra.Command {
+func newAgentLinkCmd(factory kit.Factory) *cobra.Command {
 	var noBrowser bool
 
 	flags := &reportFlags{}
 
-	return withLifecycle(newRunCmd(&commandSpec{
+	return meta.WithLifecycle(kit.NewRunCmd(factory, &kit.CommandSpec{
 		Use:   "link [path]",
 		Short: "Link the agent in this folder to Musher and report until stopped",
 		Long: `Put the agent whose spec is in this folder under Agents in Musher, and keep it
@@ -58,17 +64,17 @@ Like the report, it starts, stops and changes nothing of the agent's.`,
 		Local: true,
 		Flags: func(set *pflag.FlagSet) {
 			flags.add(set)
-			set.BoolVar(&noBrowser, flagNoBrowser, false, usageNoBrowser)
+			set.BoolVar(&noBrowser, signin.FlagNoBrowser, false, signin.UsageNoBrowser)
 		},
-	}, func(ctx context.Context, c *call) error {
-		return linkAgent(ctx, c, flags, approveInBrowser(!noBrowser))
+	}, func(ctx context.Context, c *kit.Call) error {
+		return linkAgent(ctx, factory.Service, c, flags, approveInBrowser(!noBrowser))
 	}), besideAgent)
 }
 
 // approval asks a person to let an agent sign in, and answers the agent it became.
 type approval func(ctx context.Context, out *output.Writer, asked *oauth.Agent) (*client.Agent, error)
 
-func linkAgent(ctx context.Context, c *call, flags *reportFlags, approve approval) error {
+func linkAgent(ctx context.Context, signIn signedIn, c *kit.Call, flags *reportFlags, approve approval) error {
 	spec, err := readAgentSpec(c.Out, c.Name)
 	if err != nil {
 		return err
@@ -82,7 +88,7 @@ func linkAgent(ctx context.Context, c *call, flags *reportFlags, approve approva
 		}
 	}
 
-	return reportAgent(ctx, c.Out, flags)
+	return reportAgent(ctx, signIn, c.Out, flags)
 }
 
 // readAgentSpec checks the agent's spec and says who the agent is.
@@ -94,25 +100,25 @@ func readAgentSpec(out *output.Writer, path string) (*project.Agent, error) {
 
 	spec, report, err := project.LoadAgent(file)
 	if err != nil {
-		return nil, validateFailure(err)
+		return nil, source.ValidateFailure(err)
 	}
 
-	shown := printable(filepath.ToSlash(file))
+	shown := wording.Printable(filepath.ToSlash(file))
 
 	if spec == nil {
 		return nil, &clierrors.CLIError{
 			Message: "The agent's spec is not valid, so nothing was sent: " + shown,
 			Hint:    "Fix the problems listed above, and check it again with 'musher validate " + shown + "'",
-			Details: problems(report),
+			Details: source.Problems(report),
 			Code:    clierrors.ExitInvalidSpec,
 		}
 	}
 
 	spec.DisplayName, spec.Title = strings.TrimSpace(spec.DisplayName), strings.TrimSpace(spec.Title)
 
-	who := printable(spec.DisplayName)
+	who := wording.Printable(spec.DisplayName)
 	if spec.Title != "" {
-		who += ", " + printable(spec.Title)
+		who += ", " + wording.Printable(spec.Title)
 	}
 
 	out.Success("Read %s: %s", shown, who)
@@ -137,11 +143,11 @@ func agentSpecFile(path string) (string, error) {
 	}
 
 	if path == "" {
-		return "", usageFailure("There is no agent's spec here: "+filepath.ToSlash(inProject)+" does not exist",
+		return "", clierrors.UsageFailure("There is no agent's spec here: "+filepath.ToSlash(inProject)+" does not exist",
 			"Run this in the agent's folder, or name its spec: musher agent link <path>")
 	}
 
-	return "", usageFailure("There is no agent's spec at "+printable(filepath.ToSlash(path)),
+	return "", clierrors.UsageFailure("There is no agent's spec at "+wording.Printable(filepath.ToSlash(path)),
 		"Name an agent.yaml, or a folder that holds one or a .musher/agent.yaml")
 }
 
@@ -153,14 +159,14 @@ func signInAs(ctx context.Context, out *output.Writer, spec *project.Agent, appr
 
 	// Whoever gives a key for this run has chosen who it acts as.
 	given, found := auth.Resolve(cfg.APIURL(), cfg.ActiveProfileName(), cfg.APIKeyOverride())
-	if found && !given.IsSession && !isStoredAPIKey(given.Source) {
+	if found && !given.IsSession && !session.IsStoredAPIKey(given.Source) {
 		out.Info("Using the API key given for this run")
 
 		return nil
 	}
 
-	_, api, err := newAPIClientFromContext(ctx)
-	if exitsWith(err, clierrors.ExitAuth) {
+	_, api, err := session.NewAPIClientFromContext(ctx)
+	if clierrors.ExitsWith(err, clierrors.ExitAuth) {
 		if _, stored := auth.GetSession(cfg.APIURL(), cfg.ActiveProfileName()); stored {
 			return signInEnded(err, spec)
 		}
@@ -172,21 +178,21 @@ func signInAs(ctx context.Context, out *output.Writer, spec *project.Agent, appr
 		return err
 	}
 
-	acting, err := actingAgent(ctx, api, "Could not check whom the sign-in stored here acts as")
+	acting, err := signin.ActingAgent(ctx, api, "Could not check whom the sign-in stored here acts as")
 
 	switch {
-	case exitsWith(err, clierrors.ExitAuth):
+	case clierrors.ExitsWith(err, clierrors.ExitAuth):
 		return signInEnded(err, spec)
 	case err != nil:
-		return err
+		return err //nolint:wrapcheck // it says what failed
 	case acting == nil:
 		return notThisAgent("a person", spec, "To link the agent beside it, ")
 	case acting.DisplayName != spec.DisplayName:
-		return notThisAgent("the agent "+printable(acting.DisplayName), spec,
+		return notThisAgent("the agent "+wording.Printable(acting.DisplayName), spec,
 			"If they are the same agent, make displayName in the spec agree. If not, ")
 	}
 
-	out.Success("Signed in already as the agent %s", printable(acting.DisplayName))
+	out.Success("Signed in already as the agent %s", wording.Printable(acting.DisplayName))
 
 	return nil
 }
@@ -197,8 +203,8 @@ func askToSignIn(ctx context.Context, out *output.Writer, spec *project.Agent, a
 	for _, stated := range []struct {
 		field, value string
 		limit        int
-	}{{"displayName", spec.DisplayName, agentNameLimit}, {"title", spec.Title, agentTitleLimit}} {
-		if (stated.field == "title" && stated.value == "") || isOneLine(stated.value, stated.limit) {
+	}{{"displayName", spec.DisplayName, signin.AgentNameLimit}, {"title", spec.Title, signin.AgentTitleLimit}} {
+		if (stated.field == "title" && stated.value == "") || signin.IsOneLine(stated.value, stated.limit) {
 			continue
 		}
 
@@ -217,7 +223,7 @@ func askToSignIn(ctx context.Context, out *output.Writer, spec *project.Agent, a
 
 	if acting.DisplayName != spec.DisplayName {
 		out.Warning("The agent was approved as %s. Make that the displayName in its spec, or the next link refuses the sign-in as another agent's",
-			printable(acting.DisplayName))
+			wording.Printable(acting.DisplayName))
 	}
 
 	return nil
@@ -230,20 +236,20 @@ func approveInBrowser(openBrowser bool) approval {
 	return func(ctx context.Context, out *output.Writer, asked *oauth.Agent) (*client.Agent, error) {
 		if !prompt.New(out).CanPrompt() {
 			return nil, &clierrors.CLIError{
-				Message: "The agent " + printable(asked.Name) + " is not signed in, and nobody can approve it without an interactive terminal",
+				Message: "The agent " + wording.Printable(asked.Name) + " is not signed in, and nobody can approve it without an interactive terminal",
 				Hint:    "Set MUSHER_API_KEY to the agent's own key, or run this command once in a terminal",
 				Code:    clierrors.ExitAuth,
 			}
 		}
 
-		return runBrowserLogin(ctx, out, openBrowser, asked)
+		return signin.InBrowser(ctx, out, openBrowser, asked)
 	}
 }
 
 // notThisAgent refuses a stored sign-in that acts as somebody else.
 func notThisAgent(who string, spec *project.Agent, otherwise string) error {
 	return &clierrors.CLIError{
-		Message: fmt.Sprintf("The sign-in stored here acts as %s, not as the agent %s. It was left as it is", who, printable(spec.DisplayName)),
+		Message: fmt.Sprintf("The sign-in stored here acts as %s, not as the agent %s. It was left as it is", who, wording.Printable(spec.DisplayName)),
 		Hint:    otherwise + keepApart(spec),
 		Code:    clierrors.ExitAuth, ErrorCode: "ERR-AUTH-007",
 	}

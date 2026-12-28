@@ -1,4 +1,4 @@
-package main
+package auth
 
 import (
 	"context"
@@ -9,14 +9,16 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/musher-dev/musher-cli/internal/auth"
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
+	"github.com/musher-dev/musher-cli/internal/session"
 )
 
-func newAuthStatusCmd() *cobra.Command {
-	return newGetCmd(&getSpec[*authStatusResult]{
+func newAuthStatusCmd(factory kit.Factory) *cobra.Command {
+	return kit.NewGetCmd(factory, &kit.GetSpec[*authStatusResult]{
 		Use:   "status",
 		Short: "Show current authentication status",
 		Long: `Display the authenticated identity and credential source.
@@ -105,8 +107,8 @@ func describeSession(status *authStatusSession) string {
 	return state
 }
 
-func readAuthStatus(ctx context.Context, c *call) (*authStatusResult, error) {
-	source, api, err := newAPIClientFromContext(ctx)
+func readAuthStatus(ctx context.Context, c *kit.Call) (*authStatusResult, error) {
+	source, api, err := session.NewAPIClientFromContext(ctx)
 	if err != nil {
 		return nil, err
 	}

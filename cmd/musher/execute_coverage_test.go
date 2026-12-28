@@ -4,6 +4,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
 // executeCmd builds a root command wired to an in-memory output.Writer, runs it,
@@ -51,6 +53,28 @@ func TestAuthLoginRejectsMalformedKey(t *testing.T) {
 	_, _, err := executeCmd(t, "auth", "login", "--no-input", "--api-key", "not-a-real-key")
 	if err == nil {
 		t.Fatal("expected error for malformed API key")
+	}
+}
+
+// TestLoginWithNobodyThereDoesNotWait: a script gets an error at once, not a
+// browser that nobody answers.
+func TestLoginWithNobodyThereDoesNotWait(t *testing.T) {
+	t.Setenv("MUSHER_API_KEY", "")
+
+	_, _, err := executeCmd(t, "--no-input", "auth", "login")
+
+	var cliErr *clierrors.CLIError
+	if !clierrors.As(err, &cliErr) || cliErr.Code != clierrors.ExitUsage || !strings.Contains(cliErr.Hint, "MUSHER_API_KEY") {
+		t.Errorf("login with nobody there = %v, want a usage error that names MUSHER_API_KEY", err)
+	}
+}
+
+func TestLoginCommandRejectsWebWithAPIKey(t *testing.T) {
+	t.Setenv("MUSHER_API_KEY", "")
+
+	_, _, err := executeCmd(t, "auth", "login", "--web", "--api-key", "mush_abcd1234.not-looked-at")
+	if err == nil {
+		t.Fatal("--web with --api-key = nil, want a usage error")
 	}
 }
 

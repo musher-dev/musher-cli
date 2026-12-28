@@ -1,4 +1,4 @@
-package main
+package signin
 
 import (
 	"bufio"
@@ -8,36 +8,35 @@ import (
 	"strings"
 	"time"
 
-	"github.com/spf13/cobra"
-
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/prompt"
+	"github.com/musher-dev/musher-cli/internal/session"
 )
 
-// runPasswordLogin signs in with an email and password and stores the resulting
+// WithPassword signs in with an email and password and stores the resulting
 // session, beside any API key rather than in its place.
-func runPasswordLogin(cmd *cobra.Command, out *output.Writer) error {
+func WithPassword(ctx context.Context, out *output.Writer) error {
 	email, password, err := promptSessionCredentials(out)
 	if err != nil {
 		return err
 	}
 
-	cfg := config.FromContext(cmd.Context())
+	cfg := config.FromContext(ctx)
 
 	httpClient, clientErr := client.NewInstrumentedHTTPClient(cfg.CACertFile())
 	if clientErr != nil {
 		return clierrors.ConfigFailed("initialize HTTP client", clientErr)
 	}
 
-	session, err := createSession(cmd, out, client.NewWithHTTPClient(cfg.APIURL(), "", httpClient), email, password)
+	created, err := createSession(ctx, out, client.NewWithHTTPClient(cfg.APIURL(), "", httpClient), email, password)
 	if err != nil {
 		return err
 	}
 
-	stored := storedSessionFrom(session, time.Now())
+	stored := session.StoredSessionFrom(created, time.Now())
 	if storeErr := storeSignIn(out, cfg, stored); storeErr != nil {
 		return storeErr
 	}
@@ -46,7 +45,7 @@ func runPasswordLogin(cmd *cobra.Command, out *output.Writer) error {
 		out.Warning("The server did not return a refresh token; you will need to sign in again when this session expires.")
 	}
 
-	reportSessionIdentity(cmd.Context(), out, client.NewWithHTTPClient(cfg.APIURL(), session.AccessToken, httpClient))
+	reportSessionIdentity(ctx, out, client.NewWithHTTPClient(cfg.APIURL(), created.AccessToken, httpClient))
 
 	return nil
 }
@@ -54,7 +53,7 @@ func runPasswordLogin(cmd *cobra.Command, out *output.Writer) error {
 // createSession exchanges the credentials for a session, translating a
 // rejection into an actionable CLI error.
 func createSession(
-	cmd *cobra.Command,
+	ctx context.Context,
 	out *output.Writer,
 	api *client.Client,
 	email, password string,
@@ -62,7 +61,7 @@ func createSession(
 	spin := out.Spinner("Signing in")
 	spin.Start()
 
-	session, err := api.CreateSession(cmd.Context(), email, password)
+	created, err := api.CreateSession(ctx, email, password)
 	if err != nil {
 		spin.Stop()
 
@@ -79,7 +78,7 @@ func createSession(
 		return nil, clierrors.AuthFailed(err)
 	}
 
-	if session.AccessToken == "" {
+	if created.AccessToken == "" {
 		spin.Stop()
 
 		return nil, &clierrors.CLIError{
@@ -92,7 +91,7 @@ func createSession(
 
 	spin.StopWithSuccess("Signed in")
 
-	return session, nil
+	return created, nil
 }
 
 // reportSessionIdentity shows which organization the session can act in. It is

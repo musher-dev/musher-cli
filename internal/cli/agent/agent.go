@@ -1,4 +1,5 @@
-package main
+// Package agent makes the commands that tell Musher how an agent outside it is.
+package agent
 
 import (
 	"context"
@@ -10,6 +11,8 @@ import (
 
 	"github.com/musher-dev/musher-cli/internal/agenthealth"
 	"github.com/musher-dev/musher-cli/internal/buildinfo"
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
+	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/observability"
@@ -21,14 +24,15 @@ import (
 
 // besideAgent is how the commands that run beside an agent do. Nobody watches them,
 // so they do not look for an update of a binary that is in use.
-var besideAgent = lifecycle{Service: true, NoUpdates: true}
+var besideAgent = meta.Lifecycle{Service: true, NoUpdates: true}
 
-func newAgentCmd() *cobra.Command {
-	return needsOffering(newNounCmd("agent", "Tell Musher how an agent that runs elsewhere is",
+// New makes `musher agent`.
+func New(factory kit.Factory) *cobra.Command {
+	return meta.NeedsOffering(kit.NewNounCmd("agent", "Tell Musher how an agent that runs elsewhere is",
 		`Tell Musher how an agent is that runs on a machine Musher does not host.
 
 The agent is the one whose key this CLI is signed in with.`,
-		newAgentLinkCmd(), newAgentReportCmd()), offeringAgents)
+		newAgentLinkCmd(factory), newAgentReportCmd(factory)), meta.OfferingAgents)
 }
 
 // reportFlags holds the flags of a command that reports.
@@ -42,10 +46,10 @@ func (f *reportFlags) add(set *pflag.FlagSet) {
 	set.BoolVar(&f.dryRun, "dry-run", false, "Print the report that would be sent, as JSON, and send nothing")
 }
 
-func newAgentReportCmd() *cobra.Command {
+func newAgentReportCmd(factory kit.Factory) *cobra.Command {
 	flags := &reportFlags{}
 
-	return withLifecycle(newRunCmd(&commandSpec{
+	return meta.WithLifecycle(kit.NewRunCmd(factory, &kit.CommandSpec{
 		Use:   "report",
 		Short: "Report how the agent on this machine is, until stopped",
 		Long: `Report to Musher how the agent on this machine is, about once a minute, until
@@ -70,10 +74,10 @@ agent/conditions.d in Musher's runtime directory.`,
 		// It signs in when it first sends, and again when a sign-in is refused.
 		Local: true,
 		Flags: flags.add,
-	}, func(ctx context.Context, c *call) error { return reportAgent(ctx, c.Out, flags) }), besideAgent)
+	}, func(ctx context.Context, c *kit.Call) error { return reportAgent(ctx, factory.Service, c.Out, flags) }), besideAgent)
 }
 
-func reportAgent(ctx context.Context, out *output.Writer, flags *reportFlags) error {
+func reportAgent(ctx context.Context, signIn signedIn, out *output.Writer, flags *reportFlags) error {
 	ctx, stop := service.Context(ctx)
 	defer stop()
 
@@ -84,7 +88,7 @@ func reportAgent(ctx context.Context, out *output.Writer, flags *reportFlags) er
 		return err
 	}
 
-	reporter := &agentReporter{}
+	reporter := &agentReporter{signIn: signIn}
 
 	if !flags.once && !flags.dryRun {
 		return agenthealth.Run(withoutRequestLogs(ctx), monitor, reporter.send, say) //nolint:wrapcheck // the use case says what failed
@@ -93,7 +97,7 @@ func reportAgent(ctx context.Context, out *output.Writer, flags *reportFlags) er
 	report := monitor.Read(ctx)
 
 	if flags.dryRun && ctx.Err() == nil {
-		return writeJSONLine(out, report)
+		return kit.WriteJSONLine(out, report)
 	}
 
 	if ctx.Err() == nil {
@@ -143,14 +147,18 @@ func withoutRequestLogs(ctx context.Context) context.Context {
 	return observability.WithLogger(ctx, slog.New(slog.DiscardHandler))
 }
 
+// signedIn answers the platform's use cases, as kit.Factory has it.
+type signedIn = func(ctx context.Context) (*platform.Service, error)
+
 // agentReporter sends reports, signed in with whatever this CLI is signed in with.
 type agentReporter struct {
+	signIn  signedIn
 	service *platform.Service
 }
 
 func (r *agentReporter) send(ctx context.Context, report *client.AgentHealthReport) (*client.AgentHealthReceipt, error) {
 	if r.service == nil {
-		found, err := platformService(ctx)
+		found, err := r.signIn(ctx)
 		if err != nil {
 			return nil, err
 		}

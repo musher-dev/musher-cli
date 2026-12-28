@@ -1,4 +1,4 @@
-package main
+package agent
 
 import (
 	"context"
@@ -8,16 +8,21 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
+	"github.com/musher-dev/musher-cli/internal/cli/signin"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/oauth"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/terminal"
+	"github.com/musher-dev/musher-cli/internal/testutil"
+	"github.com/musher-dev/musher-cli/internal/testutil/authtest"
 )
 
 const (
-	healthPath = agentsPath + "/mine/health-report"
+	healthPath = authtest.AgentsPath + "/mine/health-report"
 
 	baltoConfig = "specVersion: v2\nkind: PROJECT\nmetadata: {slug: balto}\nspec: {}\n"
 	baltoSpec   = "specVersion: v2\nkind: AGENT\nmetadata: {slug: balto}\n" +
@@ -26,56 +31,68 @@ const (
 
 // newLinkPlatform is an API that takes health reports, with the current folder a
 // project that holds the spec, beside a Claude Code.
-func newLinkPlatform(t *testing.T, spec string) *agentPlatform {
+func newLinkPlatform(t *testing.T, spec string) *authtest.AgentPlatform {
 	t.Helper()
 	besideClaude(t)
 
-	fake := newAgentPlatform(t)
+	fake := authtest.NewAgentPlatform(t)
 	fake.Answers[healthPath] = `{"inForceUntil": "2026-12-27T14:05:00Z", "nextReportAfterSeconds": 60}`
 
 	dir := t.TempDir()
 	t.Chdir(dir)
 
 	if spec != "" {
-		writeTree(t, dir, map[string]string{".musher/config.yaml": baltoConfig, ".musher/agent.yaml": spec})
+		testutil.WriteTree(t, dir, map[string]string{".musher/config.yaml": baltoConfig, ".musher/agent.yaml": spec})
 	}
 
 	return fake
 }
 
-func (p *agentPlatform) wantReports(t *testing.T, want int) {
+func wantReports(t *testing.T, fake *authtest.AgentPlatform, want int) {
 	t.Helper()
 
-	if got := strings.Count(p.Calls(), healthPath); got != want {
-		t.Errorf("sent %d reports, want %d: %s", got, want, p.Calls())
+	if got := strings.Count(fake.Calls(), healthPath); got != want {
+		t.Errorf("sent %d reports, want %d: %s", got, want, fake.Calls())
 	}
 }
 
 // approve runs `musher agent link --once` with a person who answers in a browser.
 // The command itself asks one only in a terminal, which a test has not.
-func (p *agentPlatform) approve(t *testing.T) (stderr string, err error) {
+func approve(t *testing.T, fake *authtest.AgentPlatform) (stderr string, err error) {
 	t.Helper()
 
-	person := p.Person(t)
+	person := fake.Person(t)
 	out := output.NewWriter(&strings.Builder{}, person, &terminal.Info{})
 	out.NoInput = true
 	ctx := config.WithContext(out.WithContext(t.Context()), config.LoadWithOverrides(config.Overrides{}))
 
 	inBrowser := func(ctx context.Context, out *output.Writer, asked *oauth.Agent) (*client.Agent, error) {
-		return runBrowserLogin(ctx, out, false, asked)
+		return signin.InBrowser(ctx, out, false, asked)
 	}
 
-	err = linkAgent(ctx, &call{Out: out}, &reportFlags{once: true}, inBrowser)
+	err = linkAgent(ctx, kit.SignedIn, &kit.Call{Out: out}, &reportFlags{once: true}, inBrowser)
 
 	person.Wait()
 
 	return person.String(), err
 }
 
+// run runs a command line with a person who opens the link it shows.
+func run(t *testing.T, fake *authtest.AgentPlatform, args ...string) (stdout, stderr string, err error) {
+	t.Helper()
+
+	person := fake.Person(t)
+	stdout, err = clitest.ExecuteOnline(t, New(kit.Factory{Service: kit.SignedIn}), person, args...)
+
+	person.Wait()
+
+	return stdout, person.String(), err
+}
+
 func TestAFirstLinkSignsTheAgentIn(t *testing.T) {
 	fake := newLinkPlatform(t, baltoSpec)
 
-	stderr, err := fake.approve(t)
+	stderr, err := approve(t, fake)
 	if err != nil {
 		t.Fatalf("link: %v", err)
 	}
@@ -92,46 +109,48 @@ func TestAFirstLinkSignsTheAgentIn(t *testing.T) {
 		}
 	}
 
-	if _, kept := fake.keptSession(); !kept || strings.Contains(stderr, "displayName") {
+	if _, kept := fake.KeptSession(); !kept || strings.Contains(stderr, "displayName") {
 		t.Errorf("kept %v, stderr = %q", kept, stderr)
 	}
 
-	fake.wantReports(t, 1)
+	wantReports(t, fake, 1)
 }
 
 func TestALinkSaysWhenTheAgentWasRenamed(t *testing.T) {
 	fake := newLinkPlatform(t, strings.Replace(baltoSpec, "Balto", "Baldur", 1))
 
-	stderr, err := fake.approve(t)
+	stderr, err := approve(t, fake)
 	if err != nil || !strings.Contains(stderr, "approved as Balto. Make that the displayName") {
 		t.Errorf("stderr = %q, %v", stderr, err)
 	}
 
-	fake.wantReports(t, 1)
+	wantReports(t, fake, 1)
 }
 
 func TestARefusedApprovalEndsTheLink(t *testing.T) {
 	for name, test := range map[string]struct {
-		change func(*agentPlatform)
+		change func(*authtest.AgentPlatform)
 		want   string
 	}{
-		"the person says no": {func(fake *agentPlatform) { fake.Declines = true }, "You declined the sign-in"},
+		"the person says no": {func(fake *authtest.AgentPlatform) { fake.Declines = true }, "You declined the sign-in"},
 		"approved as the person": {
-			func(fake *agentPlatform) { fake.Answers[agentsPath] = pageOf(someoneElse) }, "approved to act as a person",
+			func(fake *authtest.AgentPlatform) {
+				fake.Answers[authtest.AgentsPath] = authtest.PageOf(authtest.SomeoneElse)
+			}, "approved to act as a person",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			fake := newLinkPlatform(t, baltoSpec)
 			test.change(fake)
 
-			_, err := fake.approve(t)
-			wantFailure(t, err, clierrors.ExitAuth, test.want, "Run the same command")
+			_, err := approve(t, fake)
+			clitest.WantCLIError(t, err, clierrors.ExitAuth, test.want, "Run the same command")
 
-			if _, kept := fake.keptSession(); kept {
+			if _, kept := fake.KeptSession(); kept {
 				t.Error("the sign-in was kept")
 			}
 
-			fake.wantReports(t, 0)
+			wantReports(t, fake, 0)
 		})
 	}
 }
@@ -146,8 +165,8 @@ func TestASpecThatASignInCannotCarry(t *testing.T) {
 		t.Run(field, func(t *testing.T) {
 			fake := newLinkPlatform(t, spec)
 
-			_, err := fake.approve(t)
-			wantFailure(t, err, clierrors.ExitInvalidSpec, "cannot sign in with the "+field)
+			_, err := approve(t, fake)
+			clitest.WantCLIError(t, err, clierrors.ExitInvalidSpec, "cannot sign in with the "+field)
 
 			if fake.Calls() != "" {
 				t.Errorf("the API was asked: %s", fake.Calls())
@@ -159,8 +178,8 @@ func TestASpecThatASignInCannotCarry(t *testing.T) {
 func TestALinkWithNobodyThereSaysWhatToDo(t *testing.T) {
 	fake := newLinkPlatform(t, baltoSpec)
 
-	_, _, err := fake.run(t, "agent", "link")
-	wantFailure(t, err, clierrors.ExitAuth, "nobody can approve", "MUSHER_API_KEY")
+	_, _, err := run(t, fake, "agent", "link")
+	clitest.WantCLIError(t, err, clierrors.ExitAuth, "nobody can approve", "MUSHER_API_KEY")
 
 	if fake.Calls() != "" {
 		t.Errorf("the API was asked: %s", fake.Calls())
@@ -169,9 +188,9 @@ func TestALinkWithNobodyThereSaysWhatToDo(t *testing.T) {
 
 func TestALinkedAgentGoesStraightOn(t *testing.T) {
 	fake := newLinkPlatform(t, baltoSpec)
-	fake.signedIn(t)
+	fake.SignIn(t)
 
-	stdout, stderr, err := fake.run(t, "agent", "link", "--once")
+	stdout, stderr, err := run(t, fake, "agent", "link", "--once")
 	if err != nil || stdout != "" || !strings.Contains(stderr, "Signed in already as the agent Balto") {
 		t.Errorf("got %q, %q, %v", stdout, stderr, err)
 	}
@@ -180,7 +199,7 @@ func TestALinkedAgentGoesStraightOn(t *testing.T) {
 		t.Errorf("a sign-in was started: %v", fake.Link())
 	}
 
-	fake.wantReports(t, 1)
+	wantReports(t, fake, 1)
 }
 
 // TestALinkLeavesTheSignInOfOthers: a person who links an agent must not find
@@ -189,70 +208,72 @@ func TestALinkLeavesTheSignInOfOthers(t *testing.T) {
 	const togo = `{"id": "agent-2", "displayName": "Togo", "title": "Answers customers", "isCaller": true, "connections": []}`
 
 	for name, test := range map[string]struct {
-		change func(*agentPlatform)
+		change func(*authtest.AgentPlatform)
 		code   int
 		want   []string
 	}{
 		"a person": {
-			func(fake *agentPlatform) { fake.Answers[agentsPath] = pageOf(someoneElse) },
+			func(fake *authtest.AgentPlatform) {
+				fake.Answers[authtest.AgentsPath] = authtest.PageOf(authtest.SomeoneElse)
+			},
 			clierrors.ExitAuth,
 			[]string{"acts as a person, not as the agent Balto", "MUSHER_PROFILE=balto"},
 		},
 		"another agent": {
-			func(fake *agentPlatform) { fake.Answers[agentsPath] = pageOf(togo) },
+			func(fake *authtest.AgentPlatform) { fake.Answers[authtest.AgentsPath] = authtest.PageOf(togo) },
 			clierrors.ExitAuth,
 			[]string{"acts as the agent Togo, not as the agent Balto", "displayName", "MUSHER_PROFILE=balto"},
 		},
 		"one that has ended": {
-			func(fake *agentPlatform) { fake.Statuses[organizationsPath] = 401 },
+			func(fake *authtest.AgentPlatform) { fake.Statuses[authtest.OrganizationsPath] = 401 },
 			clierrors.ExitAuth,
 			[]string{"has ended", "musher auth logout", "MUSHER_PROFILE=balto"},
 		},
 		"one that cannot be read": {
-			func(fake *agentPlatform) { fake.Statuses[agentsPath] = forbidden },
+			func(fake *authtest.AgentPlatform) { fake.Statuses[authtest.AgentsPath] = 403 },
 			clierrors.ExitPermission,
 			[]string{"Could not check whom"},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			fake := newLinkPlatform(t, baltoSpec)
-			fake.signedIn(t)
+			fake.SignIn(t)
 			test.change(fake)
 
-			_, _, err := fake.run(t, "agent", "link")
-			wantFailure(t, err, test.code, test.want...)
+			_, _, err := run(t, fake, "agent", "link")
+			clitest.WantCLIError(t, err, test.code, test.want...)
 
-			if kept, _ := fake.keptSession(); kept.RefreshToken != "refresh" || fake.Link() != nil || fake.Revoked() != "" {
+			if kept, _ := fake.KeptSession(); kept.RefreshToken != "refresh" || fake.Link() != nil || fake.Revoked() != "" {
 				t.Errorf("the stored sign-in was touched: %q, %v, %q", kept.RefreshToken, fake.Link(), fake.Revoked())
 			}
 
-			fake.wantReports(t, 0)
+			wantReports(t, fake, 0)
 		})
 	}
 }
 
 func TestALinkUsesAnAPIKeyAsItIs(t *testing.T) {
 	fake := newLinkPlatform(t, baltoSpec)
-	fake.signedIn(t)
-	fake.Answers[agentsPath] = pageOf(someoneElse)
+	fake.SignIn(t)
+	fake.Answers[authtest.AgentsPath] = authtest.PageOf(authtest.SomeoneElse)
 
-	t.Setenv("MUSHER_API_KEY", wellFormedKey)
+	t.Setenv("MUSHER_API_KEY", "mush_the-agents-own")
 
-	if _, stderr, err := fake.run(t, "agent", "link", "--once"); err != nil || fake.Link() != nil {
+	if _, stderr, err := run(t, fake, "agent", "link", "--once"); err != nil || fake.Link() != nil {
 		t.Errorf("stderr = %q, %v", stderr, err)
 	}
 
-	if calls := strings.Fields(fake.Calls()); slices.Contains(calls, agentsPath) {
+	if calls := strings.Fields(fake.Calls()); slices.Contains(calls, authtest.AgentsPath) {
 		t.Errorf("it looked up the agents: %v", calls)
 	}
 
-	fake.wantReports(t, 1)
+	wantReports(t, fake, 1)
 }
 
 func TestALinkDryRunAsksNobody(t *testing.T) {
 	fake := newLinkPlatform(t, baltoSpec)
 
-	stdout, stderr, err := fake.run(t, "agent", "link", "--dry-run")
+	stdout, stderr, err := run(t, fake, "agent", "link", "--dry-run")
 	if err != nil || strings.Count(stdout, "\n") != 1 || !strings.HasPrefix(stdout, "{") || !strings.Contains(stderr, "Balto") {
 		t.Errorf("got %q, %q, %v", stdout, stderr, err)
 	}
@@ -264,8 +285,8 @@ func TestALinkDryRunAsksNobody(t *testing.T) {
 
 func TestALinkWithoutAGoodSpecSendsNothing(t *testing.T) {
 	fake := newLinkPlatform(t, strings.Replace(baltoSpec, "displayName", "name", 1))
-	fake.signedIn(t)
-	writeTree(t, ".", map[string]string{
+	fake.SignIn(t)
+	testutil.WriteTree(t, ".", map[string]string{
 		"empty/readme.txt": "",
 		"part.yaml":        "specVersion: v2\nkind: COMPONENT\nmetadata: {revision: 1}\nspec: {type: WORKER}\n",
 	})
@@ -281,8 +302,8 @@ func TestALinkWithoutAGoodSpecSendsNothing(t *testing.T) {
 		"another kind of document": {[]string{"part.yaml"}, clierrors.ExitUsage, "its kind is COMPONENT"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, _, err := fake.run(t, append([]string{"agent", "link", "--once"}, test.args...)...)
-			wantFailure(t, err, test.code, test.want)
+			_, _, err := run(t, fake, append([]string{"agent", "link", "--once"}, test.args...)...)
+			clitest.WantCLIError(t, err, test.code, test.want)
 
 			var cliErr *clierrors.CLIError
 			if clierrors.As(err, &cliErr) && test.code == clierrors.ExitInvalidSpec &&
@@ -295,8 +316,8 @@ func TestALinkWithoutAGoodSpecSendsNothing(t *testing.T) {
 	t.Run("none here", func(t *testing.T) {
 		t.Chdir("empty")
 
-		_, _, err := fake.run(t, "agent", "link")
-		wantFailure(t, err, clierrors.ExitUsage, ".musher/agent.yaml does not exist")
+		_, _, err := run(t, fake, "agent", "link")
+		clitest.WantCLIError(t, err, clierrors.ExitUsage, ".musher/agent.yaml does not exist")
 	})
 
 	if fake.Calls() != "" {
@@ -312,7 +333,7 @@ func TestALinkTakesAPath(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	writeTree(t, dir, map[string]string{
+	testutil.WriteTree(t, dir, map[string]string{
 		"project/.musher/config.yaml": baltoConfig, "project/.musher/agent.yaml": baltoSpec, "agents/balto/agent.yaml": baltoSpec,
 	})
 
@@ -320,7 +341,7 @@ func TestALinkTakesAPath(t *testing.T) {
 		"project": "project/.musher/agent.yaml", "agents/balto": "agents/balto/agent.yaml",
 		"project/.musher": "project/.musher/agent.yaml", "agents/balto/agent.yaml": "agents/balto/agent.yaml",
 	} {
-		_, stderr, err := fake.run(t, "agent", "link", "--dry-run", filepath.FromSlash(path))
+		_, stderr, err := run(t, fake, "agent", "link", "--dry-run", filepath.FromSlash(path))
 		if err != nil || !strings.Contains(stderr, "Read "+read+": Balto") {
 			t.Errorf("%s: stderr = %q, %v", path, stderr, err)
 		}

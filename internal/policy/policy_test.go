@@ -526,15 +526,28 @@ func TestAgentHealthReachesNothingElse(t *testing.T) {
 	}
 }
 
-// TestAgentReportersCallOneOperation keeps the files of `musher agent report` and
-// `musher agent link` to the calls listed here, on the use cases and on the client.
-// link signs the agent in with what auth_agent.go has, and then it is a report.
+// TestAgentReportersCallOneOperation keeps the files of `musher agent` to the calls
+// listed here, on the use cases and on the client. link signs the agent in with what
+// internal/cli/signin has, and then it is a report.
 func TestAgentReportersCallOneOperation(t *testing.T) {
-	for name, allowed := range map[string][]string{
-		"agent.go":      {"ReportAgentHealth"},
-		"agent_link.go": nil,
-	} {
-		ast.Inspect(commandFile(t, name), func(node ast.Node) bool {
+	calls := map[string][]string{"agent.go": {"ReportAgentHealth"}, "link.go": nil}
+	seen := 0
+
+	for path, file := range commandFiles(t) {
+		if filepath.Base(filepath.Dir(path)) != "agent" {
+			continue
+		}
+
+		seen++
+
+		name := filepath.Base(path)
+
+		allowed, known := calls[name]
+		if !known {
+			t.Errorf("%s is new: say what it may call", path)
+		}
+
+		ast.Inspect(file, func(node ast.Node) bool {
 			call, ok := node.(*ast.SelectorExpr)
 			if !ok {
 				return true
@@ -560,6 +573,10 @@ func TestAgentReportersCallOneOperation(t *testing.T) {
 
 			return true
 		})
+	}
+
+	if seen != len(calls) {
+		t.Errorf("saw %d files of the agent commands, want %d", seen, len(calls))
 	}
 }
 

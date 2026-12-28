@@ -1,4 +1,4 @@
-package main
+package auth
 
 import (
 	"strings"
@@ -6,6 +6,8 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
@@ -26,11 +28,11 @@ func TestRunAuthStatusNoAuth(t *testing.T) {
 	t.Setenv("MUSHER_API_URL", "http://127.0.0.1:1")
 	t.Setenv("MUSHER_API_KEY", "")
 
-	out, _, _ := newTestWriter()
+	out, _, _ := clitest.Writer(false, false)
 	cmd := &cobra.Command{Use: "test"}
 	cmd.SetContext(t.Context())
 
-	_, err := readAuthStatus(cmd.Context(), &call{Out: out})
+	_, err := readAuthStatus(cmd.Context(), &kit.Call{Out: out})
 	if err == nil {
 		t.Fatal("expected auth error when no credentials are available")
 	}
@@ -39,7 +41,7 @@ func TestRunAuthStatusNoAuth(t *testing.T) {
 func TestRunLoginEmptyKey(t *testing.T) {
 	t.Setenv("MUSHER_API_KEY", "")
 
-	out, _, _ := newTestWriter()
+	out, _, _ := clitest.Writer(false, false)
 	out.NoInput = true
 
 	_, err := runLogin(newLoginTestCmd(t), out, "", false)
@@ -51,7 +53,7 @@ func TestRunLoginEmptyKey(t *testing.T) {
 func TestRunLoginWhitespaceKey(t *testing.T) {
 	t.Setenv("MUSHER_API_KEY", "")
 
-	out, _, _ := newTestWriter()
+	out, _, _ := clitest.Writer(false, false)
 	out.NoInput = true
 
 	_, err := runLogin(newLoginTestCmd(t), out, "   ", false)
@@ -66,7 +68,7 @@ func TestRunLoginRejectsMalformedKey(t *testing.T) {
 	t.Setenv("MUSHER_API_KEY", "")
 	t.Setenv("MUSHER_API_URL", "http://127.0.0.1:1")
 
-	out, _, _ := newTestWriter()
+	out, _, _ := clitest.Writer(false, false)
 	out.NoInput = true
 
 	_, err := runLogin(newLoginTestCmd(t), out, "test-key", false)
@@ -94,7 +96,7 @@ func TestRunLoginAcceptsWellFormedKeyFormat(t *testing.T) {
 	t.Setenv("MUSHER_API_KEY", "")
 	t.Setenv("MUSHER_API_URL", "http://127.0.0.1:1")
 
-	out, _, _ := newTestWriter()
+	out, _, _ := clitest.Writer(false, false)
 	out.NoInput = true
 
 	_, err := runLogin(newLoginTestCmd(t), out, wellFormedKey, false)

@@ -55,8 +55,6 @@ var (
 	flagsNeedOffering = meta.FlagsNeedOffering
 	groupArgs         = meta.GroupArgs
 	lifecycleOf       = meta.LifecycleOf
-	needsOffering     = meta.NeedsOffering
-	noArgs            = meta.NoArgs
 	pickBoolFlagOrEnv = meta.PickBoolFlagOrEnv
 	pickFlagOrEnv     = meta.PickFlagOrEnv
 	usageFailure      = clierrors.UsageFailure
@@ -124,10 +122,7 @@ var (
 
 // Signing in.
 var (
-	browserSession          = session.BrowserSession
-	isStoredAPIKey          = session.IsStoredAPIKey
 	newAPIClientFromContext = session.NewAPIClientFromContext
 	newPublicAPIClient      = session.NewPublicAPIClient
 	requireAuthFromContext  = session.RequireAuthFromContext
-	storedSessionFrom       = session.StoredSessionFrom
 )

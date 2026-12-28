@@ -1,110 +1,42 @@
-package main
+package auth
 
 import (
-	"bytes"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/musher-dev/musher-cli/internal/auth"
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
-	"github.com/musher-dev/musher-cli/internal/output"
-	"github.com/musher-dev/musher-cli/internal/terminal"
-	"github.com/musher-dev/musher-cli/internal/testutil"
+	"github.com/musher-dev/musher-cli/internal/testutil/authtest"
 )
 
 const (
-	agentsPath  = "/v1/organizations/org-1/agents"
-	membersPath = "/v1/organizations/org-1/members"
-	rolePath    = "/v1/organizations/org-1/roles/role-1"
-	forbidden   = 403
+	forbidden = 403
 
-	organizationsPath = "/v1/organizations"
-
-	balto = `{"id": "agent-1", "displayName": "Balto", "title": "Looks after the platform", "isCaller": true, "connections": [
-		{"approvedByUserId": "user-9", "roleId": "role-9", "clientName": "Claude Code", "isConnected": true},
-		{"approvedByUserId": "user-1", "roleId": "role-1", "clientName": "Musher CLI", "isConnected": true},
-		{"approvedByUserId": "user-9", "roleId": "role-9", "clientName": "Musher CLI", "isConnected": false}]}`
-	someoneElse = `{"id": "agent-2", "displayName": "Togo", "title": "Answers customers", "isCaller": false, "connections": []}`
 	// oldAgent is an agent as platform-api 48 sends it.
 	oldAgent = `{"id": "agent-2", "displayName": "Togo", "title": "Answers customers", "phase": "ACTIVE"}`
 )
 
-func pageOf(items ...string) string {
-	return `{"data": [` + strings.Join(items, ",") + `], "meta": {"hasMore": false, "nextCursor": null}}`
-}
-
-// agentPlatform is an API with an organization and an agent, who is the caller.
-type agentPlatform struct {
-	*testutil.SignInPlatform
-}
-
-func newAgentPlatform(t *testing.T) *agentPlatform {
-	t.Helper()
-
-	dir := t.TempDir()
-	t.Setenv("MUSHER_DATA_HOME", filepath.Join(dir, "data"))
-	t.Setenv("MUSHER_STATE_HOME", filepath.Join(dir, "state"))
-	t.Setenv("MUSHER_CONFIG_HOME", filepath.Join(dir, "config"))
-	t.Setenv("MUSHER_API_KEY", "")
-
-	fake := &agentPlatform{testutil.NewSignInPlatform(t)}
-	t.Setenv("MUSHER_API_URL", fake.URL)
-	t.Cleanup(func() { _ = auth.DeleteSession(fake.URL, config.DefaultProfile) })
-
-	fake.Answers[organizationsPath] = pageOf(`{"id": "org-1", "name": "Acme", "handle": "acme"}`)
-	fake.Answers[agentsPath] = pageOf(someoneElse, balto)
-	fake.Answers[membersPath] = pageOf(`{"userId": "user-9", "displayName": "Nobody", "email": "n@example.com"}`,
-		`{"userId": "user-1", "displayName": "Ada Lovelace", "email": "ada@example.com"}`)
-	fake.Answers[rolePath] = `{"id": "role-1", "name": "viewer"}`
-
-	return fake
-}
-
 // run runs a command line with a person who opens the link it shows.
-func (p *agentPlatform) run(t *testing.T, args ...string) (stdout, stderr string, err error) {
+func run(t *testing.T, fake *authtest.AgentPlatform, args ...string) (stdout, stderr string, err error) {
 	t.Helper()
 
-	var answer bytes.Buffer
+	person := fake.Person(t)
+	stdout, err = clitest.ExecuteOnline(t, New(kit.Factory{}), person, args...)
 
-	reader := p.Person(t)
-	root := newRootCmdWithOutput(output.NewWriter(&answer, reader, &terminal.Info{}))
-	root.SilenceErrors, root.SilenceUsage = true, true
-	root.SetArgs(append([]string{"--no-input"}, args...))
+	person.Wait()
 
-	err = root.Execute()
-
-	reader.Wait()
-
-	return answer.String(), reader.String(), err
-}
-
-func (p *agentPlatform) keptSession() (auth.StoredSession, bool) {
-	return auth.GetSession(p.URL, config.DefaultProfile)
-}
-
-func wantFailure(t *testing.T, err error, code int, texts ...string) {
-	t.Helper()
-
-	var cliErr *clierrors.CLIError
-	if !clierrors.As(err, &cliErr) || cliErr.Code != code {
-		t.Fatalf("error = %v, want exit code %d", err, code)
-	}
-
-	for _, text := range texts {
-		if !strings.Contains(cliErr.Message+"\n"+cliErr.Hint, text) {
-			t.Errorf("error = %q, hint %q, want %q in it", cliErr.Message, cliErr.Hint, text)
-		}
-	}
+	return stdout, person.String(), err
 }
 
 func TestAnAgentSignsInAsItself(t *testing.T) {
-	fake := newAgentPlatform(t)
+	fake := authtest.NewAgentPlatform(t)
 
-	_, stderr, err := fake.run(t, "auth", "login", "--no-browser", "--agent", " Balto ", "--title", "Looks after the platform")
+	_, stderr, err := run(t, fake, "auth", "login", "--no-browser", "--agent", " Balto ", "--title", "Looks after the platform")
 	if err != nil {
 		t.Fatalf("login: %v", err)
 	}
@@ -119,17 +51,17 @@ func TestAnAgentSignsInAsItself(t *testing.T) {
 		}
 	}
 
-	if kept, ok := fake.keptSession(); !ok || kept.RefreshToken != "refresh" || fake.Revoked() != "" {
+	if kept, ok := fake.KeptSession(); !ok || kept.RefreshToken != "refresh" || fake.Revoked() != "" {
 		t.Errorf("kept %v, revoked %q, want the session kept", ok, fake.Revoked())
 	}
 }
 
 // TestAPersonSignsInAsBefore: without --agent nothing is asked about agents.
 func TestAPersonSignsInAsBefore(t *testing.T) {
-	fake := newAgentPlatform(t)
+	fake := authtest.NewAgentPlatform(t)
 	fake.TakesAgents(false)
 
-	_, stderr, err := fake.run(t, "auth", "login", "--no-browser")
+	_, stderr, err := run(t, fake, "auth", "login", "--no-browser")
 	if err != nil {
 		t.Fatalf("login: %v", err)
 	}
@@ -138,26 +70,26 @@ func TestAPersonSignsInAsBefore(t *testing.T) {
 		t.Errorf("the link names an agent: %v", fake.Link())
 	}
 
-	if strings.Contains(fake.Calls(), agentsPath) || !strings.Contains(stderr, "Signed in\n") {
+	if strings.Contains(fake.Calls(), authtest.AgentsPath) || !strings.Contains(stderr, "Signed in\n") {
 		t.Errorf("calls = %v, stderr = %q", fake.Calls(), stderr)
 	}
 
-	if _, ok := fake.keptSession(); !ok {
+	if _, ok := fake.KeptSession(); !ok {
 		t.Error("the session was not kept")
 	}
 }
 
 func TestAnAPIWithoutAgentsIsRefusedBeforeTheBrowser(t *testing.T) {
-	for name, change := range map[string]func(*agentPlatform){
-		"it does not take a name":   func(fake *agentPlatform) { fake.TakesAgents(false) },
-		"it has no browser sign-in": func(fake *agentPlatform) { fake.HasNoSignIn() },
+	for name, change := range map[string]func(*authtest.AgentPlatform){
+		"it does not take a name":   func(fake *authtest.AgentPlatform) { fake.TakesAgents(false) },
+		"it has no browser sign-in": func(fake *authtest.AgentPlatform) { fake.HasNoSignIn() },
 	} {
 		t.Run(name, func(t *testing.T) {
-			fake := newAgentPlatform(t)
+			fake := authtest.NewAgentPlatform(t)
 			change(fake)
 
-			_, stderr, err := fake.run(t, "auth", "login", "--no-browser", "--agent", "Balto")
-			wantFailure(t, err, clierrors.ExitAuth, "cannot sign an agent in as itself yet")
+			_, stderr, err := run(t, fake, "auth", "login", "--no-browser", "--agent", "Balto")
+			clitest.WantCLIError(t, err, clierrors.ExitAuth, "cannot sign an agent in as itself yet")
 
 			if fake.Link() != nil || strings.Contains(stderr, "Open this link") {
 				t.Errorf("a sign-in was started: %q", stderr)
@@ -170,33 +102,35 @@ func TestAnAPIWithoutAgentsIsRefusedBeforeTheBrowser(t *testing.T) {
 // of the person who approved it, nor lose the sign-in it had.
 func TestASignInThatIsNotTheAgentIsNotKept(t *testing.T) {
 	for name, test := range map[string]struct {
-		change func(*agentPlatform)
+		change func(*authtest.AgentPlatform)
 		code   int
 		want   string
 	}{
 		"approved as the person": {
-			func(fake *agentPlatform) { fake.Answers[agentsPath] = pageOf(someoneElse) },
+			func(fake *authtest.AgentPlatform) {
+				fake.Answers[authtest.AgentsPath] = authtest.PageOf(authtest.SomeoneElse)
+			},
 			clierrors.ExitAuth, "approved to act as a person, not as the agent Balto",
 		},
 		"agents cannot be read": {
-			func(fake *agentPlatform) { fake.Statuses[agentsPath] = forbidden },
+			func(fake *authtest.AgentPlatform) { fake.Statuses[authtest.AgentsPath] = forbidden },
 			clierrors.ExitPermission, "Could not check",
 		},
 		"agents are off for the organization": {
-			func(fake *agentPlatform) { fake.Statuses[agentsPath] = 404 },
+			func(fake *authtest.AgentPlatform) { fake.Statuses[authtest.AgentsPath] = 404 },
 			clierrors.ExitNotFound, "Agents are not turned on for the organization Acme. Could not check",
 		},
 		"organizations cannot be read": {
-			func(fake *agentPlatform) { fake.Statuses[organizationsPath] = forbidden },
+			func(fake *authtest.AgentPlatform) { fake.Statuses[authtest.OrganizationsPath] = forbidden },
 			clierrors.ExitPermission, "Could not check",
 		},
 		"no organization": {
-			func(fake *agentPlatform) { fake.Answers[organizationsPath] = pageOf() },
+			func(fake *authtest.AgentPlatform) { fake.Answers[authtest.OrganizationsPath] = authtest.PageOf() },
 			clierrors.ExitPermission, "Could not check",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			fake := newAgentPlatform(t)
+			fake := authtest.NewAgentPlatform(t)
 			test.change(fake)
 
 			before := &auth.StoredSession{AccessToken: "earlier", RefreshToken: "earlier", ExpiresAt: time.Now().Add(time.Hour)}
@@ -204,8 +138,8 @@ func TestASignInThatIsNotTheAgentIsNotKept(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			_, stderr, err := fake.run(t, "auth", "login", "--no-browser", "--agent", "Balto")
-			wantFailure(t, err, test.code, test.want, "not kept")
+			_, stderr, err := run(t, fake, "auth", "login", "--no-browser", "--agent", "Balto")
+			clitest.WantCLIError(t, err, test.code, test.want, "not kept")
 
 			if strings.Contains(stderr, "Signed in") {
 				t.Errorf("stderr claims success: %q", stderr)
@@ -215,7 +149,7 @@ func TestASignInThatIsNotTheAgentIsNotKept(t *testing.T) {
 				t.Errorf("revoked %q, want the new sign-in ended", fake.Revoked())
 			}
 
-			if kept, _ := fake.keptSession(); kept.RefreshToken != "earlier" {
+			if kept, _ := fake.KeptSession(); kept.RefreshToken != "earlier" {
 				t.Errorf("kept %q, want the earlier sign-in", kept.RefreshToken)
 			}
 		})
@@ -242,9 +176,9 @@ func TestAgentFlagsAreChecked(t *testing.T) {
 		"with a key as it is": {[]string{"--agent", "Balto", "--no-verify"}, "no-verify"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			fake := newAgentPlatform(t)
+			fake := authtest.NewAgentPlatform(t)
 
-			_, _, err := fake.run(t, append([]string{"auth", "login"}, test.args...)...)
+			_, _, err := run(t, fake, append([]string{"auth", "login"}, test.args...)...)
 			if err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Errorf("error = %v, want %q in it", err, test.want)
 			}
@@ -256,46 +190,30 @@ func TestAgentFlagsAreChecked(t *testing.T) {
 	}
 }
 
-func TestTheLongestAgentNameIsAccepted(t *testing.T) {
-	if !isOneLine(strings.Repeat("é", agentNameLimit), agentNameLimit) {
-		t.Error("a name of 64 characters was refused")
-	}
-}
-
 func TestAnAgentDoesNotSignInBesideAnAPIKey(t *testing.T) {
-	fake := newAgentPlatform(t)
+	fake := authtest.NewAgentPlatform(t)
 	t.Setenv("MUSHER_API_KEY", wellFormedKey)
 
-	_, _, err := fake.run(t, "auth", "login", "--agent", "Balto", "--no-browser")
-	wantFailure(t, err, clierrors.ExitUsage, "MUSHER_API_KEY is set")
+	_, _, err := run(t, fake, "auth", "login", "--agent", "Balto", "--no-browser")
+	clitest.WantCLIError(t, err, clierrors.ExitUsage, "MUSHER_API_KEY is set")
 }
 
 func TestAnAgentWithNobodyThereIsNotToldToActAsAPerson(t *testing.T) {
-	fake := newAgentPlatform(t)
+	fake := authtest.NewAgentPlatform(t)
 
-	_, _, err := fake.run(t, "auth", "login", "--agent", "Balto")
-	wantFailure(t, err, clierrors.ExitUsage, "Add --web")
+	_, _, err := run(t, fake, "auth", "login", "--agent", "Balto")
+	clitest.WantCLIError(t, err, clierrors.ExitUsage, "Add --web")
 
 	if strings.Contains(err.(*clierrors.CLIError).Hint, "MUSHER_API_KEY") { //nolint:errorlint,forcetypeassert // wantFailure checked it
 		t.Errorf("hint = %v", err)
 	}
 }
 
-// signedIn keeps a session, as a login would.
-func (p *agentPlatform) signedIn(t *testing.T) {
-	t.Helper()
-
-	session := &auth.StoredSession{AccessToken: "access", RefreshToken: "refresh", ExpiresAt: time.Now().Add(time.Hour)}
-	if err := auth.StoreSession(p.URL, config.DefaultProfile, session); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestStatusSaysWhichAgentItIs(t *testing.T) {
-	fake := newAgentPlatform(t)
-	fake.signedIn(t)
+	fake := authtest.NewAgentPlatform(t)
+	fake.SignIn(t)
 
-	stdout, _, err := fake.run(t, "auth", "status")
+	stdout, _, err := run(t, fake, "auth", "status")
 	if err != nil {
 		t.Fatalf("status: %v", err)
 	}
@@ -306,7 +224,7 @@ func TestStatusSaysWhichAgentItIs(t *testing.T) {
 		t.Errorf("stdout = %q, want %q", stdout, want)
 	}
 
-	stdout, _, err = fake.run(t, "--json", "auth", "status")
+	stdout, _, err = run(t, fake, "--json", "auth", "status")
 	if err != nil {
 		t.Fatalf("status --json: %v", err)
 	}
@@ -319,11 +237,11 @@ func TestStatusSaysWhichAgentItIs(t *testing.T) {
 }
 
 func TestStatusGivesTheIDOfWhatItCannotRead(t *testing.T) {
-	fake := newAgentPlatform(t)
-	fake.signedIn(t)
-	fake.Statuses[membersPath], fake.Statuses[rolePath] = forbidden, forbidden
+	fake := authtest.NewAgentPlatform(t)
+	fake.SignIn(t)
+	fake.Statuses[authtest.MembersPath], fake.Statuses[authtest.RolePath] = forbidden, forbidden
 
-	stdout, _, err := fake.run(t, "auth", "status")
+	stdout, _, err := run(t, fake, "auth", "status")
 	if err != nil || !strings.Contains(stdout, "Approved by: user-1 (this sign-in cannot read the name)\n  Role:        role-1 (this sign-in cannot read the name)\n") {
 		t.Errorf("stdout = %q, %v", stdout, err)
 	}
@@ -332,22 +250,24 @@ func TestStatusGivesTheIDOfWhatItCannotRead(t *testing.T) {
 // TestStatusOfAPersonIsAsBefore also covers an API that knows no agents, or none
 // that sign themselves in.
 func TestStatusOfAPersonIsAsBefore(t *testing.T) {
-	for name, change := range map[string]func(*agentPlatform){
-		"a person":            func(fake *agentPlatform) { fake.Answers[agentsPath] = pageOf(someoneElse) },
-		"an old API":          func(fake *agentPlatform) { fake.Answers[agentsPath] = pageOf(oldAgent) },
-		"agents switched off": func(fake *agentPlatform) { delete(fake.Answers, agentsPath) },
+	for name, change := range map[string]func(*authtest.AgentPlatform){
+		"a person": func(fake *authtest.AgentPlatform) {
+			fake.Answers[authtest.AgentsPath] = authtest.PageOf(authtest.SomeoneElse)
+		},
+		"an old API":          func(fake *authtest.AgentPlatform) { fake.Answers[authtest.AgentsPath] = authtest.PageOf(oldAgent) },
+		"agents switched off": func(fake *authtest.AgentPlatform) { delete(fake.Answers, authtest.AgentsPath) },
 	} {
 		t.Run(name, func(t *testing.T) {
-			fake := newAgentPlatform(t)
-			fake.signedIn(t)
+			fake := authtest.NewAgentPlatform(t)
+			fake.SignIn(t)
 			change(fake)
 
-			stdout, stderr, err := fake.run(t, "auth", "status")
+			stdout, stderr, err := run(t, fake, "auth", "status")
 			if err != nil || stdout != "Checking credentials... done\n\nOrganizations:\n  Acme (acme)\n" || strings.Contains(stderr, "agent") {
 				t.Errorf("stdout = %q, stderr = %q, %v", stdout, stderr, err)
 			}
 
-			stdout, _, err = fake.run(t, "--json", "auth", "status")
+			stdout, _, err = run(t, fake, "--json", "auth", "status")
 			if err != nil || strings.Contains(stdout, `"agent"`) || strings.Contains(stdout, `"warning"`) {
 				t.Errorf("stdout = %s, %v", stdout, err)
 			}
@@ -356,11 +276,11 @@ func TestStatusOfAPersonIsAsBefore(t *testing.T) {
 }
 
 func TestStatusSaysWhenItCannotTell(t *testing.T) {
-	fake := newAgentPlatform(t)
-	fake.signedIn(t)
-	fake.Statuses[agentsPath] = forbidden
+	fake := authtest.NewAgentPlatform(t)
+	fake.SignIn(t)
+	fake.Statuses[authtest.AgentsPath] = forbidden
 
-	stdout, stderr, err := fake.run(t, "auth", "status")
+	stdout, stderr, err := run(t, fake, "auth", "status")
 	if err != nil || !strings.Contains(stderr, "Could not check whether this credential acts as an agent") || !strings.Contains(stdout, "Acme") {
 		t.Errorf("stdout = %q, stderr = %q, %v", stdout, stderr, err)
 	}
@@ -368,7 +288,7 @@ func TestStatusSaysWhenItCannotTell(t *testing.T) {
 	// A narrow key often cannot read agents, and that says nothing about it.
 	t.Setenv("MUSHER_API_KEY", wellFormedKey)
 
-	if _, stderr, err = fake.run(t, "auth", "status"); err != nil || strings.Contains(stderr, "Could not check") {
+	if _, stderr, err = run(t, fake, "auth", "status"); err != nil || strings.Contains(stderr, "Could not check") {
 		t.Errorf("with a key: stderr = %q, %v", stderr, err)
 	}
 }

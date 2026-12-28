@@ -1,20 +1,20 @@
-package main
+package auth
 
 import (
 	"errors"
-	"fmt"
 	"regexp"
 	"strings"
 
 	"github.com/spf13/cobra"
-	"github.com/spf13/pflag"
 
 	"github.com/musher-dev/musher-cli/internal/auth"
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
+	"github.com/musher-dev/musher-cli/internal/cli/meta"
+	"github.com/musher-dev/musher-cli/internal/cli/signin"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	"github.com/musher-dev/musher-cli/internal/env"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
-	"github.com/musher-dev/musher-cli/internal/oauth"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/prompt"
 )
@@ -24,16 +24,19 @@ import (
 // live/test segment that the implementation does not produce.
 var apiKeyPattern = regexp.MustCompile(`^mush_[0-9A-Za-z]{8}\.[0-9A-Za-z]{43}$`)
 
+// loginFlags is the command line of `musher auth login`.
+type loginFlags struct {
+	apiKey     string
+	noVerify   bool
+	web        bool
+	noBrowser  bool
+	password   bool
+	agentName  string
+	agentTitle string
+}
+
 func newAuthLoginCmd() *cobra.Command {
-	var (
-		apiKeyFlag string
-		noVerify   bool
-		web        bool
-		noBrowser  bool
-		password   bool
-		agentName  string
-		agentTitle string
-	)
+	flags := &loginFlags{}
 
 	cmd := &cobra.Command{
 		Use:   "login",
@@ -68,53 +71,31 @@ login checks and stores that key, unless you give --web or --password.`,
   musher auth login --agent "Balto" --title "Looks after the platform"
   musher auth login --api-key -
   musher auth login --api-key KEY --no-verify`,
-		Args:        noArgs,
-		Annotations: calls("create_session", "list_organizations", "list_organization_agents"),
+		Args:        meta.NoArgs,
+		Annotations: meta.Calls("create_session", "list_organizations", "list_organization_agents"),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			out := output.FromContext(cmd.Context())
-			stored := true
-
-			agent, err := agentAsked(cmd.Flags(), agentName, agentTitle)
-			if err != nil {
-				return err
-			}
-
-			switch {
-			case password:
-				err = runPasswordLogin(cmd, out)
-			case web || noBrowser:
-				_, err = runBrowserLogin(cmd.Context(), out, !noBrowser, agent)
-			case apiKeyFlag != "" || noVerify || env.Get(env.APIKey) != "":
-				stored, err = runLogin(cmd, out, apiKeyFlag, noVerify)
-			case !prompt.New(out).CanPrompt():
-				err = nobodyToSignIn(agent != nil)
-			default:
-				_, err = runBrowserLogin(cmd.Context(), out, true, agent)
-			}
-
-			if err == nil && agent != nil {
-				out.Info("Musher does not hear how the agent is yet. Run 'musher agent report' beside it")
-			}
-
-			if err != nil || !out.JSON {
-				return err
-			}
-
-			return writeJSONLine(out, signInStateOf(config.FromContext(cmd.Context()), stored))
+			return logIn(cmd, output.FromContext(cmd.Context()), flags)
 		},
 	}
 
-	cmd.Flags().StringVar(&apiKeyFlag, "api-key", "", "Store this API key; - reads it from the terminal or standard input")
-	cmd.Flags().BoolVar(&noVerify, "no-verify", false, "Store the key without contacting the API")
-	cmd.Flags().BoolVar(&web, "web", false, "Sign in with your browser, even without a terminal")
-	cmd.Flags().BoolVar(&noBrowser, flagNoBrowser, false, usageNoBrowser)
-	cmd.Flags().BoolVar(&password, "password", false, "Sign in with your account email and password")
+	flags.register(cmd)
 
-	cmd.Flags().StringVar(&agentName, flagAgent, "", "Sign in as the agent of this name instead of as a person")
-	cmd.Flags().StringVar(&agentTitle, flagTitle, "", "What the agent does, in one line (with --agent)")
-	flagsNeedOffering(cmd.Flags(), offeringAgents, flagAgent, flagTitle)
+	return cmd
+}
 
-	for _, browser := range []string{"web", flagNoBrowser, flagAgent} {
+func (f *loginFlags) register(cmd *cobra.Command) {
+	set := cmd.Flags()
+	set.StringVar(&f.apiKey, "api-key", "", "Store this API key; - reads it from the terminal or standard input")
+	set.BoolVar(&f.noVerify, "no-verify", false, "Store the key without contacting the API")
+	set.BoolVar(&f.web, "web", false, "Sign in with your browser, even without a terminal")
+	set.BoolVar(&f.noBrowser, signin.FlagNoBrowser, false, signin.UsageNoBrowser)
+	set.BoolVar(&f.password, "password", false, "Sign in with your account email and password")
+
+	set.StringVar(&f.agentName, flagAgent, "", "Sign in as the agent of this name instead of as a person")
+	set.StringVar(&f.agentTitle, flagTitle, "", "What the agent does, in one line (with --agent)")
+	meta.FlagsNeedOffering(set, meta.OfferingAgents, flagAgent, flagTitle)
+
+	for _, browser := range []string{"web", signin.FlagNoBrowser, flagAgent} {
 		for _, other := range []string{"password", "api-key", "no-verify"} {
 			cmd.MarkFlagsMutuallyExclusive(browser, other)
 		}
@@ -122,8 +103,39 @@ login checks and stores that key, unless you give --web or --password.`,
 
 	cmd.MarkFlagsMutuallyExclusive("password", "api-key")
 	cmd.MarkFlagsMutuallyExclusive("password", "no-verify")
+}
 
-	return cmd
+// logIn signs in the way that the flags, the environment and the terminal call for.
+func logIn(cmd *cobra.Command, out *output.Writer, flags *loginFlags) error {
+	stored := true
+
+	agent, err := agentAsked(cmd.Flags(), flags.agentName, flags.agentTitle)
+	if err != nil {
+		return err
+	}
+
+	switch {
+	case flags.password:
+		err = signin.WithPassword(cmd.Context(), out)
+	case flags.web || flags.noBrowser:
+		_, err = signin.InBrowser(cmd.Context(), out, !flags.noBrowser, agent)
+	case flags.apiKey != "" || flags.noVerify || env.Get(env.APIKey) != "":
+		stored, err = runLogin(cmd, out, flags.apiKey, flags.noVerify)
+	case !prompt.New(out).CanPrompt():
+		err = nobodyToSignIn(agent != nil)
+	default:
+		_, err = signin.InBrowser(cmd.Context(), out, true, agent)
+	}
+
+	if err == nil && agent != nil {
+		out.Info("Musher does not hear how the agent is yet. Run 'musher agent report' beside it")
+	}
+
+	if err != nil || !out.JSON {
+		return err //nolint:wrapcheck // it says what failed
+	}
+
+	return kit.WriteJSONLine(out, signInStateOf(config.FromContext(cmd.Context()), stored))
 }
 
 // signInState is what login and logout leave behind, with --json.
@@ -307,39 +319,4 @@ func storeLoginKey(out *output.Writer, cfg *config.Config, apiKey string, fromEn
 	}
 
 	return true
-}
-
-// agentAsked reads who `auth login` signs in: the agent that --agent names, or nil
-// for a person. A flag that is given but empty is refused, since an unset variable
-// in a script must not sign the agent in as a person.
-func agentAsked(flags *pflag.FlagSet, name, title string) (*oauth.Agent, error) {
-	if !flags.Changed(flagAgent) {
-		if flags.Changed(flagTitle) {
-			return nil, usageFailure("--title needs --agent", "Give the agent's name with --agent")
-		}
-
-		return nil, nil //nolint:nilnil // a person signs in
-	}
-
-	if env.Get(env.APIKey) != "" {
-		return nil, usageFailure("--agent cannot be used while MUSHER_API_KEY is set",
-			"Commands would use that key instead of the agent's sign-in. Unset it and try again")
-	}
-
-	asked := &oauth.Agent{Name: strings.TrimSpace(name), Title: strings.TrimSpace(title)}
-
-	if !isOneLine(asked.Name, agentNameLimit) {
-		return nil, notOneLine(flagAgent, agentNameLimit)
-	}
-
-	if flags.Changed(flagTitle) && !isOneLine(asked.Title, agentTitleLimit) {
-		return nil, notOneLine(flagTitle, agentTitleLimit)
-	}
-
-	return asked, nil
-}
-
-func notOneLine(flag string, limit int) error {
-	return usageFailure(fmt.Sprintf("--%s must be one line of 1 to %d characters", flag, limit),
-		"Leave out line breaks and invisible characters")
 }

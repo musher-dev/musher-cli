@@ -1,4 +1,4 @@
-package main
+package auth
 
 import (
 	"encoding/json"
@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/musher-dev/musher-cli/internal/auth"
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 )
@@ -13,7 +15,7 @@ import (
 func TestReportAuthStatusJSONShape(t *testing.T) {
 	t.Setenv("MUSHER_API_URL", "https://api.example.com")
 
-	out, stdout, _ := newTestWriter()
+	out, stdout, _ := clitest.Writer(false, false)
 	out.JSON = true
 
 	orgs := []client.Organization{
@@ -21,7 +23,7 @@ func TestReportAuthStatusJSONShape(t *testing.T) {
 		{ID: "o2", Name: "Beta"},
 	}
 
-	if err := answer(out, newAuthStatus(config.Load(), auth.SourceKeyring, orgs, ""), renderAuthStatus); err != nil {
+	if err := kit.Answer(out, newAuthStatus(config.Load(), auth.SourceKeyring, orgs, ""), renderAuthStatus); err != nil {
 		t.Fatalf("answer() error = %v", err)
 	}
 
@@ -66,10 +68,10 @@ func TestReportAuthStatusJSONShape(t *testing.T) {
 // TestReportAuthStatusJSONDropsRetiredFields guards the shape change: the
 // publisher-identity fields must not reappear in the payload.
 func TestReportAuthStatusJSONDropsRetiredFields(t *testing.T) {
-	out, stdout, _ := newTestWriter()
+	out, stdout, _ := clitest.Writer(false, false)
 	out.JSON = true
 
-	if err := answer(out, newAuthStatus(config.Load(), auth.SourceEnv, nil, ""), renderAuthStatus); err != nil {
+	if err := kit.Answer(out, newAuthStatus(config.Load(), auth.SourceEnv, nil, ""), renderAuthStatus); err != nil {
 		t.Fatalf("answer() error = %v", err)
 	}
 
@@ -90,12 +92,12 @@ func TestReportAuthStatusJSONDropsRetiredFields(t *testing.T) {
 }
 
 func TestReportAuthStatusJSONWarning(t *testing.T) {
-	out, stdout, _ := newTestWriter()
+	out, stdout, _ := clitest.Writer(false, false)
 	out.JSON = true
 
 	const warning = "The credential lacks the 'organizations:read' permission"
 
-	if err := answer(out, newAuthStatus(config.Load(), auth.SourceEnv, nil, warning), renderAuthStatus); err != nil {
+	if err := kit.Answer(out, newAuthStatus(config.Load(), auth.SourceEnv, nil, warning), renderAuthStatus); err != nil {
 		t.Fatalf("answer() error = %v", err)
 	}
 
@@ -118,14 +120,14 @@ func TestReportAuthStatusJSONWarning(t *testing.T) {
 }
 
 func TestReportAuthStatusTextListsOrganizations(t *testing.T) {
-	out, stdout, _ := newTestWriter()
+	out, stdout, _ := clitest.Writer(false, false)
 
 	orgs := []client.Organization{
 		{ID: "o1", Name: "Acme", Handle: "acme"},
 		{ID: "o2", Name: "Beta"},
 	}
 
-	if err := answer(out, newAuthStatus(config.Load(), auth.SourceKeyring, orgs, ""), renderAuthStatus); err != nil {
+	if err := kit.Answer(out, newAuthStatus(config.Load(), auth.SourceKeyring, orgs, ""), renderAuthStatus); err != nil {
 		t.Fatalf("answer() error = %v", err)
 	}
 

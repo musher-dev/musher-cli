@@ -192,6 +192,13 @@ func As(err error, target **CLIError) bool {
 
 // --- Common error constructors ---
 
+// ExitsWith reports whether an error ends the program with the exit code.
+func ExitsWith(err error, code int) bool {
+	var cliErr *CLIError
+
+	return As(err, &cliErr) && cliErr.Code == code
+}
+
 // UsageFailure is a command line that is wrong.
 func UsageFailure(message, hint string) error {
 	return &CLIError{Message: message, Hint: hint, Code: ExitUsage}

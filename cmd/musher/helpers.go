@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/config"
 	"github.com/musher-dev/musher-cli/internal/platform"
 )
@@ -18,12 +19,7 @@ func platformService(ctx context.Context) (*platform.Service, error) {
 		return service, nil
 	}
 
-	api, err := requireAuthFromContext(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	return platform.New(api, scopeOf(config.FromContext(ctx))), nil
+	return kit.SignedIn(ctx)
 }
 
 // scopeOf is the organization and environment asked for.
