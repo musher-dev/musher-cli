@@ -80,27 +80,3 @@ func TestConfigSetExecution(t *testing.T) {
 
 	_ = root.Execute()
 }
-
-func TestConfigSetInvalidArgCount(t *testing.T) {
-	cmd := newConfigSetCmd()
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
-	cmd.SetArgs([]string{})
-
-	err := cmd.Execute()
-	if err == nil {
-		t.Error("expected error for zero arguments")
-	}
-}
-
-func TestConfigSetThreeArgs(t *testing.T) {
-	cmd := newConfigSetCmd()
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
-	cmd.SetArgs([]string{"a", "b", "c"})
-
-	err := cmd.Execute()
-	if err == nil {
-		t.Error("expected error for three arguments")
-	}
-}

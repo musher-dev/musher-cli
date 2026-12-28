@@ -638,15 +638,8 @@ func assertNeverReaches(t *testing.T, what, start string, deniedPackages []strin
 	}
 }
 
-// TestRunnerCommandsImportOnlyRunnerMode keeps runner.go off the
+// TestRunnerCommandsReachOnlyRunnerMode keeps the commands of runner mode off the
 // /v1 client and the config loader too.
-func TestRunnerCommandsImportOnlyRunnerMode(t *testing.T) {
-	for _, imp := range commandFile(t, "runner.go").Imports {
-		path := strings.Trim(imp.Path.Value, `"`)
-		for _, denied := range runnerModeDenied {
-			if path == denied {
-				t.Errorf("runner.go imports %s", path)
-			}
-		}
-	}
+func TestRunnerCommandsReachOnlyRunnerMode(t *testing.T) {
+	assertNeverReaches(t, "the runner commands", moduleRoot+"/internal/cli/runner", runnerModeDenied)
 }

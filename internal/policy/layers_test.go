@@ -76,11 +76,18 @@ var musher = architecture{
 		"internal/prompt": presentation,
 		"internal/tui":    presentation,
 
-		"cmd/musher":           commands,
-		"internal/cli/clitest": commands,
-		"internal/cli/kit":     commands,
-		"internal/cli/meta":    commands,
-		"internal/cli/source":  commands,
+		"cmd/musher":             commands,
+		"internal/cli/catalog":   commands,
+		"internal/cli/clitest":   commands,
+		"internal/cli/config":    commands,
+		"internal/cli/configure": commands,
+		"internal/cli/desk":      commands,
+		"internal/cli/kit":       commands,
+		"internal/cli/machine":   commands,
+		"internal/cli/mcp":       commands,
+		"internal/cli/meta":      commands,
+		"internal/cli/runner":    commands,
+		"internal/cli/source":    commands,
 
 		"internal/policy":   testSupport,
 		"internal/testutil": testSupport,
@@ -112,8 +119,26 @@ var musher = architecture{
 
 		"internal/prompt": {"internal/output"},
 
-		"cmd/musher":       {"internal/cli/kit", "internal/cli/meta", "internal/cli/source"},
-		"internal/cli/kit": {"internal/cli/meta", "internal/cli/source"},
+		"cmd/musher": {
+			"internal/cli/catalog",
+			"internal/cli/config",
+			"internal/cli/configure",
+			"internal/cli/desk",
+			"internal/cli/kit",
+			"internal/cli/machine",
+			"internal/cli/mcp",
+			"internal/cli/meta",
+			"internal/cli/runner",
+			"internal/cli/source",
+		},
+		"internal/cli/catalog":   {"internal/cli/kit", "internal/cli/source"},
+		"internal/cli/config":    {"internal/cli/kit", "internal/cli/meta"},
+		"internal/cli/configure": {"internal/cli/kit"},
+		"internal/cli/desk":      {"internal/cli/kit", "internal/cli/meta"},
+		"internal/cli/kit":       {"internal/cli/meta", "internal/cli/source"},
+		"internal/cli/machine":   {"internal/cli/kit", "internal/cli/meta"},
+		"internal/cli/mcp":       {"internal/cli/kit", "internal/cli/meta"},
+		"internal/cli/runner":    {"internal/cli/meta"},
 	},
 }
 
@@ -282,6 +307,65 @@ func TestLayersRefuse(t *testing.T) {
 			}
 		})
 	}
+}
+
+// sharedByCommands are the packages under internal/cli that a command may import.
+var sharedByCommands = []string{"internal/cli/kit", "internal/cli/meta", "internal/cli/source"}
+
+// TestNounsAreApart keeps one noun from importing another: what two of them need
+// goes to a package they share (docs/decisions/0005).
+func TestNounsAreApart(t *testing.T) {
+	t.Parallel()
+
+	for _, problem := range nounsTogether(musher.siblings) {
+		t.Error(problem)
+	}
+
+	allowed := map[string][]string{
+		"cmd/musher":            {"internal/cli/catalog"},
+		"internal/cli/catalog":  {"internal/cli/kit", "internal/cli/config"},
+		"internal/cli/kit":      {"internal/cli/meta"},
+		"internal/cli/machine":  {"cmd/musher"},
+		"internal/cli/runner":   {"internal/cli/meta"},
+		"internal/cli/source":   {},
+		"internal/cli/unlisted": nil,
+	}
+
+	want := []string{
+		"internal/cli/catalog may not import internal/cli/config: put what both need in a package they share",
+		"internal/cli/machine may not import cmd/musher: put what both need in a package they share",
+	}
+	if got := nounsTogether(allowed); !slices.Equal(got, want) {
+		t.Errorf("nounsTogether = %q, want %q", got, want)
+	}
+
+	// The table refuses what it does not name, and so a new noun starts apart.
+	pair := architecture{layers: map[string]layer{"internal/cli/a": commands, "internal/cli/b": commands}}
+
+	imports := map[string][]string{"internal/cli/a": {"internal/cli/b"}, "internal/cli/b": {}}
+	if got := pair.violations(imports); len(got) != 1 || !strings.Contains(got[0], "internal/cli/a imports internal/cli/b: both are in Commands") {
+		t.Errorf("violations = %q, want the import of the other noun", got)
+	}
+}
+
+// nounsTogether are the imports that the table allows a package of commands and
+// that lead to another noun. Only the program itself has them all.
+func nounsTogether(siblings map[string][]string) []string {
+	var found []string
+
+	for _, from := range slices.Sorted(maps.Keys(siblings)) {
+		if !strings.HasPrefix(from, "internal/cli/") {
+			continue
+		}
+
+		for _, onto := range siblings[from] {
+			if !slices.Contains(sharedByCommands, onto) {
+				found = append(found, from+" may not import "+onto+": put what both need in a package they share")
+			}
+		}
+	}
+
+	return found
 }
 
 // layerNode is a layer's box in the diagram of architecture.md.

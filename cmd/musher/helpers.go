@@ -30,8 +30,3 @@ func platformService(ctx context.Context) (*platform.Service, error) {
 func scopeOf(cfg *config.Config) platform.Scope {
 	return platform.Scope(cfg.Scope())
 }
-
-// configForPublicClient returns the API URL from config (no auth needed).
-func configForPublicClient(ctx context.Context) string {
-	return config.FromContext(ctx).APIURL()
-}

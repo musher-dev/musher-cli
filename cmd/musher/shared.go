@@ -34,7 +34,6 @@ var (
 	orDash          = wording.OrDash
 	paragraph       = wording.Paragraph
 	phrase          = wording.Phrase
-	plainWord       = wording.PlainWord
 	printable       = wording.Printable
 	relativeAge     = wording.RelativeAge
 	yesOrNo         = wording.YesOrNo
@@ -53,9 +52,7 @@ const (
 var (
 	argumentsOf       = meta.ArgumentsOf
 	calls             = meta.Calls
-	countArgs         = meta.CountArgs
 	flagsNeedOffering = meta.FlagsNeedOffering
-	forMachines       = meta.ForMachines
 	groupArgs         = meta.GroupArgs
 	lifecycleOf       = meta.LifecycleOf
 	needsOffering     = meta.NeedsOffering
@@ -63,7 +60,6 @@ var (
 	pickBoolFlagOrEnv = meta.PickBoolFlagOrEnv
 	pickFlagOrEnv     = meta.PickFlagOrEnv
 	usageFailure      = clierrors.UsageFailure
-	wireWord          = meta.WireWord
 	withLifecycle     = meta.WithLifecycle
 )
 
@@ -77,8 +73,6 @@ type (
 	actionSpec[T any]  = kit.ActionSpec[T]
 	confirmation       = kit.Confirmation
 	paramFlags         = kit.ParamFlags
-	valueFlags         = kit.ValueFlags
-	valueSource        = kit.ValueSource
 	deployErrorPayload = kit.DeployErrorPayload
 	deployInterrupt    = kit.DeployInterrupt
 )
@@ -89,13 +83,9 @@ var (
 	also               = kit.Also
 	askerFor           = kit.AskerFor
 	findsDeployment    = kit.FindsDeployment
-	looksLikeJSON      = kit.LooksLikeJSON
 	newNounCmd         = kit.NewNounCmd
-	newValuePrompter   = kit.NewValuePrompter
 	priceText          = kit.PriceText
-	readValue          = kit.ReadValue
 	runningParts       = kit.RunningParts
-	showValue          = kit.ShowValue
 	watchWithInterrupt = kit.WatchWithInterrupt
 	writeFields        = kit.WriteFields
 	writeJSONLine      = kit.WriteJSONLine

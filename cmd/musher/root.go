@@ -8,6 +8,13 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/musher-dev/musher-cli/internal/buildinfo"
+	"github.com/musher-dev/musher-cli/internal/cli/catalog"
+	configcmd "github.com/musher-dev/musher-cli/internal/cli/config"
+	"github.com/musher-dev/musher-cli/internal/cli/configure"
+	"github.com/musher-dev/musher-cli/internal/cli/desk"
+	"github.com/musher-dev/musher-cli/internal/cli/machine"
+	"github.com/musher-dev/musher-cli/internal/cli/mcp"
+	"github.com/musher-dev/musher-cli/internal/cli/runner"
 	"github.com/musher-dev/musher-cli/internal/config"
 	"github.com/musher-dev/musher-cli/internal/env"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
@@ -201,16 +208,18 @@ func registerRootCommands(rootCmd *cobra.Command) {
 
 	addToGroup(rootCmd, groupProject, newInitCmd(), newValidateCmd(), newBuildCmd(), newDeployCmd())
 	addToGroup(rootCmd, groupRun, newDeploymentCmd(), newDeploymentStatusCmd(), newDeploymentLogsCmd(), newReplicaCmd(), newAgentCmd())
-	addToGroup(rootCmd, groupConfigure, newEnvironmentCmd(), newVariableCmd(),
-		newCustomDomainCmd(), newEndpointCmd(), newVolumeCmd(), newSharedVolumeCmd(), newRegistryCredentialCmd())
-	addToGroup(rootCmd, groupDiscover, newListingCmd(), newBlueprintCmd(), newComponentCmd())
-	addToGroup(rootCmd, groupOrganization, newDeskCmd())
+	addToGroup(rootCmd, groupConfigure, configure.NewEnvironment(factory), configure.NewVariable(factory),
+		configure.NewCustomDomain(factory), configure.NewEndpoint(factory), configure.NewVolume(factory),
+		configure.NewSharedVolume(factory), configure.NewRegistryCredential(factory))
+	addToGroup(rootCmd, groupDiscover, catalog.NewListing(factory), catalog.NewBlueprint(factory), catalog.NewComponent(factory))
+	addToGroup(rootCmd, groupOrganization, desk.New(factory))
 	addToGroup(rootCmd, groupMachine, newWorkCmd(),
-		newAuthCmd(), newConfigCmd(), newDoctorCmd(), newUpdateCmd(), newVersionCmd(), newCompletionCmd())
-	addToGroup(rootCmd, groupAgents, newMCPCmd())
+		newAuthCmd(), configcmd.New(factory), machine.NewDoctor(factory), machine.NewUpdate(),
+		machine.NewVersion(factory), machine.NewCompletion())
+	addToGroup(rootCmd, groupAgents, mcp.New())
 
 	// Runner mode, hidden: the host agent runs it inside an isolation guest.
-	rootCmd.AddCommand(newRunnerCmd())
+	rootCmd.AddCommand(runner.New())
 }
 
 func addToGroup(rootCmd *cobra.Command, group string, commands ...*cobra.Command) {

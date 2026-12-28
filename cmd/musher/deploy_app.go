@@ -63,7 +63,7 @@ func (f *deployFlags) checkSource(cmd *cobra.Command) error {
 		}
 	}
 
-	return f.Check() //nolint:wrapcheck // the kit says what is wrong
+	return f.Check()
 }
 
 // runDeployApp deploys an app from the catalog or a blueprint of the organization.
@@ -106,7 +106,7 @@ func prepareApp(
 
 	given, err := flags.Texts(app.form)
 	if err != nil {
-		return nil, err //nolint:wrapcheck // the kit says what is wrong
+		return nil, err
 	}
 
 	if app.Parameters, err = platform.Parameters(app.form, given, askerFor(out)); err != nil {

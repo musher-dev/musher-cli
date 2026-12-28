@@ -228,7 +228,9 @@ This adds `musher deployment restart [name]`.
 
    The result is what `--json` prints, so its fields carry JSON names. A route it calls joins the resource's interface
    there.
-4. **Write the command** in `cmd/musher` with a constructor from `internal/cli/kit`, and add it to its noun's command:
+4. **Write the command** in its noun's package, `internal/cli/<noun>`, with a constructor from `internal/cli/kit`, and add
+   it to its noun's command. A noun that has no package yet is in `cmd/musher`, where the constructors have the names below
+   and take no factory:
 
    ```go
    func newDeploymentRestartCmd() *cobra.Command {
@@ -249,13 +251,14 @@ This adds `musher deployment restart [name]`.
 
    | Constructor | For | You add |
    | --- | --- | --- |
-   | `newListCmd` | `list` | The table's columns, and what to say when there are none |
-   | `newGetCmd` | `get`, and a view | The text for a person |
-   | `newActionCmd` | Anything that changes something | The text, and `Confirm` when it destroys |
-   | `newRunCmd` | A command that streams | All of its output |
+   | `NewListCmd` | `list` | The table's columns, and what to say when there are none |
+   | `NewGetCmd` | `get`, and a view | The text for a person |
+   | `NewActionCmd` | Anything that changes something | The text, and `Confirm` when it destroys |
+   | `NewRunCmd` | A command that streams | All of its output |
 
-   They count the arguments from `Use`, sign in, page, ask, and print `--json`. A command that only holds others
-   is made with `newNounCmd`. `ByID` lets an ID stand in for `--deployment`. A new noun at the root goes in its help group in
+   Each takes the `kit.Factory` that the noun's `New` got from `cmd/musher`, and then the specification. They count the
+   arguments from `Use`, sign in, page, ask, and print `--json`. A command that only holds others
+   is made with `NewNounCmd`. `ByID` lets an ID stand in for `--deployment`. A new noun at the root goes in its help group in
    `registerRootCommands`.
 
    A command that runs until it is stopped, or that must not read the config, also declares its lifecycle
