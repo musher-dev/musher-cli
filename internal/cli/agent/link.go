@@ -50,7 +50,9 @@ there while it runs. Run it beside the agent. In order, it:
      agent report' does and with its exit codes.
 
 Musher does not receive the spec yet. Only the agent's name and title are sent, to
-ask for the approval, and then its reports.
+ask for the approval, and then its reports. The spec's actsAs changes nothing here:
+it is a request, Musher decides whom the agent acts as, and the sign-in is always as
+itself.
 
 With MUSHER_API_KEY set to the agent's own key, it uses that and opens no browser.
 It never replaces the sign-in of a person or of another agent: set MUSHER_PROFILE

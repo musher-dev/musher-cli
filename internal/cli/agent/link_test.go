@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -114,6 +115,41 @@ func TestAFirstLinkSignsTheAgentIn(t *testing.T) {
 	}
 
 	wantReports(t, fake, 1)
+}
+
+// TestALinkOnlyReadsActsAs holds a link to asking for the same approval, and saying the
+// same, whatever the spec's actsAs asks for: the platform does not take it.
+func TestALinkOnlyReadsActsAs(t *testing.T) {
+	link := func(t *testing.T, spec string) (asked []string, said string) {
+		t.Helper()
+
+		fake := newLinkPlatform(t, spec)
+
+		said, err := approve(t, fake)
+		if err != nil {
+			t.Fatalf("link: %v", err)
+		}
+
+		wantReports(t, fake, 1)
+
+		return slices.Sorted(maps.Keys(fake.Link())), said
+	}
+
+	asked, said := link(t, baltoSpec)
+
+	for _, whom := range []string{"SPONSOR", "ITSELF"} {
+		t.Run(whom, func(t *testing.T) {
+			gotAsked, gotSaid := link(t, baltoSpec+"  actsAs: "+whom+"\n")
+
+			if !slices.Equal(gotAsked, asked) {
+				t.Errorf("asked for the approval with %v, want %v", gotAsked, asked)
+			}
+
+			if strings.Contains(gotSaid, whom) || strings.Count(gotSaid, "\n") != strings.Count(said, "\n") {
+				t.Errorf("stderr = %q, want what a spec without actsAs gets: %q", gotSaid, said)
+			}
+		})
+	}
 }
 
 func TestALinkSaysWhenTheAgentWasRenamed(t *testing.T) {
