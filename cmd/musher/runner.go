@@ -13,27 +13,9 @@ import (
 	"github.com/musher-dev/musher-cli/internal/runner"
 )
 
-// cmdNameRunner is the runner-mode command tree, which the root's hooks treat
-// apart: no config file, no keyring, no update check.
-const cmdNameRunner = "runner"
-
-// isRunnerMode reports whether cmd is `musher runner` or under it.
-func isRunnerMode(cmd *cobra.Command) bool { return isUnder(cmd, cmdNameRunner) }
-
-// isUnder reports whether cmd is `musher <name>` or under it.
-func isUnder(cmd *cobra.Command, name string) bool {
-	for c := cmd; c != nil; c = c.Parent() {
-		if c.Name() == name && c.Parent() == cmd.Root() {
-			return true
-		}
-	}
-
-	return false
-}
-
 func newRunnerCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   cmdNameRunner,
+		Use:   "runner",
 		Short: "Runner mode: fetch and build inside an isolation guest",
 		Long: `Runner mode is the CLI inside an isolation guest, started by the host agent
 for one attempt of a platform-owned run. It authenticates only with the run
@@ -50,14 +32,14 @@ results, failed checks included.`,
 			return cmd.Help()
 		},
 		Annotations: map[string]string{
-			"musher.dev/effect":  "write",
 			annotationOperations: "registry:push",
 		},
 	}
 
 	cmd.AddCommand(newRunnerFetchSourceCmd(), newRunnerBuildCmd(), newRunnerSelfTestCmd())
 
-	return cmd
+	// It reads only the guest's environment.
+	return withLifecycle(cmd, lifecycle{NoConfig: true, NoUpdates: true})
 }
 
 func newRunnerFetchSourceCmd() *cobra.Command {

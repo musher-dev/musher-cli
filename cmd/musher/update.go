@@ -53,7 +53,8 @@ Set MUSHER_UPDATE_DISABLED=1 to turn off update checks as well.`,
 	cmd.Flags().StringVar(&targetVersion, "version", "", "Install a specific version (e.g. 1.2.3)")
 	cmd.Flags().BoolVarP(&force, "force", "f", false, "Force update even if already up to date")
 
-	return cmd
+	// It is asked for by hand, and with sudo where musher belongs to root.
+	return withLifecycle(cmd, lifecycle{NoUpdates: true, RootOK: true})
 }
 
 func runUpdate(cmd *cobra.Command, out *output.Writer, targetVersion string, force bool) error {

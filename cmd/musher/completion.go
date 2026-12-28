@@ -84,5 +84,5 @@ PowerShell:
 		},
 	}
 
-	return cmd
+	return withLifecycle(cmd, lifecycle{NoUpdates: true})
 }

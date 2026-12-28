@@ -21,8 +21,6 @@ import (
 )
 
 const (
-	cmdNameWork = "work"
-
 	// recentlyClosed is how many closed items a list shows unless --all is given.
 	recentlyClosed = 10
 	watchInterval  = 2 * time.Second
@@ -31,12 +29,12 @@ const (
 )
 
 func newWorkCmd() *cobra.Command {
-	return newNounCmd(cmdNameWork, "See the work of the desks on this machine",
+	return withLifecycle(newNounCmd("work", "See the work of the desks on this machine",
 		`See the worklists that agents keep on this machine, one for each desk.
 
 These commands only read. Agents change a worklist through 'musher mcp serve'.
 To steer the work, change it where it comes from, such as the GitHub issue.`,
-		newWorkListCmd(), newWorkGetCmd())
+		newWorkListCmd(), newWorkGetCmd()), lifecycle{NoUpdates: true})
 }
 
 // workListFlags holds the parsed command line for `musher work list`.

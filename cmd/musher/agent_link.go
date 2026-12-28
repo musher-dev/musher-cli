@@ -25,8 +25,8 @@ func newAgentLinkCmd() *cobra.Command {
 
 	flags := &reportFlags{}
 
-	return newRunCmd(&commandSpec{
-		Use:   cmdNameLink + " [path]",
+	return withLifecycle(newRunCmd(&commandSpec{
+		Use:   "link [path]",
 		Short: "Link the agent in this folder to Musher and report until stopped",
 		Long: `Put the agent whose spec is in this folder under Agents in Musher, and keep it
 there while it runs. Run it beside the agent. In order, it:
@@ -62,7 +62,7 @@ Like the report, it starts, stops and changes nothing of the agent's.`,
 		},
 	}, func(ctx context.Context, c *call) error {
 		return linkAgent(ctx, c, flags, approveInBrowser(!noBrowser))
-	})
+	}), besideAgent)
 }
 
 // approval asks a person to let an agent sign in, and answers the agent it became.
