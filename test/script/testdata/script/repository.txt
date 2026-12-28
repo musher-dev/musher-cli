@@ -1,3 +1,5 @@
+[slim] skip 'it has no build or config'
+
 # on a terminal, build asks where to push, and says what to add to the config
 [!linux] skip 'pseudo-terminals'
 cp app/.musher/config.yaml before.yaml

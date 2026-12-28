@@ -22,11 +22,11 @@ import (
 // the client closes stdin and when it is told to stop.
 func TestMCPServe(t *testing.T) {
 	t.Parallel()
+	forEachEdition(t, mcpServes)
+}
 
-	binary, err := buildCLI()
-	if err != nil {
-		t.Fatal(err)
-	}
+func mcpServes(t *testing.T, _, binary string) {
+	t.Helper()
 
 	for name, end := range map[string]func(t *testing.T, server *exec.Cmd, stdin io.Closer){
 		"stdin closes": func(t *testing.T, _ *exec.Cmd, stdin io.Closer) {
@@ -80,11 +80,11 @@ const mcpRequests = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"pr
 // pipe does.
 func TestMCPServeAnswersBeforeItEnds(t *testing.T) {
 	t.Parallel()
+	forEachEdition(t, mcpAnswersBeforeItEnds)
+}
 
-	binary, err := buildCLI()
-	if err != nil {
-		t.Fatal(err)
-	}
+func mcpAnswersBeforeItEnds(t *testing.T, _, binary string) {
+	t.Helper()
 
 	for range 5 {
 		server := mcpServer(t, binary)
@@ -186,11 +186,11 @@ func worklistFile(server *exec.Cmd) string {
 // server says so at each call, and works from the moment the file can be made.
 func TestMCPServeStartsWithoutItsFile(t *testing.T) {
 	t.Parallel()
+	forEachEdition(t, mcpStartsWithoutItsFile)
+}
 
-	binary, err := buildCLI()
-	if err != nil {
-		t.Fatal(err)
-	}
+func mcpStartsWithoutItsFile(t *testing.T, _, binary string) {
+	t.Helper()
 
 	server := mcpServer(t, binary)
 	server.Args = append(server.Args, "--limit", "3")
@@ -237,11 +237,11 @@ func TestMCPServeStartsWithoutItsFile(t *testing.T) {
 // change for as long as the server starts.
 func TestMCPServeStartsWhileTheFileIsBusy(t *testing.T) {
 	t.Parallel()
+	forEachEdition(t, mcpStartsWhileTheFileIsBusy)
+}
 
-	binary, err := buildCLI()
-	if err != nil {
-		t.Fatal(err)
-	}
+func mcpStartsWhileTheFileIsBusy(t *testing.T, _, binary string) {
+	t.Helper()
 
 	server := mcpServer(t, binary)
 	server.Args = append(server.Args, "--limit", "3")

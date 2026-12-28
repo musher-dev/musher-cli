@@ -14,48 +14,100 @@ import (
 	"github.com/rogpeppe/go-internal/testscript"
 )
 
-var (
-	buildOnce    sync.Once
-	buildPath    string
-	buildDir     string
-	errBuildFail error
+// The editions of the program (docs/decisions/0007). A test runs with both.
+const (
+	full = "full"
+	slim = "slim"
 )
 
-// TestMain removes the binary that buildCLI made. It is about 75 MB, and /tmp can
-// be memory, so what every run leaves behind adds up.
-func TestMain(m *testing.M) {
-	m.Run() // the test binary exits with its result
+// builds makes each edition when a test first needs it.
+var builds = map[string]func() (string, error){
+	full: sync.OnceValues(func() (string, error) { return build(full) }),
+	slim: sync.OnceValues(func() (string, error) { return build(slim, "-tags", "slim") }),
+}
 
-	if buildDir == "" {
-		return
+var binDir string
+
+func TestMain(m *testing.M) { os.Exit(runTests(m)) }
+
+// runTests removes the binaries that the tests built. They are about 100 MB, and /tmp can
+// be memory, so what every run leaves behind adds up.
+func runTests(m *testing.M) int {
+	var err error
+
+	binDir, err = os.MkdirTemp("", "musher-script-bin-")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "make a directory for the test binaries:", err)
+
+		return 1
 	}
 
-	if err := os.RemoveAll(buildDir); err != nil {
-		fmt.Fprintln(os.Stderr, "remove the test binary:", err)
+	defer func() {
+		if err := os.RemoveAll(binDir); err != nil {
+			fmt.Fprintln(os.Stderr, "remove the test binaries:", err)
+		}
+	}()
+
+	return m.Run()
+}
+
+// forEachEdition runs a test with the binary of each edition. The slim one is released for
+// Linux alone.
+func forEachEdition(t *testing.T, test func(t *testing.T, edition, binary string)) {
+	t.Helper()
+
+	for edition, built := range builds {
+		if edition == slim && runtime.GOOS != "linux" {
+			continue
+		}
+
+		t.Run(edition, func(t *testing.T) {
+			t.Parallel()
+
+			binary, err := built()
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			test(t, edition, binary)
+		})
 	}
 }
 
 func TestCLI(t *testing.T) {
 	t.Parallel()
-
-	testscript.Run(t, testscript.Params{
-		Dir:                 "testdata/script",
-		RequireExplicitExec: true,
-		Setup:               setupCLI,
-	})
+	runScripts(t, "testdata/script")
 }
 
 func TestDocs(t *testing.T) {
 	t.Parallel()
+	runScripts(t, "testdata/docs")
+}
 
-	testscript.Run(t, testscript.Params{
-		Dir:                 "testdata/docs",
-		RequireExplicitExec: true,
-		Setup:               setupCLI,
+// runScripts runs every script with both editions. One that needs a command the slim
+// edition lacks begins with a [slim] skip that says so.
+func runScripts(t *testing.T, dir string) {
+	t.Helper()
+
+	forEachEdition(t, func(t *testing.T, edition, binary string) {
+		t.Helper()
+
+		testscript.Run(t, testscript.Params{
+			Dir:                 dir,
+			RequireExplicitExec: true,
+			Setup:               func(env *testscript.Env) error { return setupCLI(env, binary) },
+			Condition: func(name string) (bool, error) {
+				if builds[name] == nil {
+					return false, repoerrors.Errorf("no condition %q", name)
+				}
+
+				return name == edition, nil
+			},
+		})
 	})
 }
 
-func setupCLI(env *testscript.Env) error {
+func setupCLI(env *testscript.Env, binary string) error {
 	homeDir := filepath.Join(env.WorkDir, "home")
 	configDir := filepath.Join(env.WorkDir, "config")
 	dataDir := filepath.Join(env.WorkDir, "data")
@@ -68,58 +120,37 @@ func setupCLI(env *testscript.Env) error {
 		}
 	}
 
-	binPath, err := buildCLI()
-	if err != nil {
-		return err
-	}
-
 	env.Setenv("HOME", homeDir)
 	env.Setenv("MUSHER_CONFIG_HOME", configDir)
 	env.Setenv("MUSHER_DATA_HOME", dataDir)
 	env.Setenv("MUSHER_CACHE_HOME", cacheDir)
 	env.Setenv("MUSHER_STATE_HOME", stateDir)
-	env.Setenv("MUSHER_BIN", binPath)
+	env.Setenv("MUSHER_BIN", binary)
 	env.Setenv("MUSHER_API_URL", "http://127.0.0.1:1")
 
 	return nil
 }
 
-func buildCLI() (string, error) {
-	buildOnce.Do(func() {
-		exeSuffix := ""
-		if runtime.GOOS == "windows" {
-			exeSuffix = ".exe"
-		}
-
-		repoRoot, err := repoRoot()
-		if err != nil {
-			errBuildFail = err
-			return
-		}
-
-		binDir, err := os.MkdirTemp("", "musher-script-bin-")
-		if err != nil {
-			errBuildFail = repoerrors.Errorf("create script bin dir: %w", err)
-			return
-		}
-
-		buildDir = binDir
-		buildPath = filepath.Join(binDir, "musher"+exeSuffix)
-
-		cmd := exec.CommandContext(context.Background(), "go", "build", "-o", buildPath, "./cmd/musher")
-		cmd.Dir = repoRoot
-
-		output, err := cmd.CombinedOutput()
-		if err != nil {
-			errBuildFail = repoerrors.Errorf("build musher test binary: %w\n%s", err, output)
-		}
-	})
-
-	if errBuildFail != nil {
-		return "", errBuildFail
+func build(edition string, flags ...string) (string, error) {
+	root, err := repoRoot()
+	if err != nil {
+		return "", err
 	}
 
-	return buildPath, nil
+	binary := filepath.Join(binDir, "musher-"+edition)
+	if runtime.GOOS == "windows" {
+		binary += ".exe"
+	}
+
+	args := append(append([]string{"build"}, flags...), "-o", binary, "./cmd/musher")
+	cmd := exec.CommandContext(context.Background(), "go", args...)
+	cmd.Dir = root
+
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return "", repoerrors.Errorf("build the %s edition: %w\n%s", edition, err, output)
+	}
+
+	return binary, nil
 }
 
 func repoRoot() (string, error) {

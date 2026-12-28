@@ -1,3 +1,5 @@
+[slim] skip 'it has no config'
+
 # --profile must actually select a profile's config, not just parse.
 #
 # Regression test: the flag was registered and read, but its value never reached

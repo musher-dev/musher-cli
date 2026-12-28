@@ -53,14 +53,14 @@ func agentPlatform(t *testing.T, status int, body string) (url string, reports <
 // answer that ends it, and never writes to stdout.
 func TestAgentReport(t *testing.T) {
 	t.Parallel()
+	forEachEdition(t, agentReports)
+}
+
+func agentReports(t *testing.T, _, binary string) {
+	t.Helper()
 
 	if runtime.GOOS == "windows" {
 		t.Skip("Windows has no SIGTERM to send")
-	}
-
-	binary, err := buildCLI()
-	if err != nil {
-		t.Fatal(err)
 	}
 
 	folder := filepath.Join(t.TempDir(), "balto")

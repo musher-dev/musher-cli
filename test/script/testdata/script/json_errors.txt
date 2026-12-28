@@ -1,3 +1,5 @@
+[slim] skip 'slim.txt has its errors'
+
 # With --json, a failure is one object on stderr and nothing on stdout.
 ! exec $MUSHER_BIN --json --no-input deployment lits
 ! stdout .
