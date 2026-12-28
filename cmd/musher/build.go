@@ -265,7 +265,7 @@ func buildFailure(err error, command string) error {
 
 	switch buildErr.Reason {
 	case workflow.BuildCanceled:
-		return &clierrors.CLIError{Message: "Build canceled", Code: exitInterrupted}
+		return &clierrors.CLIError{Message: "Build canceled", Code: clierrors.ExitInterrupted}
 	case workflow.BuildUnreachable:
 		return clierrors.Wrap(clierrors.ExitExecution, "Cannot reach the image builder", buildErr.Err).
 			WithHint("Run 'musher doctor' to check Docker and BuildKit")

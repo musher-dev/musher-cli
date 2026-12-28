@@ -10,6 +10,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/platform"
+	"github.com/musher-dev/musher-cli/internal/testutil/projecttest"
 )
 
 func statusDeployment(phase, readiness string) *client.Deployment {
@@ -32,7 +33,7 @@ func TestRenderStatusJSONIsOneObject(t *testing.T) {
 
 	detail := &platform.DeploymentDetail{
 		Deployment: deployment,
-		Endpoints:  clitest.LiveEndpoint(),
+		Endpoints:  projecttest.LiveEndpoint(),
 		Replicas: []client.ReplicaGroup{{
 			Node: "api",
 			Replicas: []client.Replica{{
@@ -77,7 +78,7 @@ func TestRenderStatusHumanPutsOnlyTheURLOnStdout(t *testing.T) {
 
 	deployment := statusDeployment(platform.PhaseActive, platform.ReadinessReady)
 
-	detail := &platform.DeploymentDetail{Deployment: deployment, Endpoints: clitest.LiveEndpoint()}
+	detail := &platform.DeploymentDetail{Deployment: deployment, Endpoints: projecttest.LiveEndpoint()}
 
 	out, stdout, stderr := clitest.Writer(true, false)
 

@@ -9,6 +9,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/testutil/projecttest"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
 
@@ -27,8 +28,8 @@ func TestDeployOptionsCarriesForce(t *testing.T) {
 func TestExecuteDeployRendersLocatedSpecDiagnostics(t *testing.T) {
 	t.Parallel()
 
-	api := settledAPI()
-	api.validation = &client.SpecValidationResult{
+	api := projecttest.Settled()
+	api.Validation = &client.SpecValidationResult{
 		Status: client.ValidationInvalid,
 		Diagnostics: []client.SpecDiagnostic{{
 			Pointer: "/spec/workload/endpoints/http/targetPort", Code: "ERR_INVALID_VALUE",
@@ -60,8 +61,8 @@ func TestExecuteDeployRendersLocatedSpecDiagnostics(t *testing.T) {
 func TestExecuteDeployRefusesAForeignDeployment(t *testing.T) {
 	t.Parallel()
 
-	api := settledAPI()
-	api.existing = &client.Deployment{
+	api := projecttest.Settled()
+	api.Existing = &client.Deployment{
 		Metadata: client.DeploymentMetadata{ID: "dep-9", Name: "api"},
 		Spec:     client.DeploymentSpec{BlueprintID: "bp-other"},
 	}

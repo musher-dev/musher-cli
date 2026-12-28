@@ -11,6 +11,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/platform"
+	"github.com/musher-dev/musher-cli/internal/testutil/projecttest"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
 
@@ -156,7 +157,7 @@ func TestExecuteDeployOfAnApp(t *testing.T) {
 	out, stdout, _ := testWriter(false, false)
 	input := &workflow.DeployInput{Name: "api", App: &workflow.AppInput{ListingID: "listing-1", Name: "n8n"}}
 
-	if err := executeDeploy(t.Context(), out, settledAPI(), input, watchOptions()); err != nil {
+	if err := executeDeploy(t.Context(), out, projecttest.Settled(), input, watchOptions()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -164,8 +165,8 @@ func TestExecuteDeployOfAnApp(t *testing.T) {
 		t.Errorf("stdout = %q", stdout.String())
 	}
 
-	api := settledAPI()
-	api.existing = &client.Deployment{Metadata: client.DeploymentMetadata{ID: "dep-0", Name: "api"}}
+	api := projecttest.Settled()
+	api.Existing = &client.Deployment{Metadata: client.DeploymentMetadata{ID: "dep-0", Name: "api"}}
 
 	err := executeDeploy(t.Context(), out, api, input, watchOptions())
 	wantExit(t, err, clierrors.ExitConflict, `A deployment named "api" exists already`)

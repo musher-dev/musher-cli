@@ -1,233 +1,21 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"io"
-	"os"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	"github.com/musher-dev/musher-cli/internal/client"
-	"github.com/musher-dev/musher-cli/internal/client/stream"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/platform"
 	"github.com/musher-dev/musher-cli/internal/testutil"
+	"github.com/musher-dev/musher-cli/internal/testutil/projecttest"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
-
-// stubAPI is the smallest DeployAPI that drives a deploy to a settled state.
-//
-// The command layer is tested against this rather than against an httptest
-// server on purpose: cmd/ may not import net/http, and a command's job is to
-// translate flags and render results, not to speak HTTP.
-type stubAPI struct {
-	phase        string
-	readiness    string
-	endpoints    []client.Endpoint
-	failure      *client.DeploymentError
-	existing     *client.Deployment
-	validation   *client.SpecValidationResult
-	componentErr error
-
-	// component is the last one that was sent.
-	component any
-}
-
-func (s *stubAPI) ListOrganizations(context.Context) ([]client.Organization, error) {
-	return []client.Organization{{ID: "org-1", Name: "Acme", Handle: "acme"}}, nil
-}
-
-func (s *stubAPI) ListEnvironments(context.Context, string, string) ([]client.Environment, error) {
-	return []client.Environment{{
-		ID: "env-1", Slug: "production", Name: "Production",
-		IsDefault: true,
-	}}, nil
-}
-
-func (s *stubAPI) ListComputeProfiles(context.Context) ([]client.ComputeProfile, error) {
-	return []client.ComputeProfile{{Slug: "general.standard.small", IsRecommended: true}}, nil
-}
-
-func (s *stubAPI) GetDeploymentByName(context.Context, string, string) (*client.Deployment, error) {
-	if s.existing != nil {
-		return s.existing, nil
-	}
-
-	return nil, &client.HTTPStatusError{Operation: "test", Status: 404}
-}
-
-func (s *stubAPI) ValidateComponent(context.Context, string, any, string) (*client.SpecValidationResult, error) {
-	if s.validation != nil {
-		return s.validation, nil
-	}
-
-	return &client.SpecValidationResult{Status: client.ValidationValid}, nil
-}
-
-func stubComponentVersion(status string) *client.ComponentVersion {
-	return &client.ComponentVersion{ComponentID: "cmp-1", Revision: 1, Status: status}
-}
-
-func stubBlueprintVersion(status string) *client.BlueprintVersion {
-	return &client.BlueprintVersion{BlueprintID: "bp-1", Revision: 1, Status: status}
-}
-
-func (s *stubAPI) ListComponentsBySlug(context.Context, string, string) ([]client.Component, error) {
-	return nil, nil
-}
-
-func (s *stubAPI) CreateComponent(
-	_ context.Context, _, _ string, doc any,
-) (*client.ComponentVersion, error) {
-	if s.componentErr != nil {
-		return nil, s.componentErr
-	}
-
-	s.component = doc
-
-	return stubComponentVersion(client.VersionStatusDraft), nil
-}
-
-func (s *stubAPI) LatestComponentRevision(context.Context, string) (*client.VersionSummary, error) {
-	return nil, nil //nolint:nilnil // "no revisions yet" is the contract's answer for an empty lineage
-}
-
-func (s *stubAPI) GetComponentVersion(context.Context, string, int) (*client.ComponentVersion, error) {
-	return stubComponentVersion(client.VersionStatusPublished), nil
-}
-
-func (s *stubAPI) CreateComponentVersion(
-	context.Context, string, any,
-) (*client.ComponentVersion, error) {
-	return stubComponentVersion(client.VersionStatusDraft), nil
-}
-
-func (s *stubAPI) ReplaceComponentVersion(
-	context.Context, string, int, any, *int,
-) (*client.ComponentVersion, error) {
-	return stubComponentVersion(client.VersionStatusDraft), nil
-}
-
-func (s *stubAPI) PublishComponentVersion(context.Context, string, int) (*client.ComponentVersion, error) {
-	return stubComponentVersion(client.VersionStatusPublished), nil
-}
-
-func (s *stubAPI) ListBlueprintsBySlug(context.Context, string, string) ([]client.Blueprint, error) {
-	return nil, nil
-}
-
-// statusUnprocessable is HTTP 422, spelled out as [404] is.
-const statusUnprocessable = 422
-
-// CreateBlueprint refuses a public endpoint without a readiness probe, as the
-// platform does when the blueprint is published.
-func (s *stubAPI) CreateBlueprint(
-	_ context.Context, _, _ string, doc any,
-) (*client.BlueprintVersion, error) {
-	if pointer := testutil.UnreadyExposure(doc, func(string, int) any { return s.component }); pointer != "" {
-		return nil, &client.HTTPStatusError{Operation: "test", Status: statusUnprocessable, Problem: &client.Problem{
-			Type: "/errors/" + client.SlugSpecDocumentInvalid, Status: statusUnprocessable,
-			Errors: []client.ProblemItem{{Pointer: pointer, Code: testutil.ReadinessRequired, Severity: "ERROR"}},
-		}}
-	}
-
-	return stubBlueprintVersion(client.VersionStatusDraft), nil
-}
-
-func (s *stubAPI) LatestBlueprintRevision(context.Context, string) (*client.VersionSummary, error) {
-	return nil, nil //nolint:nilnil // "no revisions yet" is the contract's answer for an empty lineage
-}
-
-func (s *stubAPI) GetBlueprintVersion(context.Context, string, int) (*client.BlueprintVersion, error) {
-	return stubBlueprintVersion(client.VersionStatusPublished), nil
-}
-
-func (s *stubAPI) CreateBlueprintVersion(
-	context.Context, string, any,
-) (*client.BlueprintVersion, error) {
-	return stubBlueprintVersion(client.VersionStatusDraft), nil
-}
-
-func (s *stubAPI) ReplaceBlueprintVersion(
-	context.Context, string, int, any, *int,
-) (*client.BlueprintVersion, error) {
-	return stubBlueprintVersion(client.VersionStatusDraft), nil
-}
-
-func (s *stubAPI) PublishBlueprintVersion(context.Context, string, int) (*client.BlueprintVersion, error) {
-	return stubBlueprintVersion(client.VersionStatusPublished), nil
-}
-
-func (s *stubAPI) DeployBlueprint(
-	_ context.Context, _ string, input client.DeployBlueprintInput,
-) (*client.Deployment, error) {
-	return &client.Deployment{
-		Metadata: client.DeploymentMetadata{ID: "dep-1", Name: input.Name},
-		Status:   client.DeploymentStatus{Phase: platform.PhaseProvisioning},
-	}, nil
-}
-
-func (s *stubAPI) DeployListing(
-	_ context.Context, _ string, input client.DeployListingInput,
-) (*client.Deployment, error) {
-	return &client.Deployment{
-		Metadata: client.DeploymentMetadata{ID: "dep-1", Name: input.Name},
-		Status:   client.DeploymentStatus{Phase: platform.PhaseProvisioning},
-	}, nil
-}
-
-func (s *stubAPI) UpdateDeployment(
-	_ context.Context, id string, _ client.DeploymentUpdateInput,
-) (*client.Deployment, error) {
-	return &client.Deployment{Metadata: client.DeploymentMetadata{ID: id, Name: "api"}}, nil
-}
-
-func (s *stubAPI) ListReplicas(context.Context, string) ([]client.ReplicaGroup, error) {
-	return nil, nil
-}
-
-func (s *stubAPI) DeploymentAction(
-	_ context.Context, id, _, _ string,
-) (*client.Deployment, error) {
-	return &client.Deployment{Metadata: client.DeploymentMetadata{ID: id, Name: "api"}}, nil
-}
-
-func (s *stubAPI) GetDeployment(context.Context, string) (*client.Deployment, error) {
-	return &client.Deployment{
-		Metadata: client.DeploymentMetadata{ID: "dep-1", Name: "api"},
-		Status: client.DeploymentStatus{
-			Phase: s.phase, Readiness: s.readiness, Health: "HEALTHY",
-			Error:          s.failure,
-			AllowedActions: client.AllowedActions{{Action: "RETRY", IsAllowed: true}},
-		},
-	}, nil
-}
-
-func (s *stubAPI) ListEndpoints(context.Context, string, string) ([]client.Endpoint, error) {
-	return s.endpoints, nil
-}
-
-func (s *stubAPI) ListActivity(
-	context.Context, string, int, string,
-) (*client.Page[client.Activity], error) {
-	return &client.Page[client.Activity]{}, nil
-}
-
-func (s *stubAPI) DeploymentEvents(string) (stream.Minter, stream.Opener) { return nil, nil }
-
-func settledAPI() *stubAPI {
-	return &stubAPI{
-		phase:     platform.PhaseActive,
-		readiness: platform.ReadinessReady,
-		endpoints: clitest.LiveEndpoint(),
-	}
-}
 
 func deployInput() *workflow.DeployInput {
 	return &workflow.DeployInput{
@@ -260,7 +48,7 @@ func TestDeployStdoutIsDataOnly(t *testing.T) {
 
 		out, stdout, stderr := testWriter(false, true)
 
-		if err := executeDeploy(t.Context(), out, settledAPI(), deployInput(), watchOptions()); err != nil {
+		if err := executeDeploy(t.Context(), out, projecttest.Settled(), deployInput(), watchOptions()); err != nil {
 			t.Fatalf("executeDeploy() error = %v", err)
 		}
 
@@ -308,7 +96,7 @@ func TestDeployStdoutIsDataOnly(t *testing.T) {
 
 		out, stdout, stderr := testWriter(true, false)
 
-		if err := executeDeploy(t.Context(), out, settledAPI(), deployInput(), watchOptions()); err != nil {
+		if err := executeDeploy(t.Context(), out, projecttest.Settled(), deployInput(), watchOptions()); err != nil {
 			t.Fatalf("executeDeploy() error = %v", err)
 		}
 
@@ -324,8 +112,8 @@ func TestDeployStdoutIsDataOnly(t *testing.T) {
 	t.Run("a workload with no public endpoint writes nothing", func(t *testing.T) {
 		t.Parallel()
 
-		api := settledAPI()
-		api.endpoints = nil
+		api := projecttest.Settled()
+		api.Endpoints = nil
 
 		out, stdout, _ := testWriter(true, false)
 
@@ -341,8 +129,8 @@ func TestDeployStdoutIsDataOnly(t *testing.T) {
 	t.Run("json mode reports a null url rather than omitting it", func(t *testing.T) {
 		t.Parallel()
 
-		api := settledAPI()
-		api.endpoints = nil
+		api := projecttest.Settled()
+		api.Endpoints = nil
 
 		out, stdout, _ := testWriter(false, true)
 
@@ -367,7 +155,7 @@ func TestNonTTYHumanOutputIsTimestampedAndPlain(t *testing.T) {
 
 	out, _, stderr := testWriter(false, false)
 
-	if err := executeDeploy(t.Context(), out, settledAPI(), deployInput(), watchOptions()); err != nil {
+	if err := executeDeploy(t.Context(), out, projecttest.Settled(), deployInput(), watchOptions()); err != nil {
 		t.Fatalf("executeDeploy() error = %v", err)
 	}
 
@@ -384,10 +172,10 @@ func TestNonTTYHumanOutputIsTimestampedAndPlain(t *testing.T) {
 func TestExecuteDeployReportsAFailedDeployment(t *testing.T) {
 	t.Parallel()
 
-	api := settledAPI()
-	api.phase = platform.PhaseFailed
-	api.readiness = platform.ReadinessNotReady
-	api.failure = &client.DeploymentError{
+	api := projecttest.Settled()
+	api.Phase = platform.PhaseFailed
+	api.Readiness = platform.ReadinessNotReady
+	api.Failure = &client.DeploymentError{
 		Code:        "IMAGE_PULL_FAILED",
 		Title:       "Could not pull the image",
 		Detail:      "registry denied the request",
@@ -439,9 +227,9 @@ func TestExecuteDeployReportsAFailedDeployment(t *testing.T) {
 func TestDeployTimeoutIsNotADetach(t *testing.T) {
 	t.Parallel()
 
-	api := settledAPI()
-	api.phase = platform.PhaseProvisioning
-	api.readiness = platform.ReadinessNotReady
+	api := projecttest.Settled()
+	api.Phase = platform.PhaseProvisioning
+	api.Readiness = platform.ReadinessNotReady
 
 	out, _, _ := testWriter(false, true)
 
@@ -469,7 +257,7 @@ func TestExecuteDeployDetaches(t *testing.T) {
 	opts := watchOptions()
 	opts.Detach = true
 
-	if err := executeDeploy(t.Context(), out, settledAPI(), deployInput(), opts); err != nil {
+	if err := executeDeploy(t.Context(), out, projecttest.Settled(), deployInput(), opts); err != nil {
 		t.Fatalf("executeDeploy() error = %v", err)
 	}
 
@@ -552,8 +340,7 @@ func TestResolveDeployInputNeedsSomething(t *testing.T) {
 func TestCollectEnv(t *testing.T) {
 	t.Parallel()
 
-	path := filepath.Join(t.TempDir(), "env")
-	writeTestFile(t, path, "# a comment\n\nA=1\nB=\"two\"\nSHARED=file\n")
+	path := testutil.WriteFile(t, t.TempDir(), "env", "# a comment\n\nA=1\nB=\"two\"\nSHARED=file\n")
 
 	env, err := collectEnv(&deployFlags{envFile: path, envPairs: []string{"SHARED=flag", "C=3"}})
 	if err != nil {
@@ -582,8 +369,7 @@ func TestCollectEnvRejectsBadInput(t *testing.T) {
 	t.Run("file line without an equals sign", func(t *testing.T) {
 		t.Parallel()
 
-		path := filepath.Join(t.TempDir(), "env")
-		writeTestFile(t, path, "GOOD=1\nBAD\n")
+		path := testutil.WriteFile(t, t.TempDir(), "env", "GOOD=1\nBAD\n")
 
 		if _, err := collectEnv(&deployFlags{envFile: path}); err == nil {
 			t.Fatal("expected an error")
@@ -683,14 +469,5 @@ func TestDeployCommandFlags(t *testing.T) {
 		if got := cmd.Flags().Lookup(flag).Shorthand; got != short {
 			t.Errorf("--%s shorthand = %q, want %q", flag, got, short)
 		}
-	}
-}
-
-// writeTestFile writes content to path, failing the test on error.
-func writeTestFile(t *testing.T, path, content string) {
-	t.Helper()
-
-	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-		t.Fatalf("write %s: %v", path, err)
 	}
 }

@@ -30,7 +30,7 @@ type ScaffoldInput struct {
 func scaffold(slug, repository string, input *ScaffoldInput) (*projectDocuments, error) {
 	intent := &DeployInput{Name: slug, Kind: input.Kind}
 	if input.Port > 0 {
-		intent.Endpoints = map[string]DeployEndpoint{DefaultEndpointName: {TargetPort: input.Port}}
+		intent.Endpoints = ServePort(input.Port)
 	}
 
 	recipe := input.Recipe

@@ -3,53 +3,22 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/musher-dev/musher-cli/internal/build"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/testutil"
+	"github.com/musher-dev/musher-cli/internal/testutil/projecttest"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
-
-const testDigest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-
-// stubBuilder is a Builder that never touches a daemon.
-type stubBuilder struct {
-	err    error
-	events []build.Event
-	req    build.Request
-}
-
-//nolint:gocritic // hugeParam: implements build.Builder.
-func (s *stubBuilder) Build(_ context.Context, req build.Request, events chan<- build.Event) (build.Result, error) {
-	s.req = req
-
-	for i := range s.events {
-		events <- s.events[i]
-	}
-
-	if s.err != nil {
-		return build.Result{}, s.err
-	}
-
-	return build.Result{
-		Ref: req.Ref() + "@" + testDigest, Repository: req.Recipe.Repository, Tag: req.Tag,
-		Digest: testDigest, Platform: req.Platform, RecipeDigest: req.Recipe.Digest(), Duration: 1500 * time.Millisecond,
-	}, nil
-}
-
-func (s *stubBuilder) engine() workflow.BuildEngine {
-	return func(build.Recipe) (build.Builder, error) { return s, nil }
-}
 
 func TestResolveBuildsPrecedence(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	writeTree(t, dir, appFiles("web"))
+	testutil.WriteTree(t, dir, projecttest.App("web"))
 
 	resolve := func(flags *buildFlags) workflow.BuildInput {
 		builds, err := resolveBuilds(discardWriter(), []string{dir}, flags, config.Load())
@@ -87,7 +56,7 @@ func TestResolveBuildsNeverGuesses(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	writeTestFile(t, filepath.Join(dir, "Dockerfile"), "FROM scratch\n")
+	testutil.WriteFile(t, dir, "Dockerfile", "FROM scratch\n")
 
 	resolve := func(flags *buildFlags) ([]namedBuild, error) {
 		return resolveBuilds(discardWriter(), []string{dir}, flags, config.Load())
@@ -155,13 +124,13 @@ func TestExecuteBuildStdoutIsTheRef(t *testing.T) {
 	t.Parallel()
 
 	out, stdout, stderr := testWriter(false, false)
-	builder := &stubBuilder{}
+	builder := &projecttest.Builder{}
 
-	if err := executeBuild(t.Context(), out, &namedBuild{input: testBuildInput(t)}, builder.engine()); err != nil {
+	if err := executeBuild(t.Context(), out, &namedBuild{input: testBuildInput(t)}, builder.Engine()); err != nil {
 		t.Fatalf("executeBuild() error = %v", err)
 	}
 
-	if want := "ghcr.io/acme/web:v1@" + testDigest + "\n"; stdout.String() != want {
+	if want := "ghcr.io/acme/web:v1@" + projecttest.Digest + "\n"; stdout.String() != want {
 		t.Errorf("stdout = %q, want exactly %q", stdout.String(), want)
 	}
 
@@ -176,7 +145,7 @@ func TestExecuteBuildQuietStillAnswers(t *testing.T) {
 	out, stdout, stderr := testWriter(false, false)
 	out.Quiet = true
 
-	if err := executeBuild(t.Context(), out, &namedBuild{input: testBuildInput(t)}, (&stubBuilder{}).engine()); err != nil {
+	if err := executeBuild(t.Context(), out, &namedBuild{input: testBuildInput(t)}, (&projecttest.Builder{}).Engine()); err != nil {
 		t.Fatalf("executeBuild() error = %v", err)
 	}
 
@@ -194,7 +163,7 @@ func TestExecuteBuildJSON(t *testing.T) {
 
 	out, stdout, stderr := testWriter(false, true)
 
-	if err := executeBuild(t.Context(), out, &namedBuild{input: testBuildInput(t)}, (&stubBuilder{}).engine()); err != nil {
+	if err := executeBuild(t.Context(), out, &namedBuild{input: testBuildInput(t)}, (&projecttest.Builder{}).Engine()); err != nil {
 		t.Fatalf("executeBuild() error = %v", err)
 	}
 
@@ -213,7 +182,7 @@ func TestExecuteBuildJSON(t *testing.T) {
 		}
 	}
 
-	if payload["durationMs"] != float64(1500) || payload["digest"] != testDigest {
+	if payload["durationMs"] != float64(1500) || payload["digest"] != projecttest.Digest {
 		t.Errorf("payload = %v", payload)
 	}
 
@@ -274,7 +243,7 @@ func TestBuildFailureExitCodes(t *testing.T) {
 
 			out, stdout, _ := testWriter(false, false)
 
-			err := executeBuild(t.Context(), out, &namedBuild{input: testBuildInput(t)}, (&stubBuilder{err: tt.err}).engine())
+			err := executeBuild(t.Context(), out, &namedBuild{input: testBuildInput(t)}, (&projecttest.Builder{Err: tt.err}).Engine())
 
 			var cliErr *clierrors.CLIError
 			if !clierrors.As(err, &cliErr) || cliErr.Code != tt.wantCode || !strings.Contains(cliErr.Hint, tt.wantHint) {
@@ -296,17 +265,17 @@ func TestBuildFailureMapsCancelAndUsage(t *testing.T) {
 
 	out, _, _ := testWriter(false, false)
 
-	err := executeBuild(ctx, out, &namedBuild{input: testBuildInput(t)}, (&stubBuilder{err: context.Canceled}).engine())
+	err := executeBuild(ctx, out, &namedBuild{input: testBuildInput(t)}, (&projecttest.Builder{Err: context.Canceled}).Engine())
 
 	var cliErr *clierrors.CLIError
-	if !clierrors.As(err, &cliErr) || cliErr.Code != exitInterrupted {
+	if !clierrors.As(err, &cliErr) || cliErr.Code != clierrors.ExitInterrupted {
 		t.Fatalf("error = %v, want an interrupt", err)
 	}
 
 	input := testBuildInput(t)
 	input.Tag = "-bad"
 
-	err = executeBuild(t.Context(), out, &namedBuild{input: input}, (&stubBuilder{}).engine())
+	err = executeBuild(t.Context(), out, &namedBuild{input: input}, (&projecttest.Builder{}).Engine())
 	if !clierrors.As(err, &cliErr) || cliErr.Code != clierrors.ExitUsage {
 		t.Fatalf("error = %v, want a usage error", err)
 	}

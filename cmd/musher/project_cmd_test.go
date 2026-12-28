@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"maps"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -13,118 +12,14 @@ import (
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
-	"github.com/musher-dev/musher-cli/internal/tui"
+	"github.com/musher-dev/musher-cli/internal/testutil/projecttest"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
-
-const (
-	projectConfig = `specVersion: v2
-kind: PROJECT
-metadata: {slug: shop}
-spec: {images: {shop: ghcr.io/acme/shop}}
-`
-	twoNodesBlueprint = `specVersion: v2
-kind: BLUEPRINT
-metadata: {slug: shop, revision: 1, description: A shop.}
-spec:
-  nodes:
-    jobs: {componentRef: ./components/worker.yaml, compute: {profile: general.standard.small}}
-    web:
-      componentRef: ./components/shop.yaml
-      compute: {profile: general.standard.small}
-      bindings: {apiKey: {parameter: apiKey}}
-  parameters: {apiKey: {ui: {label: API key}}}
-`
-	twoImagesConfig = `specVersion: v2
-kind: PROJECT
-metadata: {slug: shop}
-spec: {images: {shop: ghcr.io/acme/shop, worker: ghcr.io/acme/worker}}
-`
-	projectBlueprint = `specVersion: v2
-kind: BLUEPRINT
-metadata: {slug: shop, revision: 1, description: A shop.}
-spec:
-  nodes:
-    web:
-      componentRef: ./components/shop.yaml
-      compute: {profile: general.standard.small}
-      exposure: {http: PUBLIC}
-      bindings: {apiKey: {parameter: apiKey}}
-  parameters:
-    apiKey: {ui: {label: API key}}
-`
-	projectComponentFile = `specVersion: v2
-kind: COMPONENT
-metadata: {revision: 1, description: Serves the shop.}
-spec:
-  type: SERVICE
-  workload:
-    build: {dockerfile: Dockerfile, arguments: {MODE: release}}
-    endpoints: {http: {protocol: HTTP, targetPort: 8080}}
-    health: {readiness: {tcp: {endpoint: http}}}
-  contract:
-    inputs:
-      apiKey: {description: The key., schema: {type: string}, sensitive: true, target: {envVar: API_KEY}}
-`
-	projectWorkerFile = `specVersion: v2
-kind: COMPONENT
-metadata: {revision: 1, description: Works.}
-spec:
-  type: WORKER
-  workload:
-    build: {dockerfile: worker.Dockerfile}
-`
-)
-
-// inProject writes a project, adds or replaces the given files, and makes its
-// root the working directory. An empty file is removed.
-func inProject(t *testing.T, changes map[string]string) string {
-	t.Helper()
-
-	files := map[string]string{
-		".git/HEAD": "ref", ".musher/config.yaml": projectConfig, ".musher/blueprint.yaml": projectBlueprint,
-		".musher/components/shop.yaml": projectComponentFile, "Dockerfile": "FROM scratch\n", "worker.Dockerfile": "FROM scratch\n",
-	}
-
-	maps.Copy(files, changes)
-
-	root := t.TempDir()
-
-	for name, content := range files {
-		if content == "" {
-			continue
-		}
-
-		path := filepath.Join(root, filepath.FromSlash(name))
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatal(err)
-		}
-
-		writeTestFile(t, path, content)
-	}
-
-	t.Chdir(root)
-
-	return root
-}
-
-// appFiles is a project that builds one image.
-func appFiles(slug string) map[string]string {
-	return map[string]string{
-		".musher/config.yaml": "specVersion: v2\nkind: PROJECT\nmetadata: {slug: " + slug + "}\n" +
-			"spec: {images: {" + slug + ": ghcr.io/acme/" + slug + "}}\n",
-		".musher/blueprint.yaml": "specVersion: v2\nkind: BLUEPRINT\nmetadata: {slug: " + slug + ", revision: 1, description: An app.}\n" +
-			"spec: {nodes: {" + slug + ": {componentRef: ./components/" + slug + ".yaml}}}\n",
-		".musher/components/" + slug + ".yaml": "specVersion: v2\nkind: COMPONENT\nmetadata: {revision: 1, description: Serves the app.}\n" +
-			"spec:\n  type: SERVICE\n  workload:\n    build: {dockerfile: Dockerfile, arguments: {NODE_ENV: production}}\n" +
-			"    endpoints: {http: {protocol: HTTP, targetPort: 3000}}\n",
-	}
-}
 
 // keepingAPI remembers what a first deploy published, so that a second one
 // finds it.
 type keepingAPI struct {
-	*stubAPI
+	*projecttest.Platform
 
 	component, blueprint json.RawMessage
 	slugs                []string
@@ -147,7 +42,7 @@ func (k *keepingAPI) CreateComponent(ctx context.Context, orgID, slug string, do
 		return nil, err
 	}
 
-	return k.stubAPI.CreateComponent(ctx, orgID, slug, doc)
+	return k.Platform.CreateComponent(ctx, orgID, slug, doc) //nolint:wrapcheck // a test's own fake
 }
 
 func (k *keepingAPI) ListComponentsBySlug(context.Context, string, string) ([]client.Component, error) {
@@ -163,7 +58,7 @@ func (k *keepingAPI) LatestComponentRevision(context.Context, string) (*client.V
 }
 
 func (k *keepingAPI) GetComponentVersion(context.Context, string, int) (*client.ComponentVersion, error) {
-	version := stubComponentVersion(client.VersionStatusPublished)
+	version := projecttest.ComponentVersion(client.VersionStatusPublished)
 	version.Document = k.component
 
 	return version, nil
@@ -174,7 +69,7 @@ func (k *keepingAPI) CreateBlueprint(ctx context.Context, orgID, slug string, do
 		return nil, err
 	}
 
-	return k.stubAPI.CreateBlueprint(ctx, orgID, slug, doc)
+	return k.Platform.CreateBlueprint(ctx, orgID, slug, doc) //nolint:wrapcheck // a test's own fake
 }
 
 func (k *keepingAPI) ListBlueprintsBySlug(context.Context, string, string) ([]client.Blueprint, error) {
@@ -190,7 +85,7 @@ func (k *keepingAPI) LatestBlueprintRevision(context.Context, string) (*client.V
 }
 
 func (k *keepingAPI) GetBlueprintVersion(context.Context, string, int) (*client.BlueprintVersion, error) {
-	version := stubBlueprintVersion(client.VersionStatusPublished)
+	version := projecttest.BlueprintVersion(client.VersionStatusPublished)
 	version.Document = k.blueprint
 
 	return version, nil
@@ -201,12 +96,12 @@ func (k *keepingAPI) DeployBlueprint(
 ) (*client.Deployment, error) {
 	k.writes++
 	k.deployed = input
-	k.existing = &client.Deployment{
+	k.Existing = &client.Deployment{
 		Metadata: client.DeploymentMetadata{ID: "dep-1", Name: input.Name},
 		Spec:     client.DeploymentSpec{BlueprintID: "bp-1", BlueprintVersion: 1},
 	}
 
-	return k.stubAPI.DeployBlueprint(ctx, orgID, input)
+	return k.Platform.DeployBlueprint(ctx, orgID, input) //nolint:wrapcheck // a test's own fake
 }
 
 func deployProjectHere(t *testing.T, api workflow.DeployAPI, flags *deployFlags, asJSON bool) (stdout, stderr string, err error) {
@@ -220,7 +115,7 @@ func deployProjectHere(t *testing.T, api workflow.DeployAPI, flags *deployFlags,
 	}
 
 	opts := watchOptions()
-	opts.Build = &workflow.DeployBuild{Engine: (&stubBuilder{}).engine(), Tag: "v7"}
+	opts.Build = &workflow.DeployBuild{Engine: (&projecttest.Builder{}).Engine(), Tag: "v7"}
 
 	err = executeDeploy(t.Context(), out, api, input, opts)
 
@@ -228,11 +123,11 @@ func deployProjectHere(t *testing.T, api workflow.DeployAPI, flags *deployFlags,
 }
 
 func TestDeployProjectTwice(t *testing.T) {
-	inProject(t, nil)
+	projecttest.InShop(t, nil)
 
 	const secret = "k-s3cr3t"
 
-	api := &keepingAPI{stubAPI: settledAPI()}
+	api := &keepingAPI{Platform: projecttest.Settled()}
 
 	stdout, stderr, err := deployProjectHere(t, api, &deployFlags{envPairs: []string{"API_KEY=" + secret}}, false)
 	if err != nil {
@@ -281,12 +176,12 @@ func TestDeployProjectTwice(t *testing.T) {
 }
 
 func TestDeployProjectRefusals(t *testing.T) {
-	broken := map[string]string{".musher/components/shop.yaml": strings.Replace(projectComponentFile, "SERVICE", "SERVER", 1)}
+	broken := map[string]string{".musher/components/shop.yaml": strings.Replace(projecttest.Component, "SERVICE", "SERVER", 1)}
 
 	t.Run("an invalid document", func(t *testing.T) {
-		inProject(t, broken)
+		projecttest.InShop(t, broken)
 
-		api := &keepingAPI{stubAPI: settledAPI()}
+		api := &keepingAPI{Platform: projecttest.Settled()}
 
 		stdout, stderr, err := deployProjectHere(t, api, &deployFlags{}, false)
 		wantCLIError(t, err, clierrors.ExitInvalidSpec, "2 of 3 documents are invalid", "musher validate")
@@ -301,9 +196,9 @@ func TestDeployProjectRefusals(t *testing.T) {
 	})
 
 	t.Run("a parameter without a value", func(t *testing.T) {
-		inProject(t, nil)
+		projecttest.InShop(t, nil)
 
-		api := &keepingAPI{stubAPI: settledAPI()}
+		api := &keepingAPI{Platform: projecttest.Settled()}
 
 		_, stderr, err := deployProjectHere(t, api, &deployFlags{}, false)
 		wantCLIError(t, err, clierrors.ExitUsage, "apiKey", "--env")
@@ -314,14 +209,14 @@ func TestDeployProjectRefusals(t *testing.T) {
 	})
 
 	t.Run("no blueprint", func(t *testing.T) {
-		inProject(t, map[string]string{".musher/blueprint.yaml": ""})
+		projecttest.InShop(t, map[string]string{".musher/blueprint.yaml": ""})
 
-		_, _, err := deployProjectHere(t, settledAPI(), &deployFlags{}, false)
+		_, _, err := deployProjectHere(t, projecttest.Settled(), &deployFlags{}, false)
 		wantCLIError(t, err, clierrors.ExitUsage, "no blueprint.yaml")
 	})
 
 	t.Run("a deploy that does not build", func(t *testing.T) {
-		inProject(t, nil)
+		projecttest.InShop(t, nil)
 
 		out := discardWriter()
 
@@ -330,12 +225,12 @@ func TestDeployProjectRefusals(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		wantCLIError(t, executeDeploy(t.Context(), out, settledAPI(), input, watchOptions()), clierrors.ExitUsage, "does not build")
+		wantCLIError(t, executeDeploy(t.Context(), out, projecttest.Settled(), input, watchOptions()), clierrors.ExitUsage, "does not build")
 	})
 
 	for name, flags := range map[string]*deployFlags{"--port": {port: 80}, "--kind": {kind: "JOB"}} {
 		t.Run(name, func(t *testing.T) {
-			inProject(t, nil)
+			projecttest.InShop(t, nil)
 
 			_, err := resolveDeployInput(discardWriter(), nil, flags, config.Load())
 			wantCLIError(t, err, clierrors.ExitUsage, name)
@@ -346,7 +241,7 @@ func TestDeployProjectRefusals(t *testing.T) {
 func TestSourcePrecedence(t *testing.T) {
 	t.Run("a musher.yaml beside a project is passed over, with a warning", func(t *testing.T) {
 		// Nothing reads it, so it need not be valid.
-		inProject(t, map[string]string{"musher.yaml": "a: ["})
+		projecttest.InShop(t, map[string]string{"musher.yaml": "a: ["})
 
 		const want = "Using the project in .musher. Nothing reads musher.yaml any more: delete it"
 
@@ -373,7 +268,7 @@ func TestSourcePrecedence(t *testing.T) {
 	})
 
 	t.Run("a directory below the project", func(t *testing.T) {
-		root := inProject(t, map[string]string{"src/main.go": "package main\n"})
+		root := projecttest.InShop(t, map[string]string{"src/main.go": "package main\n"})
 		t.Chdir(filepath.Join(root, "src"))
 
 		builds, err := resolveBuilds(discardWriter(), nil, &buildFlags{}, config.Load())
@@ -383,7 +278,7 @@ func TestSourcePrecedence(t *testing.T) {
 	})
 
 	t.Run("a .musher/ without a config is not a project yet", func(t *testing.T) {
-		inProject(t, map[string]string{".musher/config.yaml": ""})
+		projecttest.InShop(t, map[string]string{".musher/config.yaml": ""})
 
 		_, err := resolveDeployInput(discardWriter(), nil, &deployFlags{}, config.Load())
 		wantCLIError(t, err, clierrors.ExitInvalidSpec, "incomplete", "musher init")
@@ -393,7 +288,7 @@ func TestSourcePrecedence(t *testing.T) {
 	})
 
 	t.Run("an image needs no project", func(t *testing.T) {
-		inProject(t, nil)
+		projecttest.InShop(t, nil)
 
 		out, _, stderr := testWriter(false, false)
 
@@ -416,13 +311,13 @@ func TestAMusherYAMLIsRefused(t *testing.T) {
 		"a project further up":                   nil,
 		"a project further up that is not valid": {".musher/config.yaml": "a: ["},
 		"an unfinished project further up":       {".musher/config.yaml": ""},
-		"an unfinished project beside it":        {"services/web/.musher/blueprint.yaml": projectBlueprint},
+		"an unfinished project beside it":        {"services/web/.musher/blueprint.yaml": projecttest.Blueprint},
 	} {
 		t.Run(name, func(t *testing.T) {
-			files := map[string]string{"services/web/musher.yaml": buildSpecFile, "services/web/Dockerfile": "FROM scratch\n"}
+			files := map[string]string{"services/web/musher.yaml": projecttest.RetiredFile, "services/web/Dockerfile": "FROM scratch\n"}
 			maps.Copy(files, changes)
 
-			nested := filepath.Join(inProject(t, files), "services", "web")
+			nested := filepath.Join(projecttest.InShop(t, files), "services", "web")
 
 			_, err := resolveBuilds(discardWriter(), []string{"services/web"}, &buildFlags{}, config.Load())
 			wantCLIError(t, err, clierrors.ExitUsage, "services/web/musher.yaml is not read any more", "'musher init services/web'")
@@ -446,57 +341,51 @@ func TestAMusherYAMLIsRefused(t *testing.T) {
 			if err != nil || input.Image != "ghcr.io/acme/web:v1" {
 				t.Errorf("--image: input = %+v, %v", input, err)
 			}
-
-			engine := (&stubBuilder{}).engine()
-			wantCLIError(t, (&tuiBuild{dir: nested, cfg: config.Load(), engine: engine}).BuildDefaults(t.Context()).Err,
-				clierrors.ExitUsage, "is not read any more")
-			wantCLIError(t, newTestTUIDeploy(t, nested, settledAPI(), engine).DeployDefaults(t.Context()).Err,
-				clierrors.ExitUsage, "is not read any more")
 		})
 	}
 }
 
 func TestBuildProject(t *testing.T) {
-	inProject(t, nil)
+	projecttest.InShop(t, nil)
 
 	out, stdout, stderr := testWriter(false, false)
-	builder := &stubBuilder{}
+	builder := &projecttest.Builder{}
 
 	builds, err := resolveBuilds(out, nil, &buildFlags{tag: "v7", dockerfile: "worker.Dockerfile", buildArgs: []string{"MODE=debug"}}, config.Load())
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if err := executeBuilds(t.Context(), out, builds, builder.engine()); err != nil {
+	if err := executeBuilds(t.Context(), out, builds, builder.Engine()); err != nil {
 		t.Fatal(err)
 	}
 
 	t.Logf("stdout:\n%s\nstderr:\n%s", stdout, stderr)
 
-	if stdout.String() != "ghcr.io/acme/shop:v7@"+testDigest+"\n" || !strings.Contains(stderr.String(), "Building shop, to push to ghcr.io/acme/shop") {
+	if stdout.String() != "ghcr.io/acme/shop:v7@"+projecttest.Digest+"\n" || !strings.Contains(stderr.String(), "Building shop, to push to ghcr.io/acme/shop") {
 		t.Errorf("stdout = %q, stderr = %q", stdout, stderr)
 	}
 
-	if recipe := builder.req.Recipe; recipe.Dockerfile != "worker.Dockerfile" || recipe.Arguments["MODE"] != "debug" {
+	if recipe := builder.Request.Recipe; recipe.Dockerfile != "worker.Dockerfile" || recipe.Arguments["MODE"] != "debug" {
 		t.Errorf("recipe = %+v, want the flags to win", recipe)
 	}
 }
 
 func TestBuildProjectWithSeveralImages(t *testing.T) {
-	inProject(t, map[string]string{
-		".musher/config.yaml": twoImagesConfig, ".musher/components/worker.yaml": projectWorkerFile,
-		".musher/blueprint.yaml": twoNodesBlueprint,
+	projecttest.InShop(t, map[string]string{
+		".musher/config.yaml": projecttest.TwoImagesConfig, ".musher/components/worker.yaml": projecttest.Worker,
+		".musher/blueprint.yaml": projecttest.TwoNodesBlueprint,
 	})
 
 	out, stdout, _ := testWriter(false, true)
-	builder := &stubBuilder{}
+	builder := &projecttest.Builder{}
 
 	builds, err := resolveBuilds(out, nil, &buildFlags{tag: "v7"}, config.Load())
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if err = executeBuilds(t.Context(), out, builds, builder.engine()); err != nil {
+	if err = executeBuilds(t.Context(), out, builds, builder.Engine()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -522,25 +411,25 @@ func TestBuildProjectWithSeveralImages(t *testing.T) {
 
 	// The second build cannot work, so the first is not pushed.
 	builds[1].input.Recipe.Secrets = map[string]build.SecretSource{"NOPE": {Env: "MUSHER_TEST_UNSET_SECRET"}}
-	builder.req = build.Request{}
+	builder.Request = build.Request{}
 
-	err = executeBuilds(t.Context(), discardWriter(), builds, builder.engine())
+	err = executeBuilds(t.Context(), discardWriter(), builds, builder.Engine())
 	wantCLIError(t, err, clierrors.ExitUsage, "worker: ", "MUSHER_TEST_UNSET_SECRET")
 
-	if builder.req.Recipe.Repository != "" {
-		t.Errorf("%s was built first", builder.req.Recipe.Repository)
+	if builder.Request.Recipe.Repository != "" {
+		t.Errorf("%s was built first", builder.Request.Recipe.Repository)
 	}
 }
 
 func TestAskRepositories(t *testing.T) {
-	unnamed := strings.Replace(twoImagesConfig, "shop: ghcr.io/acme/shop", "", 1)
-	if unnamed == twoImagesConfig {
+	unnamed := strings.Replace(projecttest.TwoImagesConfig, "shop: ghcr.io/acme/shop", "", 1)
+	if unnamed == projecttest.TwoImagesConfig {
 		t.Fatal("the config still names every repository")
 	}
 
-	root := inProject(t, map[string]string{
-		".musher/config.yaml": strings.Replace(unnamed, "{, ", "{", 1), ".musher/components/worker.yaml": projectWorkerFile,
-		".musher/blueprint.yaml": twoNodesBlueprint,
+	root := projecttest.InShop(t, map[string]string{
+		".musher/config.yaml": strings.Replace(unnamed, "{, ", "{", 1), ".musher/components/worker.yaml": projecttest.Worker,
+		".musher/blueprint.yaml": projecttest.TwoNodesBlueprint,
 	})
 
 	before := tree(t, root)
@@ -592,8 +481,8 @@ func TestAskRepositories(t *testing.T) {
 }
 
 func TestBuildProjectWithNothingToBuild(t *testing.T) {
-	inProject(t, map[string]string{
-		".musher/components/shop.yaml": strings.Replace(projectComponentFile,
+	projecttest.InShop(t, map[string]string{
+		".musher/components/shop.yaml": strings.Replace(projecttest.Component,
 			"build: {dockerfile: Dockerfile, arguments: {MODE: release}}", "source: {image: 'ghcr.io/acme/shop:v1'}", 1),
 	})
 
@@ -607,7 +496,7 @@ func TestBuildProjectWithNothingToBuild(t *testing.T) {
 }
 
 func TestAConfigOnlyProjectPointsToInit(t *testing.T) {
-	inProject(t, map[string]string{
+	projecttest.InShop(t, map[string]string{
 		".musher/config.yaml": handConfig, ".musher/blueprint.yaml": "", ".musher/components/shop.yaml": "",
 	})
 
@@ -616,10 +505,6 @@ func TestAConfigOnlyProjectPointsToInit(t *testing.T) {
 
 	_, err = resolveDeployInput(discardWriter(), nil, &deployFlags{}, config.Load())
 	wantCLIError(t, err, clierrors.ExitUsage, "nothing to deploy", "'musher init'")
-
-	if notice := (&tuiBuild{dir: ".", cfg: config.Load()}).BuildDefaults(t.Context()).Notice; !strings.Contains(notice, "only its config.yaml") {
-		t.Errorf("the Build screen says %q", notice)
-	}
 
 	// A one-off build needs no document.
 	builds, err := resolveBuilds(discardWriter(), nil, &buildFlags{dockerfile: "Dockerfile", repository: "ghcr.io/acme/x"}, config.Load())
@@ -644,59 +529,4 @@ func TestMalformedValuesAreNotRepeated(t *testing.T) {
 			t.Errorf("error = %v", err)
 		}
 	}
-}
-
-func TestTUIProject(t *testing.T) {
-	root := inProject(t, map[string]string{"musher.yaml": buildSpecFile})
-
-	api := &keepingAPI{stubAPI: settledAPI()}
-	builder := &stubBuilder{}
-
-	builds := &tuiBuild{dir: root, cfg: config.Load(), engine: builder.engine()}
-
-	defaults := builds.BuildDefaults(t.Context())
-	if defaults.Path != ".musher/components/shop.yaml" || defaults.Recipe != "Dockerfile Dockerfile" ||
-		defaults.Repository != "ghcr.io/acme/shop" || defaults.Warning == "" || defaults.Err != nil {
-		t.Errorf("build defaults = %+v", defaults)
-	}
-
-	result, err := builds.Build(t.Context(), tui.BuildRequest{Repository: "ghcr.io/acme/typed"}, nil)
-	if err != nil || result.Repository != "ghcr.io/acme/typed" || builder.req.Root != root {
-		t.Errorf("Build() = %+v, %v from %q", result, err, builder.req.Root)
-	}
-
-	svc := newTestTUIDeploy(t, root, api, builder.engine())
-
-	form := svc.DeployDefaults(t.Context())
-	if !form.Project || form.Path != ".musher" || form.Name != "shop" || form.Recipe != "Dockerfile Dockerfile" || form.Err != nil {
-		t.Errorf("deploy defaults = %+v", form)
-	}
-
-	_, err = svc.Deploy(t.Context(), &tui.DeployRequest{Name: "shop"}, &recordingReporter{})
-	wantCLIError(t, err, clierrors.ExitUsage, "apiKey")
-
-	writeTestFile(t, filepath.Join(".musher", "blueprint.yaml"),
-		strings.Replace(projectBlueprint, "apiKey: {ui: {label: API key}}", "apiKey: {generator: {}}", 1))
-
-	if form = svc.DeployDefaults(t.Context()); form.Err != nil {
-		t.Fatal(form.Err)
-	}
-
-	outcome, err := svc.Deploy(t.Context(), &tui.DeployRequest{Name: "shop"}, &recordingReporter{})
-	if err != nil || outcome == nil || !strings.HasPrefix(outcome.BuiltRef, "ghcr.io/acme/shop:") {
-		t.Errorf("Deploy() = %+v, %v", outcome, err)
-	}
-
-	writeTestFile(t, filepath.Join(".musher", "components", "worker.yaml"), projectWorkerFile)
-	writeTestFile(t, filepath.Join(".musher", "config.yaml"), twoImagesConfig)
-	writeTestFile(t, filepath.Join(".musher", "blueprint.yaml"), twoNodesBlueprint)
-
-	if defaults = builds.BuildDefaults(t.Context()); defaults.Recipe != "" || !strings.Contains(defaults.Notice, "builds 2 images") {
-		t.Errorf("build defaults = %+v", defaults)
-	}
-
-	writeTestFile(t, filepath.Join(".musher", "components", "worker.yaml"), "a: [")
-
-	wantCLIError(t, builds.BuildDefaults(t.Context()).Err, clierrors.ExitInvalidSpec, "worker.yaml", "musher validate")
-	wantCLIError(t, svc.DeployDefaults(t.Context()).Err, clierrors.ExitInvalidSpec, "worker.yaml")
 }

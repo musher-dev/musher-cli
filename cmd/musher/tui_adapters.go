@@ -10,7 +10,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/musher-dev/musher-cli/internal/build"
 	"github.com/musher-dev/musher-cli/internal/build/core"
 	"github.com/musher-dev/musher-cli/internal/build/detect"
 	"github.com/musher-dev/musher-cli/internal/build/registry"
@@ -223,7 +222,7 @@ func tuiProject(directory string) (*project.Project, error) {
 }
 
 // describeRecipe names a recipe for humans.
-func describeRecipe(recipe *build.Recipe) string {
+func describeRecipe(recipe *core.Recipe) string {
 	if recipe.Buildpacks != nil {
 		return "buildpacks " + recipe.Buildpacks.BuilderImage
 	}
@@ -258,7 +257,7 @@ func (b *tuiBuild) Build(ctx context.Context, req tui.BuildRequest, events func(
 
 // recipe reads the recipe again when the form is submitted, and the directory
 // it builds from.
-func (b *tuiBuild) recipe(repository string) (recipe *build.Recipe, root string, err error) {
+func (b *tuiBuild) recipe(repository string) (recipe *core.Recipe, root string, err error) {
 	found, err := findSource(b.dir)
 	if err != nil {
 		return nil, "", err
@@ -417,7 +416,7 @@ func (d *tuiDeploy) request(req *tui.DeployRequest) (*workflow.DeployInput, erro
 	}
 
 	if req.Port > 0 {
-		input.Endpoints = servePort(req.Port)
+		input.Endpoints = workflow.ServePort(req.Port)
 	}
 
 	return &input, nil
@@ -554,9 +553,9 @@ func (i *tuiInit) files(req *tui.InitRequest, size string) (*workflow.InitFiles,
 
 	opened.Size = size
 
-	recipe := build.Recipe{Context: build.DefaultContext, Dockerfile: req.Dockerfile}
+	recipe := core.Recipe{Context: core.DefaultContext, Dockerfile: req.Dockerfile}
 	if req.Dockerfile == "" {
-		recipe.Buildpacks = &build.Buildpacks{BuilderImage: builderOf(req)}
+		recipe.Buildpacks = &core.Buildpacks{BuilderImage: builderOf(req)}
 	}
 
 	planned, err := opened.Files(&workflow.ScaffoldInput{Kind: req.Kind, Port: req.Port, Recipe: recipe})
@@ -618,11 +617,8 @@ func (i *tuiInit) WriteInit(ctx context.Context, original *tui.InitRequest) (tui
 
 	if opened.NeedsRecipe() && req.Dockerfile == "" && i.pin != nil {
 		builder := builderOf(&req)
-		pinCtx, cancel := context.WithTimeout(ctx, pinTimeout)
-		pinned, pinErr := i.pin(pinCtx, builder)
 
-		cancel()
-
+		pinned, pinErr := i.pin(ctx, builder)
 		if pinErr != nil {
 			written.Warning = "Could not pin " + builder + " to a digest; wrote the tag instead (" + pinErr.Error() + ")"
 		} else {
@@ -633,7 +629,7 @@ func (i *tuiInit) WriteInit(ctx context.Context, original *tui.InitRequest) (tui
 	var size string
 
 	if opened.NeedsSize() && i.size != nil {
-		if size, err = sizeOf(ctx, i.size); err != nil {
+		if size, err = i.size(ctx); err != nil {
 			unsized := "Could not ask Musher which compute profile it recommends, so none is written (" + err.Error() + ")"
 			written.Warning = strings.TrimPrefix(written.Warning+". "+unsized, ". ")
 		}
@@ -675,7 +671,7 @@ func (i *tuiInit) WriteInit(ctx context.Context, original *tui.InitRequest) (tui
 
 // newTUIServices wires the screen adapters onto deps for the working directory.
 func newTUIServices(deps *tui.HomeDeps, cfg *config.Config, dir string, api *client.Client) {
-	engine := engineFor(build.Options{BuildKitAddress: cfg.BuildKitHost()})
+	engine := newEngine(cfg)
 
 	deps.Build = &tuiBuild{dir: dir, cfg: cfg, engine: engine}
 	deps.Init = &tuiInit{dir: dir, pin: detect.PinImage, size: initialSize(cfg)}

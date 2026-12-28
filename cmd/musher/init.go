@@ -24,16 +24,8 @@ import (
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
 
-const (
-	// defaultServicePort is the port a SERVICE is assumed to listen on when
-	// nobody says otherwise.
-	defaultServicePort = workflow.DefaultServicePort
-	// pinTimeout bounds resolving the buildpacks builder to a digest.
-	pinTimeout = 20 * time.Second
-	// sizeTimeout bounds asking the platform which compute profile it
-	// recommends.
-	sizeTimeout = 10 * time.Second
-)
+// sizeTimeout bounds asking the platform which compute profile it recommends.
+const sizeTimeout = 10 * time.Second
 
 // initFlags holds the parsed command line for `musher init`.
 type initFlags struct {
@@ -258,7 +250,7 @@ func initSize(ctx context.Context, out *output.Writer, opened *workflow.ProjectI
 		return
 	}
 
-	size, err := sizeOf(ctx, deps.size)
+	size, err := deps.size(ctx)
 	if err != nil {
 		out.Warning("Could not ask Musher which compute profile it recommends, so none is written (%v)", err)
 
@@ -271,23 +263,18 @@ func initSize(ctx context.Context, out *output.Writer, opened *workflow.ProjectI
 
 // initialSize names the compute profile that deploy would run a new app on: the
 // deploy.size setting, or else the one the platform recommends. Asking for it
-// takes no login.
+// takes no login, and gives up before anyone minds.
 func initialSize(cfg *config.Config) func(context.Context) (string, error) {
 	return func(ctx context.Context) (string, error) {
 		if size := cfg.DeploySize(); size != "" {
 			return size, nil
 		}
 
-		return newPublicAPIClient(cfg.APIURL()).GetRecommendedComputeProfile(ctx)
+		askCtx, cancel := context.WithTimeout(ctx, sizeTimeout)
+		defer cancel()
+
+		return newPublicAPIClient(cfg.APIURL()).GetRecommendedComputeProfile(askCtx)
 	}
-}
-
-// sizeOf asks for the compute profile, and gives up before anyone minds.
-func sizeOf(ctx context.Context, size func(context.Context) (string, error)) (string, error) {
-	sizeCtx, cancel := context.WithTimeout(ctx, sizeTimeout)
-	defer cancel()
-
-	return size(sizeCtx)
 }
 
 // checkWritten checks the project init has left, and says what to do next.
@@ -549,10 +536,7 @@ func buildpacksRecipe(ctx context.Context, out *output.Writer, builder string, n
 	}
 
 	if !noPin && deps.pin != nil {
-		pinCtx, cancel := context.WithTimeout(ctx, pinTimeout)
-		defer cancel()
-
-		pinned, err := deps.pin(pinCtx, builder)
+		pinned, err := deps.pin(ctx, builder)
 		if err != nil {
 			out.Warning("Could not pin %s to a digest; writing the tag instead (%v)", builder, err)
 			out.Muted("  Put a digest in the component's builderImage later, or run 'musher init --force' online")
@@ -580,10 +564,10 @@ func initPort(kind string, flag int, prompter initPrompter) (int, error) {
 	}
 
 	if prompter == nil {
-		return defaultServicePort, nil
+		return workflow.DefaultServicePort, nil
 	}
 
-	answer, err := prompter.Input("Port the app listens on", strconv.Itoa(defaultServicePort))
+	answer, err := prompter.Input("Port the app listens on", strconv.Itoa(workflow.DefaultServicePort))
 	if err != nil {
 		return 0, clierrors.Wrap(clierrors.ExitGeneral, "Could not read the port", err)
 	}

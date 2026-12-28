@@ -11,12 +11,14 @@ import (
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/testutil"
+	"github.com/musher-dev/musher-cli/internal/testutil/projecttest"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
 
 // recordingAPI captures the component document and lists registry credentials.
 type recordingAPI struct {
-	*stubAPI
+	*projecttest.Platform
 
 	component   any
 	credentials []client.RegistryCredential
@@ -27,7 +29,7 @@ func (r *recordingAPI) CreateComponent(
 ) (*client.ComponentVersion, error) {
 	r.component = doc
 
-	return r.stubAPI.CreateComponent(ctx, orgID, slug, doc)
+	return r.Platform.CreateComponent(ctx, orgID, slug, doc) //nolint:wrapcheck // a test's own fake
 }
 
 func (r *recordingAPI) ListRegistryCredentials(context.Context, string) ([]client.RegistryCredential, error) {
@@ -38,7 +40,7 @@ func buildDeployInput(t *testing.T) *workflow.DeployInput {
 	t.Helper()
 
 	dir := t.TempDir()
-	writeTree(t, dir, appFiles("api"))
+	testutil.WriteTree(t, dir, projecttest.App("api"))
 
 	source, err := loadProject(filepath.Join(dir, ".musher"))
 	if err != nil {
@@ -51,17 +53,17 @@ func buildDeployInput(t *testing.T) *workflow.DeployInput {
 func TestDeployBuildsAndDeploysTheBuiltImage(t *testing.T) {
 	t.Parallel()
 
-	api := &recordingAPI{stubAPI: settledAPI()}
+	api := &recordingAPI{Platform: projecttest.Settled()}
 	out, stdout, stderr := testWriter(false, true)
 
 	opts := watchOptions()
-	opts.Build = &workflow.DeployBuild{Engine: (&stubBuilder{}).engine(), Tag: "v7"}
+	opts.Build = &workflow.DeployBuild{Engine: (&projecttest.Builder{}).Engine(), Tag: "v7"}
 
 	if err := executeDeploy(t.Context(), out, api, buildDeployInput(t), opts); err != nil {
 		t.Fatalf("executeDeploy() error = %v", err)
 	}
 
-	want := "ghcr.io/acme/api:v7@" + testDigest
+	want := "ghcr.io/acme/api:v7@" + projecttest.Digest
 
 	encoded, err := json.Marshal(api.component)
 	if err != nil {
@@ -85,16 +87,16 @@ func TestDeployBuildsAndDeploysTheBuiltImage(t *testing.T) {
 func TestDeployBuildNarratesOnStderr(t *testing.T) {
 	t.Parallel()
 
-	api := &recordingAPI{stubAPI: settledAPI()}
+	api := &recordingAPI{Platform: projecttest.Settled()}
 	out, stdout, stderr := testWriter(false, false)
 
-	builder := &stubBuilder{events: []build.Event{
+	builder := &projecttest.Builder{Events: []build.Event{
 		{Kind: build.EventVertexStarted, Name: "[1/3] FROM alpine"},
 		{Kind: build.EventVertexStarted, Name: "exporting to image"},
 	}}
 
 	opts := watchOptions()
-	opts.Build = &workflow.DeployBuild{Engine: builder.engine(), Tag: "v7"}
+	opts.Build = &workflow.DeployBuild{Engine: builder.Engine(), Tag: "v7"}
 	opts.ImageIsPublic = func(context.Context, string) (bool, error) { return false, nil }
 
 	if err := executeDeploy(t.Context(), out, api, buildDeployInput(t), opts); err != nil {
@@ -118,7 +120,7 @@ func TestDeployBuildNarratesOnStderr(t *testing.T) {
 func TestDeployRegistryWarningSuppressedByACredential(t *testing.T) {
 	t.Parallel()
 
-	api := &recordingAPI{stubAPI: settledAPI(), credentials: []client.RegistryCredential{{RegistryHost: "ghcr.io"}}}
+	api := &recordingAPI{Platform: projecttest.Settled(), credentials: []client.RegistryCredential{{RegistryHost: "ghcr.io"}}}
 	out, _, stderr := testWriter(false, false)
 
 	opts := watchOptions()
@@ -140,11 +142,11 @@ func TestDeployBuildFailureIsAnExecutionError(t *testing.T) {
 
 	opts := watchOptions()
 	opts.Build = &workflow.DeployBuild{
-		Engine: (&stubBuilder{err: clierrors.Errorf("connect to buildkitd at tcp://x: refused")}).engine(),
+		Engine: (&projecttest.Builder{Err: clierrors.Errorf("connect to buildkitd at tcp://x: refused")}).Engine(),
 		Tag:    "v1",
 	}
 
-	err := executeDeploy(t.Context(), out, settledAPI(), buildDeployInput(t), opts)
+	err := executeDeploy(t.Context(), out, projecttest.Settled(), buildDeployInput(t), opts)
 
 	var cliErr *clierrors.CLIError
 	if !clierrors.As(err, &cliErr) || cliErr.Code != clierrors.ExitExecution || !strings.Contains(cliErr.Hint, "musher doctor") {
@@ -157,24 +159,13 @@ func TestDeployRecipeWithoutABuilderIsAUsageError(t *testing.T) {
 
 	out, _, _ := testWriter(false, false)
 
-	err := executeDeploy(t.Context(), out, settledAPI(), buildDeployInput(t), watchOptions())
+	err := executeDeploy(t.Context(), out, projecttest.Settled(), buildDeployInput(t), watchOptions())
 
 	var cliErr *clierrors.CLIError
 	if !clierrors.As(err, &cliErr) || cliErr.Code != clierrors.ExitUsage {
 		t.Fatalf("error = %v, want a usage error", err)
 	}
 }
-
-const buildSpecFile = `apiVersion: musher.dev/v1
-kind: App
-metadata:
-  name: web
-spec:
-  workload:
-    build:
-      repository: ghcr.io/acme/web
-      dockerfile: Dockerfile
-`
 
 func TestDeployBuildOptions(t *testing.T) {
 	t.Parallel()

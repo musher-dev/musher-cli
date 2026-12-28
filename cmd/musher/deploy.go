@@ -22,11 +22,6 @@ import (
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
 
-// exitInterrupted is the conventional shell code for a process killed by
-// SIGINT (128 + 2). It is not in internal/errors because it is not a Musher
-// exit code: it is the shell's.
-const exitInterrupted = clierrors.ExitInterrupted
-
 // waitTargets maps the --wait-for vocabulary onto the workflow's target.
 var waitTargets = map[string]platform.WaitTarget{
 	"ready": platform.WaitReady,
@@ -248,7 +243,7 @@ func executeDeploy(
 	if guard.Aborted() {
 		return &clierrors.CLIError{
 			Message: "Interrupted",
-			Code:    exitInterrupted,
+			Code:    clierrors.ExitInterrupted,
 		}
 	}
 
@@ -316,7 +311,7 @@ func resolveImageInput(
 	applyDeployFlags(input, flags)
 
 	if flags.port > 0 {
-		input.Endpoints = servePort(flags.port)
+		input.Endpoints = workflow.ServePort(flags.port)
 	}
 
 	if len(args) == 1 {
@@ -499,11 +494,6 @@ func applyDeployFlags(input *workflow.DeployInput, flags *deployFlags) {
 	if flags.replicas > 0 {
 		input.Replicas = flags.replicas
 	}
-}
-
-// servePort is the endpoint --port asks for.
-func servePort(port int) map[string]workflow.DeployEndpoint {
-	return map[string]workflow.DeployEndpoint{workflow.DefaultEndpointName: {TargetPort: port}}
 }
 
 // deployOptions turns the watch flags and config into workflow options.
@@ -696,8 +686,14 @@ func deployBuildOptions(flags *deployFlags, cfg *config.Config) *workflow.Deploy
 	}
 
 	return &workflow.DeployBuild{
-		Engine:   engineFor(build.Options{BuildKitAddress: cfg.BuildKitHost()}),
+		Engine:   newEngine(cfg),
 		Tag:      strings.TrimSpace(flags.tag),
 		Platform: target,
 	}
+}
+
+// newEngine is the configured builder, which draws nothing: whoever has it says how
+// a build goes.
+func newEngine(cfg *config.Config) workflow.BuildEngine {
+	return engineFor(build.Options{BuildKitAddress: cfg.BuildKitHost()})
 }

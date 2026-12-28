@@ -11,15 +11,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/musher-dev/musher-cli/internal/build"
 	"github.com/musher-dev/musher-cli/internal/build/core"
 	"github.com/musher-dev/musher-cli/internal/build/detect"
-	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/client/stream"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/platform"
+	"github.com/musher-dev/musher-cli/internal/testutil"
+	"github.com/musher-dev/musher-cli/internal/testutil/projecttest"
 	"github.com/musher-dev/musher-cli/internal/tui"
 	"github.com/musher-dev/musher-cli/internal/workflow"
 )
@@ -75,7 +75,7 @@ func newFakePlatform() *fakePlatformAPI {
 				},
 				{Metadata: client.DeploymentMetadata{ID: "d2", Name: "old"}, Status: client.DeploymentStatus{Phase: platform.PhaseDeleted}},
 			},
-			endpoints: clitest.LiveEndpoint(),
+			endpoints: projecttest.LiveEndpoint(),
 			replicas:  []client.ReplicaGroup{{Node: "web", Desired: 1, Ready: 1}},
 			logs: []client.LogEntry{
 				{ID: "2", Message: "second"},
@@ -262,10 +262,10 @@ func TestTUIBuildDefaultsAndBuild(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	writeTree(t, dir, appFiles("web"))
+	testutil.WriteTree(t, dir, projecttest.App("web"))
 
-	builder := &stubBuilder{events: []build.Event{{Kind: build.EventLog, Message: "step"}}}
-	svc := &tuiBuild{dir: dir, cfg: config.Load(), engine: builder.engine()}
+	builder := &projecttest.Builder{Events: []core.Event{{Kind: core.EventLog, Message: "step"}}}
+	svc := &tuiBuild{dir: dir, cfg: config.Load(), engine: builder.Engine()}
 
 	defaults := svc.BuildDefaults(t.Context())
 	if defaults.Recipe != "Dockerfile Dockerfile" || defaults.Repository != "ghcr.io/acme/web" ||
@@ -281,11 +281,12 @@ func TestTUIBuildDefaultsAndBuild(t *testing.T) {
 		t.Fatalf("Build() error = %v", err)
 	}
 
-	if result.Ref != "ghcr.io/acme/other:v1@"+testDigest || len(events) != 1 {
+	if result.Ref != "ghcr.io/acme/other:v1@"+projecttest.Digest || len(events) != 1 {
 		t.Errorf("result = %+v, events = %d", result, len(events))
 	}
 
-	builder.err = errors.New("step failed")
+	builder.Err = errors.New("step failed")
+
 	if _, err := svc.Build(t.Context(), tui.BuildRequest{Repository: "ghcr.io/acme/web"}, func(core.Event) {}); err == nil {
 		t.Error("a failed build should be reported")
 	}
@@ -304,7 +305,7 @@ func TestTUIBuildDefaultsWithoutRecipe(t *testing.T) {
 	}
 
 	dir := t.TempDir()
-	writeTree(t, dir, map[string]string{".musher/config.yaml": "a: ["})
+	testutil.WriteTree(t, dir, map[string]string{".musher/config.yaml": "a: ["})
 
 	if defaults := (&tuiBuild{dir: dir, cfg: config.Load()}).BuildDefaults(t.Context()); defaults.Err == nil {
 		t.Error("an invalid project should be reported")
@@ -356,11 +357,11 @@ func TestTUIDeployDefaultsAndBuildingDeploy(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	writeTree(t, dir, appFiles("web"))
+	testutil.WriteTree(t, dir, projecttest.App("web"))
 
-	api := &recordingAPI{stubAPI: settledAPI()}
-	builder := &stubBuilder{events: []build.Event{{Kind: build.EventLog, Message: "step"}}}
-	svc := newTestTUIDeploy(t, dir, api, builder.engine())
+	api := &recordingAPI{Platform: projecttest.Settled()}
+	builder := &projecttest.Builder{Events: []core.Event{{Kind: core.EventLog, Message: "step"}}}
+	svc := newTestTUIDeploy(t, dir, api, builder.Engine())
 
 	defaults := svc.DeployDefaults(t.Context())
 	if defaults.Name != "web" || !defaults.Project || defaults.Recipe != "Dockerfile Dockerfile" || defaults.Image != "" {
@@ -379,7 +380,7 @@ func TestTUIDeployDefaultsAndBuildingDeploy(t *testing.T) {
 		t.Fatalf("Deploy() error = %v", err)
 	}
 
-	if outcome == nil || outcome.DeploymentID != "dep-1" || !strings.HasSuffix(outcome.BuiltRef, testDigest) {
+	if outcome == nil || outcome.DeploymentID != "dep-1" || !strings.HasSuffix(outcome.BuiltRef, projecttest.Digest) {
 		t.Errorf("outcome = %+v", outcome)
 	}
 
@@ -395,7 +396,7 @@ func TestTUIDeployDefaultsAndBuildingDeploy(t *testing.T) {
 func TestTUIDeployImageAndFailures(t *testing.T) {
 	t.Parallel()
 
-	svc := newTestTUIDeploy(t, t.TempDir(), settledAPI(), nil)
+	svc := newTestTUIDeploy(t, t.TempDir(), projecttest.Settled(), nil)
 
 	if defaults := svc.DeployDefaults(t.Context()); defaults.Path != "" || defaults.Recipe != "" {
 		t.Errorf("defaults = %+v", defaults)
@@ -406,7 +407,7 @@ func TestTUIDeployImageAndFailures(t *testing.T) {
 		t.Fatalf("Deploy() = %+v, %v", outcome, err)
 	}
 
-	failing := newTestTUIDeploy(t, t.TempDir(), &stubAPI{componentErr: errors.New("boom")}, nil)
+	failing := newTestTUIDeploy(t, t.TempDir(), &projecttest.Platform{ComponentErr: errors.New("boom")}, nil)
 
 	_, err = failing.Deploy(t.Context(), &tui.DeployRequest{Name: "api", Image: "ghcr.io/acme/api:v1.4.2"}, &recordingReporter{})
 
@@ -418,15 +419,15 @@ func TestTUIDeployImageAndFailures(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	canceled := newTestTUIDeploy(t, t.TempDir(), &stubAPI{componentErr: context.Canceled}, nil)
+	canceled := newTestTUIDeploy(t, t.TempDir(), &projecttest.Platform{ComponentErr: context.Canceled}, nil)
 	if _, err := canceled.Deploy(ctx, &tui.DeployRequest{Name: "api", Image: "ghcr.io/acme/api:v1.4.2"}, &recordingReporter{}); !errors.Is(err, context.Canceled) {
 		t.Errorf("a canceled run should say so, got %v", err)
 	}
 
 	dir := t.TempDir()
-	writeTree(t, dir, map[string]string{".musher/config.yaml": "a: ["})
+	testutil.WriteTree(t, dir, map[string]string{".musher/config.yaml": "a: ["})
 
-	if defaults := newTestTUIDeploy(t, dir, settledAPI(), nil).DeployDefaults(t.Context()); defaults.Err == nil {
+	if defaults := newTestTUIDeploy(t, dir, projecttest.Settled(), nil).DeployDefaults(t.Context()); defaults.Err == nil {
 		t.Error("an invalid project should be reported")
 	}
 }
@@ -489,14 +490,14 @@ func TestTUIInitPins(t *testing.T) {
 	t.Parallel()
 
 	dir := projectDir(t, "web", "package.json")
-	pin := func(_ context.Context, ref string) (string, error) { return ref + "@" + testDigest, nil }
+	pin := func(_ context.Context, ref string) (string, error) { return ref + "@" + projecttest.Digest, nil }
 
 	result, err := (&tuiInit{dir: dir, pin: pin}).WriteInit(t.Context(), &tui.InitRequest{Name: "web", Builder: "acme/builder:1"})
 	if err != nil || result.Warning != "" {
 		t.Fatalf("WriteInit() = %+v, %v", result, err)
 	}
 
-	contains(t, tree(t, dir)[".musher/components/web.yaml"], "acme/builder:1@"+testDigest)
+	contains(t, tree(t, dir)[".musher/components/web.yaml"], "acme/builder:1@"+projecttest.Digest)
 
 	// Offline, the tag is written and the screen says so.
 	offline := projectDir(t, "web", "package.json")
@@ -553,7 +554,7 @@ func TestTUIInitNothingToBuild(t *testing.T) {
 		t.Errorf("detection after the config = %+v, %v", det, err)
 	}
 
-	writeTree(t, dir, map[string]string{"Dockerfile": "FROM scratch\n"})
+	testutil.WriteTree(t, dir, map[string]string{"Dockerfile": "FROM scratch\n"})
 
 	if det, err = svc.DetectInit(t.Context()); err != nil || det.NothingYet || det.Finished || !det.NeedsRecipe || det.Name != "shop" {
 		t.Errorf("detection with a Dockerfile = %+v, %v", det, err)
@@ -569,7 +570,7 @@ func TestTUIInitConverts(t *testing.T) {
 	t.Parallel()
 
 	dir := projectDir(t, "web")
-	writeTree(t, dir, map[string]string{"musher.yml": appFile})
+	testutil.WriteTree(t, dir, map[string]string{"musher.yml": appFile})
 
 	svc := &tuiInit{dir: dir, pin: noPin}
 

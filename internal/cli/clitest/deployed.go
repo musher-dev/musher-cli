@@ -78,12 +78,3 @@ func InProject(t *testing.T, slug string) {
 
 	t.Chdir(root)
 }
-
-// LiveEndpoint is the one public endpoint of a deployment that serves.
-func LiveEndpoint() []client.Endpoint {
-	return []client.Endpoint{{
-		PublicURL:  "https://api.acme.dev",
-		Visibility: client.VisibilityPublic,
-		State:      client.EndpointStateActive,
-	}}
-}

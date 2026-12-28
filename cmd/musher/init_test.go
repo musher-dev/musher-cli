@@ -16,6 +16,8 @@ import (
 	settings "github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/project"
+	"github.com/musher-dev/musher-cli/internal/testutil"
+	"github.com/musher-dev/musher-cli/internal/testutil/projecttest"
 )
 
 // fakePrompter answers init's questions from a script.
@@ -47,17 +49,16 @@ func (f *fakePrompter) Input(message, defaultValue string) (string, error) {
 func projectDir(t *testing.T, name string, files ...string) string {
 	t.Helper()
 
-	dir := filepath.Join(t.TempDir(), name)
-	for _, file := range append([]string{".keep"}, files...) {
-		path := filepath.Join(dir, filepath.FromSlash(file))
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatalf("mkdir: %v", err)
-		}
+	root := t.TempDir()
 
-		writeTestFile(t, path, "FROM scratch\n")
+	made := map[string]string{name + "/.keep": "FROM scratch\n"}
+	for _, file := range files {
+		made[name+"/"+file] = "FROM scratch\n"
 	}
 
-	return dir
+	testutil.WriteTree(t, root, made)
+
+	return filepath.Join(root, name)
 }
 
 func noPin(context.Context, string) (string, error) {
@@ -94,19 +95,6 @@ func tree(t *testing.T, dir string) map[string]string {
 	}
 
 	return files
-}
-
-func writeTree(t *testing.T, dir string, files map[string]string) {
-	t.Helper()
-
-	for name, content := range files {
-		path := filepath.Join(dir, filepath.FromSlash(name))
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatal(err)
-		}
-
-		writeTestFile(t, path, content)
-	}
 }
 
 // initialized runs init with no terminal and checks what every run promises:
@@ -250,7 +238,7 @@ func TestInitEmptyFolder(t *testing.T) {
 
 	config := tree(t, dir)[".musher/config.yaml"]
 
-	writeTree(t, dir, map[string]string{"Dockerfile": "FROM scratch\n"})
+	testutil.WriteTree(t, dir, map[string]string{"Dockerfile": "FROM scratch\n"})
 	before = tree(t, dir)
 	_, stderr = initialized(t, dir, &initFlags{})
 
@@ -361,13 +349,13 @@ func TestInitPinsTheBuilder(t *testing.T) {
 
 	dir := projectDir(t, "web", "package.json")
 	out, _, stderr := testWriter(false, false)
-	pin := func(_ context.Context, ref string) (string, error) { return ref + "@" + testDigest, nil }
+	pin := func(_ context.Context, ref string) (string, error) { return ref + "@" + projecttest.Digest, nil }
 
 	if err := executeInit(t.Context(), out, dir, &initFlags{}, &initDeps{pin: pin}); err != nil {
 		t.Fatal(err)
 	}
 
-	contains(t, tree(t, dir)[".musher/components/web.yaml"], detect.DefaultBuilder+"@"+testDigest)
+	contains(t, tree(t, dir)[".musher/components/web.yaml"], detect.DefaultBuilder+"@"+projecttest.Digest)
 	contains(t, stderr.String(), "detected node")
 
 	// Offline, the tag is written and the user is told.
@@ -405,7 +393,7 @@ func TestInitSizesTheApp(t *testing.T) {
 			t.Parallel()
 
 			dir := projectDir(t, "web")
-			writeTree(t, dir, tt.files)
+			testutil.WriteTree(t, dir, tt.files)
 
 			asked := false
 			out, _, stderr := testWriter(false, false)
@@ -462,7 +450,7 @@ func TestInitialSize(t *testing.T) {
 
 	t.Setenv("MUSHER_DEPLOY_SIZE", "")
 
-	if size, err := sizeOf(t.Context(), initialSize(settings.Load())); err == nil {
+	if size, err := initialSize(settings.Load())(t.Context()); err == nil {
 		t.Errorf("size = %q, want an error from an API that is not there", size)
 	}
 }
@@ -506,7 +494,7 @@ func TestInitContinues(t *testing.T) {
 				partial[file] = complete[file]
 			}
 
-			writeTree(t, dir, partial)
+			testutil.WriteTree(t, dir, partial)
 
 			// Nobody is asked again about what is there.
 			out, stdout, _ := testWriter(false, false)
@@ -586,7 +574,7 @@ func TestInitPartial(t *testing.T) {
 			t.Parallel()
 
 			dir := projectDir(t, "here", "Dockerfile")
-			writeTree(t, dir, tt.files)
+			testutil.WriteTree(t, dir, tt.files)
 
 			before := tree(t, dir)
 			_, stderr := initialized(t, dir, &tt.flags)
@@ -617,7 +605,7 @@ func TestInitLeavesAnItemOfAnotherKindAlone(t *testing.T) {
 	t.Parallel()
 
 	dir := projectDir(t, "here", "Dockerfile")
-	writeTree(t, dir, map[string]string{".musher/agent.yaml": handAgent})
+	testutil.WriteTree(t, dir, map[string]string{".musher/agent.yaml": handAgent})
 
 	before := tree(t, dir)
 	out, _, _ := testWriter(false, false)
@@ -691,7 +679,7 @@ func TestInitListsAndHints(t *testing.T) {
 
 			dir := projectDir(t, "shop")
 			for file, content := range tt.files {
-				writeTree(t, dir, map[string]string{".musher/" + file: content})
+				testutil.WriteTree(t, dir, map[string]string{".musher/" + file: content})
 			}
 
 			stdout, stderr := initialized(t, dir, &tt.flags)
@@ -796,7 +784,7 @@ func TestInitRefusals(t *testing.T) {
 			}
 
 			dir := projectDir(t, tt.dir, "Dockerfile")
-			writeTree(t, dir, tt.files)
+			testutil.WriteTree(t, dir, tt.files)
 
 			before := tree(t, dir)
 			out, stdout, _ := testWriter(false, false)
@@ -847,7 +835,7 @@ func TestInitForceReplacesOnlyItsFiles(t *testing.T) {
 
 	complete := tree(t, dir)
 
-	writeTree(t, dir, map[string]string{
+	testutil.WriteTree(t, dir, map[string]string{
 		".musher/README.md": "Ours.\n", ".musher/media/logo.svg": "<svg/>\n", ".musher/components/web.yaml": handComponent,
 	})
 
@@ -907,7 +895,7 @@ func TestInitConvertsAMusherYAML(t *testing.T) {
 
 			// Neither the directory's name nor its package.json has a say.
 			dir := projectDir(t, "elsewhere", "package.json")
-			writeTree(t, dir, map[string]string{name: appFile})
+			testutil.WriteTree(t, dir, map[string]string{name: appFile})
 
 			before := tree(t, dir)
 			_, stderr := initialized(t, dir, &initFlags{})
@@ -936,7 +924,7 @@ func TestInitContinuesAConversion(t *testing.T) {
 	t.Parallel()
 
 	whole := projectDir(t, "web")
-	writeTree(t, whole, map[string]string{"musher.yaml": appFile})
+	testutil.WriteTree(t, whole, map[string]string{"musher.yaml": appFile})
 	initialized(t, whole, &initFlags{})
 
 	complete := tree(t, whole)
@@ -944,10 +932,10 @@ func TestInitContinuesAConversion(t *testing.T) {
 
 	for count := range order {
 		dir := projectDir(t, "web")
-		writeTree(t, dir, map[string]string{"musher.yaml": appFile})
+		testutil.WriteTree(t, dir, map[string]string{"musher.yaml": appFile})
 
 		for _, name := range order[:count] {
-			writeTree(t, dir, map[string]string{name: complete[name]})
+			testutil.WriteTree(t, dir, map[string]string{name: complete[name]})
 		}
 
 		initialized(t, dir, &initFlags{})
@@ -962,7 +950,7 @@ func TestInitCannotConvertAnInvalidFile(t *testing.T) {
 	t.Parallel()
 
 	dir := projectDir(t, "web")
-	writeTree(t, dir, map[string]string{"musher.yaml": "kind: App\nreplica: 3\n"})
+	testutil.WriteTree(t, dir, map[string]string{"musher.yaml": "kind: App\nreplica: 3\n"})
 
 	out, _, _ := testWriter(false, false)
 	err := executeInit(t.Context(), out, dir, &initFlags{}, &initDeps{pin: noPin})
@@ -1008,7 +996,7 @@ func TestInitJSON(t *testing.T) {
 	t.Parallel()
 
 	dir := projectDir(t, "web")
-	writeTree(t, dir, map[string]string{"musher.yaml": appFile})
+	testutil.WriteTree(t, dir, map[string]string{"musher.yaml": appFile})
 
 	run := func(flags *initFlags) initPayload {
 		out, stdout, _ := testWriter(false, true)

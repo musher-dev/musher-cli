@@ -21,6 +21,11 @@ const maxInputNameLength = 64
 // inputNameRE mirrors the contract's input-name pattern.
 var inputNameRE = regexp.MustCompile(`^[a-z][a-zA-Z0-9]{0,63}$`)
 
+// ServePort is the endpoint of a workload that serves one port.
+func ServePort(port int) map[string]DeployEndpoint {
+	return map[string]DeployEndpoint{DefaultEndpointName: {TargetPort: port}}
+}
+
 // DeployEndpoint is one port the workload serves.
 type DeployEndpoint struct {
 	// TargetPort is the container port.

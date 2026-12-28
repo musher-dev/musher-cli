@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/go-containerregistry/pkg/name"
 
@@ -159,10 +160,17 @@ func isFile(path string) bool {
 	return err == nil && info.Mode().IsRegular()
 }
 
+// pinTimeout bounds asking a registry for a digest.
+const pinTimeout = 20 * time.Second
+
 // PinImage resolves an image reference to name@sha256:… by asking the registry
 // which digest its tag names now. A reference already pinned to a digest is
-// returned unchanged. The repository is kept as written (a tag is dropped).
+// returned unchanged. The repository is kept as written (a tag is dropped). It
+// gives up after pinTimeout: a tag is good enough to go on with.
 func PinImage(ctx context.Context, ref string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, pinTimeout)
+	defer cancel()
+
 	return pinImage(ctx, ref, registry.Digest)
 }
 
