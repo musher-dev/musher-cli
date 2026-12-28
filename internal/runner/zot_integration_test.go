@@ -544,7 +544,9 @@ func mintToken(t *testing.T, key ed25519.PrivateKey, service, sub string, life t
 }
 
 // signToken makes the EdDSA JWT platform-api signs: the distribution token
-// specification's claims with one repository's access.
+// specification's claims with one repository's access. As there, iat and nbf
+// are 10 s early, because zot checks both: a clock set back between two
+// requests (WSL's is, by seconds) would make a new token one from the future.
 func signToken(key ed25519.PrivateKey, service, sub string, now time.Time, life time.Duration, access []accessEntry) (string, error) {
 	if access == nil {
 		access = []accessEntry{}
@@ -555,9 +557,11 @@ func signToken(key ed25519.PrivateKey, service, sub string, now time.Time, life 
 		return "", fmt.Errorf("token header: %w", err)
 	}
 
+	notBefore := now.Add(-10 * time.Second).Unix()
+
 	claims, err := json.Marshal(map[string]any{
 		"iss": "musher-test-realm", "sub": sub, "aud": service, "jti": randomHex(8),
-		"iat": now.Unix(), "nbf": now.Unix(), "exp": now.Add(life).Unix(), "access": access,
+		"iat": notBefore, "nbf": notBefore, "exp": now.Add(life).Unix(), "access": access,
 	})
 	if err != nil {
 		return "", fmt.Errorf("token claims: %w", err)
