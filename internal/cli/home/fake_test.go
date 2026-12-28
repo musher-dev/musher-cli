@@ -1,0 +1,91 @@
+package home
+
+import (
+	"context"
+
+	"github.com/musher-dev/musher-cli/internal/client"
+	"github.com/musher-dev/musher-cli/internal/client/stream"
+)
+
+// fakeReader scripts the platform API's reads.
+//
+// The read commands are tested against this rather than an httptest server
+// because cmd/ may not import net/http: what a command owns is the translation
+// from an API answer to an exit code and a rendering, not the HTTP itself.
+type fakeReader struct {
+	orgs         []client.Organization
+	environments []client.Environment
+	deployments  []client.Deployment
+	byName       *client.Deployment
+	byNameErr    error
+	endpoints    []client.Endpoint
+	replicas     []client.ReplicaGroup
+	logs         []client.LogEntry
+
+	orgsErr        error
+	environmentErr error
+	listErr        error
+	replicasErr    error
+	logsErr        error
+
+	nameLookups int
+	// states, when set, is served one entry per byName lookup after the first.
+	states []*client.Deployment
+}
+
+func (f *fakeReader) ListOrganizations(context.Context) ([]client.Organization, error) {
+	return f.orgs, f.orgsErr
+}
+
+func (f *fakeReader) ListEnvironments(context.Context, string, string) ([]client.Environment, error) {
+	return f.environments, f.environmentErr
+}
+
+func (f *fakeReader) ListDeployments(
+	context.Context, string, client.DeploymentFilter, int, string,
+) (*client.Page[client.Deployment], error) {
+	if f.listErr != nil {
+		return nil, f.listErr
+	}
+
+	return &client.Page[client.Deployment]{Data: f.deployments}, nil
+}
+
+func (f *fakeReader) GetDeploymentByName(context.Context, string, string) (*client.Deployment, error) {
+	if f.byNameErr != nil {
+		return nil, f.byNameErr
+	}
+
+	if len(f.states) > 0 {
+		index := min(f.nameLookups, len(f.states)-1)
+		f.nameLookups++
+
+		return f.states[index], nil
+	}
+
+	return f.byName, nil
+}
+
+func (f *fakeReader) ListEndpoints(context.Context, string, string) ([]client.Endpoint, error) {
+	return f.endpoints, nil
+}
+
+func (f *fakeReader) ListReplicas(context.Context, string) ([]client.ReplicaGroup, error) {
+	return f.replicas, f.replicasErr
+}
+
+func (f *fakeReader) ListLogEntries(
+	context.Context, string, string, int,
+) (*client.Page[client.LogEntry], error) {
+	if f.logsErr != nil {
+		return nil, f.logsErr
+	}
+
+	return &client.Page[client.LogEntry]{Data: f.logs}, nil
+}
+
+func (f *fakeReader) DeploymentLogs(string) (stream.Minter, stream.Opener) { return nil, nil }
+
+func oneOrg() []client.Organization {
+	return []client.Organization{{ID: "org-1", Name: "Acme", Handle: "acme"}}
+}

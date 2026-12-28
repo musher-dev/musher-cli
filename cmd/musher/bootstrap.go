@@ -48,7 +48,7 @@ func configureRootRuntime(cmd *cobra.Command, out *output.Writer, flags *rootFla
 	// Decided before the logger exists: the home screen owns the terminal
 	// through the alternate screen, and structured logs written to stderr
 	// would draw over it.
-	launchTUI := cmd == cmd.Root() && shouldLaunchTUI(gatherTUIConditions(out, flags.noTUI))
+	launchTUI := cmd == cmd.Root() && homeScreen.Opens(out, flags.noTUI)
 
 	// With --json stderr has one object, the error. Logs still go to the file, and
 	// --log-stderr on asks for them here too.

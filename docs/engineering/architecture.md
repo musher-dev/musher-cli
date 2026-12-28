@@ -88,7 +88,7 @@ An arrow means "may import". Every layer may import the foundation, and none may
 
 ```mermaid
 flowchart TD
-    cmd["<b>Commands</b><br/>cmd/musher, internal/cli/kit, internal/cli/meta,<br/>internal/cli/source, internal/cli/signin, internal/cli/clitest,<br/>internal/cli/agent, internal/cli/auth, internal/cli/catalog,<br/>internal/cli/config, internal/cli/configure, internal/cli/deployment,<br/>internal/cli/desk, internal/cli/machine, internal/cli/mcp,<br/>internal/cli/project, internal/cli/runner"]
+    cmd["<b>Commands</b><br/>cmd/musher, internal/cli/kit, internal/cli/meta,<br/>internal/cli/source, internal/cli/signin, internal/cli/clitest,<br/>internal/cli/agent, internal/cli/auth, internal/cli/catalog,<br/>internal/cli/config, internal/cli/configure, internal/cli/deployment,<br/>internal/cli/desk, internal/cli/home, internal/cli/machine,<br/>internal/cli/mcp, internal/cli/project, internal/cli/runner"]
     front["<b>Presentation</b><br/>output, prompt, tui, doctor"]
     cases["<b>Use cases</b><br/>platform, workflow, runner,<br/>deskwork, mcpserver, agenthealth"]
     docs["<b>Documents</b><br/>project, document, valueschema,<br/>deployspec, markdown"]
@@ -150,10 +150,11 @@ All are under `internal/`.
 | `cli/auth` | `musher auth`, and storing an API key |
 | `cli/agent` | `musher agent report` and `musher agent link` |
 | `cli/deployment` | `musher deployment` and `musher replica`, and their shortcuts `musher status` and `musher logs` |
-| `cli/project` | `musher init`, `validate`, `build` and `deploy`, and how a request to deploy starts, for the home screen |
+| `cli/project` | `musher init`, `validate`, `build` and `deploy` |
+| `cli/home` | What a bare `musher` opens: when it opens, and what each screen of `tui` shows and does. No command and no noun; the program gives it the builder |
 | `cli/clitest` | What the tests of the commands share |
 | `platform` | The use cases of the platform's resources, one file each: lookup, paging, waiting, what a failure means |
-| `workflow` | Deploying and building a project, and what `init` writes |
+| `workflow` | Deploying and building a project, what `init` writes, and what a person is told when one of them fails |
 | `runner` | Runner mode. `runner/api` is generated from the platform's contract |
 | `deskwork` | The local worklist: every rule, in one `Service`. `sqlitestore` keeps it |
 | `mcpserver` | The worklist's MCP tools, by role |

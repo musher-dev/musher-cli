@@ -1,4 +1,4 @@
-package main
+package home
 
 import (
 	"maps"
@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/testutil"
@@ -39,7 +40,7 @@ func TestTUIProject(t *testing.T) {
 	}
 
 	_, err = svc.Deploy(t.Context(), &tui.DeployRequest{Name: "shop"}, &recordingReporter{})
-	wantCLIError(t, err, clierrors.ExitUsage, "apiKey")
+	clitest.WantCLIError(t, err, clierrors.ExitUsage, "apiKey")
 
 	testutil.WriteFile(t, ".", ".musher/blueprint.yaml",
 		strings.Replace(projecttest.Blueprint, "apiKey: {ui: {label: API key}}", "apiKey: {generator: {}}", 1))
@@ -63,8 +64,8 @@ func TestTUIProject(t *testing.T) {
 
 	testutil.WriteFile(t, ".", ".musher/components/worker.yaml", "a: [")
 
-	wantCLIError(t, builds.BuildDefaults(t.Context()).Err, clierrors.ExitInvalidSpec, "worker.yaml", "musher validate")
-	wantCLIError(t, svc.DeployDefaults(t.Context()).Err, clierrors.ExitInvalidSpec, "worker.yaml")
+	clitest.WantCLIError(t, builds.BuildDefaults(t.Context()).Err, clierrors.ExitInvalidSpec, "worker.yaml", "musher validate")
+	clitest.WantCLIError(t, svc.DeployDefaults(t.Context()).Err, clierrors.ExitInvalidSpec, "worker.yaml")
 }
 
 // TestTUIRefusesAMusherYAML checks that the screens refuse the file that build and
@@ -86,9 +87,9 @@ func TestTUIRefusesAMusherYAML(t *testing.T) {
 			nested := filepath.Join(projecttest.InShop(t, files), "services", "web")
 			engine := (&projecttest.Builder{}).Engine()
 
-			wantCLIError(t, (&tuiBuild{dir: nested, cfg: config.Load(), engine: engine}).BuildDefaults(t.Context()).Err,
+			clitest.WantCLIError(t, (&tuiBuild{dir: nested, cfg: config.Load(), engine: engine}).BuildDefaults(t.Context()).Err,
 				clierrors.ExitUsage, "is not read any more")
-			wantCLIError(t, newTestTUIDeploy(t, nested, projecttest.Settled(), engine).DeployDefaults(t.Context()).Err,
+			clitest.WantCLIError(t, newTestTUIDeploy(t, nested, projecttest.Settled(), engine).DeployDefaults(t.Context()).Err,
 				clierrors.ExitUsage, "is not read any more")
 		})
 	}

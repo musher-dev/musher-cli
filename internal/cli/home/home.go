@@ -1,22 +1,27 @@
-package main
+// Package home is the interactive UI that a bare `musher` opens: when it opens, and
+// what each of its screens shows and does. It is not a noun and has no command: the
+// program gives it to the root command.
+package home
 
 import (
 	"context"
-	"errors"
 	"os"
 
-	"github.com/spf13/cobra"
-
-	"github.com/musher-dev/musher-cli/internal/auth"
+	"github.com/musher-dev/musher-cli/internal/build/detect"
+	"github.com/musher-dev/musher-cli/internal/build/registry"
 	"github.com/musher-dev/musher-cli/internal/buildinfo"
+	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	"github.com/musher-dev/musher-cli/internal/cli/signin"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	"github.com/musher-dev/musher-cli/internal/env"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
+	"github.com/musher-dev/musher-cli/internal/platform"
 	"github.com/musher-dev/musher-cli/internal/prompt"
+	"github.com/musher-dev/musher-cli/internal/session"
 	"github.com/musher-dev/musher-cli/internal/tui"
+	"github.com/musher-dev/musher-cli/internal/workflow"
 )
 
 // maxHomeSessions bounds how many times a bare `musher` reopens the home
@@ -55,37 +60,50 @@ func gatherTUIConditions(out *output.Writer, noTUIFlag bool) tuiConditions {
 	return tuiConditions{
 		stdoutTTY: term != nil && term.IsTTY,
 		stdinTTY:  prompt.New(out).CanPrompt(),
-		noTUI:     pickBoolFlagOrEnv(noTUIFlag, env.NoTUI),
+		noTUI:     meta.PickBoolFlagOrEnv(noTUIFlag, env.NoTUI),
 		quiet:     out.Quiet,
 		json:      out.JSON,
 		noInput:   out.NoInput,
-		ci:        pickBoolFlagOrEnv(false, env.CI),
+		ci:        meta.PickBoolFlagOrEnv(false, env.CI),
 	}
 }
 
-// runRootTUI opens the home screen and acts on what the user chose once the
-// terminal is back from the alternate screen.
-func runRootTUI(cmd *cobra.Command, out *output.Writer) error {
-	return runHomeLoop(
-		cmd.Context(),
-		tui.RunHome,
-		func() error {
-			_, err := signin.InBrowser(cmd.Context(), out, true, nil)
+// Screen is the interactive UI that a bare `musher` opens.
+type Screen struct {
+	// engine builds images on this machine. The program gives it, because it is the
+	// commands of a project that link the builder.
+	engine func(cfg *config.Config) workflow.BuildEngine
+}
 
-			return err //nolint:wrapcheck // it says what failed
-		},
-	)
+// New returns the home screen of a program that builds images with engine.
+func New(engine func(cfg *config.Config) workflow.BuildEngine) *Screen {
+	return &Screen{engine: engine}
+}
+
+// Opens reports whether a bare `musher` opens the home screen here.
+func (*Screen) Opens(out *output.Writer, noTUI bool) bool {
+	return shouldLaunchTUI(gatherTUIConditions(out, noTUI))
+}
+
+// Run opens the home screen and acts on what the user chose once the terminal is back
+// from the alternate screen.
+func (h *Screen) Run(ctx context.Context, out *output.Writer) error {
+	return h.loop(ctx, tui.RunHome, func() error {
+		_, err := signin.InBrowser(ctx, out, true, nil)
+
+		return err //nolint:wrapcheck // it says what failed
+	})
 }
 
 // homeRunner is the signature of tui.RunHome, injectable for tests.
 type homeRunner func(ctx context.Context, deps *tui.HomeDeps) (*tui.Result, error)
 
-// runHomeLoop runs the home screen until the user quits. Choosing "sign in"
+// loop runs the home screen until the user quits. Choosing "sign in"
 // leaves the TUI, runs the interactive sign-in on the plain terminal, and
 // reopens home with fresh dependencies so the new identity shows up.
-func runHomeLoop(ctx context.Context, runHome homeRunner, login func() error) error {
+func (h *Screen) loop(ctx context.Context, runHome homeRunner, login func() error) error {
 	for range maxHomeSessions {
-		result, err := runHome(ctx, buildHomeDeps(ctx))
+		result, err := runHome(ctx, h.deps(ctx))
 		if err != nil {
 			return clierrors.Errorf("home: %w", err)
 		}
@@ -102,10 +120,10 @@ func runHomeLoop(ctx context.Context, runHome homeRunner, login func() error) er
 	return nil
 }
 
-// buildHomeDeps resolves the home screen's collaborators from the command
+// deps resolves the home screen's collaborators from the command
 // context. Credentials are resolved on every call so a fresh sign-in is
 // picked up when home reopens.
-func buildHomeDeps(ctx context.Context) *tui.HomeDeps {
+func (h *Screen) deps(ctx context.Context) *tui.HomeDeps {
 	cfg := config.FromContext(ctx)
 
 	deps := &tui.HomeDeps{
@@ -121,8 +139,8 @@ func buildHomeDeps(ctx context.Context) *tui.HomeDeps {
 
 	var api *client.Client
 
-	if source, apiClient, err := newAPIClientFromContext(ctx); err == nil {
-		deps.Identity = identityLoader{api: apiClient, source: source}
+	if credential, apiClient, err := session.NewAPIClientFromContext(ctx); err == nil {
+		deps.Identity = identityLoader{api: apiClient, source: credential}
 		api = apiClient
 	}
 
@@ -131,44 +149,24 @@ func buildHomeDeps(ctx context.Context) *tui.HomeDeps {
 		dir = "."
 	}
 
-	newTUIServices(deps, cfg, dir, api)
+	h.addServices(deps, cfg, dir, api)
 
 	return deps
 }
 
-// organizationLister is the slice of the API client the identity lookup uses.
-type organizationLister interface {
-	ListOrganizations(ctx context.Context) ([]client.Organization, error)
-}
+// addServices wires the screen adapters onto deps for the working directory.
+func (h *Screen) addServices(deps *tui.HomeDeps, cfg *config.Config, dir string, api *client.Client) {
+	engine := h.engine(cfg)
 
-// identityLoader adapts the identity endpoint (GET /v1/organizations) to the
-// home screen's tui.IdentityLoader.
-type identityLoader struct {
-	api    organizationLister
-	source auth.CredentialSource
-}
+	deps.Build = &tuiBuild{dir: dir, cfg: cfg, engine: engine}
+	deps.Init = &tuiInit{dir: dir, pin: detect.PinImage, size: workflow.InitialSize(cfg)}
 
-// LoadIdentity implements tui.IdentityLoader.
-func (l identityLoader) LoadIdentity(ctx context.Context) (tui.Identity, error) {
-	identity := tui.Identity{Credential: string(l.source)}
-
-	orgs, err := l.api.ListOrganizations(ctx)
-
-	switch {
-	case err == nil:
-	case errors.Is(err, client.ErrUnauthenticated):
-		return tui.Identity{}, tui.ErrNotAuthenticated
-	case errors.Is(err, client.ErrForbidden):
-		// The credential authenticated; it just may not list organizations.
-		return identity, nil
-	default:
-		return tui.Identity{}, clierrors.Errorf("load identity: %w", err)
+	if api == nil {
+		return
 	}
 
-	if len(orgs) > 0 {
-		identity.Organization = orgs[0].Name
-		identity.Handle = orgs[0].Handle
-	}
-
-	return identity, nil
+	adapter := &tuiPlatform{service: platform.New(api, platform.Scope(cfg.Scope()))}
+	deps.Deployments = adapter
+	deps.Logs = adapter
+	deps.Deploy = &tuiDeploy{dir: dir, cfg: cfg, api: api, engine: engine, probe: registry.IsPublic}
 }

@@ -72,7 +72,7 @@ terminal to open the interactive UI.`,
 				return cmd.Help()
 			}
 
-			return runRootTUI(cmd, out)
+			return homeScreen.Run(cmd.Context(), out)
 		},
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
 			warnIfRoot(cmd, out)

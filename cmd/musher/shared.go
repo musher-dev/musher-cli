@@ -5,11 +5,11 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/musher-dev/musher-cli/internal/cli/home"
 	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/cli/meta"
-	"github.com/musher-dev/musher-cli/internal/cli/source"
+	"github.com/musher-dev/musher-cli/internal/cli/project"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
-	"github.com/musher-dev/musher-cli/internal/session"
 	"github.com/musher-dev/musher-cli/internal/wording"
 )
 
@@ -19,13 +19,10 @@ import (
 
 // How values and texts read on a terminal.
 const (
-	emptyCell   = wording.EmptyCell
-	stampLayout = wording.StampLayout
-	yesText     = wording.YesText
+	emptyCell = wording.EmptyCell
 )
 
 var (
-	messageOr   = wording.MessageOr
 	oneLine     = wording.OneLine
 	orDash      = wording.OrDash
 	paragraph   = wording.Paragraph
@@ -66,16 +63,5 @@ func newRunCmd(spec *kit.CommandSpec, run func(ctx context.Context, c *kit.Call)
 
 func newGetCmd[T any](spec *kit.GetSpec[T]) *cobra.Command { return kit.NewGetCmd(factory, spec) }
 
-// The project a command works on.
-type invalidProjectError = source.InvalidProjectError
-
-var (
-	findSource  = source.FindSource
-	loadProject = source.LoadProject
-	problem     = source.Problem
-	problems    = source.Problems
-	shown       = source.Shown
-)
-
-// Signing in.
-var newAPIClientFromContext = session.NewAPIClientFromContext
+// homeScreen is the interactive UI.
+var homeScreen = home.New(project.Engine)
