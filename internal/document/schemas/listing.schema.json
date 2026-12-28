@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://specifications.musher.dev/listing/v2.3.0/listing.schema.json",
+  "$id": "https://specifications.musher.dev/listing/v2.5.0/listing.schema.json",
   "title": "Musher Listing Document",
   "description": "A listing document: how one catalog item is presented, categorised and found in the storefront.",
   "$comment": "Structural validation only. Item-root agreement, Markdown, media on disk and the admission rules (media dimensions, SPDX membership, catalog alternatives) are later validation phases. See spec.md §6.",
@@ -154,7 +154,7 @@
       "additionalProperties": false,
       "properties": {
         "agentParts": {
-          "description": "Parts of an agent the item can be chosen as, one to four, none repeated (spec.md §4.3). HARNESS: the process that runs an agent's loop. COMPUTER: a machine or sandbox an agent acts on. MEMORY: a store an agent writes to and recalls from across runs. TOOLS: capabilities an agent calls, such as an MCP server. Omitted when the item is not a part of an agent.",
+          "description": "Parts of an agent the item can be chosen as, one to four, none repeated (spec.md §4.3). HARNESS: the process that runs an agent's loop. COMPUTER: the machine an agent works on, with its shell, file system and browser. MEMORY: a store an agent writes to and recalls from across runs. TOOLS: capabilities an agent calls, such as an MCP server. Omitted when the item is not a part of an agent.",
           "$comment": "spec.md §4.3 (LIST-AGENT-001) and ADR 0067. The values are the agent family's part names less the model, which a connection supplies. A new value needs an accepted ADR (docs/governance.md). No rule ties a part to category.",
           "items": {
             "description": "One part of an agent: HARNESS, COMPUTER, MEMORY or TOOLS.",

@@ -20,6 +20,20 @@ exec $MUSHER_BIN --no-color --no-input agent link --dry-run balto
 stdout '^{'
 stderr 'Musher does not receive the spec yet'
 
+# whom a spec asks to act as is accepted, and no line says that it took effect
+exec $MUSHER_BIN --no-color --no-input agent link --dry-run agents/rover
+stdout '^{'
+! stdout 'ITSELF'
+stderr 'Read agents/rover/agent.yaml: Rover, Release engineer'
+stderr 'Musher does not receive the spec yet'
+! stderr '(actsAs|ITSELF)'
+[full] exec $MUSHER_BIN --no-color validate agents/rover/agent.yaml
+[full] stderr 'Found nothing wrong in 1 document'
+
+! exec $MUSHER_BIN --no-color --no-input agent link nobody
+stderr 'nobody/agent.yaml:6:3: error: must be SPONSOR or ITSELF \[ERR_INVALID_VALUE /spec/actsAs\]'
+stderr 'The agent''s spec is not valid, so nothing was sent'
+
 -- balto/agent.yaml --
 specVersion: v2
 kind: AGENT
@@ -31,3 +45,51 @@ kind: AGENT
 metadata: {slug: broken}
 spec:
   profil: {displayName: Balto}
+-- nobody/agent.yaml --
+specVersion: v2
+kind: AGENT
+metadata: {slug: nobody}
+spec:
+  profile: {displayName: Nobody}
+  actsAs: NOBODY
+-- agents/rover/agent.yaml --
+# An agent with accounts of its own, which runs elsewhere.
+specVersion: v2
+kind: AGENT
+metadata:
+  slug: rover
+spec:
+  profile:
+    displayName: Rover
+    title: Release engineer
+  charter: |
+    Rover prepares releases. People approve them.
+  # A request: the platform decides.
+  actsAs: ITSELF
+  placement:
+    home: releases
+    frontDoor: releases
+  accounts:
+    chat: {system: slack, type: USER, handle: rover}
+  credentials:
+    CHAT_TOKEN: {system: slack, type: TOKEN, account: chat, purpose: Posting as its own member account.}
+  access:
+    - system: slack
+      resource: workspace
+      actions: [chat:write]
+      via: CHAT_TOKEN
+      enforcedBy: ISSUER
+      approval: STANDING
+  channels:
+    releases:
+      type: SLACK
+      address: "#releases"
+      direction: BOTH
+      account: chat
+      mode: MENTION
+      admits:
+        - type: MEMBERS
+  parts:
+    harness: {name: Claude Code}
+    model: {protocol: ANTHROPIC_MESSAGES, capabilities: [STREAMING, TOOL_CALLS]}
+  runsOn: {type: ELSEWHERE, description: A cloud workspace.}
