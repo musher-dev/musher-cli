@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.10](https://github.com/musher-dev/musher-cli/compare/v0.8.9...v0.8.10) (2026-12-28)
+
+
+### Features
+
+* **cli:** let the chat bridge drive OpenClaw ([#247](https://github.com/musher-dev/musher-cli/issues/247)) ([d4ec5a3](https://github.com/musher-dev/musher-cli/commit/d4ec5a3d5f440603cd5292ce9a9bb0347e4291a7))
+
 ## [0.8.9](https://github.com/musher-dev/musher-cli/compare/v0.8.8...v0.8.9) (2026-12-28)
 
 
