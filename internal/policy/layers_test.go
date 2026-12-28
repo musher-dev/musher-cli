@@ -67,6 +67,7 @@ var musher = architecture{
 		"internal/update":  engines,
 
 		"internal/agenthealth": useCases,
+		"internal/chatbridge":  useCases,
 		"internal/deskwork":    useCases,
 		"internal/mcpserver":   useCases,
 		"internal/platform":    useCases,

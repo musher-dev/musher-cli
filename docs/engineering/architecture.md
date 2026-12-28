@@ -108,7 +108,7 @@ An arrow means "may import". Every layer may import the foundation, and none may
 flowchart TD
     cmd["<b>Commands</b><br/>cmd/musher, internal/cli, internal/cli/kit, internal/cli/meta,<br/>internal/cli/source, internal/cli/signin, internal/cli/clitest,<br/>internal/cli/agent, internal/cli/auth, internal/cli/catalog,<br/>internal/cli/config, internal/cli/configure, internal/cli/deployment,<br/>internal/cli/desk, internal/cli/home, internal/cli/machine,<br/>internal/cli/mcp, internal/cli/project, internal/cli/runner,<br/>internal/cli/version"]
     front["<b>Presentation</b><br/>output, prompt, tui, doctor"]
-    cases["<b>Use cases</b><br/>platform, workflow, runner,<br/>deskwork, mcpserver, agenthealth"]
+    cases["<b>Use cases</b><br/>platform, workflow, runner,<br/>deskwork, mcpserver, agenthealth,<br/>chatbridge"]
     docs["<b>Documents</b><br/>project, document, valueschema,<br/>deployspec, markdown"]
     engines["<b>Engines and state</b><br/>client, build, oauth,<br/>auth, session, config, update"]
     base["<b>Foundation</b><br/>errors, env, paths, safeio, terminal,<br/>validate, observability, buildinfo, service, wording, backoff,<br/>transport"]
@@ -180,6 +180,7 @@ All are under `internal/`.
 | `runner` | Runner mode. `runner/api` is generated from the platform's contract |
 | `deskwork` | The local worklist: every rule, in one `Service`. `sqlitestore` keeps it |
 | `mcpserver` | The worklist's MCP tools, by role |
+| `chatbridge` | The chat bridge of a hosted agent. `chatbridge/relay` is the client of Musher's relay, `chatbridge/wire` its contract, and `chatbridge/link` what the relay and an agent's harness have in common |
 | `agenthealth` | How the agent on this machine is, and the loop that reports it |
 | `project`, `document`, `valueschema` | Finding a `.musher/` project, and checking its documents against the specifications |
 | `deployspec` | Reading the retired `musher.yaml` for `init`, and checking image references |

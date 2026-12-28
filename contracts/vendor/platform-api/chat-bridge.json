@@ -1,0 +1,25 @@
+{
+  "description": "The platform-api contract files the chat bridge is held to, copied byte for byte. It is a record of its own, beside vendored.json, because each API this program calls pins its own release (internal/policy/apis_test.go). internal/chatbridge/wire/contract_test.go holds this record and what the bridge sends to the files. To move it: copy the files from the new tag, and update version, tag, commit and sha256, and .repo/dependencies.toml.",
+  "repository": "platform-api",
+  "output": "contracts",
+  "version": "53.4.1",
+  "tag": "v53.4.1",
+  "commit": "96933b7117f1ef590161c421f9e3b7ed6fbc6f36",
+  "interfaces": [
+    {
+      "id": "chat-bridge",
+      "files": [
+        {
+          "path": "contracts/chat-bridge/command.v1.schema.json",
+          "source": "platform-api/contracts/chat-bridge/command.v1.schema.json",
+          "sha256": "dd3c14a7abcde944ebf720a366a190e1d1caaec15910541fea067c603423682e"
+        },
+        {
+          "path": "contracts/chat-bridge/event-batch.v1.schema.json",
+          "source": "platform-api/contracts/chat-bridge/event-batch.v1.schema.json",
+          "sha256": "14729bb3006982d79baeaf378f5346fef5911ea84375a01c650c0674d3e569db"
+        }
+      ]
+    }
+  ]
+}

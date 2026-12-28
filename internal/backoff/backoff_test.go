@@ -49,6 +49,24 @@ func TestPolicies(t *testing.T) {
 			[]time.Duration{minute, 2 * minute, 4 * minute, 8 * minute, 16 * minute, 32 * minute, time.Hour, time.Hour},
 			0.7, 1.3, time.Hour,
 		},
+		"BridgeStream": {
+			backoff.BridgeStream, 0,
+			[]time.Duration{500 * ms, second, 2 * second, 4 * second, 8 * second, 16 * second, 30 * second, 30 * second},
+			0.8, 1.2, 30 * second,
+		},
+		"BridgeRefused": {
+			backoff.BridgeRefused, 0,
+			[]time.Duration{
+				500 * ms, second, 2 * second, 4 * second, 8 * second, 16 * second, 32 * second, 64 * second, 128 * second,
+				256 * second, 5 * minute, 5 * minute,
+			},
+			0.8, 1.2, 5 * minute,
+		},
+		"BridgeEvents": {
+			backoff.BridgeEvents, 0,
+			[]time.Duration{2 * second, 4 * second, 8 * second, 16 * second, 32 * second, minute, minute},
+			0.8, 1.2, minute,
+		},
 	} {
 		if test.policy.Tries != test.tries {
 			t.Errorf("%s: %d tries, want %d", name, test.policy.Tries, test.tries)
@@ -56,9 +74,15 @@ func TestPolicies(t *testing.T) {
 
 		longest := test.steps[len(test.steps)-1]
 
+		// Near is the one spread that may pass the longest step.
+		most := longest
+		if test.policy.Spread == backoff.Near {
+			most = time.Duration(float64(longest) * test.high)
+		}
+
 		for index, step := range test.steps {
 			for random, factor := range map[float64]float64{0: test.low, 0.5: (test.low + test.high) / 2, 1: test.high} {
-				want := min(time.Duration(math.Round(float64(step)*factor)), longest)
+				want := min(time.Duration(math.Round(float64(step)*factor)), most)
 				if got := test.policy.DelayWith(always(random), index+1, 0); got != want {
 					t.Errorf("%s: wait %d with chance %v = %s, want %s", name, index+1, random, got, want)
 				}

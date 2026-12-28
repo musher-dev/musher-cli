@@ -27,6 +27,8 @@ var talksHTTP = map[string]string{
 	"internal/build/registry": "pushing an image",
 	"internal/workflow":       "only the names of status codes; to be removed",
 	"internal/testutil":       "the servers that tests talk to",
+
+	"internal/testutil/bridgetest": "the relay that tests of the chat bridge talk to",
 }
 
 // timerCalls are the functions of time that wait, or make what does.
@@ -38,6 +40,7 @@ var waits = map[string]string{
 	"cmd/musher/work.go":                   "redraws a list that is watched",
 	"internal/backoff/backoff.go":          "waits before anything is tried again",
 	"internal/cli/machine/update_hooks.go": "how long an update check may hold up the end of a command",
+	"internal/chatbridge/link/link.go":     "gives up a stream that is silent for too long",
 	"internal/client/stream/stream.go":     "the clock of a follower: its waits and its idle limit",
 	"internal/mcpserver/stdio.go":          "how long the last answers may take",
 	"internal/platform/deployment.go":      "asks again how a deployment is",

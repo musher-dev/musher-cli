@@ -69,6 +69,14 @@ var apis = map[string]api{
 		contract: "contracts/vendor/platform-api/vendored.json",
 		apart:    "internal/runner",
 	},
+	"chat-bridge": {
+		clients: map[string]string{
+			"internal/chatbridge/relay": "the relay between a hosted agent and Musher",
+		},
+		users:    map[string]string{},
+		contract: "contracts/vendor/platform-api/chat-bridge.json",
+		apart:    "internal/chatbridge/relay",
+	},
 }
 
 // personal leads to a person's credential, or to what acts with one. A part that has
@@ -149,8 +157,8 @@ func TestEachAPIHasItsUsers(t *testing.T) {
 }
 
 // TestAPIsStayApart walks the production import graph from each part that has one API
-// alone, and fails on any path to another, so that runner mode cannot call the public
-// API even by accident.
+// alone, and fails on any path to another, so that runner mode and
+// the chat bridge cannot call the public API even by accident.
 func TestAPIsStayApart(t *testing.T) {
 	t.Parallel()
 
