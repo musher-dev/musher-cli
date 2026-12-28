@@ -218,6 +218,14 @@ linters:
           deny:
             - pkg: github.com/modelcontextprotocol/go-sdk
               desc: only internal/mcpserver may import the MCP SDK
+        websocket_isolation:
+          # internal/policy TestNamedUsers has the same list, for other libraries too.
+          files:
+            - "**/*.go"
+            - "!**/internal/chatbridge/openclaw/*.go"
+          deny:
+            - pkg: github.com/coder/websocket
+              desc: only the driver of OpenClaw may import the WebSocket library
     forbidigo:
       analyze-types: true
       forbid:

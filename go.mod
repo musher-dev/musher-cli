@@ -10,6 +10,7 @@ require (
 	github.com/briandowns/spinner v1.23.2
 	github.com/buildpacks/pack v0.41.0
 	github.com/charmbracelet/x/ansi v0.12.2
+	github.com/coder/websocket v1.8.17
 	github.com/containerd/platforms v1.0.0-rc.5
 	github.com/creativeprojects/go-selfupdate v1.7.2
 	github.com/docker/cli v29.10.2+incompatible

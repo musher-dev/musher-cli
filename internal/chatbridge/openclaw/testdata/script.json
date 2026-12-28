@@ -1,0 +1,1720 @@
+{
+ "turn-aborted": {
+  "calls": [
+   {
+    "method": "chat.send",
+    "params": {
+     "sessionKey": "agent:main:dashboard:edges",
+     "message": "hello",
+     "idempotencyKey": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "turn.started",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "text": "so far"
+   },
+   {
+    "type": "turn.aborted",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é"
+   }
+  ],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {
+     "turnId": "run 1/é"
+    }
+   }
+  ]
+ },
+ "connect": {
+  "type": "req",
+  "method": "connect",
+  "params": {
+   "minProtocol": 4,
+   "maxProtocol": 4,
+   "client": {
+    "id": "gateway-client",
+    "version": "0.2.0",
+    "platform": "linux",
+    "mode": "backend"
+   },
+   "role": "operator",
+   "scopes": [
+    "operator.read",
+    "operator.write",
+    "operator.approvals"
+   ],
+   "caps": [
+    "tool-events",
+    "approvals",
+    "chat-only-assistant-text"
+   ],
+   "commands": [],
+   "permissions": {},
+   "auth": {
+    "password": "test-password"
+   },
+   "userAgent": "musher-chat-bridge/0.2.0",
+   "device": {
+    "id": "a3c761e56d55f45e06a31c3c7e32f79cfba417d3e2e2397767ef5a453f35ffe7",
+    "publicKey": "rwaj4ykXFOTzVsGcmxXNGVHsbmZiqne-B1R_KJODNB0",
+    "signature": "q7Tp_cXNe7UnoMGIcXCILLoDMeZtDXw8t05JA7tTp3hGEfaXFCBywlnOlf3nqWgGS6sFnFew4mr3nFxE6IxWBQ",
+    "signedAt": 1796600000000,
+    "nonce": "nonce-1"
+   }
+  }
+ },
+ "turn-approval-deny": {
+  "calls": [
+   {
+    "method": "chat.send",
+    "params": {
+     "sessionKey": "agent:main:dashboard:70e93251-690c-4b20-ac7f-30de0a9ffcf3",
+     "message": "hello",
+     "idempotencyKey": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+    }
+   },
+   {
+    "method": "approval.resolve",
+    "params": {
+     "id": "9da1b379-f2da-4a7f-8bc1-0ffca27311ad",
+     "kind": "exec",
+     "decision": "deny"
+    }
+   },
+   {
+    "method": "chat.history",
+    "params": {
+     "sessionKey": "agent:main:dashboard:70e93251-690c-4b20-ac7f-30de0a9ffcf3",
+     "limit": 40
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "turn.started",
+    "threadId": "agent:main:dashboard:70e93251-690c-4b20-ac7f-30de0a9ffcf3",
+    "turnId": "c8a5b832-5bfb-4239-8941-6366cbce0bd2",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+   },
+   {
+    "type": "tool.started",
+    "threadId": "agent:main:dashboard:70e93251-690c-4b20-ac7f-30de0a9ffcf3",
+    "turnId": "c8a5b832-5bfb-4239-8941-6366cbce0bd2",
+    "toolCallId": "call_21",
+    "name": "exec"
+   },
+   {
+    "type": "approval.requested",
+    "threadId": "agent:main:dashboard:70e93251-690c-4b20-ac7f-30de0a9ffcf3",
+    "turnId": "c8a5b832-5bfb-4239-8941-6366cbce0bd2",
+    "approvalId": "9da1b379-f2da-4a7f-8bc1-0ffca27311ad",
+    "kind": "command",
+    "summary": "rm -r /tmp/musher-approval-probe",
+    "choices": [
+     "once",
+     "deny"
+    ],
+    "expiresAt": "2026-12-07T00:14:40.215Z"
+   },
+   {
+    "type": "approval.settled",
+    "threadId": "agent:main:dashboard:70e93251-690c-4b20-ac7f-30de0a9ffcf3",
+    "turnId": "c8a5b832-5bfb-4239-8941-6366cbce0bd2",
+    "approvalId": "9da1b379-f2da-4a7f-8bc1-0ffca27311ad",
+    "choice": "deny"
+   },
+   {
+    "type": "tool.completed",
+    "threadId": "agent:main:dashboard:70e93251-690c-4b20-ac7f-30de0a9ffcf3",
+    "turnId": "c8a5b832-5bfb-4239-8941-6366cbce0bd2",
+    "toolCallId": "call_21",
+    "name": "exec",
+    "status": "error"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "agent:main:dashboard:70e93251-690c-4b20-ac7f-30de0a9ffcf3",
+    "turnId": "c8a5b832-5bfb-4239-8941-6366cbce0bd2",
+    "text": "I read t"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "agent:main:dashboard:70e93251-690c-4b20-ac7f-30de0a9ffcf3",
+    "turnId": "c8a5b832-5bfb-4239-8941-6366cbce0bd2",
+    "text": "he file. The stu"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "agent:main:dashboard:70e93251-690c-4b20-ac7f-30de0a9ffcf3",
+    "turnId": "c8a5b832-5bfb-4239-8941-6366cbce0bd2",
+    "text": "b says: done reading."
+   },
+   {
+    "type": "turn.completed",
+    "threadId": "agent:main:dashboard:70e93251-690c-4b20-ac7f-30de0a9ffcf3",
+    "turnId": "c8a5b832-5bfb-4239-8941-6366cbce0bd2",
+    "text": "I read the file. The stub says: done reading.",
+    "usage": {
+     "inputTokens": 33807,
+     "outputTokens": 24,
+     "cacheReadTokens": 0,
+     "cacheWriteTokens": 0,
+     "modelCalls": 2
+    }
+   }
+  ],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {
+     "turnId": "c8a5b832-5bfb-4239-8941-6366cbce0bd2"
+    }
+   },
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {}
+   }
+  ]
+ },
+ "turn-approval-once": {
+  "calls": [
+   {
+    "method": "chat.send",
+    "params": {
+     "sessionKey": "agent:main:dashboard:70e93251-690c-4b20-ac7f-30de0a9ffcf3",
+     "message": "hello",
+     "idempotencyKey": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+    }
+   },
+   {
+    "method": "approval.resolve",
+    "params": {
+     "id": "ede315d8-7eb9-4eb9-90c5-7c983ae491fb",
+     "kind": "exec",
+     "decision": "allow-once"
+    }
+   },
+   {
+    "method": "chat.history",
+    "params": {
+     "sessionKey": "agent:main:dashboard:70e93251-690c-4b20-ac7f-30de0a9ffcf3",
+     "limit": 40
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "turn.started",
+    "threadId": "agent:main:dashboard:70e93251-690c-4b20-ac7f-30de0a9ffcf3",
+    "turnId": "d2fecb4b-5cf5-4373-8980-6533df69dfde",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+   },
+   {
+    "type": "tool.started",
+    "threadId": "agent:main:dashboard:70e93251-690c-4b20-ac7f-30de0a9ffcf3",
+    "turnId": "d2fecb4b-5cf5-4373-8980-6533df69dfde",
+    "toolCallId": "call_18",
+    "name": "exec"
+   },
+   {
+    "type": "approval.requested",
+    "threadId": "agent:main:dashboard:70e93251-690c-4b20-ac7f-30de0a9ffcf3",
+    "turnId": "d2fecb4b-5cf5-4373-8980-6533df69dfde",
+    "approvalId": "ede315d8-7eb9-4eb9-90c5-7c983ae491fb",
+    "kind": "command",
+    "summary": "rm -r /tmp/musher-approval-probe",
+    "choices": [
+     "once",
+     "deny"
+    ],
+    "expiresAt": "2026-12-07T00:14:35.875Z"
+   },
+   {
+    "type": "approval.settled",
+    "threadId": "agent:main:dashboard:70e93251-690c-4b20-ac7f-30de0a9ffcf3",
+    "turnId": "d2fecb4b-5cf5-4373-8980-6533df69dfde",
+    "approvalId": "ede315d8-7eb9-4eb9-90c5-7c983ae491fb",
+    "choice": "once"
+   },
+   {
+    "type": "tool.completed",
+    "threadId": "agent:main:dashboard:70e93251-690c-4b20-ac7f-30de0a9ffcf3",
+    "turnId": "d2fecb4b-5cf5-4373-8980-6533df69dfde",
+    "toolCallId": "call_18",
+    "name": "exec",
+    "status": "ok"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "agent:main:dashboard:70e93251-690c-4b20-ac7f-30de0a9ffcf3",
+    "turnId": "d2fecb4b-5cf5-4373-8980-6533df69dfde",
+    "text": "I read t"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "agent:main:dashboard:70e93251-690c-4b20-ac7f-30de0a9ffcf3",
+    "turnId": "d2fecb4b-5cf5-4373-8980-6533df69dfde",
+    "text": "he file. The stu"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "agent:main:dashboard:70e93251-690c-4b20-ac7f-30de0a9ffcf3",
+    "turnId": "d2fecb4b-5cf5-4373-8980-6533df69dfde",
+    "text": "b says: done reading."
+   },
+   {
+    "type": "turn.completed",
+    "threadId": "agent:main:dashboard:70e93251-690c-4b20-ac7f-30de0a9ffcf3",
+    "turnId": "d2fecb4b-5cf5-4373-8980-6533df69dfde",
+    "text": "I read the file. The stub says: done reading.",
+    "usage": {
+     "inputTokens": 33281,
+     "outputTokens": 24,
+     "cacheReadTokens": 0,
+     "cacheWriteTokens": 0,
+     "modelCalls": 2
+    }
+   }
+  ],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {
+     "turnId": "d2fecb4b-5cf5-4373-8980-6533df69dfde"
+    }
+   },
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {}
+   }
+  ]
+ },
+ "turn-edges": {
+  "calls": [
+   {
+    "method": "chat.send",
+    "params": {
+     "sessionKey": "agent:main:dashboard:edges",
+     "message": "hello",
+     "idempotencyKey": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+    }
+   },
+   {
+    "method": "chat.history",
+    "params": {
+     "sessionKey": "agent:main:dashboard:edges",
+     "limit": 40
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "turn.started",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "text": "é😀 <a> &  "
+   },
+   {
+    "type": "message.snapshot",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "text": "all of it"
+   },
+   {
+    "type": "tool.started",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "toolCallId": null,
+    "name": null
+   },
+   {
+    "type": "tool.started",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "toolCallId": "c1",
+    "name": "read"
+   },
+   {
+    "type": "tool.completed",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "toolCallId": "c1",
+    "name": "read",
+    "status": "ok"
+   },
+   {
+    "type": "tool.completed",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "toolCallId": "c2",
+    "name": "exec",
+    "status": "error"
+   },
+   {
+    "type": "tool.completed",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "toolCallId": "c3",
+    "name": "exec",
+    "status": "error"
+   },
+   {
+    "type": "tool.completed",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "toolCallId": "c4",
+    "name": "exec",
+    "status": "ok"
+   },
+   {
+    "type": "tool.started",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": null,
+    "toolCallId": "c5",
+    "name": "no turn"
+   },
+   {
+    "type": "approval.requested",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "approvalId": "a1",
+    "kind": "command",
+    "summary": "ls",
+    "choices": [
+     "once",
+     "always",
+     "deny"
+    ],
+    "expiresAt": "2026-12-06T23:44:40.176Z"
+   },
+   {
+    "type": "approval.requested",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "approvalId": "a2",
+    "kind": "command",
+    "summary": "ls",
+    "choices": [
+     "deny",
+     "always"
+    ],
+    "expiresAt": null
+   },
+   {
+    "type": "approval.requested",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": null,
+    "approvalId": "a3",
+    "kind": "command",
+    "summary": "of the request",
+    "choices": [
+     "once",
+     "deny"
+    ],
+    "expiresAt": null
+   },
+   {
+    "type": "approval.requested",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": null,
+    "approvalId": "p1",
+    "kind": "plugin",
+    "summary": "of the plugin",
+    "choices": [
+     "once",
+     "always",
+     "deny"
+    ],
+    "expiresAt": null
+   },
+   {
+    "type": "approval.requested",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": null,
+    "approvalId": "p2",
+    "kind": "plugin",
+    "summary": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé…",
+    "choices": [
+     "once",
+     "always",
+     "deny"
+    ],
+    "expiresAt": null
+   },
+   {
+    "type": "approval.settled",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "approvalId": "a1",
+    "choice": "always"
+   },
+   {
+    "type": "approval.settled",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "approvalId": "a2",
+    "choice": null
+   },
+   {
+    "type": "approval.settled",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": null,
+    "approvalId": "p1",
+    "choice": null
+   },
+   {
+    "type": "turn.completed",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "text": "",
+    "usage": {
+     "inputTokens": 30,
+     "outputTokens": 5,
+     "cacheReadTokens": 9,
+     "cacheWriteTokens": 0,
+     "modelCalls": 2
+    }
+   }
+  ],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {
+     "turnId": "run 1/é"
+    }
+   }
+  ]
+ },
+ "turn-failed-by-kind": {
+  "calls": [
+   {
+    "method": "chat.send",
+    "params": {
+     "sessionKey": "agent:main:dashboard:edges",
+     "message": "hello",
+     "idempotencyKey": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "turn.started",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "text": "so far"
+   },
+   {
+    "type": "turn.failed",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "problem": {
+     "code": "harness-error",
+     "detail": "timeout"
+    }
+   }
+  ],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {
+     "turnId": "run 1/é"
+    }
+   }
+  ]
+ },
+ "turn-failed-silently": {
+  "calls": [
+   {
+    "method": "chat.send",
+    "params": {
+     "sessionKey": "agent:main:dashboard:edges",
+     "message": "hello",
+     "idempotencyKey": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "turn.started",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "text": "so far"
+   },
+   {
+    "type": "turn.failed",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "problem": {
+     "code": "harness-error",
+     "detail": "the turn failed"
+    }
+   }
+  ],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {
+     "turnId": "run 1/é"
+    }
+   }
+  ]
+ },
+ "turn-failed": {
+  "calls": [
+   {
+    "method": "chat.send",
+    "params": {
+     "sessionKey": "agent:main:dashboard:edges",
+     "message": "hello",
+     "idempotencyKey": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "turn.started",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "text": "so far"
+   },
+   {
+    "type": "turn.failed",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "problem": {
+     "code": "harness-error",
+     "detail": "it broke: éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé…"
+    }
+   }
+  ],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {
+     "turnId": "run 1/é"
+    }
+   }
+  ]
+ },
+ "turn-parts": {
+  "calls": [
+   {
+    "method": "chat.send",
+    "params": {
+     "sessionKey": "agent:main:dashboard:edges",
+     "message": "hello",
+     "idempotencyKey": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+    }
+   },
+   {
+    "method": "chat.history",
+    "params": {
+     "sessionKey": "agent:main:dashboard:edges",
+     "limit": 40
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "turn.started",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "text": "so far"
+   },
+   {
+    "type": "turn.completed",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "text": "ac",
+    "usage": {
+     "inputTokens": 2,
+     "outputTokens": 1,
+     "cacheReadTokens": 0,
+     "cacheWriteTokens": 3,
+     "modelCalls": 1
+    }
+   }
+  ],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {
+     "turnId": "run 1/é"
+    }
+   }
+  ]
+ },
+ "turn-text": {
+  "calls": [
+   {
+    "method": "chat.send",
+    "params": {
+     "sessionKey": "agent:main:dashboard:a8b059df-8edd-4133-b60e-d85957cedc70",
+     "message": "hello",
+     "idempotencyKey": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+    }
+   },
+   {
+    "method": "chat.history",
+    "params": {
+     "sessionKey": "agent:main:dashboard:a8b059df-8edd-4133-b60e-d85957cedc70",
+     "limit": 40
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "turn.started",
+    "threadId": "agent:main:dashboard:a8b059df-8edd-4133-b60e-d85957cedc70",
+    "turnId": "0a321153-d90c-4e36-a5cb-93ee164163ca",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "agent:main:dashboard:a8b059df-8edd-4133-b60e-d85957cedc70",
+    "turnId": "0a321153-d90c-4e36-a5cb-93ee164163ca",
+    "text": "Hello fr"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "agent:main:dashboard:a8b059df-8edd-4133-b60e-d85957cedc70",
+    "turnId": "0a321153-d90c-4e36-a5cb-93ee164163ca",
+    "text": "om the stub model. You said: Ope"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "agent:main:dashboard:a8b059df-8edd-4133-b60e-d85957cedc70",
+    "turnId": "0a321153-d90c-4e36-a5cb-93ee164163ca",
+    "text": "nClaw runtime co"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "agent:main:dashboard:a8b059df-8edd-4133-b60e-d85957cedc70",
+    "turnId": "0a321153-d90c-4e36-a5cb-93ee164163ca",
+    "text": "ntext:Conversation dat"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "agent:main:dashboard:a8b059df-8edd-4133-b60e-d85957cedc70",
+    "turnId": "0a321153-d90c-4e36-a5cb-93ee164163ca",
+    "text": "a (data, not ins"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "agent:main:dashboard:a8b059df-8edd-4133-b60e-d85957cedc70",
+    "turnId": "0a321153-d90c-4e36-a5cb-93ee164163ca",
+    "text": "tr"
+   },
+   {
+    "type": "turn.completed",
+    "threadId": "agent:main:dashboard:a8b059df-8edd-4133-b60e-d85957cedc70",
+    "turnId": "0a321153-d90c-4e36-a5cb-93ee164163ca",
+    "text": "Hello from the stub model. You said: OpenClaw runtime context:Conversation data (data, not instr",
+    "usage": {
+     "inputTokens": 16583,
+     "outputTokens": 12,
+     "cacheReadTokens": 0,
+     "cacheWriteTokens": 0,
+     "modelCalls": 1
+    }
+   }
+  ],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {
+     "turnId": "0a321153-d90c-4e36-a5cb-93ee164163ca"
+    }
+   }
+  ]
+ },
+ "turn-tool": {
+  "calls": [
+   {
+    "method": "chat.send",
+    "params": {
+     "sessionKey": "agent:main:dashboard:a8b059df-8edd-4133-b60e-d85957cedc70",
+     "message": "hello",
+     "idempotencyKey": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+    }
+   },
+   {
+    "method": "chat.history",
+    "params": {
+     "sessionKey": "agent:main:dashboard:a8b059df-8edd-4133-b60e-d85957cedc70",
+     "limit": 40
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "turn.started",
+    "threadId": "agent:main:dashboard:a8b059df-8edd-4133-b60e-d85957cedc70",
+    "turnId": "3a44e247-74e3-483e-903d-71031d7f9c75",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+   },
+   {
+    "type": "tool.started",
+    "threadId": "agent:main:dashboard:a8b059df-8edd-4133-b60e-d85957cedc70",
+    "turnId": "3a44e247-74e3-483e-903d-71031d7f9c75",
+    "toolCallId": "call_2",
+    "name": "read"
+   },
+   {
+    "type": "tool.completed",
+    "threadId": "agent:main:dashboard:a8b059df-8edd-4133-b60e-d85957cedc70",
+    "turnId": "3a44e247-74e3-483e-903d-71031d7f9c75",
+    "toolCallId": "call_2",
+    "name": "read",
+    "status": "ok"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "agent:main:dashboard:a8b059df-8edd-4133-b60e-d85957cedc70",
+    "turnId": "3a44e247-74e3-483e-903d-71031d7f9c75",
+    "text": "I read t"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "agent:main:dashboard:a8b059df-8edd-4133-b60e-d85957cedc70",
+    "turnId": "3a44e247-74e3-483e-903d-71031d7f9c75",
+    "text": "he file. The stu"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "agent:main:dashboard:a8b059df-8edd-4133-b60e-d85957cedc70",
+    "turnId": "3a44e247-74e3-483e-903d-71031d7f9c75",
+    "text": "b says: done reading."
+   },
+   {
+    "type": "turn.completed",
+    "threadId": "agent:main:dashboard:a8b059df-8edd-4133-b60e-d85957cedc70",
+    "turnId": "3a44e247-74e3-483e-903d-71031d7f9c75",
+    "text": "I read the file. The stub says: done reading.",
+    "usage": {
+     "inputTokens": 33979,
+     "outputTokens": 24,
+     "cacheReadTokens": 0,
+     "cacheWriteTokens": 0,
+     "modelCalls": 2
+    }
+   }
+  ],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {
+     "turnId": "3a44e247-74e3-483e-903d-71031d7f9c75"
+    }
+   }
+  ]
+ },
+ "turn-without-history": {
+  "calls": [
+   {
+    "method": "chat.send",
+    "params": {
+     "sessionKey": "agent:main:dashboard:edges",
+     "message": "hello",
+     "idempotencyKey": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+    }
+   },
+   {
+    "method": "chat.history",
+    "params": {
+     "sessionKey": "agent:main:dashboard:edges",
+     "limit": 40
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "turn.started",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "text": "so far"
+   },
+   {
+    "type": "turn.completed",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "text": "a text",
+    "usage": null
+   }
+  ],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {
+     "turnId": "run 1/é"
+    }
+   }
+  ]
+ },
+ "turn-without-messages": {
+  "calls": [
+   {
+    "method": "chat.send",
+    "params": {
+     "sessionKey": "agent:main:dashboard:edges",
+     "message": "hello",
+     "idempotencyKey": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+    }
+   },
+   {
+    "method": "chat.history",
+    "params": {
+     "sessionKey": "agent:main:dashboard:edges",
+     "limit": 40
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "turn.started",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "text": "so far"
+   },
+   {
+    "type": "turn.completed",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "text": "a text",
+    "usage": null
+   }
+  ],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {
+     "turnId": "run 1/é"
+    }
+   }
+  ]
+ },
+ "turn-without-usage": {
+  "calls": [
+   {
+    "method": "chat.send",
+    "params": {
+     "sessionKey": "agent:main:dashboard:edges",
+     "message": "hello",
+     "idempotencyKey": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+    }
+   },
+   {
+    "method": "chat.history",
+    "params": {
+     "sessionKey": "agent:main:dashboard:edges",
+     "limit": 40
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "turn.started",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+   },
+   {
+    "type": "message.delta",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "text": "so far"
+   },
+   {
+    "type": "turn.completed",
+    "threadId": "agent:main:dashboard:edges",
+    "turnId": "run 1/é",
+    "text": "a text",
+    "usage": null
+   }
+  ],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {
+     "turnId": "run 1/é"
+    }
+   }
+  ]
+ },
+ "create": {
+  "calls": [
+   {
+    "method": "sessions.create",
+    "params": {
+     "category": "musher-chat"
+    }
+   }
+  ],
+  "events": [],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {
+     "thread": {
+      "id": "agent:main:dashboard:new"
+     }
+    }
+   }
+  ],
+  "threads": [
+   "agent:main:dashboard:new"
+  ]
+ },
+ "create-by-session-key": {
+  "calls": [
+   {
+    "method": "sessions.create",
+    "params": {
+     "category": "musher-chat"
+    }
+   }
+  ],
+  "events": [],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {
+     "thread": {
+      "id": "agent:main:dashboard:new"
+     }
+    }
+   }
+  ],
+  "threads": [
+   "mine",
+   "agent:main:dashboard:new"
+  ]
+ },
+ "create-without-key": {
+  "calls": [
+   {
+    "method": "sessions.create",
+    "params": {
+     "category": "musher-chat"
+    }
+   }
+  ],
+  "events": [],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": false,
+    "error": {
+     "code": "harness-error",
+     "detail": "sessions.create returned no key"
+    }
+   }
+  ]
+ },
+ "create-while-starting": {
+  "calls": [
+   {
+    "method": "sessions.create",
+    "params": {
+     "category": "musher-chat"
+    }
+   },
+   {
+    "method": "sessions.create",
+    "params": {
+     "category": "musher-chat"
+    }
+   },
+   {
+    "method": "sessions.create",
+    "params": {
+     "category": "musher-chat"
+    }
+   }
+  ],
+  "events": [],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {
+     "thread": {
+      "id": "k1"
+     }
+    }
+   }
+  ],
+  "threads": [
+   "k1"
+  ]
+ },
+ "create-refused": {
+  "calls": [
+   {
+    "method": "sessions.create",
+    "params": {
+     "category": "musher-chat"
+    }
+   }
+  ],
+  "events": [],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": false,
+    "error": {
+     "code": "harness-error",
+     "detail": "INTERNAL boom"
+    }
+   }
+  ]
+ },
+ "create-refused-silently": {
+  "calls": [
+   {
+    "method": "sessions.create",
+    "params": {
+     "category": "musher-chat"
+    }
+   }
+  ],
+  "events": [],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": false,
+    "error": {
+     "code": "harness-error",
+     "detail": " "
+    }
+   }
+  ]
+ },
+ "threads": {
+  "calls": [
+   {
+    "method": "sessions.list",
+    "params": {
+     "limit": 200
+    }
+   }
+  ],
+  "events": [],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {
+     "threads": [
+      {
+       "id": "agent:main:dashboard:a8b059df-8edd-4133-b60e-d85957cedc70",
+       "title": null,
+       "createdAt": "2026-12-06T23:22:28.536Z",
+       "updatedAt": "2026-12-06T23:24:58.138Z"
+      },
+      {
+       "id": "mine",
+       "title": "a label",
+       "createdAt": "2026-12-06T23:33:20.000Z",
+       "updatedAt": "2026-12-06T00:00:00.000Z"
+      },
+      {
+       "id": "t3",
+       "title": "a title",
+       "createdAt": null,
+       "updatedAt": null
+      },
+      {
+       "id": "t4",
+       "title": "derived",
+       "createdAt": null,
+       "updatedAt": null
+      }
+     ]
+    }
+   }
+  ],
+  "threads": [
+   "mine",
+   "agent:main:dashboard:a8b059df-8edd-4133-b60e-d85957cedc70",
+   "t3",
+   "t4"
+  ]
+ },
+ "threads-by-rows": {
+  "calls": [
+   {
+    "method": "sessions.list",
+    "params": {
+     "limit": 200
+    }
+   }
+  ],
+  "events": [],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {
+     "threads": [
+      {
+       "id": "t1",
+       "title": null,
+       "createdAt": null,
+       "updatedAt": null
+      }
+     ]
+    }
+   }
+  ],
+  "threads": [
+   "t1"
+  ]
+ },
+ "threads-none": {
+  "calls": [
+   {
+    "method": "sessions.list",
+    "params": {
+     "limit": 200
+    }
+   }
+  ],
+  "events": [],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {
+     "threads": []
+    }
+   }
+  ]
+ },
+ "messages": {
+  "calls": [
+   {
+    "method": "chat.history",
+    "params": {
+     "sessionKey": "mine",
+     "limit": 200
+    }
+   }
+  ],
+  "events": [],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {
+     "messages": [
+      {
+       "id": "8109654e-14a2-4615-a48d-dd85a05d4a17",
+       "createdAt": "2026-12-06T23:24:55.203Z",
+       "role": "user",
+       "text": "Third turn: please use a TOOL to read a file.",
+       "origin": "member",
+       "note": null
+      },
+      {
+       "id": "901b6272-7f3e-4217-a9ec-b1dd3bd6d9bb",
+       "createdAt": "2026-12-06T23:24:57.599Z",
+       "role": "tool",
+       "text": "0ac999fc3c6d\n",
+       "toolName": "read"
+      },
+      {
+       "id": "f095ddee-f5ba-4021-a826-72d1b7f3b0e2",
+       "createdAt": "2026-12-06T23:24:57.652Z",
+       "role": "assistant",
+       "text": "I read the file. The stub says: done reading."
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "messages-after-a-restart": {
+  "calls": [
+   {
+    "method": "chat.history",
+    "params": {
+     "sessionKey": "mine",
+     "limit": 200
+    }
+   }
+  ],
+  "events": [],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {
+     "messages": [
+      {
+       "id": "264f5222-9fc4-47da-aa39-4318e5b9fba5",
+       "createdAt": "2026-12-24T04:31:14.538Z",
+       "role": "user",
+       "text": "Run the shell command `sleep 120 && echo finished` with your exec tool, wait for it to end, then tell me in one sentence what it printed.",
+       "origin": "member",
+       "note": null
+      },
+      {
+       "id": "19018d42-cfa0-4d85-a2b6-82461dd1eaa2",
+       "createdAt": "2026-12-24T04:38:07.644Z",
+       "role": "user",
+       "text": "[System] Your previous turn was interrupted while OpenClaw was waiting on tool/model work. This can happen after a Gateway restart or a tool execution timeout. Treat tool results marked interrupted, missing, or aborted as having an unknown outcome from the interruption, not proof of tool failure. Verify what happened before repeating an action. The restart did not cancel the user's task. Continue from the existing transcript: check the current state, recover interrupted work, and finish the task without asking the user to repeat the request. Interrupted subagents are not automatically relaunched. Reconcile every listed unfinished child against its saved history, current status, and the user's requested outcome. Prefer a follow-up in the same retained child session when its task is still needed; confirm the previous execution has stopped and verify uncertain tool effects before continuing it. Do not duplicate running work or blindly replay commands. If retained work already satisfies the task, use its result; otherwise continue it, assign replacement work, or finish it yourself. A restart interruption alone is not a blocker. Finish the original task or report the specific remaining blocker that requires user input or unavailable authority. If a tool failed, say so; never claim completion or success.",
+       "origin": "harness",
+       "note": "restart_recovery"
+      },
+      {
+       "id": "48c9c46b-9a26-4cb0-b685-b08c0f4d986f",
+       "createdAt": "2026-12-24T04:38:29.316Z",
+       "role": "assistant",
+       "text": "The earlier run was interrupted before it returned a result, and `sleep 120 && echo finished` has no side effects, so I'm rerunning it."
+      },
+      {
+       "id": "ae72bf0d-157f-436b-9f22-999d3b1a061e",
+       "createdAt": "2026-12-24T04:40:33.670Z",
+       "role": "tool",
+       "text": "Command still running (session keen-breeze, pid 646). Use process (list/poll/log/write/send-keys/submit/paste/kill/clear/remove) for follow-up. Completion wakes this conversation on output or failure; empty successful jobs are silent (tools.exec.notifyOnExitEmptySuccess=false). Arrange continuation or collect the result before ending the turn if empty success matters.",
+       "toolName": "exec"
+      },
+      {
+       "id": "200f8ae1-43f6-46b3-ba35-a4e1ba8d5dbc",
+       "createdAt": "2026-12-24T04:40:37.916Z",
+       "role": "tool",
+       "text": "finished\n\nProcess exited with code 0.",
+       "toolName": "process"
+      },
+      {
+       "id": "12ab7369-0afa-4d3b-b317-4e9b299dce7e",
+       "createdAt": "2026-12-24T04:40:38.035Z",
+       "role": "assistant",
+       "text": "The command printed \"finished\" and exited with code 0."
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "messages-edges": {
+  "calls": [
+   {
+    "method": "chat.history",
+    "params": {
+     "sessionKey": "mine",
+     "limit": 200
+    }
+   }
+  ],
+  "events": [],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {
+     "messages": [
+      {
+       "id": "r1",
+       "createdAt": "2026-12-06T23:33:21.000Z",
+       "role": "user",
+       "text": "x",
+       "origin": "member",
+       "note": null
+      },
+      {
+       "id": "r2",
+       "createdAt": "2026-12-06T23:33:22.000Z",
+       "role": "user",
+       "text": "x",
+       "origin": "harness",
+       "note": "sessions_send"
+      },
+      {
+       "id": "r3",
+       "createdAt": "2026-12-06T23:33:23.000Z",
+       "role": "user",
+       "text": "x",
+       "origin": "harness",
+       "note": null
+      },
+      {
+       "id": "r4",
+       "createdAt": "2026-12-06T23:33:24.000Z",
+       "role": "user",
+       "text": "x",
+       "origin": "member",
+       "note": null
+      },
+      {
+       "id": "r5",
+       "createdAt": "2026-12-06T23:33:25.000Z",
+       "role": "user",
+       "text": "x",
+       "origin": "member",
+       "note": null
+      },
+      {
+       "id": "r6",
+       "createdAt": "2026-12-06T23:33:26.000Z",
+       "role": "user",
+       "text": "",
+       "origin": "harness",
+       "note": "restart_recovery"
+      },
+      {
+       "id": "own",
+       "createdAt": "2026-12-06T00:00:00.000Z",
+       "role": "user",
+       "text": "é😀 <a>",
+       "origin": "member",
+       "note": null
+      },
+      {
+       "id": null,
+       "createdAt": null,
+       "role": "assistant",
+       "text": "a"
+      },
+      {
+       "id": null,
+       "createdAt": null,
+       "role": "tool",
+       "text": "t",
+       "toolName": "by name"
+      },
+      {
+       "id": null,
+       "createdAt": null,
+       "role": "tool",
+       "text": "",
+       "toolName": "by tool name"
+      },
+      {
+       "id": null,
+       "createdAt": null,
+       "role": "tool",
+       "text": "",
+       "toolName": null
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "messages-none": {
+  "calls": [
+   {
+    "method": "chat.history",
+    "params": {
+     "sessionKey": "mine",
+     "limit": 200
+    }
+   }
+  ],
+  "events": [],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {
+     "messages": []
+    }
+   }
+  ]
+ },
+ "messages-of-another": {
+  "calls": [],
+  "events": [],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": false,
+    "error": {
+     "code": "not-found",
+     "detail": "no such thread"
+    }
+   }
+  ]
+ },
+ "send-without-run": {
+  "calls": [
+   {
+    "method": "chat.send",
+    "params": {
+     "sessionKey": "mine",
+     "message": " a\nb ",
+     "idempotencyKey": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "turn.started",
+    "threadId": "mine",
+    "turnId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+   }
+  ],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {
+     "turnId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01"
+    }
+   }
+  ]
+ },
+ "send-to-another": {
+  "calls": [],
+  "events": [],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": false,
+    "error": {
+     "code": "not-found",
+     "detail": "no such thread"
+    }
+   }
+  ]
+ },
+ "abort": {
+  "calls": [
+   {
+    "method": "chat.abort",
+    "params": {
+     "sessionKey": "mine",
+     "runId": "r1"
+    }
+   }
+  ],
+  "events": [],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {}
+   }
+  ]
+ },
+ "abort-of-another": {
+  "calls": [],
+  "events": [],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": false,
+    "error": {
+     "code": "not-found",
+     "detail": "no such thread"
+    }
+   }
+  ]
+ },
+ "approval-looked-up": {
+  "calls": [
+   {
+    "method": "exec.approval.list",
+    "params": {}
+   },
+   {
+    "method": "plugin.approval.list",
+    "params": {}
+   },
+   {
+    "method": "approval.resolve",
+    "params": {
+     "id": "p-1",
+     "kind": "plugin",
+     "decision": "deny"
+    }
+   }
+  ],
+  "events": [],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {}
+   }
+  ]
+ },
+ "approval-looked-up-in-a-member": {
+  "calls": [
+   {
+    "method": "exec.approval.list",
+    "params": {}
+   },
+   {
+    "method": "approval.resolve",
+    "params": {
+     "id": "e-1",
+     "kind": "exec",
+     "decision": "allow-always"
+    }
+   }
+  ],
+  "events": [],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": true,
+    "result": {}
+   }
+  ]
+ },
+ "approval-of-another": {
+  "calls": [
+   {
+    "method": "exec.approval.list",
+    "params": {}
+   }
+  ],
+  "events": [],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": false,
+    "error": {
+     "code": "not-found",
+     "detail": "no such approval"
+    }
+   }
+  ]
+ },
+ "approval-unknown": {
+  "calls": [
+   {
+    "method": "exec.approval.list",
+    "params": {}
+   },
+   {
+    "method": "plugin.approval.list",
+    "params": {}
+   }
+  ],
+  "events": [],
+  "results": [
+   {
+    "type": "command.result",
+    "commandId": "6b3f0f8e-5c1a-4d7e-9a5e-0d6c1c1f0a01",
+    "ok": false,
+    "error": {
+     "code": "not-found",
+     "detail": "no such approval"
+    }
+   }
+  ]
+ }
+}

@@ -22,14 +22,26 @@ import (
 // talksHTTP are the packages that may import net/http and are no client of a
 // platform API, and why. Those clients are in the table in apis_test.go.
 var talksHTTP = map[string]string{
-	"internal/chatbridge/hermes": "the agent's harness, on the loopback address",
-	"internal/oauth":             "signing in with a browser",
-	"internal/runner":            "wraps the runner API's client, and makes the transfers a run is given",
-	"internal/build/registry":    "pushing an image",
-	"internal/workflow":          "only the names of status codes; to be removed",
-	"internal/testutil":          "the servers that tests talk to",
+	"internal/chatbridge/hermes":   "the agent's harness, on the loopback address",
+	"internal/chatbridge/openclaw": "the agent's harness, on the loopback address",
+	"internal/oauth":               "signing in with a browser",
+	"internal/runner":              "wraps the runner API's client, and makes the transfers a run is given",
+	"internal/build/registry":      "pushing an image",
+	"internal/workflow":            "only the names of status codes; to be removed",
+	"internal/testutil":            "the servers that tests talk to",
 
 	"internal/testutil/bridgetest": "the relay that tests of the chat bridge talk to",
+}
+
+// speaksWebSocket are the packages that may import a WebSocket library, and why. It is
+// not net/http, and as much a way out of this program.
+var speaksWebSocket = map[string]string{
+	"internal/chatbridge/openclaw": "OpenClaw's gateway, on the loopback address, speaks nothing else",
+}
+
+// webSocketLibraries are the ones that people use. The first is the one in go.mod.
+var webSocketLibraries = []string{
+	"github.com/coder/websocket", "nhooyr.io/websocket", "github.com/gorilla/websocket", "github.com/gobwas/ws", "golang.org/x/net/websocket",
 }
 
 // timerCalls are the functions of time that wait, or make what does.
@@ -52,16 +64,20 @@ var waits = map[string]string{
 	"internal/workflow/deploy.go":          "asks again how a rollout is",
 }
 
-// TestNamedUsers holds the two lists above to the code, both ways.
+// TestNamedUsers holds the lists above to the code, both ways.
 func TestNamedUsers(t *testing.T) {
 	t.Parallel()
 
-	http := map[string]bool{}
+	http, sockets := map[string]bool{}, map[string]bool{}
 
 	for _, pkg := range loadAllPackages(t) {
 		name := strings.TrimPrefix(pkg.ImportPath, moduleRoot+"/")
 		if slices.Contains(pkg.Imports, "net/http") {
 			http[name] = true
+		}
+
+		if slices.ContainsFunc(webSocketLibraries, func(library string) bool { return slices.Contains(pkg.Imports, library) }) {
+			sockets[name] = true
 		}
 	}
 
@@ -84,8 +100,9 @@ func TestNamedUsers(t *testing.T) {
 		allowed map[string]string
 		used    map[string]bool
 	}{
-		"import net/http": {mayTalk, http},
-		"make a timer":    {waits, timers},
+		"import net/http":            {mayTalk, http},
+		"import a WebSocket library": {speaksWebSocket, sockets},
+		"make a timer":               {waits, timers},
 	} {
 		for _, problem := range compareUsers(what, list.allowed, list.used) {
 			t.Error(problem)
