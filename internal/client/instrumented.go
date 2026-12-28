@@ -1,14 +1,13 @@
 package client
 
 import (
-	"crypto/tls"
-	"crypto/x509"
 	"net/http"
 	"strings"
 	"time"
 
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/safeio"
+	"github.com/musher-dev/musher-cli/internal/transport"
 )
 
 // NewInstrumentedHTTPClient creates an HTTP client with optional custom CA bundle support.
@@ -18,8 +17,8 @@ func NewInstrumentedHTTPClient(caCertFile string) (*http.Client, error) {
 		return nil, repoerrors.Errorf("default transport type %T is not *http.Transport", http.DefaultTransport)
 	}
 
-	transport := baseTransport.Clone()
-	transport.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+	httpTransport := baseTransport.Clone()
+	httpTransport.TLSClientConfig = transport.TLS()
 
 	customCAPath := strings.TrimSpace(caCertFile)
 	if customCAPath != "" {
@@ -28,21 +27,17 @@ func NewInstrumentedHTTPClient(caCertFile string) (*http.Client, error) {
 			return nil, repoerrors.Errorf("read CA cert file %q: %w", customCAPath, err)
 		}
 
-		pool, err := x509.SystemCertPool()
-		if err != nil || pool == nil {
-			pool = x509.NewCertPool()
-		}
-
-		if ok := pool.AppendCertsFromPEM(pemData); !ok {
+		trusting, ok := transport.TLSTrusting(pemData)
+		if !ok {
 			return nil, repoerrors.Errorf("parse CA cert file %q: no certificates found", customCAPath)
 		}
 
-		transport.TLSClientConfig.RootCAs = pool
+		httpTransport.TLSClientConfig = trusting
 	}
 
 	return &http.Client{
 		Timeout:   DefaultTimeout,
-		Transport: transport,
+		Transport: httpTransport,
 	}, nil
 }
 
@@ -69,10 +64,10 @@ func NewStreamingHTTPClient(caCertFile string) (*http.Client, error) {
 
 	streaming.Timeout = 0
 
-	if transport, ok := streaming.Transport.(*http.Transport); ok {
-		transport.ResponseHeaderTimeout = streamingHeaderTimeout
+	if httpTransport, ok := streaming.Transport.(*http.Transport); ok {
+		httpTransport.ResponseHeaderTimeout = streamingHeaderTimeout
 		// Compression would buffer the stream, defeating incremental delivery.
-		transport.DisableCompression = true
+		httpTransport.DisableCompression = true
 	}
 
 	return streaming, nil

@@ -47,6 +47,7 @@ var musher = architecture{
 		"internal/safeio":        foundation,
 		"internal/service":       foundation,
 		"internal/terminal":      foundation,
+		"internal/transport":     foundation,
 		"internal/validate":      foundation,
 		"internal/wording":       foundation,
 
@@ -111,6 +112,7 @@ var musher = architecture{
 		"internal/paths":         {"internal/env", "internal/errors"},
 		"internal/safeio":        {"internal/errors"},
 		"internal/terminal":      {"internal/env"},
+		"internal/transport":     {"internal/buildinfo", "internal/errors"},
 		"internal/validate":      {"internal/errors"},
 
 		"internal/project":     {"internal/document", "internal/markdown", "internal/valueschema"},

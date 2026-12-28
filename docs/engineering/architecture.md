@@ -93,7 +93,7 @@ flowchart TD
     cases["<b>Use cases</b><br/>platform, workflow, runner,<br/>deskwork, mcpserver, agenthealth"]
     docs["<b>Documents</b><br/>project, document, valueschema,<br/>deployspec, markdown"]
     engines["<b>Engines and state</b><br/>client, build, oauth,<br/>auth, session, config, update"]
-    base["<b>Foundation</b><br/>errors, env, paths, safeio, terminal,<br/>validate, observability, buildinfo, service, wording, backoff"]
+    base["<b>Foundation</b><br/>errors, env, paths, safeio, terminal,<br/>validate, observability, buildinfo, service, wording, backoff,<br/>transport"]
 
     cmd --> front
     cmd --> cases
@@ -171,6 +171,7 @@ All are under `internal/`.
 | `output`, `prompt`, `tui`, `doctor` | Printing, asking, the interactive UI and the diagnostic checks |
 | `service` | What every long-running command needs, below |
 | `backoff` | How long to wait before something that failed is tried again: every policy, and its numbers |
+| `transport` | What every API client does alike: user agent, TLS, custom certificates, how much of a refusal is read |
 | `errors`, `env`, `paths` | Exit codes, every environment variable, and where files go |
 | `safeio`, `terminal`, `observability`, `buildinfo` | Safe file access, terminal detection, logs, and the build's version |
 | `wording` | How values and texts read on a terminal: ages, sizes, a stranger's text |
@@ -214,6 +215,10 @@ flowchart LR
 - **The runner** has one token, for one attempt, and gives it to no other host ([its rules](runner-mode.md#rules)).
 - **A local build** pushes with the login in the person's Docker config. The CLI does not keep that login, and does not
   send the build's recipe to the platform.
+
+The table in `internal/policy/apis_test.go` has a row for each platform API: the packages that are its client, the ones
+that may use it, the file that pins its contract, and the part of the program that may call no other API. A client without
+a row fails `task check:policy`, so a third API begins with a reviewed row.
 
 ## Commands that keep running
 
@@ -264,9 +269,23 @@ the rollout going.
 - **Every copy carries the build engine.** BuildKit, Buildpacks and the Docker client are linked into the one binary, so
   an agent that needs only `mcp serve` downloads them too.
 - **There are two API clients.** `client` is written by hand and `runner/api` is generated. This keeps runner mode off
-  `/v1`, and is not to be merged.
+  `/v1`, and is not to be merged. What they do alike is in `internal/transport`, and the table below has what they do
+  differently.
 - **Requests and event streams spread their waits differently**, and nobody wrote down why. Both policies are in
   `internal/backoff`, and its tests hold each to its own numbers.
+
+What differs between the two API clients:
+
+| | `client` | `runner` |
+| --- | --- | --- |
+| Request id | One for each request, kept when it is tried again | None |
+| `Accept` | JSON and problem documents | None |
+| `MUSHER_NETWORK_CA_CERT_FILE` | Trusted beside the system's certificates | Not read |
+| Least TLS version | Asks for 1.2 | Go's default, except in the self-test |
+| A refusal that is not JSON | Its first words are shown | Only the status is shown |
+| How much of a refusal is read | 64 KiB | All of it, by the generated client |
+| Trace | From the response's headers, else the document | From the document |
+| Slug of a problem type | Ignores `about:blank`, a query and a last slash | What follows the last slash |
 
 ## Planned: the chat bridge
 

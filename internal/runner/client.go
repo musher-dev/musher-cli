@@ -13,9 +13,9 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/musher-dev/musher-cli/internal/backoff"
-	"github.com/musher-dev/musher-cli/internal/buildinfo"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/runner/api"
+	"github.com/musher-dev/musher-cli/internal/transport"
 )
 
 // Operation is one runner-surface operation the runner calls, by its
@@ -83,10 +83,7 @@ func (e *APIError) Error() string {
 
 // Problem is the RFC 9457 body of a refusal; every runner route answers one.
 type Problem struct {
-	Type    string `json:"type"`
-	Title   string `json:"title"`
-	Detail  string `json:"detail"`
-	TraceID string `json:"traceId"`
+	transport.Problem
 }
 
 // Slug is the problem type's trailing segment, the API's stable machine token.
@@ -137,7 +134,7 @@ func NewClient(baseURL, token string, httpClient *http.Client, retry backoff.Pol
 		httpClient = &http.Client{Timeout: 60 * time.Second}
 	}
 
-	userAgent := "musher-runner/" + buildinfo.Version
+	userAgent := transport.UserAgent(transport.MusherRunner)
 
 	generated, err := api.NewClientWithResponses(
 		strings.TrimRight(baseURL, "/")+"/",

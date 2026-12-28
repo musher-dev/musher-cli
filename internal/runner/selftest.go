@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
-	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -19,6 +18,7 @@ import (
 	"time"
 
 	"github.com/musher-dev/musher-cli/internal/build"
+	"github.com/musher-dev/musher-cli/internal/transport"
 )
 
 // SelfTestSchemaVersion is the version of the self-test results document,
@@ -291,7 +291,7 @@ func (s *SelfTest) checkReach(ctx context.Context, target, what string) probe {
 		host = target
 	}
 
-	cfg := &tls.Config{MinVersion: tls.VersionTLS12}
+	cfg := transport.TLS()
 	if s.TLSConfig != nil {
 		cfg = s.TLSConfig.Clone()
 	}
@@ -395,7 +395,7 @@ type response struct {
 }
 
 func (s *SelfTest) httpClient() *http.Client {
-	cfg := &tls.Config{MinVersion: tls.VersionTLS12}
+	cfg := transport.TLS()
 	if s.TLSConfig != nil {
 		cfg = s.TLSConfig.Clone()
 	}
@@ -426,7 +426,7 @@ func (s *SelfTest) get(ctx context.Context, client *http.Client, target string) 
 
 	defer resp.Body.Close()
 
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16)) //nolint:errcheck // drained for reuse only
+	_ = transport.Drain(resp.Body) //nolint:errcheck // drained for reuse only
 
 	return &response{StatusCode: resp.StatusCode, Header: resp.Header}, nil
 }

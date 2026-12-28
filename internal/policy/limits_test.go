@@ -19,15 +19,11 @@ import (
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
-// talksHTTP are the packages that may import net/http, and why. Each API has one
-// client with a credential of its own, so another entry is another way out of this
-// program, and a decision.
+// talksHTTP are the packages that may import net/http and are no client of a
+// platform API, and why. Those clients are in the table in apis_test.go.
 var talksHTTP = map[string]string{
-	"internal/client":         "the public API",
-	"internal/client/stream":  "the public API's event streams",
 	"internal/oauth":          "signing in with a browser",
-	"internal/runner":         "the runner API's client, and the transfers a run is given",
-	"internal/runner/api":     "the generated client of the runner API",
+	"internal/runner":         "wraps the runner API's client, and makes the transfers a run is given",
 	"internal/build/registry": "pushing an image",
 	"internal/workflow":       "only the names of status codes; to be removed",
 	"internal/testutil":       "the servers that tests talk to",
@@ -78,6 +74,11 @@ func TestNamedUsers(t *testing.T) {
 		}
 	}
 
+	mayTalk := maps.Clone(talksHTTP)
+	for _, row := range apis {
+		maps.Copy(mayTalk, row.clients)
+	}
+
 	timers := map[string]bool{}
 
 	for name, file := range productionFiles(t) {
@@ -92,7 +93,7 @@ func TestNamedUsers(t *testing.T) {
 		allowed map[string]string
 		used    map[string]bool
 	}{
-		"import net/http":         {talksHTTP, http},
+		"import net/http":         {mayTalk, http},
 		"make a timer":            {waits, timers},
 		"import the build engine": {linksBuildEngine, engine},
 	} {

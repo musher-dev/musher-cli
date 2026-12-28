@@ -19,6 +19,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/backoff"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/runner/api"
+	"github.com/musher-dev/musher-cli/internal/transport"
 )
 
 // Fetch failure reasons, the API's FailedFetchReport.reason.
@@ -297,7 +298,7 @@ func (f *Fetcher) uploadOnce(ctx context.Context, method, url string, headers ma
 
 	defer resp.Body.Close()
 
-	if _, err := io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10)); err != nil {
+	if err := transport.Drain(resp.Body); err != nil {
 		slog.Debug("drain the upload answer", "error", err)
 	}
 
