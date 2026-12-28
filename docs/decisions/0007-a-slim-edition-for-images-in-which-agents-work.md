@@ -1,7 +1,7 @@
 ---
 title: A slim edition, for images in which agents work
 date: 2026-12-28
-status: proposed
+status: accepted
 deciders: ["@justinmerrell"]
 ---
 
