@@ -283,7 +283,6 @@ What differs between the two API clients:
 | `MUSHER_NETWORK_CA_CERT_FILE` | Trusted beside the system's certificates | Not read |
 | Least TLS version | Asks for 1.2 | Go's default, except in the self-test |
 | A refusal that is not JSON | Its first words are shown | Only the status is shown |
-| How much of a refusal is read | 64 KiB | All of it, by the generated client |
 | Trace | From the response's headers, else the document | From the document |
 | Slug of a problem type | Ignores `about:blank`, a query and a last slash | What follows the last slash |
 

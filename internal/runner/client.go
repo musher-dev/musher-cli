@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -127,6 +128,31 @@ type Client struct {
 	sleep func(ctx context.Context, d time.Duration) error
 }
 
+// refusals hands the generated client every refusal without its Content-Type, and no
+// more of it than transport.MaxErrorBody. The generated client parses what says that it
+// is JSON, and answers a body it cannot parse with an error that has no status. The
+// status is what tells a fenced attempt from a failure to try again, so call reads the
+// body itself.
+type refusals struct{ client *http.Client }
+
+// Do implements api.HttpRequestDoer.
+func (r refusals) Do(req *http.Request) (*http.Response, error) {
+	resp, err := r.client.Do(req)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // classified by call
+	}
+
+	if resp.StatusCode/100 != 2 {
+		resp.Header.Del("Content-Type")
+		resp.Body = struct {
+			io.Reader
+			io.Closer
+		}{io.LimitReader(resp.Body, transport.MaxErrorBody), resp.Body}
+	}
+
+	return resp, nil
+}
+
 // NewClient returns a client for the API at baseURL that authenticates every
 // call with token, the run attempt token from MUSHER_API_KEY.
 func NewClient(baseURL, token string, httpClient *http.Client, retry backoff.Policy) (*Client, error) {
@@ -138,7 +164,7 @@ func NewClient(baseURL, token string, httpClient *http.Client, retry backoff.Pol
 
 	generated, err := api.NewClientWithResponses(
 		strings.TrimRight(baseURL, "/")+"/",
-		api.WithHTTPClient(httpClient),
+		api.WithHTTPClient(refusals{httpClient}),
 		api.WithRequestEditorFn(func(_ context.Context, req *http.Request) error {
 			req.Header.Set("Authorization", "Bearer "+token)
 			req.Header.Set("User-Agent", userAgent)

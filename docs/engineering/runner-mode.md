@@ -52,7 +52,8 @@ agree.
   before the deadline, so a FAILED report can still be made. A build the deadline cuts short reports nothing and
   exits 22. platform-api then times the attempt out.
 - **Retries.** A network error, 408, 425, 429 or 5xx is retried with backoff (1 s doubling to 16 s, 6 tries), and
-  never past the deadline. Any other refusal is final.
+  never past the deadline. Any other refusal is final. A refusal whose body cannot be read is judged by its
+  status alone.
 - **Redaction.** The build's secret values, every push grant's password and the attempt token are removed from log
   lines and from report details. A log line over 16 KiB is split, and a detail is cut to 4096 bytes.
 - **No cache.** No cache crosses builds in v1. A cache per organization and project, written only from trusted refs,
