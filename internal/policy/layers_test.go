@@ -27,7 +27,8 @@ const (
 
 // architecture says which layer a package is in and what each layer may import.
 // Packages are named from the module's root. An entry covers the packages below
-// it, unless one of those has an entry of its own.
+// it, unless one of those has an entry of its own: then each of them needs one, so
+// that a new command cannot pass as a part of internal/cli.
 type architecture struct {
 	layers map[string]layer
 	// below are the other layers that a layer may import.
@@ -78,6 +79,7 @@ var musher = architecture{
 		"internal/tui":    presentation,
 
 		"cmd/musher":              commands,
+		"internal/cli":            commands,
 		"internal/cli/agent":      commands,
 		"internal/cli/auth":       commands,
 		"internal/cli/catalog":    commands,
@@ -128,6 +130,7 @@ var musher = architecture{
 		"internal/prompt": {"internal/output"},
 
 		"cmd/musher": {
+			"internal/cli",
 			"internal/cli/agent",
 			"internal/cli/auth",
 			"internal/cli/catalog",
@@ -143,6 +146,7 @@ var musher = architecture{
 			"internal/cli/project",
 			"internal/cli/runner",
 		},
+		"internal/cli":            {"internal/cli/meta"},
 		"internal/cli/agent":      {"internal/cli/kit", "internal/cli/meta", "internal/cli/signin", "internal/cli/source"},
 		"internal/cli/auth":       {"internal/cli/kit", "internal/cli/meta", "internal/cli/signin"},
 		"internal/cli/catalog":    {"internal/cli/kit", "internal/cli/source"},
@@ -163,11 +167,25 @@ var musher = architecture{
 func (a *architecture) entryOf(pkg string) string {
 	for at := pkg; at != "." && at != "/"; at = filepath.ToSlash(filepath.Dir(at)) {
 		if _, ok := a.layers[at]; ok {
+			if at != pkg && a.hasEntriesBelow(at) {
+				return ""
+			}
+
 			return at
 		}
 	}
 
 	return ""
+}
+
+func (a *architecture) hasEntriesBelow(entry string) bool {
+	for other := range a.layers {
+		if strings.HasPrefix(other, entry+"/") {
+			return true
+		}
+	}
+
+	return false
 }
 
 // violations compares the imports of the module's packages with the table. A
@@ -340,6 +358,7 @@ func TestNounsAreApart(t *testing.T) {
 
 	allowed := map[string][]string{
 		"cmd/musher":            {"internal/cli/catalog"},
+		"internal/cli":          {"internal/cli/catalog", "internal/cli/meta"},
 		"internal/cli/catalog":  {"internal/cli/kit", "internal/cli/config"},
 		"internal/cli/kit":      {"internal/cli/meta"},
 		"internal/cli/machine":  {"cmd/musher"},
@@ -349,6 +368,7 @@ func TestNounsAreApart(t *testing.T) {
 	}
 
 	want := []string{
+		"internal/cli may not import internal/cli/catalog: put what both need in a package they share",
 		"internal/cli/catalog may not import internal/cli/config: put what both need in a package they share",
 		"internal/cli/machine may not import cmd/musher: put what both need in a package they share",
 	}
@@ -357,21 +377,25 @@ func TestNounsAreApart(t *testing.T) {
 	}
 
 	// The table refuses what it does not name, and so a new noun starts apart.
-	pair := architecture{layers: map[string]layer{"internal/cli/a": commands, "internal/cli/b": commands}}
+	pair := architecture{layers: map[string]layer{"internal/cli": commands, "internal/cli/a": commands, "internal/cli/b": commands}}
+	if got := pair.entryOf("internal/cli/unlisted"); got != "" {
+		t.Errorf("internal/cli/unlisted is covered by %s, want an entry of its own", got)
+	}
 
-	imports := map[string][]string{"internal/cli/a": {"internal/cli/b"}, "internal/cli/b": {}}
+	imports := map[string][]string{"internal/cli": {}, "internal/cli/a": {"internal/cli/b"}, "internal/cli/b": {}}
 	if got := pair.violations(imports); len(got) != 1 || !strings.Contains(got[0], "internal/cli/a imports internal/cli/b: both are in Commands") {
 		t.Errorf("violations = %q, want the import of the other noun", got)
 	}
 }
 
 // nounsTogether are the imports that the table allows a package of commands and
-// that lead to another noun. Only the program itself has them all.
+// that lead to another noun. Only the program itself has them all, and gives them to
+// the root command in internal/cli.
 func nounsTogether(siblings map[string][]string) []string {
 	var found []string
 
 	for _, from := range slices.Sorted(maps.Keys(siblings)) {
-		if !strings.HasPrefix(from, "internal/cli/") {
+		if from != "internal/cli" && !strings.HasPrefix(from, "internal/cli/") {
 			continue
 		}
 

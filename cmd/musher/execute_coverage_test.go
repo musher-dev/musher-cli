@@ -14,7 +14,7 @@ import (
 func executeCmd(t *testing.T, args ...string) (stdout, stderr string, err error) {
 	t.Helper()
 
-	out, outBuf, errBuf := newTestWriter()
+	out, outBuf, errBuf := testWriter(false, false)
 
 	root := newRootCmdWithOutput(out)
 	root.SilenceErrors = true

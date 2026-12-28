@@ -14,7 +14,7 @@ enforced, and in two places: depguard's deny-lists in `.golangci.yml` and the te
 had come to differ by nine packages, and one entry named a package that was gone. Nothing stopped `errors` from
 importing `client`.
 
-`cmd/musher` holds every command in one package, and is to be split. Five rules about commands were tied to that path.
+`cmd/musher` held every command in one package, and was to be split. Five rules about commands were tied to that path.
 Code that moved out of it would have left them without anything failing.
 
 ## Decision
@@ -25,8 +25,10 @@ Code that moved out of it would have left them without anything failing.
 3. **A rule about commands applies to the Commands layer**, not to a path. A rule that finds nothing to check fails.
 4. **Only the Commands layer imports cobra**, so a command cannot be written where those rules do not look.
 5. **depguard keeps only other people's packages behind one door**, such as BuildKit behind `internal/build`.
-6. **The commands get packages of their own**, one for a noun or a few small related ones, and none imports another. What they
+6. **The commands have packages of their own**, one for a noun or a few small related ones, and none imports another. What they
    share is given to them, and is not looked up in a context.
+7. **Only the program, `cmd/musher`, imports every noun.** It gives the root command in `internal/cli` its list of commands,
+   and the home screen the builder. Another edition would be another list.
 
 ## Alternatives considered
 
@@ -45,4 +47,5 @@ Code that moved out of it would have left them without anything failing.
 ## Enforcement
 
 `TestLayers` holds the code to the table, `TestLayersRefuse` proves that it can fail, and `TestLayersAreAsDocumented`
-holds the diagram to it. `TestOnlyCommandsImportCobra` keeps commands where the rules about them look.
+holds the diagram to it. `TestNounsAreApart` keeps a noun, the home screen and the root command from importing a noun.
+`TestOnlyCommandsImportCobra` keeps commands where the rules about them look.

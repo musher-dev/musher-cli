@@ -1,13 +1,9 @@
 package main
 
 import (
-	"fmt"
-	"os"
-	"strings"
-
 	"github.com/spf13/cobra"
 
-	"github.com/musher-dev/musher-cli/internal/buildinfo"
+	"github.com/musher-dev/musher-cli/internal/cli"
 	"github.com/musher-dev/musher-cli/internal/cli/agent"
 	"github.com/musher-dev/musher-cli/internal/cli/auth"
 	"github.com/musher-dev/musher-cli/internal/cli/catalog"
@@ -15,20 +11,18 @@ import (
 	"github.com/musher-dev/musher-cli/internal/cli/configure"
 	"github.com/musher-dev/musher-cli/internal/cli/deployment"
 	"github.com/musher-dev/musher-cli/internal/cli/desk"
+	"github.com/musher-dev/musher-cli/internal/cli/home"
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/cli/machine"
 	"github.com/musher-dev/musher-cli/internal/cli/mcp"
 	"github.com/musher-dev/musher-cli/internal/cli/project"
 	"github.com/musher-dev/musher-cli/internal/cli/runner"
-	"github.com/musher-dev/musher-cli/internal/config"
-	"github.com/musher-dev/musher-cli/internal/env"
-	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
-	"github.com/musher-dev/musher-cli/internal/validate"
 )
 
-func init() {
-	cobra.EnableCommandSorting = false
-}
+// factory makes the commands of this program: they use the platform as the person who
+// signed in.
+var factory = kit.Factory{Service: kit.SignedIn}
 
 func defaultOutput() *output.Writer {
 	return output.Default()
@@ -50,194 +44,37 @@ func newRootCmd() *cobra.Command {
 }
 
 func newRootCmdWithOutput(out *output.Writer) *cobra.Command {
-	var (
-		flags     rootFlags
-		apiURL    string
-		apiKey    string
-		launchTUI bool
-	)
+	return cli.NewRoot(out, newProgram())
+}
 
-	rootCmd := &cobra.Command{
-		Use:   "musher",
-		Short: "Deploy containers to the Musher platform",
-		Long: `Deploy and manage containerized applications on the Musher platform.
-
-Run 'musher auth login' to get started. Run 'musher' on its own in a
-terminal to open the interactive UI.`,
-		SilenceUsage:  true,
-		SilenceErrors: true,
-		Args:          groupArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			if !launchTUI {
-				return cmd.Help()
-			}
-
-			return homeScreen.Run(cmd.Context(), out)
+// newProgram lists the commands of this program, under the headings of its help.
+func newProgram() *cli.Program {
+	return &cli.Program{
+		Groups: []cli.Group{
+			{ID: groupProject, Title: "Project:", Commands: []*cobra.Command{
+				project.NewInit(), project.NewValidate(), project.NewBuild(), project.NewDeploy(),
+			}},
+			{ID: groupRun, Title: "Run:", Commands: []*cobra.Command{
+				deployment.New(factory), deployment.NewStatus(factory), deployment.NewLogs(factory), deployment.NewReplica(factory),
+				agent.New(factory),
+			}},
+			{ID: groupConfigure, Title: "Configure:", Commands: []*cobra.Command{
+				configure.NewEnvironment(factory), configure.NewVariable(factory), configure.NewCustomDomain(factory),
+				configure.NewEndpoint(factory), configure.NewVolume(factory), configure.NewSharedVolume(factory),
+				configure.NewRegistryCredential(factory),
+			}},
+			{ID: groupDiscover, Title: "Discover:", Commands: []*cobra.Command{
+				catalog.NewListing(factory), catalog.NewBlueprint(factory), catalog.NewComponent(factory),
+			}},
+			{ID: groupOrganization, Title: "Organization:", Commands: []*cobra.Command{desk.New(factory)}},
+			{ID: groupMachine, Title: "This machine:", Commands: []*cobra.Command{
+				newWorkCmd(), auth.New(factory), configcmd.New(factory), machine.NewDoctor(factory), machine.NewUpdate(),
+				machine.NewVersion(factory), machine.NewCompletion(),
+			}},
+			{ID: groupAgents, Title: "For agents:", Commands: []*cobra.Command{mcp.New()}},
 		},
-		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
-			warnIfRoot(cmd, out)
-
-			overrides, err := buildConfigOverrides(cmd, apiURL, apiKey)
-			if err != nil {
-				return err
-			}
-
-			state, err := configureRootRuntime(cmd, out, &flags)
-			if err != nil {
-				return err
-			}
-
-			launchTUI = state.launchTUI
-
-			runs := lifecycleOf(cmd)
-			if runs.NoConfig {
-				return nil
-			}
-
-			// Load config once and store in context for all subcommands.
-			cfg := config.LoadWithOverrides(overrides)
-			cmd.SetContext(config.WithContext(cmd.Context(), cfg))
-
-			if !runs.NoUpdates {
-				maybeStartAgent(buildinfo.Version)
-			}
-
-			return nil
-		},
-		PersistentPostRunE: func(cmd *cobra.Command, _ []string) error {
-			if runs := lifecycleOf(cmd); !runs.NoConfig && !runs.NoUpdates {
-				renderUpdateNotice(output.FromContext(cmd.Context()), buildinfo.Version)
-			}
-
-			return nil
-		},
+		// Runner mode: the host agent runs it inside an isolation guest.
+		Hidden: []*cobra.Command{runner.New()},
+		Home:   home.New(project.Engine),
 	}
-
-	rootCmd.SetHelpTemplate(rootCmd.HelpTemplate() + "\nDocs: https://docs.musher.dev/\n")
-
-	rootCmd.PersistentFlags().BoolVar(&flags.jsonOutput, "json", false, "Output in JSON format")
-	rootCmd.PersistentFlags().BoolVar(&flags.quiet, "quiet", false, "Minimal output (for CI)")
-	rootCmd.PersistentFlags().BoolVar(&flags.noColor, "no-color", false, "Disable colored output")
-	rootCmd.PersistentFlags().BoolVar(&flags.noInput, "no-input", false, "Disable interactive prompts")
-	rootCmd.PersistentFlags().BoolVar(&flags.noTUI, "no-tui", false, "Print help instead of opening the interactive UI (or set MUSHER_NO_TUI)")
-	rootCmd.PersistentFlags().StringVar(&flags.logLevel, "log-level", "", "Log level: error, warn, info, debug")
-	rootCmd.PersistentFlags().StringVar(&flags.logFormat, "log-format", "", "Log format: json, text")
-	rootCmd.PersistentFlags().StringVar(&flags.logFile, "log-file", "", "Optional structured log file path")
-	rootCmd.PersistentFlags().StringVar(&flags.logStderr, "log-stderr", "", "Structured logging to stderr: auto, on, off")
-	rootCmd.PersistentFlags().StringVar(&apiURL, "api-url", "", "Override Musher API URL for this command")
-	rootCmd.PersistentFlags().StringVar(&apiKey, "api-key", "", "API key override (prefer MUSHER_API_KEY env var)")
-	rootCmd.PersistentFlags().String("org", "", "Organization to act in, by name, handle or ID (or set MUSHER_ORG)")
-	rootCmd.PersistentFlags().String("profile", "", "Configuration profile (or set MUSHER_PROFILE)")
-
-	_ = rootCmd.PersistentFlags().MarkHidden("log-level")  //nolint:errcheck // MarkHidden cannot fail for registered flags
-	_ = rootCmd.PersistentFlags().MarkHidden("log-format") //nolint:errcheck // MarkHidden cannot fail for registered flags
-	_ = rootCmd.PersistentFlags().MarkHidden("log-file")   //nolint:errcheck // MarkHidden cannot fail for registered flags
-	_ = rootCmd.PersistentFlags().MarkHidden("log-stderr") //nolint:errcheck // MarkHidden cannot fail for registered flags
-
-	rootCmd.SuggestionsMinimumDistance = 2
-	rootCmd.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
-		// `musher list --limit 5`: the unknown command is the mistake, and its
-		// flag only the first thing to fail.
-		if cmd.HasSubCommands() && cmd.Flags().NArg() > 0 {
-			return groupArgs(cmd, cmd.Flags().Args())
-		}
-
-		return &clierrors.CLIError{
-			Message: err.Error(),
-			Hint:    fmt.Sprintf("Run '%s --help' for available flags", cmd.CommandPath()),
-			Code:    clierrors.ExitUsage,
-		}
-	})
-
-	registerRootCommands(rootCmd)
-
-	return rootCmd
-}
-
-func warnIfRoot(cmd *cobra.Command, out *output.Writer) {
-	if os.Geteuid() == 0 && !lifecycleOf(cmd).RootOK {
-		out.Warning("Running as root is not recommended. Files created will be owned by root.")
-
-		if env.Get(env.SudoUser) != "" {
-			out.Warning("Credentials from 'musher auth login' are stored per-user and won't be accessible under sudo.")
-		}
-	}
-}
-
-// buildConfigOverrides validates the --api-url/--api-key/--profile/--org flags and
-// packages them as explicit config overrides.
-//
-// These used to be applied by mutating the process environment via os.Setenv,
-// which leaked into any goroutine that read the environment concurrently and
-// made the flags untestable without t.Setenv. Passing them through the config
-// loader keeps the precedence explicit and the API key out of viper (and so out
-// of anything Config.Set would persist to disk).
-func buildConfigOverrides(cmd *cobra.Command, apiURL, apiKey string) (config.Overrides, error) {
-	overrides := config.Overrides{APIKey: strings.TrimSpace(apiKey)}
-
-	if profileFlag, err := cmd.Flags().GetString("profile"); err == nil {
-		overrides.Profile = config.ResolveProfile(profileFlag)
-	}
-
-	if organization, err := cmd.Flags().GetString("org"); err == nil {
-		overrides.Organization = strings.TrimSpace(organization)
-	}
-
-	if trimmed := strings.TrimSpace(apiURL); trimmed != "" {
-		validatedURL, err := validateAPIURL(trimmed)
-		if err != nil {
-			return config.Overrides{}, &clierrors.CLIError{
-				Message: fmt.Sprintf("Invalid API URL: %v", err),
-				Hint:    "Use --api-url with a valid absolute URL, e.g. https://api.musher.dev",
-				Code:    clierrors.ExitUsage,
-			}
-		}
-
-		overrides.APIURL = validatedURL
-	}
-
-	return overrides, nil
-}
-
-func registerRootCommands(rootCmd *cobra.Command) {
-	rootCmd.AddGroup(
-		&cobra.Group{ID: groupProject, Title: "Project:"},
-		&cobra.Group{ID: groupRun, Title: "Run:"},
-		&cobra.Group{ID: groupConfigure, Title: "Configure:"},
-		&cobra.Group{ID: groupDiscover, Title: "Discover:"},
-		&cobra.Group{ID: groupOrganization, Title: "Organization:"},
-		&cobra.Group{ID: groupMachine, Title: "This machine:"},
-		&cobra.Group{ID: groupAgents, Title: "For agents:"},
-	)
-
-	addToGroup(rootCmd, groupProject, project.NewInit(), project.NewValidate(), project.NewBuild(), project.NewDeploy())
-	addToGroup(rootCmd, groupRun, deployment.New(factory), deployment.NewStatus(factory), deployment.NewLogs(factory), deployment.NewReplica(factory), agent.New(factory))
-	addToGroup(rootCmd, groupConfigure, configure.NewEnvironment(factory), configure.NewVariable(factory),
-		configure.NewCustomDomain(factory), configure.NewEndpoint(factory), configure.NewVolume(factory),
-		configure.NewSharedVolume(factory), configure.NewRegistryCredential(factory))
-	addToGroup(rootCmd, groupDiscover, catalog.NewListing(factory), catalog.NewBlueprint(factory), catalog.NewComponent(factory))
-	addToGroup(rootCmd, groupOrganization, desk.New(factory))
-	addToGroup(rootCmd, groupMachine, newWorkCmd(),
-		auth.New(factory), configcmd.New(factory), machine.NewDoctor(factory), machine.NewUpdate(),
-		machine.NewVersion(factory), machine.NewCompletion())
-	addToGroup(rootCmd, groupAgents, mcp.New())
-
-	// Runner mode, hidden: the host agent runs it inside an isolation guest.
-	rootCmd.AddCommand(runner.New())
-}
-
-func addToGroup(rootCmd *cobra.Command, group string, commands ...*cobra.Command) {
-	for _, cmd := range commands {
-		cmd.GroupID = group
-		rootCmd.AddCommand(cmd)
-	}
-}
-
-func validateAPIURL(raw string) (string, error) {
-	validatedURL, err := validate.APIURL(raw)
-	if err != nil {
-		return "", clierrors.Wrap(clierrors.ExitConfig, "Invalid API URL", err)
-	}
-
-	return validatedURL, nil
 }

@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"fmt"
@@ -8,6 +8,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/musher-dev/musher-cli/internal/buildinfo"
+	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	"github.com/musher-dev/musher-cli/internal/env"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/observability"
@@ -36,10 +37,10 @@ type rootRuntimeState struct {
 	launchTUI bool
 }
 
-func configureRootRuntime(cmd *cobra.Command, out *output.Writer, flags *rootFlags) (*rootRuntimeState, error) {
-	out.JSON = pickBoolFlagOrEnv(flags.jsonOutput, env.JSON)
-	out.Quiet = pickBoolFlagOrEnv(flags.quiet, env.Quiet)
-	out.NoInput = pickBoolFlagOrEnv(flags.noInput, env.NoInput) || pickBoolFlagOrEnv(false, env.CI)
+func configureRootRuntime(cmd *cobra.Command, out *output.Writer, flags *rootFlags, home Home) (*rootRuntimeState, error) {
+	out.JSON = meta.PickBoolFlagOrEnv(flags.jsonOutput, env.JSON)
+	out.Quiet = meta.PickBoolFlagOrEnv(flags.quiet, env.Quiet)
+	out.NoInput = meta.PickBoolFlagOrEnv(flags.noInput, env.NoInput) || meta.PickBoolFlagOrEnv(false, env.CI)
 
 	if flags.noColor {
 		out.SetNoColor(true)
@@ -48,19 +49,19 @@ func configureRootRuntime(cmd *cobra.Command, out *output.Writer, flags *rootFla
 	// Decided before the logger exists: the home screen owns the terminal
 	// through the alternate screen, and structured logs written to stderr
 	// would draw over it.
-	launchTUI := cmd == cmd.Root() && homeScreen.Opens(out, flags.noTUI)
+	launchTUI := home != nil && cmd == cmd.Root() && home.Opens(out, flags.noTUI)
 
 	// With --json stderr has one object, the error. Logs still go to the file, and
 	// --log-stderr on asks for them here too.
-	stderrLogs := pickFlagOrEnv(flags.logStderr, env.LogStderr, "")
+	stderrLogs := meta.PickFlagOrEnv(flags.logStderr, env.LogStderr, "")
 	if stderrLogs == "" && out.JSON {
 		stderrLogs = "off"
 	}
 
 	logCfg := observability.Config{
-		Level:          pickFlagOrEnv(flags.logLevel, env.LogLevel, "info"),
-		Format:         pickFlagOrEnv(flags.logFormat, env.LogFormat, "json"),
-		LogFile:        pickFlagOrEnv(flags.logFile, env.LogFile, ""),
+		Level:          meta.PickFlagOrEnv(flags.logLevel, env.LogLevel, "info"),
+		Format:         meta.PickFlagOrEnv(flags.logFormat, env.LogFormat, "json"),
+		LogFile:        meta.PickFlagOrEnv(flags.logFile, env.LogFile, ""),
 		StderrMode:     tuiStderrMode(stderrLogs, launchTUI),
 		InteractiveTTY: launchTUI,
 		SessionID:      uuid.NewString(),

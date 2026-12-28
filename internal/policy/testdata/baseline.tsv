@@ -1,6 +1,5 @@
 # What is over a limit of internal/policy/limits_test.go: name, tab, lines. Lower a number or remove a line, and never
 # raise or add one.
-cmd/musher/root.go:newRootCmdWithOutput	104
 internal/build/cnb/cnb.go:solve	85
 internal/client/deployments.go	746
 internal/client/stream/stream.go	521

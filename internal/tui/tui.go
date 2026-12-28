@@ -13,7 +13,7 @@
 // Error convention: errors that flow through tea.Msg values inside the
 // bubbletea program use stdlib errors.New — they are internal state, not
 // user-facing diagnostics. Errors that escape the program back to the caller
-// in cmd/musher (i.e. the value returned by Run / RunApp) MUST be wrapped as
+// in internal/cli/home (i.e. the value returned by Run / RunApp) MUST be wrapped as
 // *internal/errors.CLIError so the cmd layer can render them with the standard
 // exit code, hint, and error code surface. The wrap happens at the program
 // boundary (see RunApp), not inside individual screens.

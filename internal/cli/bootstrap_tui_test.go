@@ -1,9 +1,10 @@
-package main
+package cli
 
 import (
 	"bytes"
 	"testing"
 
+	"github.com/musher-dev/musher-cli/internal/cli/home"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/terminal"
 	"github.com/musher-dev/musher-cli/internal/testutil"
@@ -36,12 +37,13 @@ func TestTUIStderrMode(t *testing.T) {
 func TestConfigureRootRuntimeNoTUIUnderTest(t *testing.T) {
 	testutil.OverridePaths(t, t.TempDir())
 
-	root := newRootCmd()
+	screen := home.New(nil)
+	root := NewRoot(output.NewWriter(&bytes.Buffer{}, &bytes.Buffer{}, &terminal.Info{}), &Program{Home: screen})
 	root.SetContext(t.Context())
 
 	out := output.NewWriter(&bytes.Buffer{}, &bytes.Buffer{}, &terminal.Info{IsTTY: true})
 
-	state, err := configureRootRuntime(root, out, &rootFlags{})
+	state, err := configureRootRuntime(root, out, &rootFlags{}, screen)
 	if err != nil {
 		t.Fatalf("configureRootRuntime() error = %v", err)
 	}

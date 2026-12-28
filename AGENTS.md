@@ -123,8 +123,8 @@ depend on its environment, exit codes and documents.
   The API key stays outside viper, so `Config.Set` can never write it to disk.
 - **Secrets never come from a flag's value.** `internal/cli/kit/value.go` reads them.
 - **Retired config keys are reported**, never ignored (`config.RetiredKeyReason`).
-- **The interactive UI** declares narrow interfaces, which `cmd/musher` adapts. Never store a `context.Context` in a struct.
-  It does not import `workflow`, so the build engine stays out of its tests.
+- **The interactive UI** declares narrow interfaces, which `internal/cli/home` adapts. Never store a `context.Context` in a
+  struct. It does not import `workflow`, so the build engine stays out of its tests.
 - **A new package** gets a layer in `internal/policy/layers_test.go`, or the build fails. Widening that table is an
   architecture change: say why in the pull request.
 

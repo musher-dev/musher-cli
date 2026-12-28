@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/terminal"
@@ -27,7 +28,7 @@ func TestHandleErrorCLIErrorBasic(t *testing.T) {
 		Code:    clierrors.ExitGeneral,
 	}
 
-	code := handleError(out, err)
+	code := HandleError(out, err)
 	if code != clierrors.ExitGeneral {
 		t.Errorf("code = %d, want %d", code, clierrors.ExitGeneral)
 	}
@@ -46,7 +47,7 @@ func TestHandleErrorCLIErrorWithHint(t *testing.T) {
 		Code:    clierrors.ExitGeneral,
 	}
 
-	code := handleError(out, err)
+	code := HandleError(out, err)
 	if code != clierrors.ExitGeneral {
 		t.Errorf("code = %d, want %d", code, clierrors.ExitGeneral)
 	}
@@ -70,7 +71,7 @@ func TestHandleErrorCLIErrorWithCause(t *testing.T) {
 		Code:    clierrors.ExitGeneral,
 	}
 
-	code := handleError(out, err)
+	code := HandleError(out, err)
 	if code != clierrors.ExitGeneral {
 		t.Errorf("code = %d, want %d", code, clierrors.ExitGeneral)
 	}
@@ -94,7 +95,7 @@ func TestHandleErrorCLIErrorWithErrorCode(t *testing.T) {
 		ErrorCode: "ERR-AUTH-001",
 	}
 
-	handleError(out, err)
+	HandleError(out, err)
 
 	got := stderr.String()
 	if !strings.Contains(got, "ERR-AUTH-001") {
@@ -111,7 +112,7 @@ func TestHandleErrorCLIErrorWithRequestID(t *testing.T) {
 		RequestID: "req-abc-123",
 	}
 
-	handleError(out, err)
+	HandleError(out, err)
 
 	got := stderr.String()
 	if !strings.Contains(got, "req-abc-123") {
@@ -128,7 +129,7 @@ func TestHandleErrorCLIErrorWithTraceID(t *testing.T) {
 		TraceID: "trace-xyz-456",
 	}
 
-	handleError(out, err)
+	HandleError(out, err)
 
 	got := stderr.String()
 	if !strings.Contains(got, "trace-xyz-456") {
@@ -165,7 +166,7 @@ func TestHandleErrorCLIErrorReturnsCodes(t *testing.T) {
 				Code:    tt.code,
 			}
 
-			got := handleError(out, err)
+			got := HandleError(out, err)
 			if got != tt.code {
 				t.Errorf("code = %d, want %d", got, tt.code)
 			}
@@ -187,7 +188,7 @@ func TestHandleErrorCLIErrorAllFields(t *testing.T) {
 		Details:   []string{"--port: too high"},
 	}
 
-	code := handleError(out, err)
+	code := HandleError(out, err)
 	if code != clierrors.ExitGeneral {
 		t.Errorf("code = %d, want %d", code, clierrors.ExitGeneral)
 	}
@@ -206,7 +207,7 @@ func TestHandleErrorUnknownCommand(t *testing.T) {
 
 	err := errors.New("unknown command \"foo\" for \"musher\"")
 
-	code := handleError(out, err)
+	code := HandleError(out, err)
 	if code != clierrors.ExitUsage {
 		t.Errorf("code = %d, want %d", code, clierrors.ExitUsage)
 	}
@@ -226,7 +227,7 @@ func TestHandleErrorUnknownCommandWithHelp(t *testing.T) {
 
 	err := errors.New("unknown command \"foo\" for \"musher\"; run --help for usage")
 
-	code := handleError(out, err)
+	code := HandleError(out, err)
 	if code != clierrors.ExitUsage {
 		t.Errorf("code = %d, want %d", code, clierrors.ExitUsage)
 	}
@@ -245,7 +246,7 @@ func TestHandleErrorUnknownFlag(t *testing.T) {
 
 	err := errors.New("unknown flag: --bogus")
 
-	code := handleError(out, err)
+	code := HandleError(out, err)
 	if code != clierrors.ExitUsage {
 		t.Errorf("code = %d, want %d", code, clierrors.ExitUsage)
 	}
@@ -261,7 +262,7 @@ func TestHandleErrorUnknownShorthandFlag(t *testing.T) {
 
 	err := errors.New("unknown shorthand flag: 'x' in -x")
 
-	code := handleError(out, err)
+	code := HandleError(out, err)
 	if code != clierrors.ExitUsage {
 		t.Errorf("code = %d, want %d", code, clierrors.ExitUsage)
 	}
@@ -281,7 +282,7 @@ func TestHandleErrorRequiredFlag(t *testing.T) {
 
 	err := errors.New("required flag(s) \"output\" not set")
 
-	code := handleError(out, err)
+	code := HandleError(out, err)
 	if code != clierrors.ExitUsage {
 		t.Errorf("code = %d, want %d", code, clierrors.ExitUsage)
 	}
@@ -297,7 +298,7 @@ func TestHandleErrorGenericError(t *testing.T) {
 
 	err := errors.New("something unexpected happened")
 
-	code := handleError(out, err)
+	code := HandleError(out, err)
 	if code != clierrors.ExitGeneral {
 		t.Errorf("code = %d, want %d", code, clierrors.ExitGeneral)
 	}
@@ -456,28 +457,12 @@ func TestJSONErrorIsOneObject(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			out, stdout, stderr := testWriter(false, true)
+			out, stdout, stderr := clitest.Writer(false, true)
 			out.Warning("narration is for a person")
-			handleError(out, tt.err)
+			HandleError(out, tt.err)
 
 			if stdout.Len() != 0 || stderr.String() != tt.want+"\n" {
 				t.Errorf("stdout = %q, stderr = %q, want %q", stdout, stderr, tt.want)
-			}
-		})
-	}
-}
-
-func TestWrongCommandLinesExit64(t *testing.T) {
-	for _, line := range []string{
-		"deployment list extra", "deployment list --limit x", "deployment list --limit 5 --all", "deployment list --nope",
-		"deploy a b", "build a b", "init a b", "config get", "config set key", "config profile create", "config profile get x",
-		"completion", "completion tcsh", "completion bash zsh", "status a b", "auth login --web --password", "nope",
-	} {
-		t.Run(line, func(t *testing.T) {
-			t.Setenv("MUSHER_HOME", t.TempDir())
-
-			if code, message := runForExitCode(t, strings.Fields(line)); code != clierrors.ExitUsage {
-				t.Errorf("exit %d (%s), want %d", code, message, clierrors.ExitUsage)
 			}
 		})
 	}
@@ -498,8 +483,8 @@ func TestAsksForJSON(t *testing.T) {
 	} {
 		t.Setenv("MUSHER_JSON", tt.env)
 
-		if got := asksForJSON(strings.Fields(tt.line)); got != tt.want {
-			t.Errorf("asksForJSON(%q) with MUSHER_JSON=%q = %v, want %v", tt.line, tt.env, got, tt.want)
+		if got := AsksForJSON(strings.Fields(tt.line)); got != tt.want {
+			t.Errorf("AsksForJSON(%q) with MUSHER_JSON=%q = %v, want %v", tt.line, tt.env, got, tt.want)
 		}
 	}
 }

@@ -94,7 +94,7 @@ same reporter ([decision 0003](../decisions/0003-the-cli-reports-how-an-agent-is
 ### One name each
 
 A command has no alias. When a command is renamed, the old name goes at once, with no deprecated copy. Add it to
-`movedCommands` in `cmd/musher/root.go`, so that it fails and says what to type now:
+`MovedCommands` in `internal/cli/meta/arguments.go`, so that it fails and says what to type now:
 
 ```console
 $ musher list
@@ -261,7 +261,7 @@ This adds `musher deployment restart [name]`.
    Each takes the `kit.Factory` that the noun's `New` got from `cmd/musher`, and then the specification. They count the
    arguments from `Use`, sign in, page, ask, and print `--json`. A command that only holds others
    is made with `NewNounCmd`. `ByID` lets an ID stand in for `--deployment`. A new noun at the root goes in its help group in
-   `registerRootCommands`.
+   `newProgram`, in `cmd/musher/root.go`.
 
    A command that runs until it is stopped, or that must not read the config, also declares its lifecycle
    ([Architecture](architecture.md#commands-that-keep-running)).

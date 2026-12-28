@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/musher-dev/musher-cli/internal/buildinfo"
+	"github.com/musher-dev/musher-cli/internal/cli"
 )
 
 // Version information (set via ldflags during build).
@@ -36,9 +37,9 @@ func run() (exitCode int) {
 
 	rootCmd := newRootCmdWithOutput(out)
 	if err := rootCmd.Execute(); err != nil {
-		out.JSON = out.JSON || asksForJSON(os.Args[1:])
+		out.JSON = out.JSON || cli.AsksForJSON(os.Args[1:])
 
-		return handleError(out, err)
+		return cli.HandleError(out, err)
 	}
 
 	return 0

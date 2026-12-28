@@ -320,7 +320,7 @@ func TestResolveDeployInputNeedsSomething(t *testing.T) {
 	t.Run("no image and no project", func(t *testing.T) {
 		t.Parallel()
 
-		// The test binary runs in cmd/musher, which has no project, so
+		// The test binary runs in this directory, which has no project, so
 		// discovery legitimately finds nothing here.
 		_, err := resolveDeployInput(clitest.DiscardWriter(), nil, &deployFlags{}, config.Load())
 		if err == nil {
