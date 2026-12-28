@@ -12,6 +12,10 @@ vars:
   NILAWAY_VERSION: v0.0.0-20261219224529-b6c9e6a8ff7a
   LEFTHOOK_VERSION: v2.1.5
   OAPI_CODEGEN_VERSION: v2.8.2
+  DEADCODE_VERSION: v0.54.0
+  # The size `check:size` allows the linux/amd64 program, in MB (10^6 bytes).
+  # It may only come down.
+  MAX_BINARY_MB: '62'
   # The total coverage floor `check:coverage:floor` enforces, locally and in CI.
   # Override one run with `task check:coverage:floor COVERAGE_THRESHOLD=80`.
   COVERAGE_THRESHOLD: '78'
@@ -116,6 +120,7 @@ tasks:
       - task: check:mod
       - task: check:policy
       - task: check:lint
+      - task: check:dead-code
 
   check:ci:test:
     desc: CI test group (tests, coverage, vulnerabilities)
@@ -128,6 +133,7 @@ tasks:
     desc: CI build verification group (compile, contracts, install)
     cmds:
       - task: check:compile
+      - task: check:size
       - task: check:runner-client
       - task: check:contracts
       - task: contracts:check
@@ -269,18 +275,50 @@ tasks:
       - python3 scripts/vulncheck.py
 
   check:nilaway:
-    desc: Run NilAway nil-safety analysis (advisory — does not block CI)
+    desc: Report what NilAway finds, failing only when it breaks
     preconditions:
       - sh: command -v nilaway >/dev/null 2>&1
         msg: "nilaway is required. Run 'task setup:tools' first."
     cmds:
       - |
         echo "Running NilAway nil-safety analysis..."
-        if ! timeout 600 nilaway -include-pkgs="{{.MODULE}}" -exclude-test-files ./... 2>&1; then
-          echo ""
-          echo "NilAway reported findings above. Review for genuine nil risks."
-          echo "Note: some findings may be false positives from cross-package analysis."
+        # The findings are advice: many are false positives, and moving code to
+        # another package adds some. No finding from a run that failed is a
+        # broken run.
+        status=0
+        out=$(timeout 600 nilaway -include-pkgs="{{.MODULE}}" -exclude-test-files ./... 2>&1) || status=$?
+        found=$(echo "$out" | grep -c 'Potential nil panic detected' || true)
+        echo "$out"
+        if [ "$status" -ne 0 ] && [ "$found" -eq 0 ]; then
+          echo "FAIL: NilAway did not finish (exit $status)"
+          exit 1
         fi
+        echo "NilAway finds $found possible nil panics."
+
+  check:dead-code:
+    desc: Fail on a function that neither the program nor a test can reach
+    cmds:
+      - |
+        out=$(go run golang.org/x/tools/cmd/deadcode@{{.DEADCODE_VERSION}} -test ./...)
+        if [ -n "$out" ]; then
+          echo "$out"
+          echo "FAIL: nothing reaches the functions above; delete them"
+          exit 1
+        fi
+
+  check:size:
+    desc: Fail when the released linux/amd64 program would be larger than MAX_BINARY_MB
+    cmds:
+      - |
+        tmp=$(mktemp -d)
+        trap 'rm -rf "$tmp"' EXIT
+        CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags '-s -w' -o "$tmp/musher" ./cmd/musher
+        bytes=$(wc -c < "$tmp/musher")
+        if [ "$bytes" -gt $(({{.MAX_BINARY_MB}} * 1000000)) ]; then
+          echo "FAIL: the program is $bytes bytes, and {{.MAX_BINARY_MB}} MB is the limit"
+          exit 1
+        fi
+        echo "OK: the program is $bytes bytes of {{.MAX_BINARY_MB}} MB"
 
   check:coverage:floor:
     desc: Enforce minimum test coverage
@@ -510,10 +548,12 @@ tasks:
 
   check:pre-push:
     desc: Run the pre-push verification suite
-    deps:
-      - check:policy
-      - check:lint
-      - check:test
+    # In turn, the quickest first. Each uses every CPU, so side by side they took
+    # longer in a new worktree, the linter ran out of time and tests missed theirs.
+    cmds:
+      - task: check:policy
+      - task: check:lint
+      - task: check:test
 
   check:release:
     desc: Validate the checked-in GoReleaser configuration

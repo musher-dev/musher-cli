@@ -6,13 +6,6 @@ import (
 	"testing"
 )
 
-// SetEnv sets an environment variable for the duration of the test.  The
-// original value is restored via t.Cleanup.
-func SetEnv(t *testing.T, key, value string) {
-	t.Helper()
-	t.Setenv(key, value)
-}
-
 // WriteFile creates a file at dir/name with the given content and returns its
 // absolute path.  The file is created with mode 0o644.
 func WriteFile(t *testing.T, dir, name, content string) string {

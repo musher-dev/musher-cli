@@ -212,6 +212,14 @@ func tagDigest(t *testing.T, ref, password string) string {
 	return desc.Digest.String()
 }
 
+// A credential is accepted for two clockTTL at most, and a step that takes
+// outlivesClock outlives it. The first is also how long a busy machine has to
+// answer a refusal with a new token: at 150 ms the push hook missed it.
+const (
+	clockTTL      = 450 * time.Millisecond
+	outlivesClock = 1200 * time.Millisecond
+)
+
 // grantClock hands out the password of the current grant generation, the way
 // the runner's grant source renews a grant when it is due: generation g is
 // pass-g, issued at g*ttl, and the registry accepts it until (g+2)*ttl.
@@ -251,9 +259,9 @@ func TestPushLayoutOutlivesItsCredential(t *testing.T) {
 	t.Parallel()
 
 	reg := newTokenRegistry(t)
-	clock := &grantClock{host: reg.host(), start: time.Now(), ttl: 150 * time.Millisecond}
+	clock := &grantClock{host: reg.host(), start: time.Now(), ttl: clockTTL}
 	reg.valid = clock.accepts
-	reg.uploadDelay = 400 * time.Millisecond
+	reg.uploadDelay = outlivesClock
 
 	dir, want := writeTestLayout(t, 3)
 	ref := reg.host() + "/acme/web:build-0123456789abcdef"
@@ -287,11 +295,11 @@ func TestPushLayoutReexchangesATokenRefusedWithoutAChallenge(t *testing.T) {
 	t.Parallel()
 
 	reg := newTokenRegistry(t)
-	clock := &grantClock{host: reg.host(), start: time.Now(), ttl: 150 * time.Millisecond}
+	clock := &grantClock{host: reg.host(), start: time.Now(), ttl: clockTTL}
 	reg.valid = clock.accepts
-	reg.uploadDelay = 400 * time.Millisecond
+	reg.uploadDelay = outlivesClock
 	reg.bareRefusal = true
-	reg.holdManifest = 400 * time.Millisecond
+	reg.holdManifest = outlivesClock
 
 	dir, want := writeTestLayout(t, 3)
 	ref := reg.host() + "/acme/web:build-3"
@@ -326,9 +334,9 @@ func TestPushLayoutFailsOnAFrozenCredential(t *testing.T) {
 	t.Parallel()
 
 	reg := newTokenRegistry(t)
-	clock := &grantClock{host: reg.host(), start: time.Now(), ttl: 150 * time.Millisecond, frozen: true}
+	clock := &grantClock{host: reg.host(), start: time.Now(), ttl: clockTTL, frozen: true}
 	reg.valid = clock.accepts
-	reg.uploadDelay = 400 * time.Millisecond
+	reg.uploadDelay = outlivesClock
 
 	dir, _ := writeTestLayout(t, 3)
 

@@ -29,17 +29,7 @@ import (
 
 var errUnexpectedModel = errors.New("unexpected model type from TUI program")
 
-// Run wraps a screen in an App, runs the BubbleTea program, and extracts the
-// result. It is the entry point every command-level TUI launcher should use
-// unless it needs App-level wiring, in which case it builds an App itself and
-// calls RunApp.
-func Run(screen Screen) (*Result, error) {
-	return RunApp(NewApp(screen))
-}
-
-// RunApp executes a pre-configured App. Use this overload when the caller
-// needs to install a palette factory or other App-level wiring before the
-// program starts.
+// RunApp runs an App and extracts its result.
 func RunApp(app *App) (*Result, error) {
 	p := tea.NewProgram(app)
 

@@ -313,21 +313,20 @@ func TestCommandsRenewASessionOnce(t *testing.T) {
 }
 
 // TestALongCommandRenewsMidway: the token is asked for again on each request.
+// Every session here is due for renewal from the start, so no clock is raced.
 func TestALongCommandRenewsMidway(t *testing.T) {
 	cfg := authtest.Config(t)
-	authtest.StoreSession(t, cfg, &auth.StoredSession{AccessToken: "first", RefreshToken: "one", ExpiresAt: time.Now().Add(31 * time.Second)})
+	due := time.Now()
+	authtest.StoreSession(t, cfg, &auth.StoredSession{AccessToken: "first", RefreshToken: "one", ExpiresAt: due})
 
+	next := map[string]string{"one": "two", "two": "three"}
 	bearer := liveSession(cfg, func(_ context.Context, stored *auth.StoredSession) (*auth.StoredSession, error) {
-		return &auth.StoredSession{AccessToken: "after-" + stored.RefreshToken, RefreshToken: "two", ExpiresAt: time.Now().Add(time.Hour)}, nil
+		return &auth.StoredSession{AccessToken: "after-" + stored.RefreshToken, RefreshToken: next[stored.RefreshToken], ExpiresAt: due}, nil
 	})
 
-	if token, err := bearer(t.Context()); err != nil || token != "first" {
-		t.Fatalf("token = %q, %v, want the stored one", token, err)
-	}
-
-	time.Sleep(1100 * time.Millisecond)
-
-	if token, err := bearer(t.Context()); err != nil || token != "after-one" {
-		t.Errorf("token = %q, %v, want a renewed one", token, err)
+	for _, want := range []string{"after-one", "after-two"} {
+		if token, err := bearer(t.Context()); err != nil || token != want {
+			t.Errorf("token = %q, %v, want %q", token, err, want)
+		}
 	}
 }
