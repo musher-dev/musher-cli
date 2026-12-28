@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -788,6 +789,39 @@ func TestBackoffPolicyZeroValueUsesDefaults(t *testing.T) {
 
 	if got := (BackoffPolicy{}).Delay(100, 1); got != DefaultBackoffMax {
 		t.Errorf("Delay = %v, want %v", got, DefaultBackoffMax)
+	}
+}
+
+// TestFollowDefaultWaits pins the tries and the longest waits of a follower that is
+// given neither, which is how every command follows a stream.
+func TestFollowDefaultWaits(t *testing.T) {
+	t.Parallel()
+
+	for random, want := range map[float64][]time.Duration{
+		0: {0, 0, 0, 0, 0, 0, 0},
+		0.5: {
+			250 * time.Millisecond, 500 * time.Millisecond, time.Second, 2 * time.Second,
+			4 * time.Second, 8 * time.Second, 15 * time.Second,
+		},
+		1: {
+			500 * time.Millisecond, time.Second, 2 * time.Second, 4 * time.Second,
+			8 * time.Second, 16 * time.Second, 30 * time.Second,
+		},
+	} {
+		minter := &fakeMinter{err: errors.New("down")}
+		clock := &fakeClock{}
+
+		err := Follow(t.Context(), minter, &fakeOpener{}, Options{Clock: clock, Rand: func() float64 { return random }},
+			func(Event) error { return nil })
+		if err == nil || minter.callCount() != 8 {
+			t.Errorf("random %v: %d tries, %v, want 8", random, minter.callCount(), err)
+		}
+
+		// The follower does not sleep at all when the wait is 0.
+		want = slices.DeleteFunc(want, func(wait time.Duration) bool { return wait == 0 })
+		if !slices.Equal(clock.sleeps, want) {
+			t.Errorf("random %v: waits = %v, want %v", random, clock.sleeps, want)
+		}
 	}
 }
 

@@ -121,6 +121,19 @@ func checkWaits(t *testing.T, waits []time.Duration, most time.Duration, schedul
 	}
 }
 
+// TestSchedules pins the numbers exactly: the waits above are only near them.
+func TestSchedules(t *testing.T) {
+	t.Parallel()
+
+	if want := (client.BackoffPolicy{Base: 30 * time.Second, Max: 5 * time.Minute, Jitter: 0.3}); unanswered != want {
+		t.Errorf("unanswered = %+v, want %+v", unanswered, want)
+	}
+
+	if want := (client.BackoffPolicy{Base: time.Minute, Max: time.Hour, Jitter: 0.3}); refused != want {
+		t.Errorf("refused = %+v, want %+v", refused, want)
+	}
+}
+
 // TestRunTriesARefusalAgainSoon: a platform that is being deployed can refuse once,
 // and Musher tells an agent's sponsor after ten minutes of silence.
 func TestRunTriesARefusalAgainSoon(t *testing.T) {
