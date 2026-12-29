@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.15](https://github.com/musher-dev/musher-cli/compare/v0.8.14...v0.8.15) (2026-12-29)
+
+
+### Features
+
+* **cli:** print how an agent would start with agent run --dry-run ([#259](https://github.com/musher-dev/musher-cli/issues/259)) ([2f778a6](https://github.com/musher-dev/musher-cli/commit/2f778a6a5cc54577b99b069c32ea39acd08a30f4))
+
 ## [0.8.14](https://github.com/musher-dev/musher-cli/compare/v0.8.13...v0.8.14) (2026-12-29)
 
 
