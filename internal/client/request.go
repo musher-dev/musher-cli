@@ -101,7 +101,7 @@ func (c *Client) newHTTPRequest(ctx context.Context, r *request, auth bool) (*ht
 	)
 
 	if r.body != nil {
-		payload, err = json.Marshal(r.body)
+		payload, err = EncodeBody(r.body)
 		if err != nil {
 			return nil, repoerrors.Errorf("encode %s request body: %w", r.op, err)
 		}

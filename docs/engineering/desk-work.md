@@ -3,14 +3,15 @@
 A desk's work is one ordered **worklist** of **work items**, kept in a file on this machine. Agents change it through an
 MCP server. People read it with `musher work`, and steer it where the work comes from, such as a GitHub issue.
 
-Nobody has to be signed in, and nothing is sent anywhere. What an item is and how it may change is
+Nobody has to be signed in, and nothing is sent anywhere until an agent [claims its desk on Musher](#send-the-work-to-musher).
+What an item is and how it may change is
 [desk v2 §13](https://github.com/musher-dev/specifications/blob/main/specifications/desk/v2/spec.md#worklist) in the
 specifications. Why the CLI works this way is in
 [decision 0002](../decisions/0002-agents-change-a-local-worklist-over-mcp.md).
 
-`musher desk work` is something else: the desk's worklist on the Musher platform, which needs a sign-in. The two are not
-synchronized yet. The file has room for what a sync has to know
-([decision 0006](../decisions/0006-the-worklist-is-local-first-and-a-separate-program-syncs-it.md)), and no command uses it.
+`musher desk work` is about the desk's worklist on the Musher platform, which needs a sign-in. Once an agent claims its desk,
+that one is a copy of the list here
+([decision 0006](../decisions/0006-the-worklist-is-local-first-and-a-separate-program-syncs-it.md)).
 
 ## See the work
 
@@ -94,6 +95,56 @@ A text with a control character is `INVALID`, because Musher refuses one too. Li
 lines, but not in a title, a name or another text of one line. A link may not hold white space either. Joined emoji and
 right-to-left text are fine.
 
+## Send the work to Musher
+
+```bash
+musher desk work sync --desk support --once --yes   # by hand, once: claim the desk, and send what is open
+musher desk work sync --desk support                # beside the agent, from then on
+```
+
+Run it signed in as the agent that staffs the desk, with `musher auth login --agent`. The Viewer role is enough. An API key that
+may not read desks is not: the sync looks the desk up first, like every `musher desk` command. The server of `musher mcp serve`
+needs no sign-in, and does not notice whether a sync runs.
+
+| Flag | Meaning |
+| --- | --- |
+| `--once` | One round, and then exit: 0 when Musher has everything |
+| `--yes` | Claim the worklist without being asked. Without it and without a terminal, a first claim fails with code 15 |
+| `--take-over N` | Replace writer N, which the refusal names |
+
+**The first claim** says what it does and asks. Musher gets the open items with their history, and every change from then on. Of
+the work closed here earlier it gets only what it still shows as open, by id or by source, and closes that too. Nobody can change
+the worklist on Musher directly any more: `musher desk work take` and `end` then say who keeps it.
+
+**One list keeps a desk's worklist.** A sync never replaces another one by itself. When it does so with `--take-over`, the other
+one stops at its next request, and keeps its work.
+
+A sync that runs looks at the file every 5 seconds and asks Musher every minute. It says on stderr when it sent something, which
+items were not applied and why, and trouble once when it begins. While Musher cannot be reached it tries again, less and less
+often. It stops within 10 seconds of SIGTERM, wherever it is: the next one finds out what became of a send.
+
+| Exit code | Means | A supervisor should |
+| --- | --- | --- |
+| 0 | It was told to stop, or `--once` sent everything | Start it again when it is needed |
+| 10 | Another list keeps the worklist, or the file here is another desk's or was put back from a backup | Leave it and tell a person |
+| 15 | Nobody agreed to the first claim | Leave it and tell a person |
+| 16 | This list kept the worklist and does no more: replaced, released, the desk closed or the staffing ended | Leave it and tell a person |
+
+Do not put `--yes` in a supervisor's command: it would claim a worklist again that somebody released.
+
+`musher desk work list` and `get` read the list of this machine where it was claimed, without a sign-in, and Musher's anywhere
+else. They say which, when the two were last the same and how many changes were not sent. With `--json` that is `worklist`, and
+an item that Musher did not take has `notApplied`. A list here that was never claimed is not read, because its handle may be
+another desk's on Musher. Musher's `holder` is an ID that this machine is not told, so an item of the list here has `heldBy`, a
+name, in `get`, and no `holder`.
+
+| When | Do |
+| --- | --- |
+| The machine is lost | On the new one, `musher desk work sync --desk support --take-over N`. It gets what Musher had. What was not sent is gone |
+| The lost machine comes back | Its sync ends with 16. `--take-over` with the new number makes its list the desk's again |
+| The staffing ended | Staff the desk, and claim it with `--yes`. Musher has put back what was in progress, and the list here gets that |
+| The agent works without Musher | Nothing. Everything is sent afterwards. Musher's own changes that met it are marked, not lost |
+
 ## The file
 
 `work/worklists.db` under the data directory, `~/.local/share/musher` unless `MUSHER_DATA_HOME` or `XDG_DATA_HOME` says
@@ -104,12 +155,12 @@ network share.
   session that is killed halfway leaves nothing half done.
 - Nothing is deleted. Every change is a line in a log that is only added to, with who made it and when.
 - Different versions of `musher` can use one file, until one of its desks is connected to Musher. That raises the file from
-  version 2 to 3, which an older `musher` refuses, naming both versions. There is no way back. No command connects a desk
-  yet. Opening, reading and changing work never does.
+  version 2 to 3, which an older `musher` refuses, naming both versions. There is no way back. Only `musher desk work sync`
+  connects a desk. Opening, reading and changing work never does.
 
-## What a sync will use
+## What a sync uses
 
-`internal/deskwork` has it, without a command yet. None of it reaches the network.
+`internal/deskwork` has it, and none of it reaches the network. `internal/worksync` calls it and Musher in turn.
 
 | Part | Does |
 | --- | --- |
@@ -128,7 +179,7 @@ network share.
   `notApplied`, until a later change of the item is applied. The item here stays as the agent left it, unless it is closed on
   Musher, and goes with its next change.
 
-Whoever calls `Connect` has to say first that every `musher` on the machine must be new enough. A server of an older one that
+`musher desk work sync` says before it calls `Connect` that every `musher` on the machine must be new enough. A server of an older one that
 is running answers `UNAVAILABLE` to each call from then on, until it is updated and started again.
 
 ## Change the rules

@@ -1601,6 +1601,39 @@
     ],
     "type": "object"
    },
+   "ClaimDeskWorklistRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "changesCursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "listId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "takeOverFrom": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "listId"
+    ],
+    "type": "object"
+   },
    "CloneBlueprintFromListingRequest": {
     "additionalProperties": false,
     "properties": {
@@ -1685,6 +1718,7 @@
      "ANTHROPIC_MESSAGES",
      "OPENAI_EMBEDDINGS",
      "POSTGRES",
+     "MYSQL",
      "REDIS",
      "S3",
      "TELEGRAM_BOT",
@@ -5646,6 +5680,137 @@
     ],
     "type": "object"
    },
+   "DeskWorklistClaimResponse": {
+    "properties": {
+     "after": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SentLineMarkResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "changes": {
+      "items": {
+       "$ref": "#/components/schemas/WorkItemResponse"
+      },
+      "type": "array"
+     },
+     "changesCursor": {
+      "type": "string"
+     },
+     "hasMoreChanges": {
+      "type": "boolean"
+     },
+     "heldByOthers": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "number": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "after",
+     "changes",
+     "changesCursor",
+     "hasMoreChanges",
+     "heldByOthers",
+     "number"
+    ],
+    "type": "object"
+   },
+   "DeskWorklistSyncResponse": {
+    "properties": {
+     "applied": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SentLineMarkResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "changes": {
+      "items": {
+       "$ref": "#/components/schemas/WorkItemResponse"
+      },
+      "type": "array"
+     },
+     "changesCursor": {
+      "type": "string"
+     },
+     "hasMoreChanges": {
+      "type": "boolean"
+     },
+     "number": {
+      "type": "integer"
+     },
+     "results": {
+      "items": {
+       "$ref": "#/components/schemas/SentWorkItemResultResponse"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "applied",
+     "changes",
+     "changesCursor",
+     "hasMoreChanges",
+     "number",
+     "results"
+    ],
+    "type": "object"
+   },
+   "DeskWriterResponse": {
+    "properties": {
+     "claimedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "holder": {
+      "$ref": "#/components/schemas/DeskHolderResponse"
+     },
+     "lastSyncedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "limit": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "number": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "claimedAt",
+     "holder",
+     "lastSyncedAt",
+     "limit",
+     "number"
+    ],
+    "type": "object"
+   },
    "DiagnosticPhase": {
     "enum": [
      "PARSER",
@@ -6934,6 +7099,17 @@
      "HELD",
      "WAITING",
      "STARTED"
+    ],
+    "type": "string"
+   },
+   "NotAppliedBecause": {
+    "enum": [
+     "CLOSED",
+     "SOURCE_TAKEN",
+     "HELD_BY_ANOTHER",
+     "CHANGED_THERE",
+     "INVALID",
+     "ID_TAKEN"
     ],
     "type": "string"
    },
@@ -8456,6 +8632,626 @@
     ],
     "type": "object"
    },
+   "SentAction": {
+    "enum": [
+     "add",
+     "describe",
+     "add-check",
+     "reword-check",
+     "meet-check",
+     "drop-check",
+     "block",
+     "unblock",
+     "shape",
+     "take",
+     "return",
+     "close",
+     "reopen",
+     "move",
+     "set-limit"
+    ],
+    "type": "string"
+   },
+   "SentLineMark": {
+    "additionalProperties": false,
+    "properties": {
+     "operationId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "sequence": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "operationId",
+     "sequence"
+    ],
+    "type": "object"
+   },
+   "SentLineMarkResponse": {
+    "properties": {
+     "operationId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "sequence": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "operationId",
+     "sequence"
+    ],
+    "type": "object"
+   },
+   "SentWorkActor": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "role": {
+      "$ref": "#/components/schemas/WorkRole"
+     }
+    },
+    "required": [
+     "name",
+     "role"
+    ],
+    "type": "object"
+   },
+   "SentWorkItem": {
+    "additionalProperties": false,
+    "properties": {
+     "addedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "addedBy": {
+      "$ref": "#/components/schemas/SentWorkActor"
+     },
+     "blocks": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/SentWorkItemBlock"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "checks": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/SentWorkItemCheck"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "closedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "delegate": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SentWorkParty"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "generation": {
+      "type": "integer"
+     },
+     "holder": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SentWorkParty"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "links": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/SentWorkItemLink"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "outcome": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/WorkOutcome"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "phase": {
+      "$ref": "#/components/schemas/WorkItemPhase"
+     },
+     "ref": {
+      "type": "string"
+     },
+     "result": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "shapedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "source": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SentWorkItemSource"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "standing": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "startedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "summary": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "title": {
+      "type": "string"
+     },
+     "updatedAt": {
+      "format": "date-time",
+      "type": "string"
+     }
+    },
+    "required": [
+     "addedAt",
+     "addedBy",
+     "generation",
+     "id",
+     "phase",
+     "ref",
+     "title",
+     "updatedAt"
+    ],
+    "type": "object"
+   },
+   "SentWorkItemBlock": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "item": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "link": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "note": {
+      "type": "string"
+     },
+     "reason": {
+      "$ref": "#/components/schemas/WorkBlockReason"
+     },
+     "since": {
+      "format": "date-time",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "note",
+     "reason",
+     "since"
+    ],
+    "type": "object"
+   },
+   "SentWorkItemCheck": {
+    "additionalProperties": false,
+    "properties": {
+     "evidence": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "evidenceLink": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "id": {
+      "type": "string"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "sentence": {
+      "type": "string"
+     },
+     "state": {
+      "$ref": "#/components/schemas/WorkCheckState"
+     }
+    },
+    "required": [
+     "id",
+     "sentence",
+     "state"
+    ],
+    "type": "object"
+   },
+   "SentWorkItemEntry": {
+    "additionalProperties": false,
+    "properties": {
+     "item": {
+      "$ref": "#/components/schemas/SentWorkItem"
+     },
+     "reopens": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "item"
+    ],
+    "type": "object"
+   },
+   "SentWorkItemLink": {
+    "additionalProperties": false,
+    "properties": {
+     "label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "link": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "link"
+    ],
+    "type": "object"
+   },
+   "SentWorkItemResultResponse": {
+    "properties": {
+     "current": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/WorkItemResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "detail": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "generation": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "itemId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "ref": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "refused": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/NotAppliedBecause"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "current",
+     "detail",
+     "generation",
+     "id",
+     "itemId",
+     "ref",
+     "refused"
+    ],
+    "type": "object"
+   },
+   "SentWorkItemSource": {
+    "additionalProperties": false,
+    "properties": {
+     "externalId": {
+      "type": "string"
+     },
+     "link": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "priority": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/WorkSourcePriority"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "readAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "state": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/WorkSourceState"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "system": {
+      "type": "string"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "externalId",
+     "readAt",
+     "system"
+    ],
+    "type": "object"
+   },
+   "SentWorkLine": {
+    "additionalProperties": false,
+    "properties": {
+     "action": {
+      "$ref": "#/components/schemas/SentAction"
+     },
+     "actor": {
+      "$ref": "#/components/schemas/SentWorkActor"
+     },
+     "arguments": {
+      "additionalProperties": true,
+      "type": "object"
+     },
+     "at": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "generation": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "itemId": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "ref": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "sequence": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "action",
+     "actor",
+     "at",
+     "id",
+     "sequence"
+    ],
+    "type": "object"
+   },
+   "SentWorkParty": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "type": "object"
+   },
    "SessionResponse": {
     "properties": {
      "accessToken": {
@@ -9068,7 +9864,8 @@
    "StaffingEnd": {
     "enum": [
      "ENDED_BY_MEMBER",
-     "DESK_CLOSED"
+     "DESK_CLOSED",
+     "AGENT_REMOVED"
     ],
     "type": "string"
    },
@@ -9234,6 +10031,79 @@
     "required": [
      "condition",
      "node"
+    ],
+    "type": "object"
+   },
+   "SyncDeskWorklistRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "after": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SentLineMark"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "changesCursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "limit": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "lines": {
+      "items": {
+       "$ref": "#/components/schemas/SentWorkLine"
+      },
+      "type": "array"
+     },
+     "listId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "number": {
+      "type": "integer"
+     },
+     "order": {
+      "anyOf": [
+       {
+        "items": {
+         "format": "uuid",
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "workItems": {
+      "items": {
+       "$ref": "#/components/schemas/SentWorkItemEntry"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "listId",
+     "number"
     ],
     "type": "object"
    },
@@ -9962,11 +10832,22 @@
      },
      "meta": {
       "$ref": "#/components/schemas/PaginationMeta"
+     },
+     "writer": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/DeskWriterResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "required": [
      "data",
-     "meta"
+     "meta",
+     "writer"
     ],
     "type": "object"
    },
@@ -9990,6 +10871,16 @@
      },
      "addedBy": {
       "$ref": "#/components/schemas/DeskHolderResponse"
+     },
+     "addedByName": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "blocks": {
       "items": {
@@ -10030,6 +10921,16 @@
      },
      "generation": {
       "type": "integer"
+     },
+     "heldAs": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "holder": {
       "anyOf": [
@@ -10161,12 +11062,14 @@
      "addedAs",
      "addedAt",
      "addedBy",
+     "addedByName",
      "blocks",
      "checks",
      "closedAt",
      "delegate",
      "deskId",
      "generation",
+     "heldAs",
      "holder",
      "id",
      "links",
@@ -13575,6 +14478,58 @@
     }
    }
   },
+  "/v1/organizations/{}/desks/{}/worklist:claim": {
+   "post": {
+    "operationId": "claim_desk_worklist",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ClaimDeskWorklistRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeskWorklistClaimResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/desks/{}/worklist:sync": {
+   "post": {
+    "operationId": "sync_desk_worklist",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SyncDeskWorklistRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeskWorklistSyncResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/organizations/{}/endpoints/{}": {
    "get": {
     "operationId": "get_endpoint",
@@ -14581,7 +15536,7 @@
    }
   }
  },
- "sha256": "53bc02f95271c53cf6bd63ead6ce79eeb9d01cbe4087ccc08dd222eae221d465",
+ "sha256": "b563f1f3ec4e78cc1919e89e74a706663c5e51f244ff6820940c2a32ae165e66",
  "source": "platform-api/contracts/openapi/public.json",
- "version": "52.0.0"
+ "version": "56.2.0"
 }

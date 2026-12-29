@@ -64,6 +64,9 @@ type CommandSpec struct {
 	Rolls bool
 	// Local marks a command that uses no Service, so nobody has to be signed in.
 	Local bool
+	// SignsInLater marks a command that may do without a Service, and calls the
+	// Factory's itself when it cannot.
+	SignsInLater bool
 }
 
 // Factory gives the commands what they need of the program they are in. Every
@@ -174,7 +177,7 @@ func newCall(
 		return nil, err
 	}
 
-	if spec.Local {
+	if spec.Local || spec.SignsInLater {
 		return current, nil
 	}
 
@@ -269,6 +272,10 @@ type ListSpec[T any] struct {
 	Empty   string
 	Columns []Column[T]
 	Fetch   func(ctx context.Context, c *Call, page platform.PageInput) (*client.Page[T], error)
+	// Answer is what --json writes instead of the page Fetch got, which is a part
+	// of it. After tells a person more below the table. Both are nil for most.
+	Answer func() any
+	After  func(out *output.Writer)
 }
 
 // NewListCmd builds a command that lists T. One that reads the platform gets
@@ -309,10 +316,18 @@ func NewListCmd[T any](factory Factory, spec *ListSpec[T]) *cobra.Command {
 		}
 
 		if c.Out.JSON {
+			if spec.Answer != nil {
+				return WriteJSONLine(c.Out, spec.Answer())
+			}
+
 			return WriteJSONLine(c.Out, items)
 		}
 
 		renderTable(c.Out, spec, items)
+
+		if spec.After != nil {
+			spec.After(c.Out)
+		}
 
 		return nil
 	})

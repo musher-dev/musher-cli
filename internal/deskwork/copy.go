@@ -57,8 +57,8 @@ type ItemCopy struct {
 	ClosedAfter *int64
 	// MusherID and MusherRef are the item's names there, where they differ.
 	MusherID, MusherRef string
-	// StaysHere says that the item was closed before the first claim. What was done
-	// to it until then is never sent.
+	// StaysHere says that the item was closed before the first claim, and that Musher
+	// did not have it open then. What was done to it until then is never sent.
 	StaysHere bool
 	// NotApplied is the change Musher did not take, or nil.
 	NotApplied *NotApplied
@@ -128,6 +128,56 @@ type CopyWriter interface {
 	// SortClosed puts a closed item among the others by when it was closed. Save
 	// takes it for the one closed last.
 	SortClosed(ctx context.Context, ref string) error
+}
+
+// CopyState is how a worklist and Musher's copy of it stand to each other.
+type CopyState struct {
+	// Copy is nil when the worklist was never connected to a desk on Musher.
+	Copy *Copy
+	// Unsent counts the lines Musher lacks. It is 0 before the first claim, which
+	// decides what is sent at all.
+	Unsent int
+	Items  []ItemCopy
+}
+
+// CopyState reads what is known of Musher's copy of a desk's worklist.
+func (s *Service) CopyState(ctx context.Context, desk string) (*CopyState, error) {
+	if err := CheckDesk(desk); err != nil {
+		return nil, err
+	}
+
+	state := &CopyState{}
+
+	err := s.store.Read(ctx, desk, func(reader Reader) (err error) {
+		*state = CopyState{}
+
+		if state.Copy, err = reader.Copy(ctx); err != nil || state.Copy == nil {
+			return err //nolint:wrapcheck // the store says what failed
+		}
+
+		if state.Items, err = reader.ItemCopies(ctx); err != nil || state.Copy.Writer == 0 {
+			return err //nolint:wrapcheck // the store says what failed
+		}
+
+		lines, err := reader.Unsent(ctx, state.Copy.appliedThrough())
+		state.Unsent = len(lines)
+
+		return err //nolint:wrapcheck // the store says what failed
+	})
+	if err != nil {
+		return nil, err //nolint:wrapcheck // the store says what failed
+	}
+
+	return state, nil
+}
+
+// appliedThrough is the sequence of the last line Musher applied, or 0.
+func (c *Copy) appliedThrough() int64 {
+	if c.Applied == nil {
+		return 0
+	}
+
+	return c.Applied.Sequence
 }
 
 // notApplied lists the items with a mark, the latest first.

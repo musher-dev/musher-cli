@@ -31,6 +31,7 @@ var talksHTTP = map[string]string{
 	"internal/testutil":            "the servers that tests talk to",
 
 	"internal/testutil/bridgetest": "the relay that tests of the chat bridge talk to",
+	"internal/testutil/desktest":   "the platform that a worklist is synced to in tests",
 }
 
 // speaksWebSocket are the packages that may import a WebSocket library, and why. It is

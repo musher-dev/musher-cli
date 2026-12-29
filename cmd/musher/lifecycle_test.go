@@ -27,6 +27,7 @@ func TestCommandPolicyLifecycle(t *testing.T) {
 		"mcp":                 {NoConfig: true, NoUpdates: true},
 		"mcp serve":           {Service: true, NoConfig: true, NoUpdates: true},
 		"agent report":        reporter,
+		"desk work sync":      reporter,
 
 		"hosted-agent":                 {NoConfig: true, NoUpdates: true},
 		"hosted-agent chat-bridge":     {NoConfig: true, NoUpdates: true},

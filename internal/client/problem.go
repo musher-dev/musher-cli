@@ -42,6 +42,9 @@ const (
 	SlugManagementLocked    = "management-locked"
 	SlugDeskNotReady        = "desk-not-ready"
 	SlugWorkItemRefused     = "work-item-refused"
+	SlugDeskHasWriter       = "desk-has-writer"
+	SlugDeskWriterEnded     = "desk-writer-ended"
+	SlugWorklistOutOfStep   = "desk-worklist-out-of-step"
 	SlugSpecDocumentInvalid = "spec-document-invalid"
 	SlugResolutionInvalid   = "resolution-invalid"
 	SlugValidationError     = "validation-error"
@@ -254,6 +257,18 @@ func (p *Problem) ExtensionString(name string) string {
 	}
 
 	return value
+}
+
+// ExtensionInto decodes an extension member, and reports whether there is one that
+// is not null.
+func (p *Problem) ExtensionInto(name string, into any) bool {
+	if p == nil {
+		return false
+	}
+
+	raw, ok := p.Extensions[name]
+
+	return ok && JSON(raw) != JSONNull && json.Unmarshal(raw, into) == nil
 }
 
 // ExtensionInt returns an integer extension member and whether it was present.
