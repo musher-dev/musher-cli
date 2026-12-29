@@ -79,6 +79,8 @@ OPERATIONS = [
     "PATCH /v1/organizations/{}/desks/{}/worklist/{}",
     "POST /v1/organizations/{}/desks/{}/worklist/{}:take",
     "POST /v1/organizations/{}/desks/{}/worklist/{}:close",
+    "POST /v1/organizations/{}/desks/{}/worklist:claim",
+    "POST /v1/organizations/{}/desks/{}/worklist:sync",
     "GET /v1/deployments/{}",
     "POST /v1/deployments/{}:update",
     "DELETE /v1/deployments/{}",

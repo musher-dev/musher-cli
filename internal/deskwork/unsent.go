@@ -66,12 +66,7 @@ func readUnsent(ctx context.Context, reader Reader) (*Outgoing, error) {
 
 	outgoing := &Outgoing{Copy: *known}
 
-	after := int64(0)
-	if known.Applied != nil {
-		after = known.Applied.Sequence
-	}
-
-	if outgoing.Lines, err = reader.Unsent(ctx, after); err != nil {
+	if outgoing.Lines, err = reader.Unsent(ctx, known.appliedThrough()); err != nil {
 		return nil, err //nolint:wrapcheck // the store says what failed
 	}
 
@@ -220,7 +215,7 @@ func newNames(copies []ItemCopy) *names {
 
 func (n *names) id(id string) string {
 	if known, has := n.byID[id]; has {
-		return known.musherID()
+		return known.IDThere()
 	}
 
 	return id
@@ -228,7 +223,7 @@ func (n *names) id(id string) string {
 
 func (n *names) ref(ref string) string {
 	if known, has := n.byRef[ref]; has {
-		return known.musherRef()
+		return known.RefThere()
 	}
 
 	return ref

@@ -53,6 +53,8 @@ type WorkItem struct {
 	DeskID string `json:"deskId"`
 	Title  string `json:"title"`
 	Phase  string `json:"phase"`
+	// Generation counts every change to what it says.
+	Generation int `json:"generation"`
 	// Summary is what will be different once it is done.
 	Summary string `json:"summary,omitempty"`
 	// Standing is where it stands now.
@@ -68,9 +70,16 @@ type WorkItem struct {
 	Outcome  string `json:"outcome,omitempty"`
 	// Result is what came of it.
 	Result string `json:"result,omitempty"`
+	// AddedBy is whose credential added it, and AddedAs the part they said they play.
+	AddedBy DeskHolder `json:"addedBy,omitzero"`
+	AddedAs string     `json:"addedAs"`
+	AddedAt APITime    `json:"addedAt,omitzero"`
+	// ShapedAt is when it was made ready.
+	ShapedAt APITime `json:"shapedAt,omitzero"`
 	// StartedAt is when it was first taken.
 	StartedAt APITime `json:"startedAt,omitzero"`
 	ClosedAt  APITime `json:"closedAt,omitzero"`
+	UpdatedAt APITime `json:"updatedAt,omitzero"`
 }
 
 // WorkItemLink is one place the details of the work are. The platform takes only
@@ -98,14 +107,20 @@ type WorkItemBlock struct {
 	Note   string `json:"note"`
 	Link   string `json:"link,omitempty"`
 	// Item is the ref of the item that comes first.
-	Item string `json:"item,omitempty"`
+	Item  string  `json:"item,omitempty"`
+	Since APITime `json:"since,omitzero"`
 }
 
 // WorkItemSource is what an item was made from, in the application people use.
 type WorkItemSource struct {
 	System     string `json:"system"`
 	ExternalID string `json:"externalId"`
+	Title      string `json:"title,omitempty"`
 	Link       string `json:"link,omitempty"`
+	Priority   string `json:"priority,omitempty"`
+	State      string `json:"state,omitempty"`
+	// ReadAt is when it was last read there.
+	ReadAt APITime `json:"readAt,omitzero"`
 }
 
 // DeskHolder is who holds a piece of work: a member or an agent.
