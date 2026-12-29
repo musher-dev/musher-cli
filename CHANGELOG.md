@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.20](https://github.com/musher-dev/musher-cli/compare/v0.8.19...v0.8.20) (2026-12-29)
+
+
+### Features
+
+* **cli:** tell an agent the desk it staffs on Musher ([#278](https://github.com/musher-dev/musher-cli/issues/278)) ([6a121f3](https://github.com/musher-dev/musher-cli/commit/6a121f389c2e4e70a4b14f145f699d3db75d6150)), refs [#264](https://github.com/musher-dev/musher-cli/issues/264)
+
 ## [0.8.19](https://github.com/musher-dev/musher-cli/compare/v0.8.18...v0.8.19) (2026-12-29)
 
 
