@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -80,9 +81,23 @@ func (s *screen) wait(text string, times int) {
 
 	for limit := time.Now().Add(30 * time.Second); strings.Count(s.text(), text) < times; time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(limit) {
-			s.t.Fatalf("the terminal shows %q, want %q %d times", s.text(), text, times)
+			s.t.Fatalf("the terminal shows %q, want %q %d times. Its programs:\n%s", s.text(), text, times, s.programs())
 		}
 	}
+}
+
+// programs says for a test that failed which of them are stopped, and who has the
+// terminal.
+func (s *screen) programs() []byte {
+	name, err := exec.CommandContext(s.t.Context(), "ps", "-o", "tty=", "-p", strconv.Itoa(s.cmd.Process.Pid)).Output()
+	if err != nil {
+		return []byte(err.Error())
+	}
+
+	// What ps says of a failure is as good as its list.
+	list, _ := exec.CommandContext(s.t.Context(), "ps", "-o", "pid,ppid,pgid,tpgid,stat,command", "-t", strings.TrimSpace(string(name))).CombinedOutput()
+
+	return list
 }
 
 func (s *screen) press(keys string) {
@@ -113,7 +128,7 @@ func (s *screen) exitCode() int {
 	select {
 	case <-ended:
 	case <-time.After(30 * time.Second):
-		s.t.Fatalf("it did not end. The terminal shows %q", s.text())
+		s.t.Fatalf("it did not end. The terminal shows %q. Its programs:\n%s", s.text(), s.programs())
 	}
 
 	<-s.closed
@@ -200,58 +215,100 @@ func TestAgentRunInATerminal(t *testing.T) {
 	})
 }
 
-// TestAgentRunIsSuspended runs musher from a shell with job control. When the harness is
+// TestAgentRunIsSuspended types at a shell, as a person does. When the harness is
 // suspended, in whatever way, the shell has to get its terminal back, and one fg has to
 // be enough to go on.
 func TestAgentRunIsSuspended(t *testing.T) {
 	t.Parallel()
 
-	const (
-		runs = `set -m; "$MUSHER" agent run atlas --no-connect -- "$DOES"; echo "the shell is back"; `
-		ends = `fg; echo "ended with $?"`
-	)
+	binary, err := builds[full]()
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	forEachEdition(t, func(t *testing.T, _, binary string) {
-		t.Helper()
+	// None reads a file of the person's.
+	for shell, args := range map[string][]string{"sh": {"-i"}, "bash": {"--noprofile", "--norc", "-i"}, "zsh": {"-f", "-i"}} {
+		if _, err := exec.LookPath(shell); err != nil {
+			t.Logf("%s is not tried: %v", shell, err)
+
+			continue
+		}
 
 		for name, given := range map[string]struct {
-			does, shell string
-			press       string
+			does  string
+			press string
+			again bool
 		}{
 			// As a program does that reads its keys itself.
-			"it stops itself":          {does: "kill -STOP $$; echo resumed", shell: runs + ends},
-			"it stops its whole group": {does: "kill -STOP 0; echo resumed", shell: runs + ends},
-			"the terminal stops both":  {does: "echo ready; " + waitsFor("go") + "echo resumed", shell: runs + "touch go; " + ends, press: ctrlZ},
-			// The harness was woken twice before it stops again.
-			"once more after bg and fg": {
-				does:  "kill -STOP $$; " + waitsFor("go") + "kill -STOP $$; echo resumed",
-				shell: runs + `bg; sleep 0.5; (sleep 0.5; touch go) & fg %1; echo "the shell is back again"; fg %1; echo "ended with $?"`,
-			},
+			"it stops itself":          {does: "kill -STOP $$; "},
+			"it stops its whole group": {does: "kill -STOP 0; "},
+			"the terminal stops both":  {does: "echo ready; " + waitsFor("go"), press: ctrlZ},
+			// Both were woken twice before it stops again.
+			"once more after bg and fg": {does: "kill -STOP $$; " + waitsFor("go") + "kill -STOP $$; ", again: true},
 		} {
-			t.Run(name, func(t *testing.T) {
+			t.Run(shell+"/"+name, func(t *testing.T) {
 				t.Parallel()
 
-				here := newMachine(t, "MUSHER="+binary, "DOES="+given.does)
-				screen := onScreen(t, here.command(t, "sh", "-c", given.shell))
+				here := newMachine(t, "MUSHER="+binary, "DOES="+given.does+"echo resumed", "PS1="+asks, "TERM=dumb")
+				at := &typist{screen: onScreen(t, here.command(t, shell, args...))}
+
+				at.types(`"$MUSHER" agent run atlas --no-connect -- "$DOES"`)
 
 				if given.press != "" {
-					screen.wait("ready", 1)
-					screen.press(given.press)
+					at.screen.wait("ready", 1)
+					at.screen.press(given.press)
 				}
 
-				screen.exitCode()
+				if given.again {
+					at.types("bg")
+					at.types("fg")
+					// Without this it could stop before fg has woken it.
+					time.Sleep(500 * time.Millisecond)
+				} else {
+					at.waits()
 
-				shown := screen.text()
-				back, resumed, ended := strings.Index(shown, "the shell is back"), strings.Index(shown, "resumed\n"), strings.Index(shown, "ended with 0")
+					if strings.Contains(at.screen.text(), "resumed") {
+						t.Errorf("nothing was suspended: %q", at.screen.text())
+					}
+				}
 
-				if back < 0 || resumed < back || ended < resumed {
+				here.create(t, "go")
+				at.types("fg")
+				at.types(`echo "ended with $?"`)
+				at.types("exit")
+				at.screen.exitCode()
+
+				if shown := at.screen.text(); !strings.Contains(shown, "resumed\n") || !strings.Contains(shown, "ended with 0") {
 					t.Errorf("the terminal shows %q", shown)
 				}
 
 				here.wantNoRuns(t)
 			})
 		}
-	})
+	}
+}
+
+// asks is what a shell shows when it has the terminal.
+const asks = "next: "
+
+// typist is a person at a shell, who waits until they are asked.
+type typist struct {
+	screen *screen
+	asked  int
+}
+
+func (p *typist) waits() {
+	p.screen.t.Helper()
+	p.screen.wait(asks, p.asked+1)
+}
+
+func (p *typist) types(line string) {
+	p.screen.t.Helper()
+	p.waits()
+
+	p.asked = strings.Count(p.screen.text(), asks)
+
+	p.screen.press(line + "\n")
 }
 
 // TestAgentRunIsApproved is the first run of an agent, at a terminal: a person reads what
@@ -278,8 +335,9 @@ func TestAgentRunIsApproved(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, kind := range []string{"CONFIG", "DATA", "STATE"} {
-		name := "MUSHER_" + kind + "_HOME"
+	// A Mac looks for its keychain in the home folder, and asks on the desktop where there is
+	// none.
+	for _, name := range []string{"HOME", "MUSHER_CONFIG_HOME", "MUSHER_DATA_HOME", "MUSHER_STATE_HOME"} {
 		here.env = append(here.env, name+"="+os.Getenv(name))
 	}
 

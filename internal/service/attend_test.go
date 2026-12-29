@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"sync"
 	"syscall"
@@ -146,14 +147,17 @@ func TestAttendCannotStart(t *testing.T) {
 	stop()
 
 	for name, given := range map[string]struct {
-		cmd  *exec.Cmd
-		want error
+		cmd *exec.Cmd
+		// want is one of these, as Windows has an error of its own.
+		want []error
 	}{
-		"nothing there":              {exec.CommandContext(t.Context(), filepath.Join(t.TempDir(), "none")), os.ErrNotExist},
-		"told to stop before it ran": {exec.CommandContext(stopped, os.Args[0], "-test.run=^$"), context.Canceled},
+		"nothing there": {
+			exec.CommandContext(t.Context(), filepath.Join(t.TempDir(), "none")), []error{os.ErrNotExist, exec.ErrNotFound},
+		},
+		"told to stop before it ran": {exec.CommandContext(stopped, os.Args[0], "-test.run=^$"), []error{context.Canceled}},
 	} {
 		_, err := service.Attend(given.cmd, time.Minute, func() { t.Errorf("%s: it is said to run", name) })
-		if !errors.Is(err, given.want) {
+		if !slices.ContainsFunc(given.want, func(want error) bool { return errors.Is(err, want) }) {
 			t.Errorf("%s: %v, want %v", name, err, given.want)
 		}
 	}
