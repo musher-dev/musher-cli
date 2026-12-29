@@ -72,7 +72,8 @@ musher deploy       # build, push and deploy it, and print its URL
 | [CLI configuration](https://docs.musher.dev/reference/cli-configuration) | Settings, environment variables, files, JSON output and exit codes |
 | [Move from `musher.yaml`](https://docs.musher.dev/get-started/install-the-cli#move-from-musheryaml) | Convert a project of an earlier version |
 
-An agent that keeps a worklist on this machine uses `musher mcp serve`, and people read it with `musher work list`.
+An agent that keeps a worklist on this machine uses `musher mcp serve`, and people read it with
+`musher desk work list --local`.
 `musher desk work sync` sends it to Musher:
 [desk work](https://github.com/musher-dev/musher-cli/blob/main/docs/engineering/desk-work.md).
 

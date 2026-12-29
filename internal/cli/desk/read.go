@@ -149,7 +149,7 @@ func unclaimedNote(ctx context.Context, lists *deskwork.Service, wanted string) 
 	}
 
 	return "This machine has a worklist of " + desk + " too, which is not sent to Musher. " +
-		"'musher desk work sync --desk " + desk + "' sends it"
+		"'musher desk work list --local --desk " + desk + "' shows it, and 'musher desk work sync --desk " + desk + "' sends it"
 }
 
 // ask completes what is said of Musher's list with who keeps it.
@@ -171,6 +171,8 @@ func (f *readFrom) say(out *output.Writer) {
 			wording.Counted(*f.UnsentChanges, "change", "changes"))
 	case f.writer != nil:
 		out.Info("Read from Musher, which has a copy. The worklist is kept by %s", platform.WriterText(f.writer))
+	case f.Source == fromThisMachine:
+		out.Info("Read from this machine. Musher was never told of this list")
 	default:
 		out.Info("Read from Musher")
 	}
@@ -196,12 +198,12 @@ type notApplied struct {
 	Detail string `json:"detail,omitempty"`
 }
 
-func notAppliedOf(item *worksync.KeptItem) *notApplied {
-	if item.NotApplied == nil {
+func notAppliedOf(missed *deskwork.NotApplied) *notApplied {
+	if missed == nil {
 		return nil
 	}
 
-	return &notApplied{Reason: string(item.NotApplied.Reason), Detail: item.NotApplied.Detail}
+	return &notApplied{Reason: string(missed.Reason), Detail: missed.Detail}
 }
 
 // workList is a page of a desk's work, and where it was read.
@@ -211,6 +213,10 @@ type workList struct {
 	Worklist   readFrom     `json:"worklist"`
 	NotApplied []notApplied `json:"notApplied,omitempty"`
 }
+
+func (l *workList) records() *client.Page[platform.WorkRecord] { return l.Page }
+
+func (*workList) show(*output.Writer) bool { return false }
 
 func listWork(ctx context.Context, signIn signedIn, input platform.ListWorkInput) (*workList, error) {
 	reader, err := readWork(ctx, signIn, input.Desk)
@@ -241,7 +247,7 @@ func listWork(ctx context.Context, signIn signedIn, input platform.ListWorkInput
 	for i := range kept {
 		items[i] = kept[i].WorkItem
 
-		if missed := notAppliedOf(&kept[i]); missed != nil {
+		if missed := notAppliedOf(kept[i].NotApplied); missed != nil {
 			missed.ID, missed.Ref = kept[i].ID, kept[i].Ref
 			list.NotApplied = append(list.NotApplied, *missed)
 		}
@@ -266,10 +272,10 @@ func (l *workList) say(out *output.Writer) {
 func (n *notApplied) text() string {
 	text := wording.PlainWord(n.Reason)
 	if n.Detail != "" {
-		text += " (" + wording.OneLine(n.Detail) + ")"
+		text += " (" + n.Detail + ")"
 	}
 
-	return strings.ReplaceAll(text, "-", " ")
+	return wording.OneLine(strings.ReplaceAll(text, "-", " "))
 }
 
 // workItem is a piece of a desk's work, and where it was read.
@@ -279,6 +285,13 @@ type workItem struct {
 	HeldBy     string      `json:"heldBy,omitempty"`
 	NotApplied *notApplied `json:"notApplied,omitempty"`
 	Worklist   readFrom    `json:"worklist"`
+
+	// These are of an item that is read with --local.
+	Desk        string               `json:"desk,omitempty"`
+	AddedByName string               `json:"addedByName,omitempty"`
+	History     []deskwork.Operation `json:"history,omitempty"`
+
+	record *deskwork.Record
 }
 
 func getWork(ctx context.Context, signIn signedIn, wanted, work string) (*workItem, error) {
@@ -308,5 +321,5 @@ func getWork(ctx context.Context, signIn signedIn, wanted, work string) (*workIt
 		return nil, platform.NoSuchWork(wanted, work) //nolint:wrapcheck // it says what to do
 	}
 
-	return &workItem{WorkItem: &item.WorkItem, HeldBy: item.HeldBy, NotApplied: notAppliedOf(item), Worklist: reader.from}, nil
+	return &workItem{WorkItem: &item.WorkItem, HeldBy: item.HeldBy, NotApplied: notAppliedOf(item.NotApplied), Worklist: reader.from}, nil
 }

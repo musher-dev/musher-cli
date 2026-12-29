@@ -276,6 +276,9 @@ type ListSpec[T any] struct {
 	// of it. After tells a person more below the table. Both are nil for most.
 	Answer func() any
 	After  func(out *output.Writer)
+	// Text writes the list for a person in place of the table and what is below it,
+	// or answers false to have those. Nil for most.
+	Text func(ctx context.Context, out *output.Writer) (written bool, err error)
 }
 
 // NewListCmd builds a command that lists T. One that reads the platform gets
@@ -323,13 +326,7 @@ func NewListCmd[T any](factory Factory, spec *ListSpec[T]) *cobra.Command {
 			return WriteJSONLine(c.Out, items)
 		}
 
-		renderTable(c.Out, spec, items)
-
-		if spec.After != nil {
-			spec.After(c.Out)
-		}
-
-		return nil
+		return renderList(ctx, c.Out, spec, items)
 	})
 
 	page.Limit = listPageSize
@@ -342,40 +339,6 @@ func NewListCmd[T any](factory Factory, spec *ListSpec[T]) *cobra.Command {
 	}
 
 	return cmd
-}
-
-// renderTable writes the table to stdout, and says on stderr when it is not the
-// whole list. With --json, meta says so.
-func renderTable[T any](out *output.Writer, spec *ListSpec[T], page *client.Page[T]) {
-	if len(page.Data) == 0 && !page.Meta.HasMore {
-		out.Muted("%s", spec.Empty)
-
-		return
-	}
-
-	writer := tabwriter.NewWriter(out.Out, 0, 0, 2, ' ', 0)
-	cells := make([]string, len(spec.Columns))
-
-	for index := range spec.Columns {
-		cells[index] = spec.Columns[index].Title
-	}
-
-	fmt.Fprintln(writer, strings.Join(cells, "\t"))
-
-	for row := range page.Data {
-		for index := range spec.Columns {
-			cells[index] = wording.OrDash(spec.Columns[index].Value(&page.Data[row]))
-		}
-
-		fmt.Fprintln(writer, strings.Join(cells, "\t"))
-	}
-
-	_ = writer.Flush() //nolint:errcheck // a failed stdout flush is reported by the shell, not by us
-
-	if page.Meta.HasMore {
-		out.Info("These are the first %d %s, and there are more. List them all with --all, or go on with --cursor %s",
-			len(page.Data), spec.Things, page.Meta.NextCursor)
-	}
 }
 
 // GetSpec describes a command that answers with one T. With --json the answer is

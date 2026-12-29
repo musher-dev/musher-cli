@@ -10,7 +10,7 @@ internal/platform/library.go	659
 internal/platform/operate.go	579
 internal/platform/variable.go	541
 internal/platform/volume.go	501
-internal/platform/worklist.go	712
+internal/platform/worklist.go	691
 internal/project/blueprint.go	557
 internal/project/component.go	573
 internal/runner/selftest.go	571

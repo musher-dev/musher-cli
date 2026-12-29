@@ -2,6 +2,7 @@ package worksync
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -9,7 +10,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/deskwork"
 )
 
-// Kept is a worklist of this machine that Musher has a copy of.
+// Kept is a worklist of this machine. Musher has a copy of it once it IsClaimed.
 type Kept struct {
 	deskwork.Copy
 
@@ -29,6 +30,8 @@ type KeptItem struct {
 	// HeldBy is who has it, as the list here names them. Musher's holder is an ID,
 	// which this machine is not told.
 	HeldBy string
+	// AddedByName is who added it, as the list here names them.
+	AddedByName string
 	// NotApplied is the change that Musher did not take, or nil.
 	NotApplied *deskwork.NotApplied
 }
@@ -36,6 +39,17 @@ type KeptItem struct {
 // KeptLists are the worklists of this machine that were claimed on one Musher. One
 // that never was is nobody's copy, and its handle may be another desk's there.
 func KeptLists(ctx context.Context, list *deskwork.Service, api string) ([]Kept, error) {
+	lists, err := LocalLists(ctx, list)
+
+	return slices.DeleteFunc(lists, func(kept Kept) bool { return !kept.IsClaimed() || kept.API != api }), err
+}
+
+// IsClaimed reports whether Musher was ever told of the list.
+func (k *Kept) IsClaimed() bool { return k.Writer > 0 }
+
+// LocalLists are all worklists of this machine. One that was never claimed has no desk
+// on Musher.
+func LocalLists(ctx context.Context, list *deskwork.Service) ([]Kept, error) {
 	desks, err := list.Desks(ctx)
 	if err != nil {
 		return nil, localFailure(err)
@@ -49,9 +63,12 @@ func KeptLists(ctx context.Context, list *deskwork.Service, api string) ([]Kept,
 			return nil, localFailure(err)
 		}
 
-		if state.Copy != nil && state.Copy.Writer > 0 && state.Copy.API == api {
-			kept = append(kept, Kept{Copy: *state.Copy, Handle: desk, Unsent: state.Unsent, list: list, items: state.Items})
+		each := Kept{Handle: desk, Unsent: state.Unsent, list: list, items: state.Items}
+		if state.Copy != nil {
+			each.Copy = *state.Copy
 		}
+
+		kept = append(kept, each)
 	}
 
 	return kept, nil
@@ -67,9 +84,17 @@ func (k *Kept) Names(wanted string) bool {
 // Items are all items: the open ones in order, and then the closed ones, the last
 // first.
 func (k *Kept) Items(ctx context.Context) ([]KeptItem, error) {
-	listing, err := k.list.List(ctx, k.Handle, 0)
+	_, items, err := k.Read(ctx, 0)
+
+	return items, err
+}
+
+// Read is the list as this machine has it, with at most closed closed items, or all with
+// 0, and its items in the shape of Musher's.
+func (k *Kept) Read(ctx context.Context, closed int) (*deskwork.Listing, []KeptItem, error) {
+	listing, err := k.list.List(ctx, k.Handle, closed)
 	if err != nil {
-		return nil, localFailure(err)
+		return nil, nil, localFailure(err)
 	}
 
 	items := make([]KeptItem, len(listing.Items))
@@ -77,7 +102,25 @@ func (k *Kept) Items(ctx context.Context) ([]KeptItem, error) {
 		items[i] = k.item(&listing.Items[i])
 	}
 
-	return items, nil
+	return listing, items, nil
+}
+
+// Record is an item, found as Item finds it, with what was done to it here. Both are nil
+// when there is none.
+func (k *Kept) Record(ctx context.Context, wanted string) (*KeptItem, *deskwork.Record, error) {
+	found, err := k.Item(ctx, wanted)
+	if err != nil || found == nil {
+		return nil, nil, err
+	}
+
+	record, err := k.list.Get(ctx, k.Handle, found.Ref)
+	if err != nil {
+		return nil, nil, localFailure(err)
+	}
+
+	item := k.item(record.Item)
+
+	return &item, record, nil
 }
 
 // Item finds one by its ref or its id, here or on Musher. It is nil when there is none.
@@ -110,7 +153,7 @@ func (k *Kept) Item(ctx context.Context, wanted string) (*KeptItem, error) {
 }
 
 func (k *Kept) item(from *deskwork.Item) KeptItem {
-	item := KeptItem{WorkItem: wireOf(from, k.Desk)}
+	item := KeptItem{WorkItem: wireOf(from, k.Desk), AddedByName: from.AddedBy.Name}
 
 	if from.Holder != nil {
 		item.HeldBy = from.Holder.Name

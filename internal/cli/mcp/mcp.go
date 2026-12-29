@@ -24,8 +24,8 @@ func New() *cobra.Command {
 	return meta.WithLifecycle(kit.NewNounCmd("mcp", "Give an agent the tools to keep a desk's worklist",
 		`Serve a desk's worklist to an agent over the Model Context Protocol.
 
-An agent's MCP client starts this.`+buildinfo.ByEdition(` To see the work yourself, use
-'musher work list'.`, ""),
+An agent's MCP client starts this. To see the work yourself, use
+'musher desk work list --local'.`,
 		newMCPServeCmd()), meta.Lifecycle{NoConfig: true, NoUpdates: true})
 }
 
@@ -78,7 +78,7 @@ func serveWorklist(cmd *cobra.Command, flags *serveFlags) error {
 	if terminal.IsTerminal(cmd.InOrStdin()) {
 		return clierrors.UsageFailure(
 			"'musher mcp serve' is started by an agent's MCP client, and there is a person at this terminal",
-			buildinfo.ByEdition("See the work with 'musher work list'. ", "")+
+			"See the work with 'musher desk work list --local'. "+
 				"To give an agent the worklist, put this command in its MCP configuration: "+
 				"'musher mcp serve --help' has an example")
 	}
@@ -164,7 +164,7 @@ func (f *serveFlags) caller() (deskwork.Caller, error) {
 	switch {
 	case isWorker && !deskwork.IsRef(f.item):
 		return caller, clierrors.UsageFailure("A worker needs --item, the ref of the item it works on",
-			buildinfo.ByEdition("'musher work list' shows each item's ref, such as w-7k3f", "It looks like w-7k3f. A coordinator sees it with list_work"))
+			"'musher desk work list --local' shows each item's ref, such as w-7k3f")
 	case !isWorker && f.item != "":
 		return caller, clierrors.UsageFailure("--item is for --role worker", "Leave it out: a "+f.role+" is not tied to one item")
 	case f.limit < 0 || f.limit > deskwork.MaxLimit:

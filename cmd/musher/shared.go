@@ -7,31 +7,19 @@ import (
 
 	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/cli/meta"
-	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/wording"
 )
 
 // The names under which `musher work` uses what it shares with the packages of
 // commands (docs/decisions/0005). They go when it does.
 
-// How values and texts read on a terminal.
-const emptyCell = wording.EmptyCell
+// How a text reads on a terminal.
+var oneLine = wording.OneLine
 
-var (
-	oneLine     = wording.OneLine
-	orDash      = wording.OrDash
-	paragraph   = wording.Paragraph
-	phrase      = wording.Phrase
-	relativeAge = wording.RelativeAge
-)
-
-// What a command takes on its command line, and what it says about itself.
+// What a command says about itself.
 type lifecycle = meta.Lifecycle
 
-var (
-	usageFailure  = clierrors.UsageFailure
-	withLifecycle = meta.WithLifecycle
-)
+var withLifecycle = meta.WithLifecycle
 
 // What the commands are made with.
 type (

@@ -1,7 +1,8 @@
 # Desk work
 
 A desk's work is one ordered **worklist** of **work items**, kept in a file on this machine. Agents change it through an
-MCP server. People read it with `musher work`, and steer it where the work comes from, such as a GitHub issue.
+MCP server. People read it with `musher desk work` and `--local`, and steer it where the work comes from, such as a GitHub
+issue.
 
 Nobody has to be signed in, and nothing is sent anywhere until an agent [claims its desk on Musher](#send-the-work-to-musher).
 What an item is and how it may change is
@@ -9,21 +10,40 @@ What an item is and how it may change is
 specifications. Why the CLI works this way is in
 [decision 0002](../decisions/0002-agents-change-a-local-worklist-over-mcp.md).
 
-`musher desk work` is about the desk's worklist on the Musher platform, which needs a sign-in. Once an agent claims its desk,
-that one is a copy of the list here
+Without `--local`, `musher desk work` is about the desk's worklist on the Musher platform, which needs a sign-in. Once an agent
+claims its desk, that one is a copy of the list here
 ([decision 0006](../decisions/0006-the-worklist-is-local-first-and-a-separate-program-syncs-it.md)).
 
 ## See the work
 
 ```bash
-musher work list                         # every desk with a worklist here
-musher work list --desk support --watch  # one desk, redrawn as it changes
-musher work get w-7k3f                   # one item, and what was done to it
+musher desk work list --local                           # every desk with a worklist here
+musher desk work list --local --desk support --watch    # one desk, redrawn as it changes
+musher desk work get w-7k3f --local                     # one item, and what was done to it
 ```
 
 What waits for a person's answer comes first, with the link where they answer. Then comes what is in progress, then
-`READY` and `BACKLOG` in their order, and the ten items closed last. `--all` lists every closed item. Both commands take
-`--json`.
+`READY` and `BACKLOG` in their order, and the ten items closed last. The first line of a desk counts all its work, whatever
+is listed.
+
+`--local` reads the file and nothing else, whether or not the list was ever claimed: no sign-in, no config and no network. It
+makes no file. A desk is named by its handle here. The commands exit with 14 when the desk has no worklist here, or the list
+no such item. The slim edition has them too.
+
+| Flag | A list has |
+| --- | --- |
+| None | Every open item, and the ten closed last of each desk |
+| `--phase done`, `--phase unfinished` | The 50 closed last with that phase, like any list |
+| `--limit N`, `--all` | The first N, or every item |
+| `--cursor` | What comes after the item it names, 50 at a time |
+| `--watch` | The same as without it, on a terminal. With `--json` or without a terminal it exits with 64 |
+
+`--json` is that of the commands without `--local`, with more fields. In `list`, `summary` is what came of the work, because
+it always was, and `itemSummary` is what will be different. In `get` those are `result` and `summary`, as the specification
+names them. `meta.hasMore` says that something was left out. There is a `meta.nextCursor` when it is all at the end, which it
+is not when ten closed items are listed of each of several desks. Name one with `--desk`, or use `--all`.
+
+`musher work list` and `musher work get` show a person the same. They will go, so use them for nothing new.
 
 ## Give an agent the worklist
 
@@ -132,11 +152,11 @@ often. It stops within 10 seconds of SIGTERM, wherever it is: the next one finds
 
 Do not put `--yes` in a supervisor's command: it would claim a worklist again that somebody released.
 
-`musher desk work list` and `get` read the list of this machine where it was claimed, without a sign-in, and Musher's anywhere
-else. They say which, when the two were last the same and how many changes were not sent. With `--json` that is `worklist`, and
-an item that Musher did not take has `notApplied`. A list here that was never claimed is not read, because its handle may be
-another desk's on Musher. Musher's `holder` is an ID that this machine is not told, so an item of the list here has `heldBy`, a
-name, in `get`, and no `holder`.
+`musher desk work list` and `get` read the list of this machine where it was claimed, without a sign-in, and Musher's
+anywhere else. They say which, when the two were last the same and how many changes were not sent. With `--json` that is
+`worklist`, and an item that Musher did not take has `notApplied`. A list here that was never claimed is read only with
+`--local`, because its handle may be another desk's on Musher. Musher's `holder` is an ID that this machine is not told, so
+an item of the list here has `heldBy`, a name, in `get`, and no `holder`.
 
 | When | Do |
 | --- | --- |

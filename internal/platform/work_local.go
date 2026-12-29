@@ -8,6 +8,38 @@ import (
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
+// ListWorkInput selects the work at a desk.
+type ListWorkInput struct {
+	PageInput
+
+	Desk string
+	// Phase is a state of a WorkRecord. Empty is any but client.WorkBacklog and
+	// client.WorkReady.
+	Phase string
+	// Untaken lists what nobody took too, whatever its phase. That is most of a list
+	// that an agent keeps.
+	Untaken bool
+}
+
+// selects reports whether the list has the record. Work that nobody took is there only
+// when its phase is asked for: a record was always of work somebody took, and scripts
+// read when.
+func (i *ListWorkInput) selects(record *WorkRecord) bool {
+	if i.Untaken {
+		return i.Phase == "" || i.Phase == record.Phase
+	}
+
+	switch record.Phase {
+	case client.WorkBacklog, client.WorkReady:
+		return i.Phase == record.Phase
+	default:
+		return (i.Phase == "" || i.Phase == record.Phase) && !record.TakenAt.IsZero()
+	}
+}
+
+// IsEnded reports whether a state of a WorkRecord is one of work that ended.
+func IsEnded(state string) bool { return state == WorkDone || state == WorkUnfinished }
+
 // SelectWork lists the work of a whole worklist that is not read from the platform, as
 // ListWork does. The cursor is the ID of the last piece of work that was listed.
 func SelectWork(items []client.WorkItem, input *ListWorkInput) (*client.Page[WorkRecord], error) {

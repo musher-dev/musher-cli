@@ -1,0 +1,51 @@
+# This machine's worklist is read signed out and offline, and looking makes nothing.
+
+exec $MUSHER_BIN --no-color --json desk work list --local
+stdout '^{"data":\[\],"meta":{"hasMore":false},"worklist":{"source":"THIS_MACHINE"},"worklists":\[\]}$'
+! exec $MUSHER_BIN --json desk work list --local --desk support
+! stdout .
+stderr '"exitCode":14'
+! exec $MUSHER_BIN --json desk work get w-7k3f --local --desk support
+stderr '"exitCode":14'
+! exists $MUSHER_DATA_HOME/work
+
+stdin empty
+exec $MUSHER_BIN mcp serve --desk support --role coordinator --name d2 --limit 3
+exec $MUSHER_BIN --json desk work list --local --desk support
+stdout '"worklists":\[{"desk":"support","limit":3,"open":0,"closed":0}\]'
+! stderr .
+! exec $MUSHER_BIN --json desk work get w-7k3f --local --desk support
+stderr '"exitCode":14'
+
+# A person reads it in words, with every desk that has one.
+stdin empty
+exec $MUSHER_BIN mcp serve --desk sales --role coordinator --name d2 --limit 1
+exec $MUSHER_BIN --no-color desk work list --local
+cmp stdout two.golden
+! stderr .
+exec $MUSHER_BIN --json desk work list --local
+stdout '"worklists":\[{"desk":"sales".*{"desk":"support"'
+
+# Watching needs a list here and a terminal, and is refused before anything is read.
+! exec $MUSHER_BIN desk work list --local --watch
+! stdout .
+stderr '--watch draws on a terminal'
+! exec $MUSHER_BIN --json desk work list --local --watch
+! stdout .
+stderr '"exitCode":64'
+! exec $MUSHER_BIN --json desk work list --watch --desk support
+stderr '"exitCode":64'
+
+# without --local a desk has to be named
+! exec $MUSHER_BIN --json desk work list
+stderr '"exitCode":64'
+
+-- empty --
+-- two.golden --
+sales: 0 in progress of at most 1, 0 ready, 0 in the backlog, 0 blocked
+
+Nothing on the list.
+
+support: 0 in progress of at most 3, 0 ready, 0 in the backlog, 0 blocked
+
+Nothing on the list.

@@ -1,185 +1,20 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
-	"flag"
-	"os"
-	"path/filepath"
+	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/deskwork"
 	"github.com/musher-dev/musher-cli/internal/deskwork/sqlitestore"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
-	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/paths"
-	"github.com/musher-dev/musher-cli/internal/terminal"
 )
-
-var updateGolden = flag.Bool("update-golden", false, "write the golden files of the work views")
-
-var workNow = time.Date(2026, 3, 2, 15, 0, 0, 0, time.UTC)
-
-// sampleWork is a desk with something in every section, and a title from a
-// stranger that tries to steer the terminal.
-func sampleWork() *deskwork.Worklist {
-	ago := func(hours int) time.Time { return workNow.Add(-time.Duration(hours) * time.Hour) }
-	when := func(hours int) *time.Time { at := ago(hours); return &at }
-	item := func(ref, title string, phase deskwork.Phase) deskwork.Item {
-		return deskwork.Item{
-			Ref: ref, Title: title, Phase: phase, Generation: 1, AddedAt: ago(50), UpdatedAt: ago(3),
-			AddedBy: deskwork.Actor{Name: "d2", Role: deskwork.RoleCoordinator},
-		}
-	}
-
-	busy := item("w-7k3f", "Fix the export that drops rows", deskwork.PhaseInProgress)
-	busy.Summary = "Exports hold every row,\nso reports add up."
-	busy.Standing = "Found the cause. Next: a test."
-	busy.Holder, busy.Delegate = &deskwork.Party{Name: "d2"}, &deskwork.Party{Name: "d2-w1"}
-	busy.ShapedAt, busy.StartedAt = when(40), when(20)
-	busy.Checks = []deskwork.Check{
-		{ID: "c1", Sentence: "No row is lost.", State: deskwork.CheckMet, Evidence: "Counted them."},
-		{ID: "c2", Sentence: "It is fast.", State: deskwork.CheckDropped, Reason: "Asked for elsewhere."},
-		{ID: "c3", Sentence: "The docs say so.", State: deskwork.CheckOpen},
-	}
-	busy.Source = &deskwork.Source{
-		Title:  "Export is missing rows",
-		System: "github", ExternalID: "acme/shop#42", Link: "https://github.example/42",
-		State: deskwork.SourceOpen, Priority: deskwork.PriorityHigh, ReadAt: ago(1),
-	}
-	busy.Links = []deskwork.Link{{Label: "The log", Link: "https://logs.example/1"}, {Link: "https://docs.example"}}
-	busy.Notes = "Only large exports.\n\n- over 10 000 rows"
-
-	asks := item("w-9m2q", "Answer the billing question", deskwork.PhaseReady)
-	asks.Blocks = []deskwork.Block{{
-		ID: "b1", Reason: deskwork.BlockInput, Note: "Which region?", Link: "https://chat.example/1", Since: ago(2),
-	}}
-
-	strange := item("w-2b6c", "\x1b[2J\u202eevil\nsecond 価格表を更新する "+strings.Repeat("long ", 20), deskwork.PhaseBacklog)
-
-	ended := item("w-4x8r", "Rename the old report", deskwork.PhaseClosed)
-	ended.Outcome, ended.ClosedAt = deskwork.OutcomeHandedOff, when(3)
-
-	return &deskwork.Worklist{Desk: "support", Limit: 2, Items: []deskwork.Item{
-		asks, busy, item("w-8n1p", "Update the price list", deskwork.PhaseReady), strange, ended,
-	}}
-}
-
-func TestWorkViews(t *testing.T) {
-	t.Parallel()
-
-	list := sampleWork()
-
-	for name, got := range map[string]string{
-		"list": worklistsText([]deskwork.Listing{{Desk: list.Desk, Limit: list.Limit, Items: list.Items}, {Desk: "empty"}}, workNow),
-		"get": recordText(&deskwork.Record{Desk: "support", Item: &list.Items[1], History: []deskwork.Operation{
-			{Action: "add", Actor: deskwork.Actor{Name: "github"}, At: workNow.Add(-50 * time.Hour)},
-			{Action: "take", Actor: deskwork.Actor{Name: "d2"}, At: workNow.Add(-20 * time.Hour)},
-		}}, workNow),
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
-			path := filepath.Join("testdata", "work", name+".golden")
-
-			if *updateGolden {
-				if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-					t.Fatal(err)
-				}
-
-				if err := os.WriteFile(path, []byte(got), 0o600); err != nil {
-					t.Fatal(err)
-				}
-			}
-
-			want, err := os.ReadFile(path)
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			if got != string(want) {
-				t.Errorf("got:\n%s\nwant:\n%s\nRun the test with -update-golden if the new text is right", got, want)
-			}
-
-			if strings.ContainsAny(got, "\x1b\u202e") {
-				t.Errorf("a control character reached the terminal: %q", got)
-			}
-		})
-	}
-}
-
-func TestFitScreen(t *testing.T) {
-	t.Parallel()
-
-	list := sampleWork()
-	list.Items[0].Blocks[0].Note = strings.Repeat("価格 ", 60)
-	text := worklistsText([]deskwork.Listing{{Desk: list.Desk, Items: list.Items}}, workNow)
-
-	for _, size := range [][2]int{{200, 50}, {80, 24}, {80, 8}, {40, 6}, {10, 2}, {1, 1}} {
-		width, height := size[0], size[1]
-		lines := strings.Split(fitScreen(text, width, height), "\n")
-
-		if len(lines) > height {
-			t.Errorf("%dx%d: %d lines", width, height, len(lines))
-		}
-
-		for _, line := range lines {
-			if ansi.StringWidth(line) > width {
-				t.Errorf("%dx%d: %q wraps", width, height, line)
-			}
-		}
-
-		if height >= 6 && !strings.Contains(strings.Join(lines, "\n"), "Needs input") {
-			t.Errorf("%dx%d hides what needs input", width, height)
-		}
-	}
-
-	if got := fitScreen("1\n2\n3\n", 80, 2); !strings.HasPrefix(got, "1\n... and more") {
-		t.Errorf("cut = %q", got)
-	}
-
-	if got := fitScreen("1\n2\n", 80, 2); got != "1\n2" {
-		t.Errorf("fits = %q", got)
-	}
-}
-
-func TestScreenFollowsItsSize(t *testing.T) {
-	t.Parallel()
-
-	var stdout, stderr bytes.Buffer
-
-	height := 5
-	view := &screen{
-		out:  output.NewWriter(&stdout, &stderr, &terminal.Info{}),
-		size: func() (int, int) { return 80, height },
-	}
-
-	drawn := func() string {
-		stdout.Reset()
-		view.draw("1\n2\n3\n")
-
-		return strings.TrimPrefix(stdout.String(), clearScreen)
-	}
-
-	if got := drawn(); got != "1\n2\n3" {
-		t.Errorf("first = %q", got)
-	}
-
-	if got := drawn(); got != "" {
-		t.Errorf("nothing changed, and it drew %q", got)
-	}
-
-	height = 1
-
-	if got := drawn(); got != "1" {
-		t.Errorf("after the resize = %q", got)
-	}
-}
 
 // addWork puts items on this test's own worklists.
 func addWork(t *testing.T, items map[string]*deskwork.Add) {
@@ -209,6 +44,12 @@ func addWork(t *testing.T, items map[string]*deskwork.Add) {
 func runWork(t *testing.T, asJSON bool, args ...string) (stdout, stderr string, err error) {
 	t.Helper()
 
+	return runLine(t, asJSON, append([]string{"work"}, args...)...)
+}
+
+func runLine(t *testing.T, asJSON bool, args ...string) (stdout, stderr string, err error) {
+	t.Helper()
+
 	out, stdoutBuf, stderrBuf := testWriter(false, asJSON)
 	root := newRootCmdWithOutput(out)
 
@@ -216,7 +57,7 @@ func runWork(t *testing.T, asJSON bool, args ...string) (stdout, stderr string, 
 		args = append(args, "--json")
 	}
 
-	root.SetArgs(append([]string{"work"}, args...))
+	root.SetArgs(args)
 	err = root.Execute()
 
 	return stdoutBuf.String(), stderrBuf.String(), err
@@ -266,4 +107,218 @@ func TestWorkGet(t *testing.T) {
 
 	_, _, err = runWork(t, false, "get", "w-0000")
 	wantExit(t, err, clierrors.ExitNotFound, "w-0000")
+}
+
+// TestDeskWorkLocalLacksNothing: `musher work` goes once `musher desk work` with --local
+// is released, and nobody may miss a thing then.
+func TestDeskWorkLocalLacksNothing(t *testing.T) {
+	workOfEveryKind(t)
+
+	local := func(asJSON bool, args []string) (stdout, stderr string, err error) {
+		return runLine(t, asJSON, slices.Concat([]string{"desk", "work"}, args, []string{"--local"})...)
+	}
+
+	// What a person reads is the same, to the letter.
+	for _, args := range [][]string{
+		{"list"},
+		{"list", "--all"},
+		{"list", "--desk", "support"},
+		{"list", "--desk", "sales", "--all"},
+		{"list", "--desk", "nobody"},
+		{"get", "w-7k3f", "--desk", "support"},
+		{"get", "w-9m2q"},
+		{"get", "w-4x8r"},
+		{"get", "w-7k3f"},
+		{"get", "w-0000"},
+	} {
+		was, wasSaid, wasErr := runWork(t, false, args...)
+		now, nowSaid, nowErr := local(false, args)
+
+		if now != was || !strings.HasPrefix(nowSaid, wasSaid) || failureText(nowErr) != failureText(wasErr) {
+			t.Errorf("%v: %q, %q, %v\nwant %q, %q, %v", args, now, nowSaid, nowErr, was, wasSaid, wasErr)
+		}
+	}
+
+	// A script finds every value, though some have other names.
+	was, _, err := runWork(t, true, "list", "--all")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	now, _, err := local(true, []string{"list", "--all"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var lists client.Page[struct {
+		Desk  string
+		Limit any
+		Items []map[string]any
+	}]
+
+	var records struct {
+		Data      []map[string]any
+		Worklists []map[string]any
+	}
+
+	decodeAll(t, map[string]any{was: &lists, now: &records})
+
+	for i, list := range lists.Data {
+		if desk := records.Worklists[i]; desk["desk"] != list.Desk || desk["limit"] != list.Limit {
+			t.Errorf("the desk is %v, want %s and %v", desk, list.Desk, list.Limit)
+		}
+
+		for _, item := range list.Items {
+			record := records.Data[0]
+			records.Data = records.Data[1:]
+
+			if lost := lostValues(item, record); record["desk"] != list.Desk || len(lost) > 0 {
+				t.Errorf("%s of %s lacks %q: %v", item["ref"], list.Desk, lost, record)
+			}
+
+			get := []string{"get", item["ref"].(string), "--desk", list.Desk}
+
+			was, _, err := runWork(t, true, get...)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			now, _, err := local(true, get)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			var whole, piece map[string]any
+
+			decodeAll(t, map[string]any{was: &whole, now: &piece})
+
+			if lost := lostValues(whole, piece); len(lost) > 0 {
+				t.Errorf("get %s of %s lacks %q: %s", item["ref"], list.Desk, lost, now)
+			}
+		}
+	}
+
+	if len(records.Data) > 0 {
+		t.Errorf("--local has more: %v", records.Data)
+	}
+}
+
+func decodeAll(t *testing.T, texts map[string]any) {
+	t.Helper()
+
+	for text, into := range texts {
+		if err := json.Unmarshal([]byte(text), into); err != nil {
+			t.Fatalf("%s: %v", text, err)
+		}
+	}
+}
+
+// failureText is all of a failure but its hint, which names another command.
+func failureText(err error) string {
+	var failure *clierrors.CLIError
+	if !clierrors.As(err, &failure) {
+		return fmt.Sprint(err)
+	}
+
+	return fmt.Sprint(failure.Code, failure.Message, failure.Details)
+}
+
+// lostValues are the values somewhere in one object that are nowhere in another. A list
+// says two things its own way: that work is CLOSED, and that it ended blocked.
+func lostValues(from, in map[string]any) []string {
+	has := valuesOf(in)
+
+	if in["endedAt"] != nil {
+		has = append(has, string(deskwork.PhaseClosed))
+	}
+
+	if in["unfinishedReason"] == "BLOCKED" {
+		has = append(has, fmt.Sprint("Ended blocked. ", in["summary"]))
+	}
+
+	return slices.DeleteFunc(valuesOf(from), func(value string) bool { return slices.Contains(has, value) })
+}
+
+func valuesOf(from any) (values []string) {
+	switch from := from.(type) {
+	case map[string]any:
+		for _, value := range from {
+			values = append(values, valuesOf(value)...)
+		}
+	case []any:
+		for _, value := range from {
+			values = append(values, valuesOf(value)...)
+		}
+	default:
+		values = append(values, fmt.Sprint(from))
+	}
+
+	return values
+}
+
+// workOfEveryKind puts work on two desks that fills every field. It is some days old, so
+// that no age changes while the test runs.
+func workOfEveryKind(t *testing.T) {
+	t.Helper()
+	t.Setenv("MUSHER_DATA_HOME", t.TempDir())
+
+	path, err := paths.WorklistFile()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	store, err := sqlitestore.Open(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer store.Close()
+
+	clock := time.Now().Add(-50 * time.Hour)
+	service := deskwork.New(store, deskwork.Mint{Now: func() time.Time {
+		clock = clock.Add(time.Second)
+
+		return clock
+	}})
+
+	do := func(desk string, actions ...deskwork.Action) {
+		if _, err := service.Apply(t.Context(), desk, deskwork.Caller{Name: "d2", Role: deskwork.RoleCoordinator}, actions...); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	standing := "Found the cause."
+
+	do("support",
+		&deskwork.SetLimit{Limit: 3},
+		&deskwork.Add{
+			Ref: "w-7k3f", Title: "Fix the export", Summary: "Exports hold\nevery row", Notes: "Only large ones",
+			Source: &deskwork.Source{
+				System: "github", ExternalID: "acme/shop#42", Title: "Rows are missing", Link: "https://github.example/42",
+				Priority: deskwork.PriorityHigh, State: deskwork.SourceOpen,
+			},
+			Links: []deskwork.Link{{Label: "The log", Link: "https://logs.example/1"}, {Link: "https://docs.example"}},
+			Checks: []deskwork.NewCheck{
+				{ID: "c1", Sentence: "No row is lost"}, {ID: "c2", Sentence: "It is fast"}, {ID: "c3", Sentence: "The docs say so"},
+			},
+		},
+		&deskwork.Shape{Ref: "w-7k3f"},
+		&deskwork.Take{Ref: "w-7k3f", Delegate: &deskwork.Party{Name: "d2-w1"}},
+		&deskwork.Describe{Ref: "w-7k3f", Standing: &standing},
+		&deskwork.MeetCheck{Ref: "w-7k3f", CheckID: "c1", Evidence: "Counted them", EvidenceLink: "https://ci.example/7"},
+		&deskwork.DropCheck{Ref: "w-7k3f", CheckID: "c2", Reason: "Asked for elsewhere"},
+		&deskwork.Add{Ref: "w-9m2q", Title: "Answer the billing question"},
+		&deskwork.AddBlock{Ref: "w-9m2q", Reason: deskwork.BlockInput, Note: "Which region?", Link: "https://chat.example/1"},
+		&deskwork.AddBlock{Ref: "w-9m2q", Reason: deskwork.BlockDependency, Note: "After the export", Item: "w-7k3f"},
+		&deskwork.Add{Ref: "w-4x8r", Title: "Rename the report"},
+		&deskwork.Close{Ref: "w-4x8r", Outcome: deskwork.OutcomeHandedOff, Result: "Sales does it"},
+	)
+	do("sales", &deskwork.Add{Ref: "w-7k3f", Title: "Sell it"})
+
+	// More of them than a list shows.
+	for i := range recentlyClosed + 2 {
+		title := "Ended " + strconv.Itoa(i)
+		do("sales", &deskwork.Add{Ref: "w-000" + strconv.Itoa(i), Title: title},
+			&deskwork.Close{Ref: "w-000" + strconv.Itoa(i), Outcome: deskwork.OutcomeNotPlanned, Result: "Ended blocked. " + title})
+	}
 }

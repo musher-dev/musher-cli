@@ -4899,7 +4899,7 @@
     {
       "path": "musher desk work get",
       "short": "Get a piece of a desk's work and its checks",
-      "long": "Get a piece of work by its id or its ref: what it is, where it stands, and the checks\nthat say when it is done. It is read from this machine where an agent keeps the\ndesk's worklist here, as in list.\n\n--json prints these with the worklist's own names, which are not those of list.",
+      "long": "Get a piece of work by its id or its ref: what it is, where it stands, and the checks\nthat say when it is done. It is read from this machine where an agent keeps the\ndesk's worklist here, as in list. --local reads it from here in any case, with where it\ncame from and what was done to it, and needs --desk only when two desks have the ref.\n\n--json prints these with the worklist's own names, which are not those of list.",
       "usage": "musher desk work get <work-id> [flags]",
       "arguments": [
         {
@@ -4912,6 +4912,10 @@
         {
           "description": "",
           "command": "musher desk work get w-7k3f --desk product-engineering"
+        },
+        {
+          "description": "",
+          "command": "musher desk work get w-7k3f --local"
         }
       ],
       "aliases": [],
@@ -4935,7 +4939,7 @@
           "shorthand": "",
           "type": "string",
           "default": "",
-          "usage": "Desk the work is at, by handle, name or id (required)",
+          "usage": "Desk the work is at, by handle, name or id (required without --local)",
           "persistent": false,
           "offerings": []
         },
@@ -4947,13 +4951,22 @@
           "usage": "help for get",
           "persistent": false,
           "offerings": []
+        },
+        {
+          "name": "local",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Read this machine's list, claimed or not, signed out and offline",
+          "persistent": false,
+          "offerings": []
         }
       ]
     },
     {
       "path": "musher desk work list",
       "short": "List the work taken at a desk, in progress first",
-      "long": "List the work that somebody took at a desk: what is in progress, in the order of the\ndesk's worklist, and then what has ended, the last ended first.\n\nWork on the worklist that nobody holds is listed with --phase backlog, before it is\nshaped, and --phase ready, after.\n\nWhere an agent keeps the desk's worklist on this machine and sends it to Musher, that\nlist is read, and nobody has to be signed in. Anywhere else it is Musher's. The answer\nsays which, when the two were last the same, and what was not sent.",
+      "long": "List the work that somebody took at a desk: what is in progress, in the order of the\ndesk's worklist, and then what has ended, the last ended first.\n\nWork on the worklist that nobody holds is listed with --phase backlog, before it is\nshaped, and --phase ready, after.\n\nWhere an agent keeps the desk's worklist on this machine and sends it to Musher, that\nlist is read, and nobody has to be signed in. Anywhere else it is Musher's. The answer\nsays which, when the two were last the same, and what was not sent.\n\n--local reads this machine's list, whether or not Musher was ever told of it, and never\nuses the network. It has what nobody took too, and shows what waits for a person first.\nLeave out --desk to see every desk with a worklist here. Without --limit you get every\nopen item and the ten closed last, or with --phase done or unfinished the last 50.\n\nWith --json, summary is what came of the work. --local adds itemSummary, which is what\nwill be different once it is done.",
       "usage": "musher desk work list [flags]",
       "arguments": [],
       "examples": [
@@ -4964,6 +4977,14 @@
         {
           "description": "",
           "command": "musher desk work list --desk product-engineering --phase in-progress --json"
+        },
+        {
+          "description": "",
+          "command": "musher desk work list --local --watch"
+        },
+        {
+          "description": "",
+          "command": "musher desk work list --local --desk product-engineering --all --json"
         }
       ],
       "aliases": [],
@@ -5004,7 +5025,7 @@
           "shorthand": "",
           "type": "string",
           "default": "",
-          "usage": "Desk the work is at, by handle, name or id (required)",
+          "usage": "Desk the work is at, by handle, name or id (required without --local)",
           "persistent": false,
           "offerings": []
         },
@@ -5027,11 +5048,29 @@
           "offerings": []
         },
         {
+          "name": "local",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Read this machine's list, claimed or not, signed out and offline",
+          "persistent": false,
+          "offerings": []
+        },
+        {
           "name": "phase",
           "shorthand": "",
           "type": "string",
           "default": "",
           "usage": "Only work that is backlog, ready, in-progress, done or unfinished",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "watch",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "With --local, keep the list on the screen and up to date, until Ctrl-C",
           "persistent": false,
           "offerings": []
         }
@@ -6319,7 +6358,7 @@
     {
       "path": "musher mcp",
       "short": "Give an agent the tools to keep a desk's worklist",
-      "long": "Serve a desk's worklist to an agent over the Model Context Protocol.\n\nAn agent's MCP client starts this. To see the work yourself, use\n'musher work list'.",
+      "long": "Serve a desk's worklist to an agent over the Model Context Protocol.\n\nAn agent's MCP client starts this. To see the work yourself, use\n'musher desk work list --local'.",
       "usage": "musher mcp [flags]",
       "arguments": [],
       "examples": [],
