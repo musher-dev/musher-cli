@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.17](https://github.com/musher-dev/musher-cli/compare/v0.8.16...v0.8.17) (2026-12-29)
+
+
+### Features
+
+* **cli:** start an agent from its spec with agent run ([#266](https://github.com/musher-dev/musher-cli/issues/266)) ([53130c8](https://github.com/musher-dev/musher-cli/commit/53130c802ef8613347872b53ff22054776c2037e))
+
 ## [0.8.16](https://github.com/musher-dev/musher-cli/compare/v0.8.15...v0.8.16) (2026-12-29)
 
 
