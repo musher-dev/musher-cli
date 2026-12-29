@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.21](https://github.com/musher-dev/musher-cli/compare/v0.8.20...v0.8.21) (2026-12-29)
+
+
+### Bug Fixes
+
+* **update:** keep a version that was installed by name ([#282](https://github.com/musher-dev/musher-cli/issues/282)) ([8bcb816](https://github.com/musher-dev/musher-cli/commit/8bcb8166ab850fbfdb2434d3ae61ac4c5dc1a8d3)), refs [#272](https://github.com/musher-dev/musher-cli/issues/272)
+
 ## [0.8.20](https://github.com/musher-dev/musher-cli/compare/v0.8.19...v0.8.20) (2026-12-29)
 
 
