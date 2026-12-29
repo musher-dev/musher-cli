@@ -111,8 +111,8 @@
     },
     {
       "path": "musher agent",
-      "short": "Tell Musher how an agent that runs elsewhere is",
-      "long": "Tell Musher how an agent is that runs on a machine Musher does not host.\n\nThe agent is the one whose key this CLI is signed in with.",
+      "short": "Run an agent on this machine, and tell Musher how it is",
+      "long": "Run an agent on a machine Musher does not host, and tell Musher how it is.\n\nrun starts an agent from its spec. link and report say how one that already runs is.",
       "usage": "musher agent [flags]",
       "arguments": [],
       "examples": [],
@@ -280,6 +280,88 @@
           "type": "bool",
           "default": "false",
           "usage": "Send one report and exit, with 0 if Musher took it",
+          "persistent": false,
+          "offerings": []
+        }
+      ]
+    },
+    {
+      "path": "musher agent run",
+      "short": "Print how an agent would be started here from its spec",
+      "long": "Print how an agent would be started on this machine from its spec, an agent.yaml.\nThis version of musher starts nothing yet, so --dry-run is required.\n\npath is the spec, or a folder that holds one. Without it, the spec is the one of the\nproject here, .musher/agent.yaml.\n\nThe agent runs on a harness that is installed here, which today is Claude Code. The\nharness is told who the agent is, its charter, and with --desk the charter of the desk\nit staffs. For what the agent is responsible for, the desk's charter wins where the two\ndiffer. The limits of both apply, and the stricter one holds.\n\nWhat follows -- is passed to the harness as it is, such as its own flags or a first prompt.\n\n--dry-run prints the command, the files it would read, whole, and which fields of the\nspec would have no effect. It writes nothing and does not use the network.",
+      "usage": "musher agent run [path] [flags]",
+      "arguments": [
+        {
+          "name": "path",
+          "required": false,
+          "repeats": false
+        }
+      ],
+      "examples": [
+        {
+          "description": "",
+          "command": "musher agent run --dry-run"
+        },
+        {
+          "description": "",
+          "command": "musher agent run agents/atlas --dry-run"
+        },
+        {
+          "description": "",
+          "command": "musher agent run agents/atlas --desk desks/platform/desk.yaml --dry-run"
+        },
+        {
+          "description": "",
+          "command": "musher agent run agents/atlas --harness claude-code --dry-run --json"
+        },
+        {
+          "description": "",
+          "command": "musher agent run agents/atlas --dry-run -- \"Look at what broke CI last night\""
+        }
+      ],
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "audience": "user",
+      "lifecycle": "one-shot",
+      "offerings": [
+        "FT-101"
+      ],
+      "operations": [],
+      "flags": [
+        {
+          "name": "desk",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Desk the agent staffs, as a desk.yaml `file`",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "dry-run",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Print how the agent would be started, and start nothing",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "harness",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Harness to run the agent on (default: the one its spec names)",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for run",
           "persistent": false,
           "offerings": []
         }

@@ -1,4 +1,5 @@
-// Package agent makes the commands that tell Musher how an agent outside it is.
+// Package agent makes the commands for an agent that runs outside Musher: the one that
+// starts it here, and those that tell Musher how it is.
 package agent
 
 import (
@@ -28,11 +29,11 @@ var besideAgent = meta.Lifecycle{Service: true, NoUpdates: true}
 
 // New makes `musher agent`.
 func New(factory kit.Factory) *cobra.Command {
-	return meta.NeedsOffering(kit.NewNounCmd("agent", "Tell Musher how an agent that runs elsewhere is",
-		`Tell Musher how an agent is that runs on a machine Musher does not host.
+	return meta.NeedsOffering(kit.NewNounCmd("agent", "Run an agent on this machine, and tell Musher how it is",
+		`Run an agent on a machine Musher does not host, and tell Musher how it is.
 
-The agent is the one whose key this CLI is signed in with.`,
-		newAgentLinkCmd(factory), newAgentReportCmd(factory)), meta.OfferingAgents)
+run starts an agent from its spec. link and report say how one that already runs is.`,
+		newAgentLinkCmd(factory), newAgentReportCmd(factory), newAgentRunCmd(factory)), meta.OfferingAgents)
 }
 
 // reportFlags holds the flags of a command that reports.

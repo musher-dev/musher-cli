@@ -1,0 +1,213 @@
+package harness_test
+
+import (
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/musher-dev/musher-cli/internal/briefing"
+	"github.com/musher-dev/musher-cli/internal/computer"
+	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/harness"
+	"github.com/musher-dev/musher-cli/internal/project"
+)
+
+var updateGolden = flag.Bool("update-golden", false, "write the saved plans")
+
+const runDirectory = "/run/musher/agent/runs/1"
+
+func load(t *testing.T, slug string) *project.Agent {
+	t.Helper()
+
+	agent, report, err := project.LoadAgent(filepath.Join("testdata", "agents", slug, project.AgentFile))
+	if err != nil || agent == nil {
+		t.Fatalf("%s: %v, %+v", slug, err, report)
+	}
+
+	return agent
+}
+
+func loadDesk(t *testing.T) *project.Desk {
+	t.Helper()
+
+	desk, report, err := project.LoadDesk(filepath.Join("testdata", "desk.yaml"))
+	if err != nil || desk == nil {
+		t.Fatalf("%v, %+v", err, report)
+	}
+
+	return desk
+}
+
+func plan(t *testing.T, agent *project.Agent, desk *project.Desk, arguments ...string) (*harness.Plan, error) {
+	t.Helper()
+
+	chosen, err := harness.Choose("", "Claude Code")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// The same machine on every machine that runs the test.
+	machine := &computer.Computer{
+		Isolation: computer.NoIsolation, OS: &computer.OperatingSystem{Family: "MACOS", Name: "macOS", Version: "26.1"},
+		CPUArchitecture: "arm64", VCPUs: 10, MemoryMiB: 32768, DiskGiB: 460,
+	}
+
+	return chosen.Plan(briefing.New(agent, desk, machine), &harness.Options{ //nolint:wrapcheck // the test looks at it
+		Agent: agent, Directory: runDirectory, Version: "2.1.358", Arguments: arguments,
+	})
+}
+
+// saved writes a plan so that a person can review a change to it.
+func saved(made *harness.Plan) string {
+	var text strings.Builder
+
+	fmt.Fprintf(&text, "COMMAND\n%s\n\nENVIRONMENT\n", strings.Join(made.Command, "\n"))
+
+	for name, value := range made.Environment {
+		fmt.Fprintf(&text, "%s=%s\n", name, value)
+	}
+
+	fmt.Fprintf(&text, "\nWARNINGS\n%s\n\nNO EFFECT\n", strings.Join(made.Warnings, "\n"))
+
+	for _, field := range made.NoEffect {
+		fmt.Fprintf(&text, "%s: %s\n", field.Name, field.Reason)
+	}
+
+	for _, file := range made.Files {
+		fmt.Fprintf(&text, "\nFILE %s %s\n%s", file.Mode, file.Path, file.Content)
+	}
+
+	return text.String()
+}
+
+func TestSavedPlans(t *testing.T) {
+	t.Parallel()
+
+	for name, given := range map[string]struct {
+		agent     string
+		staffs    bool
+		arguments []string
+	}{
+		"atlas":              {agent: "atlas"},
+		"atlas-with-a-desk":  {agent: "atlas", staffs: true},
+		"beacon":             {agent: "beacon"},
+		"compass":            {agent: "compass"},
+		"forge":              {agent: "forge"},
+		"newcomer":           {agent: "newcomer"},
+		"quill":              {agent: "quill"},
+		"quill-in-one-reply": {agent: "quill", arguments: []string{"-p", "Say \"hello\"; $(whoami)", "--model", "haiku"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			var desk *project.Desk
+			if given.staffs {
+				desk = loadDesk(t)
+			}
+
+			made, err := plan(t, load(t, given.agent), desk, given.arguments...)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			path := filepath.Join("testdata", "plans", name+".txt")
+			got := saved(made)
+
+			if *updateGolden {
+				if err = os.WriteFile(path, []byte(got), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			want, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if got != string(want) {
+				t.Errorf("got:\n%s\nwant:\n%s\nRun the test with -update-golden if the new plan is right", got, want)
+			}
+		})
+	}
+}
+
+func TestChoose(t *testing.T) {
+	t.Parallel()
+
+	for _, given := range []struct{ asked, stated, want string }{
+		{"", "Claude Code", "claude-code"},
+		{"", "claude code", "claude-code"},
+		{"", "CLAUDE-CODE", "claude-code"},
+		{"claude", "Codex", "claude-code"},
+		{"claude-code", "", "claude-code"},
+		{"", "", ""},
+		{"", "Codex", ""},
+		{"codex", "Claude Code", ""},
+		{"", "Claude Codex", ""},
+		{"-", "", ""},
+	} {
+		chosen, err := harness.Choose(given.asked, given.stated)
+
+		if given.want != "" {
+			if err != nil || chosen.Name() != given.want {
+				t.Errorf("Choose(%q, %q) = %v, %v; want %s", given.asked, given.stated, chosen, err, given.want)
+			}
+
+			continue
+		}
+
+		var refusal *clierrors.CLIError
+		if !errors.As(err, &refusal) || refusal.Code != clierrors.ExitUsage || !strings.Contains(refusal.Hint, "claude-code") {
+			t.Errorf("Choose(%q, %q) = %v; want a refusal that lists what there is", given.asked, given.stated, err)
+		}
+	}
+}
+
+func TestModeIsAsChmodTakesIt(t *testing.T) {
+	t.Parallel()
+
+	raw, err := json.Marshal(harness.File{Path: "/x", Mode: 0o640, Content: "y"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if want := `{"path":"/x","mode":"0640","content":"y"}`; string(raw) != want {
+		t.Errorf("file = %s, want %s", raw, want)
+	}
+}
+
+// A plan is made of what it was given, so making it twice makes the same, and leaves
+// the briefing as it was.
+func TestPlanChangesNothingItIsGiven(t *testing.T) {
+	t.Parallel()
+
+	agent := load(t, "forge")
+	brief := briefing.New(agent, nil, nil)
+	arguments := make([]string, 1, 8)
+	arguments[0] = "--verbose"
+	options := &harness.Options{Agent: agent, Directory: runDirectory, Arguments: arguments}
+
+	first, err := harness.ClaudeCode{}.Plan(brief, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if brief.Engine != nil || first.Briefing.Engine.Model.Name != "claude-opus-5-6" {
+		t.Errorf("the briefing given has the engine %+v, the plan's %+v", brief.Engine, first.Briefing.Engine)
+	}
+
+	second, err := harness.ClaudeCode{}.Plan(brief, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if saved(first) != saved(second) || !slices.Equal(options.Arguments, []string{"--verbose"}) {
+		t.Error("the second plan differs from the first")
+	}
+}

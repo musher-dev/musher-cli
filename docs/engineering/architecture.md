@@ -19,11 +19,13 @@ flowchart LR
         commands[Commands and interactive UI]
         mcp[mcp serve]
         report[agent report, agent link]
+        launch[agent run]
         runner[runner]
         bridge[chat-bridge run]
     end
 
     person --> commands
+    person --> launch
     client --> mcp
     supervisor --> report
     host --> runner
@@ -34,6 +36,7 @@ flowchart LR
     commands --> file[(Worklist file)]
     mcp --> file
     report --> api
+    launch -. "would start" .-> harness
     runner --> runnerapi[(Runner API)]
     bridge --> relay[(Chat relay)]
     bridge --> harness[Agent's harness]
@@ -44,6 +47,7 @@ flowchart LR
 | Client | Builds, deploys and looks after apps, as commands or as the interactive UI | [Command conventions](command-conventions.md) |
 | Worklist | Keeps a desk's work in a file on this machine. Agents change it over MCP, and people read it | [Desk work](desk-work.md) |
 | Reporter | Tells Musher how an agent on this machine is | [Decision 0003](../decisions/0003-the-cli-reports-how-an-agent-is-and-never-acts-on-it.md) |
+| Launcher | Works out how an agent is started from its spec. It only prints that so far | [Decision 0008](../decisions/0008-one-command-starts-an-agent-from-its-spec.md) |
 | Chat bridge | Lets members chat with an agent that Musher hosts, from beside it | [The chat bridge](chat-bridge.md) |
 | Runner | Fetches and builds source inside an isolation guest | [Runner mode](runner-mode.md), [its commands](internal-commands.md) |
 
@@ -88,6 +92,7 @@ none. A command takes the lifecycle of the nearest parent that declares one, and
 | --- | --- | --- | --- | --- | --- |
 | `mcp serve` | Yes | Yes | Yes | | An agent starts it, and stdout is the protocol |
 | `agent report`, `agent link` | Yes | | Yes | | Nobody watches it, and the binary is in use |
+| `agent run` | | | Yes | | The terminal is the agent's |
 | `hosted-agent chat-bridge run` | Yes | Yes | Yes | | It has a key of its own, and the binary is in use |
 | `runner` | | Yes | Yes | | It reads only the guest's environment |
 | `work`, `validate` | | | Yes | | It is local work |
@@ -115,10 +120,10 @@ An arrow means "may import". Every layer may import the foundation, and none may
 flowchart TD
     cmd["<b>Commands</b><br/>cmd/musher, internal/cli, internal/cli/kit, internal/cli/meta,<br/>internal/cli/source, internal/cli/signin, internal/cli/clitest,<br/>internal/cli/agent, internal/cli/auth, internal/cli/catalog,<br/>internal/cli/config, internal/cli/configure, internal/cli/deployment,<br/>internal/cli/desk, internal/cli/home, internal/cli/hostedagent,<br/>internal/cli/machine, internal/cli/mcp, internal/cli/project,<br/>internal/cli/runner, internal/cli/version"]
     front["<b>Presentation</b><br/>output, prompt, tui, doctor"]
-    cases["<b>Use cases</b><br/>platform, workflow, runner,<br/>deskwork, mcpserver, agenthealth,<br/>chatbridge"]
+    cases["<b>Use cases</b><br/>platform, workflow, runner,<br/>deskwork, mcpserver, agenthealth,<br/>chatbridge, briefing, harness"]
     docs["<b>Documents</b><br/>project, document, valueschema,<br/>deployspec, markdown"]
     engines["<b>Engines and state</b><br/>client, build, oauth,<br/>auth, session, config, update"]
-    base["<b>Foundation</b><br/>errors, env, paths, safeio, terminal,<br/>validate, observability, buildinfo, service, wording, backoff,<br/>transport"]
+    base["<b>Foundation</b><br/>errors, env, paths, safeio, terminal,<br/>validate, observability, buildinfo, service, wording, backoff,<br/>transport, computer"]
 
     cmd --> front
     cmd --> cases
@@ -142,6 +147,9 @@ Four parts are cut off from the rest, whatever their layer allows:
 | `chatbridge` | The same |
 | `deskwork`, `mcpserver` | The same, and the network |
 | `agenthealth` | The worklist, credentials, the config, and any call but the one it is given |
+
+`briefing` and `harness` only work out how an agent is started. `TestPlansArePure` lists all that they may import, so neither
+opens a file, starts a program or uses the network.
 
 Some libraries have one door. Only `build` imports BuildKit, Buildpacks and Docker. Only `mcpserver` imports the MCP
 SDK, and only `deskwork/sqlitestore` imports SQLite. No package of commands may import `net/http`.
@@ -178,7 +186,7 @@ All are under `internal/`.
 | `cli/desk` | `musher desk`, and the worklist a desk keeps on the platform |
 | `cli/signin` | Signing in: in the browser or with a password, as a person or as an agent, and which agent a sign-in acts as |
 | `cli/auth` | `musher auth`, and storing an API key |
-| `cli/agent` | `musher agent report` and `musher agent link` |
+| `cli/agent` | `musher agent report`, `musher agent link` and `musher agent run` |
 | `cli/hostedagent` | `musher hosted-agent`, which reads only its own variables |
 | `cli/deployment` | `musher deployment` and `musher replica`, and their shortcuts `musher status` and `musher logs` |
 | `cli/project` | `musher init`, `validate`, `build` and `deploy` |
@@ -191,6 +199,8 @@ All are under `internal/`.
 | `mcpserver` | The worklist's MCP tools, by role |
 | `chatbridge` | The chat bridge of a hosted agent: running it, and each command it gets once. `chatbridge/relay` is the client of Musher's relay, `chatbridge/wire` its contract, `chatbridge/hermes` and `chatbridge/openclaw` drive an agent, `chatbridge/loose` reads what they say, and `chatbridge/link` is what the relay and an agent's harness have in common |
 | `agenthealth` | How the agent on this machine is, and the loop that reports it |
+| `briefing` | What an agent is told when it is started, as data and as text |
+| `harness` | How each harness is started with a briefing, one type each, and which fields of a spec have no effect |
 | `project`, `document`, `valueschema` | Finding a `.musher/` project, and checking its documents against the specifications |
 | `deployspec` | Reading the retired `musher.yaml` for `init`, and checking image references |
 | `markdown` | What a Markdown text uses: images, HTML, links |
@@ -204,6 +214,7 @@ All are under `internal/`.
 | `output`, `prompt`, `tui`, `doctor` | Printing, asking, the interactive UI and the diagnostic checks |
 | `service` | What every long-running command needs, below |
 | `backoff` | How long to wait before something that failed is tried again: every policy, and its numbers |
+| `computer` | What is known of this machine: its system, its size, and whether it is a container |
 | `transport` | What every API client does alike: user agent, TLS, custom certificates, how much of a refusal is read |
 | `errors`, `env`, `paths` | Exit codes, every environment variable, and where files go |
 | `safeio`, `terminal`, `observability`, `buildinfo` | Safe file access, terminal detection, logs, and the build's version and edition |

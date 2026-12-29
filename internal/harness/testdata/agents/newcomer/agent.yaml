@@ -1,0 +1,7 @@
+specVersion: v2
+kind: AGENT
+metadata:
+  slug: newcomer
+spec:
+  profile:
+    displayName: Newcomer

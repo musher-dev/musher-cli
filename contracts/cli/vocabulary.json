@@ -95,7 +95,7 @@
     {"name": "serve", "nouns": ["mcp"], "reason": "It answers a client over stdin and stdout until the client leaves. It reads and makes nothing itself, so no standard verb fits."},
     {"name": "report", "nouns": ["agent"], "reason": "It says how the agent is, again and again, until it is stopped. An update writes once what a person chose, and this sends what was read."},
     {"name": "link", "nouns": ["agent"], "reason": "It checks the spec here, signs the agent in if it is not, and reports until it is stopped. Create would make a second agent, and this finds the one that is there."},
-    {"name": "run", "nouns": ["hosted-agent chat-bridge"], "reason": "It passes messages on until it is stopped. It makes nothing that can be listed or deleted, so no standard verb fits."},
+    {"name": "run", "nouns": ["agent", "hosted-agent chat-bridge"], "reason": "It starts a program in this terminal and stays until that ends. For an agent that is its harness, and for the bridge it is the bridge itself. Neither makes anything that can be listed or deleted, so no standard verb fits."},
     {"name": "set", "nouns": ["config"], "reason": "It writes one key whether or not it has a value, so neither create nor update fits. git config and gh config use it too.", "arguments": 2}
   ],
   "views": [

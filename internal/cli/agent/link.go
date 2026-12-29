@@ -80,15 +80,17 @@ Like the report, it starts, stops and changes nothing of the agent's.`,
 type approval func(ctx context.Context, out *output.Writer, asked *oauth.Agent) (*client.Agent, error)
 
 func linkAgent(ctx context.Context, signIn signedIn, c *kit.Call, flags *reportFlags, approve approval) error {
-	spec, err := readAgentSpec(c.Out, c.Name)
+	spec, err := readAgentSpec("musher agent link", c.Name, "nothing was sent")
 	if err != nil {
 		return err
 	}
 
+	c.Out.Success("Read %s: %s", wording.Printable(spec.File), who(spec.Agent))
+
 	c.Out.Info("Musher does not receive the spec yet, only how the agent is")
 
 	if !flags.dryRun {
-		if err := signInAs(ctx, c.Out, spec, approve); err != nil {
+		if err := signInAs(ctx, c.Out, spec.Agent, approve); err != nil {
 			return err
 		}
 	}
@@ -96,9 +98,17 @@ func linkAgent(ctx context.Context, signIn signedIn, c *kit.Call, flags *reportF
 	return reportAgent(ctx, signIn, c.Out, flags)
 }
 
-// readAgentSpec checks the agent's spec and says who the agent is.
-func readAgentSpec(out *output.Writer, path string) (*project.Agent, error) {
-	file, err := agentSpecFile(path)
+// agentSpec is an agent's document, and the file it came from, with slashes.
+type agentSpec struct {
+	*project.Agent
+
+	File string
+}
+
+// readAgentSpec finds and checks an agent's spec for a command, which says what does not
+// happen when the spec is wrong.
+func readAgentSpec(command, path, otherwise string) (*agentSpec, error) {
+	file, err := agentSpecFile(command, path)
 	if err != nil {
 		return nil, err
 	}
@@ -108,11 +118,11 @@ func readAgentSpec(out *output.Writer, path string) (*project.Agent, error) {
 		return nil, source.ValidateFailure(err)
 	}
 
-	shown := wording.Printable(filepath.ToSlash(file))
-
 	if spec == nil {
+		shown := wording.Printable(filepath.ToSlash(file))
+
 		return nil, &clierrors.CLIError{
-			Message: "The agent's spec is not valid, so nothing was sent: " + shown,
+			Message: "The agent's spec is not valid, so " + otherwise + ": " + shown,
 			Hint: buildinfo.ByEdition(
 				"Fix the problems listed above, and check it again with 'musher validate "+shown+"'",
 				"Fix the problems listed above, and run this command again"),
@@ -123,19 +133,21 @@ func readAgentSpec(out *output.Writer, path string) (*project.Agent, error) {
 
 	spec.DisplayName, spec.Title = strings.TrimSpace(spec.DisplayName), strings.TrimSpace(spec.Title)
 
-	who := wording.Printable(spec.DisplayName)
-	if spec.Title != "" {
-		who += ", " + wording.Printable(spec.Title)
+	return &agentSpec{Agent: spec, File: filepath.ToSlash(file)}, nil
+}
+
+// who names an agent for a person.
+func who(spec *project.Agent) string {
+	if spec.Title == "" {
+		return wording.Printable(spec.DisplayName)
 	}
 
-	out.Success("Read %s: %s", shown, who)
-
-	return spec, nil
+	return wording.Printable(spec.DisplayName) + ", " + wording.Printable(spec.Title)
 }
 
 // agentSpecFile finds the spec that a path names: a file, or a folder that holds
 // one. No path is the project in the current folder.
-func agentSpecFile(path string) (string, error) {
+func agentSpecFile(command, path string) (string, error) {
 	inProject := filepath.Join(path, project.Directory, project.AgentFile)
 	candidates := []string{inProject}
 
@@ -151,7 +163,7 @@ func agentSpecFile(path string) (string, error) {
 
 	if path == "" {
 		return "", clierrors.UsageFailure("There is no agent's spec here: "+filepath.ToSlash(inProject)+" does not exist",
-			"Run this in the agent's folder, or name its spec: musher agent link <path>")
+			"Run this in the agent's folder, or name its spec: "+command+" <path>")
 	}
 
 	return "", clierrors.UsageFailure("There is no agent's spec at "+wording.Printable(filepath.ToSlash(path)),

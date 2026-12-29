@@ -47,19 +47,27 @@ func (*ClaudeCode) Kind() string { return client.HarnessClaudeCode }
 // claudeVersion is the version at the start of "2.1.354 (Claude Code)".
 var claudeVersion = regexp.MustCompile(`^(\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.+-]+)?)(?:\s|$)`)
 
-// Standing implements Harness with `claude --version` and `claude auth status`.
-func (c *ClaudeCode) Standing(ctx context.Context) Standing {
-	standing := Standing{Ready: unknown, SignedIn: unknown}
+// Version reads whether Claude Code runs here and which version it is, "" when it does
+// not say, with `claude --version`.
+func (c *ClaudeCode) Version(ctx context.Context) (version string, ready Reading) {
 	answer, err := c.ask(ctx, "--version")
 
 	switch found := claudeVersion.FindSubmatch(answer); {
 	case errors.Is(err, errNotInstalled):
-		standing.Ready = bad(client.ReasonNotInstalled)
+		return "", bad(client.ReasonNotInstalled)
 	case err != nil:
-		standing.Ready = bad(client.ReasonNotAnswering)
+		return "", bad(client.ReasonNotAnswering)
 	case found != nil:
-		standing.Ready, standing.Version = good, string(found[1])
+		return string(found[1]), good
+	default:
+		return "", unknown
 	}
+}
+
+// Standing implements Harness with `claude --version` and `claude auth status`.
+func (c *ClaudeCode) Standing(ctx context.Context) Standing {
+	standing := Standing{SignedIn: unknown}
+	standing.Version, standing.Ready = c.Version(ctx)
 
 	// One that does not say its version would not say this either.
 	if standing.Ready.Status != client.ConditionFalse {

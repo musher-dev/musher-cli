@@ -41,6 +41,7 @@ var musher = architecture{
 	layers: map[string]layer{
 		"internal/backoff":       foundation,
 		"internal/buildinfo":     foundation,
+		"internal/computer":      foundation,
 		"internal/env":           foundation,
 		"internal/errors":        foundation,
 		"internal/observability": foundation,
@@ -67,8 +68,10 @@ var musher = architecture{
 		"internal/update":  engines,
 
 		"internal/agenthealth": useCases,
+		"internal/briefing":    useCases,
 		"internal/chatbridge":  useCases,
 		"internal/deskwork":    useCases,
+		"internal/harness":     useCases,
 		"internal/mcpserver":   useCases,
 		"internal/platform":    useCases,
 		"internal/runner":      useCases,
@@ -113,6 +116,7 @@ var musher = architecture{
 		testSupport:  {presentation, engines, foundation},
 	},
 	siblings: map[string][]string{
+		"internal/computer":      {"internal/safeio"},
 		"internal/errors":        {"internal/buildinfo", "internal/env"},
 		"internal/observability": {"internal/errors", "internal/paths"},
 		"internal/paths":         {"internal/env", "internal/errors"},
@@ -127,6 +131,7 @@ var musher = architecture{
 		"internal/auth":    {"internal/oauth"},
 		"internal/session": {"internal/auth", "internal/client", "internal/config", "internal/oauth"},
 
+		"internal/harness":   {"internal/briefing"},
 		"internal/mcpserver": {"internal/deskwork"},
 		"internal/workflow":  {"internal/platform"},
 

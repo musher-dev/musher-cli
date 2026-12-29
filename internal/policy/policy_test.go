@@ -509,7 +509,7 @@ func TestAgentHealthReachesNothingElse(t *testing.T) {
 // listed here, on the use cases and on the client. link signs the agent in with what
 // internal/cli/signin has, and then it is a report.
 func TestAgentReportersCallOneOperation(t *testing.T) {
-	calls := map[string][]string{"agent.go": {"ReportAgentHealth"}, "link.go": nil}
+	calls := map[string][]string{"agent.go": {"ReportAgentHealth"}, "link.go": nil, "plan.go": nil, "run.go": nil}
 	seen := 0
 
 	for path, file := range commandFiles(t) {
@@ -556,6 +556,67 @@ func TestAgentReportersCallOneOperation(t *testing.T) {
 
 	if seen != len(calls) {
 		t.Errorf("saw %d files of the agent commands, want %d", seen, len(calls))
+	}
+}
+
+// planImports are all that the packages which work out how an agent is started may
+// import. fs is only the type of a file's permissions, and path/filepath joins names.
+var planImports = map[string][]string{
+	"internal/briefing": {
+		"cmp", "math", "strconv", "strings",
+		"internal/computer", "internal/errors", "internal/project", "internal/wording",
+	},
+	"internal/harness": {
+		"io/fs", "path/filepath", "regexp", "slices", "strings", "unicode",
+		"internal/briefing", "internal/errors", "internal/project", "internal/wording",
+	},
+}
+
+// TestPlansArePure keeps a plan a value (docs/decisions/0008): what makes it opens no
+// file, starts no program, uses no network and reads no clock or environment. The
+// document and the machine are read before, and what starts the agent comes after.
+func TestPlansArePure(t *testing.T) {
+	for dir, allowed := range planImports {
+		used := map[string]bool{}
+
+		for path, file := range parseGoTree(t, dir) {
+			if strings.HasSuffix(path, "_test.go") {
+				continue
+			}
+
+			for _, imp := range file.Imports {
+				name := strings.TrimPrefix(strings.Trim(imp.Path.Value, `"`), moduleRoot+"/")
+				used[name] = true
+
+				if !slices.Contains(allowed, name) {
+					t.Errorf("%s imports %s", path, name)
+				}
+			}
+
+			ast.Inspect(file, func(node ast.Node) bool {
+				call, ok := node.(*ast.SelectorExpr)
+				if !ok {
+					return true
+				}
+
+				// They are the calls of the packages above that read this machine.
+				from, ok := call.X.(*ast.Ident)
+				if ok && slices.Contains([]string{
+					"computer.Read", "filepath.Abs", "filepath.EvalSymlinks", "filepath.Glob", "filepath.Walk", "filepath.WalkDir",
+					"project.Load", "project.LoadAgent", "project.LoadDesk",
+				}, from.Name+"."+call.Sel.Name) {
+					t.Errorf("%s calls %s.%s", path, from.Name, call.Sel.Name)
+				}
+
+				return true
+			})
+		}
+
+		for _, name := range allowed {
+			if !used[name] {
+				t.Errorf("%s does not import %s: take it out of the list", dir, name)
+			}
+		}
 	}
 }
 
