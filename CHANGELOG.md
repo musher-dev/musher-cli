@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.16](https://github.com/musher-dev/musher-cli/compare/v0.8.15...v0.8.16) (2026-12-29)
+
+
+### Features
+
+* **cli:** send a desk's worklist with desk work sync ([#265](https://github.com/musher-dev/musher-cli/issues/265)) ([11b072c](https://github.com/musher-dev/musher-cli/commit/11b072cc84bb160f61540c64eb04db69a928273f))
+
 ## [0.8.15](https://github.com/musher-dev/musher-cli/compare/v0.8.14...v0.8.15) (2026-12-29)
 
 
