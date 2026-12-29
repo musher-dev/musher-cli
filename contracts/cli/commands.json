@@ -4752,8 +4752,8 @@
     },
     {
       "path": "musher desk work",
-      "short": "List, get, take and end work at a desk",
-      "long": "List the work on a desk's worklist, take a piece of it, and say how it ended.\n\nWhat the worklist says is what the desk's staff reported. Musher does not check\nit.",
+      "short": "List, get, take, end and sync work at a desk",
+      "long": "List the work on a desk's worklist, take a piece of it, and say how it ended. An agent\nthat keeps the worklist on its own machine sends it with sync.\n\nWhat the worklist says is what the desk's staff reported. Musher does not check\nit.",
       "usage": "musher desk work [flags]",
       "arguments": [],
       "examples": [],
@@ -4877,7 +4877,7 @@
     {
       "path": "musher desk work get",
       "short": "Get a piece of a desk's work and its checks",
-      "long": "Get a piece of work by its id or its ref: what it is, where it stands, and the checks\nthat say when it is done.\n\n--json prints these with the worklist's own names, which are not those of list.",
+      "long": "Get a piece of work by its id or its ref: what it is, where it stands, and the checks\nthat say when it is done. It is read from this machine where an agent keeps the\ndesk's worklist here, as in list.\n\n--json prints these with the worklist's own names, which are not those of list.",
       "usage": "musher desk work get <work-id> [flags]",
       "arguments": [
         {
@@ -4903,6 +4903,7 @@
       "operations": [
         "list_organizations",
         "list_desks",
+        "get_desk",
         "list_work_items",
         "get_work_item"
       ],
@@ -4930,7 +4931,7 @@
     {
       "path": "musher desk work list",
       "short": "List the work taken at a desk, in progress first",
-      "long": "List the work that somebody took at a desk: what is in progress, in the order of the\ndesk's worklist, and then what has ended, the last ended first.\n\nWork on the worklist that nobody holds is listed with --phase backlog, before it is\nshaped, and --phase ready, after.",
+      "long": "List the work that somebody took at a desk: what is in progress, in the order of the\ndesk's worklist, and then what has ended, the last ended first.\n\nWork on the worklist that nobody holds is listed with --phase backlog, before it is\nshaped, and --phase ready, after.\n\nWhere an agent keeps the desk's worklist on this machine and sends it to Musher, that\nlist is read, and nobody has to be signed in. Anywhere else it is Musher's. The answer\nsays which, when the two were last the same, and what was not sent.",
       "usage": "musher desk work list [flags]",
       "arguments": [],
       "examples": [
@@ -4954,6 +4955,7 @@
       "operations": [
         "list_organizations",
         "list_desks",
+        "get_desk",
         "list_work_items"
       ],
       "flags": [
@@ -5008,6 +5010,91 @@
           "type": "string",
           "default": "",
           "usage": "Only work that is backlog, ready, in-progress, done or unfinished",
+          "persistent": false,
+          "offerings": []
+        }
+      ]
+    },
+    {
+      "path": "musher desk work sync",
+      "short": "Send this machine's worklist to Musher, until stopped",
+      "long": "Send the worklist that an agent keeps on this machine to Musher, and go on with each\nchange, until stopped with Ctrl-C or SIGTERM. Run it beside the agent, signed in as\nthe agent that staffs the desk, with 'musher auth login --agent'. The agent goes on\nworking while Musher cannot be reached, and what it did is sent afterwards.\n\nThe first time, this machine claims the desk's worklist, and the command says what\nthat does and asks. From then on Musher has a copy, and refuses every direct change of\nit. Without a terminal, --yes claims it.\n\nOne list keeps a desk's worklist. If another one does, nothing is sent, and the\ncommand says which it is. --take-over with its number replaces it: do that when that\nmachine is gone. A list that was replaced stays as it is, and its command ends with\nexit code 16. It ends that way too when the claim was released, or the staffing ended.\n\nA change that Musher does not take stays on this machine. 'musher desk work list' says\nwhich items that are, and the agent's own tools show it too.",
+      "usage": "musher desk work sync [flags]",
+      "arguments": [],
+      "examples": [
+        {
+          "description": "",
+          "command": "musher desk work sync --desk product-engineering"
+        },
+        {
+          "description": "",
+          "command": "musher desk work sync --desk product-engineering --once --yes"
+        },
+        {
+          "description": "",
+          "command": "musher desk work sync --desk product-engineering --take-over 3"
+        }
+      ],
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "audience": "user",
+      "lifecycle": "service",
+      "offerings": [
+        "FT-100"
+      ],
+      "operations": [
+        "list_organizations",
+        "list_desks",
+        "get_desk",
+        "list_work_items",
+        "get_work_item",
+        "claim_desk_worklist",
+        "sync_desk_worklist"
+      ],
+      "flags": [
+        {
+          "name": "desk",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Desk whose worklist to send, by handle, name or id (required)",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for sync",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "once",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Send what there is and exit, with 0 if Musher has it",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "take-over",
+          "shorthand": "",
+          "type": "int",
+          "default": "0",
+          "usage": "Number of the writer to replace, as the refusal names it",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "yes",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Claim the worklist without being asked",
           "persistent": false,
           "offerings": []
         }
@@ -8610,7 +8697,7 @@
     {
       "code": 16,
       "name": "ERR-SUPERSEDED",
-      "meaning": "Another reporter of the same agent, started later, took over"
+      "meaning": "Another reporter of the same agent took over, or this machine's claim to a desk's worklist ended"
     },
     {
       "code": 64,

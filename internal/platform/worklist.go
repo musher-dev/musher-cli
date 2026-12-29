@@ -423,7 +423,7 @@ func listedFailure(place deskPlace, ref string, err error) error {
 	case refusalOf(err) == client.RefusalWrongPhase:
 		return workConflict("The work "+ref+" with this title and link has already ended",
 			"If this is new work, take it with another title")
-	case IsNotFound(err), refusalOf(err) == client.RefusalAlreadyTaken, !errors.As(err, &statusErr):
+	case IsNotFound(err), WriterOf(err) != nil, refusalOf(err) == client.RefusalAlreadyTaken, !errors.As(err, &statusErr):
 		return takeFailure(place, err)
 	}
 

@@ -92,7 +92,7 @@ none. A command takes the lifecycle of the nearest parent that declares one, and
 | Command | `Service` | `NoConfig` | `NoUpdates` | `RootOK` | Why |
 | --- | --- | --- | --- | --- | --- |
 | `mcp serve` | Yes | Yes | Yes | | An agent starts it, and stdout is the protocol |
-| `agent report`, `agent link` | Yes | | Yes | | Nobody watches it, and the binary is in use |
+| `agent report`, `agent link`, `desk work sync` | Yes | | Yes | | Nobody watches it, and the binary is in use |
 | `agent run` | | | Yes | | The terminal is the agent's, and it `HandsOver` |
 | `hosted-agent chat-bridge run` | Yes | Yes | Yes | | It has a key of its own, and the binary is in use |
 | `runner` | | Yes | Yes | | It reads only the guest's environment |
@@ -121,7 +121,7 @@ An arrow means "may import". Every layer may import the foundation, and none may
 flowchart TD
     cmd["<b>Commands</b><br/>cmd/musher, internal/cli, internal/cli/kit, internal/cli/meta,<br/>internal/cli/source, internal/cli/signin, internal/cli/clitest,<br/>internal/cli/agent, internal/cli/auth, internal/cli/catalog,<br/>internal/cli/config, internal/cli/configure, internal/cli/deployment,<br/>internal/cli/desk, internal/cli/home, internal/cli/hostedagent,<br/>internal/cli/machine, internal/cli/mcp, internal/cli/project,<br/>internal/cli/runner, internal/cli/version"]
     front["<b>Presentation</b><br/>output, prompt, tui, doctor"]
-    cases["<b>Use cases</b><br/>platform, workflow, runner,<br/>deskwork, mcpserver, agenthealth,<br/>chatbridge, briefing, harness"]
+    cases["<b>Use cases</b><br/>platform, workflow, runner,<br/>deskwork, worksync, mcpserver,<br/>agenthealth, chatbridge, briefing, harness"]
     docs["<b>Documents</b><br/>project, document, valueschema,<br/>deployspec, markdown"]
     engines["<b>Engines and state</b><br/>client, build, oauth,<br/>auth, session, config, update"]
     base["<b>Foundation</b><br/>errors, env, paths, safeio, terminal,<br/>validate, observability, buildinfo, service, wording, backoff,<br/>transport, computer, rundir"]
@@ -197,6 +197,7 @@ All are under `internal/`.
 | `workflow` | Deploying and building a project, what `init` writes, and what a person is told when one of them fails |
 | `runner` | Runner mode. `runner/api` is generated from the platform's contract |
 | `deskwork` | The local worklist: every rule, in one `Service`. `sqlitestore` keeps it |
+| `worksync` | `musher desk work sync`: claiming a desk's worklist on Musher, and sending it this machine's list. It knows both sides, so that `deskwork` stays free of the network and `platform` of the list |
 | `mcpserver` | The worklist's MCP tools, by role |
 | `chatbridge` | The chat bridge of a hosted agent: running it, and each command it gets once. `chatbridge/relay` is the client of Musher's relay, `chatbridge/wire` its contract, `chatbridge/hermes` and `chatbridge/openclaw` drive an agent, `chatbridge/loose` reads what they say, and `chatbridge/link` is what the relay and an agent's harness have in common |
 | `agenthealth` | How the agent on this machine is, and the loop that reports it |
@@ -261,8 +262,8 @@ flowchart LR
   `--api-key` win over both, and are never written to disk.
 - **The reporter** signs in as the agent, never as a person. It can only read how the agent is
   ([decision 0003](../decisions/0003-the-cli-reports-how-an-agent-is-and-never-acts-on-it.md)).
-- **The worklist** needs no credential and sends nothing anywhere. A sync will be a program of its own
-  ([decision 0006](../decisions/0006-the-worklist-is-local-first-and-a-separate-program-syncs-it.md)).
+- **The worklist** needs no credential and sends nothing anywhere. `desk work sync` is a program of its own, signed in as the
+  agent ([decision 0006](../decisions/0006-the-worklist-is-local-first-and-a-separate-program-syncs-it.md)).
 - **The runner** has one token, for one attempt, and gives it to no other host ([its rules](runner-mode.md#rules)).
 - **The chat bridge** has the relay's key, which it gives to the relay alone and hides from the agent beside it as far as
   it can ([what that does not cover](chat-bridge.md#the-key)).
@@ -317,7 +318,7 @@ the rollout going.
 - **`musher work` is still in `cmd/musher`**, with `shared.go`, which only it uses. Every other noun has a package under
   `internal/cli`, which may import what the commands share and no other noun.
 - **Two things are called work.** `musher work` is the local worklist, and `musher desk work` is the desk's worklist on
-  the platform. They share no code and are not synchronized.
+  the platform. An agent that claims its desk makes the second a copy of the first, and `desk work sync` keeps it up to date.
 - **There are three API clients.** `client` and `chatbridge/relay` are written by hand, and `runner/api` is generated. This
   keeps runner mode and the chat bridge off `/v1`, and is not to be merged. What they do alike is in `internal/transport`, and
   the table below has what the first and the last do differently.

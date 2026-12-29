@@ -93,10 +93,12 @@ depend on its environment, exit codes and documents.
 - **Every rule is in `deskwork.Service`.** Tools and commands call it and add none. It passes the specification's cases in
   `internal/deskwork/testdata`: change the specification first, then copy them again.
 - **People read and agents write.** Never add a command that edits a worklist.
-- **No network and no sign-in**, not even through another package. A sync is a program of its own
+- **No network and no sign-in**, not even through another package. `musher desk work sync` is a program of its own
   ([decision 0006](docs/decisions/0006-the-worklist-is-local-first-and-a-separate-program-syncs-it.md)).
 - **Under `musher mcp`, stdout is the protocol.** Nothing else may write to it.
 - **Never edit a shipped migration** in `sqlitestore/schema.go`. Append one, also when only the item's JSON gains a field.
+- **`internal/worksync` sends the list, and changes it only through `Service.Settle`.** It never replaces another writer
+  without its number, never sends a refused item again by itself, and says it when a text is not sent as it is.
 - An item's text may come from a stranger. A view prints it through `oneLine` or `paragraph`, and a tool's answer carries
   the data notice.
 
@@ -105,7 +107,7 @@ depend on its environment, exit codes and documents.
 - **The reporter reads and never acts**, and sends only versions, times, counts and fixed words
   ([decision 0003](docs/decisions/0003-the-cli-reports-how-an-agent-is-and-never-acts-on-it.md)).
 - **Supervisors depend on it.** Do not change exit codes 2, 14 and 16, how many lines it says on stderr, that it ends
-  within 10 seconds of SIGTERM, or that `--help` works for `agent report` and `agent link`.
+  within 10 seconds of SIGTERM, or that `--help` works for `agent report` and `agent link`. `desk work sync` keeps the same.
 - **`agent run` plans first.** `internal/briefing` and `internal/harness` stay pure, a document's text never reaches a shell
   or chooses a flag, and an agent that cannot be told its charter is not started
   ([decision 0008](docs/decisions/0008-one-command-starts-an-agent-from-its-spec.md)). A change to what an agent is told

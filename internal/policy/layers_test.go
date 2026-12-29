@@ -77,6 +77,7 @@ var musher = architecture{
 		"internal/platform":    useCases,
 		"internal/runner":      useCases,
 		"internal/workflow":    useCases,
+		"internal/worksync":    useCases,
 
 		"internal/doctor": presentation,
 		"internal/output": presentation,
@@ -136,6 +137,7 @@ var musher = architecture{
 		"internal/harness":   {"internal/briefing"},
 		"internal/mcpserver": {"internal/deskwork"},
 		"internal/workflow":  {"internal/platform"},
+		"internal/worksync":  {"internal/deskwork", "internal/platform"},
 
 		"internal/prompt": {"internal/output"},
 

@@ -92,7 +92,7 @@ func (s *Service) Settle(ctx context.Context, desk string, answer *Answer) error
 	}
 
 	for i := range answer.Changes {
-		if err := checkTheirs(&answer.Changes[i]); err != nil {
+		if err := CheckTheirs(&answer.Changes[i]); err != nil {
 			return err
 		}
 	}
@@ -123,6 +123,8 @@ func (s *Service) Settle(ctx context.Context, desk string, answer *Answer) error
 type settling struct {
 	*change
 
+	// isFirst says that this is the answer to the first claim.
+	isFirst bool
 	// items are what is known of the copy's items, by their ID here.
 	items map[string]*ItemCopy
 	// applied is the last line Musher applied, or 0.
@@ -141,7 +143,7 @@ func (c *settling) settleList(ctx context.Context, answer *Answer) error {
 		return refuse(CodeConflict, "Connect it, and claim it on Musher", "This worklist is not connected to a desk on Musher")
 	}
 
-	if known.Writer == 0 {
+	if c.isFirst = known.Writer == 0; c.isFirst {
 		if known.First, err = c.LastLine(ctx); err != nil {
 			return err
 		}
@@ -291,7 +293,7 @@ func (c *settling) refused(ctx context.Context, known *ItemCopy, answer *ItemAns
 	theirs := answer.Current
 
 	if theirs != nil {
-		if err := checkTheirs(theirs); err != nil {
+		if err := CheckTheirs(theirs); err != nil {
 			return err
 		}
 	}
@@ -334,7 +336,8 @@ func (c *settling) mark(ctx context.Context, known *ItemCopy, answer *ItemAnswer
 	return c.SaveItemCopy(ctx, known)
 }
 
-func (k *ItemCopy) musherID() string {
+// IDThere is the ID the item has on Musher.
+func (k *ItemCopy) IDThere() string {
 	if k.MusherID != "" {
 		return k.MusherID
 	}
@@ -342,7 +345,8 @@ func (k *ItemCopy) musherID() string {
 	return k.ID
 }
 
-func (k *ItemCopy) musherRef() string {
+// RefThere is the ref the item has on Musher.
+func (k *ItemCopy) RefThere() string {
 	if k.MusherRef != "" {
 		return k.MusherRef
 	}

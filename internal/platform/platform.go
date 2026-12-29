@@ -37,6 +37,7 @@ type API interface {
 	ReplicaAPI
 	AgentAPI
 	DeskAPI
+	DeskWriterAPI
 	CatalogAPI
 	LibraryAPI
 }

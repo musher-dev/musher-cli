@@ -118,6 +118,8 @@ func TestTypesMatchThePublicContract(t *testing.T) {
 		"PATCH /v1/organizations/{}/desks/{}/worklist/{}":        {workLinksInput{}, WorkItem{}},
 		"POST /v1/organizations/{}/desks/{}/worklist/{}:take":    {takeWorkItemInput{}, WorkItem{}},
 		"POST /v1/organizations/{}/desks/{}/worklist/{}:close":   {CloseWorkItemInput{}, WorkItem{}},
+		"POST /v1/organizations/{}/desks/{}/worklist:claim":      {ClaimWorklistInput{}, WorklistClaim{}},
+		"POST /v1/organizations/{}/desks/{}/worklist:sync":       {SyncWorklistInput{}, WorklistSync{}},
 		"GET /v1/deployments/{}":                                 {response: Deployment{}},
 		"POST /v1/deployments/{}:update":                         {DeploymentUpdateInput{}, Deployment{}},
 		"DELETE /v1/deployments/{}":                              {requiredReasonInput{}, Deployment{}},
@@ -267,18 +269,39 @@ func TestTypesMatchThePublicContract(t *testing.T) {
 func TestWorkRecordsMatchTheOlderContract(t *testing.T) {
 	t.Parallel()
 
-	contract := loadContractFile(t, "desk-work-contract.json")
-
 	const work = "/v1/organizations/{}/desks/{}/work"
 
-	for _, operation := range []struct {
-		method, path      string
-		request, response any
-	}{
+	matchContractFile(t, "desk-work-contract.json", []servedOperation{
 		{"get", work, nil, Page[WorkRecord]{}},
 		{"post", work, TakeWorkRecordInput{}, WorkRecord{}},
 		{"post", work + "/{}:end", EndWorkRecordInput{}, WorkRecord{}},
-	} {
+	})
+}
+
+// TestCopiedTypesMatchTheContract holds the second reading of the worklist's routes,
+// with all that a sync needs of an item, to the released contract.
+func TestCopiedTypesMatchTheContract(t *testing.T) {
+	t.Parallel()
+
+	const worklist = "/v1/organizations/{}/desks/{}/worklist"
+
+	matchContractFile(t, "public-contract.json", []servedOperation{
+		{"get", worklist, nil, CopiedWorklist{}},
+		{"get", worklist + "/{}", nil, CopiedWorkItem{}},
+	})
+}
+
+type servedOperation struct {
+	method, path      string
+	request, response any
+}
+
+func matchContractFile(t *testing.T, name string, operations []servedOperation) {
+	t.Helper()
+
+	contract := loadContractFile(t, name)
+
+	for _, operation := range operations {
 		served, ok := contract.Paths[operation.path][operation.method]
 		if !ok {
 			t.Fatalf("%s %s is not in the contract file", operation.method, operation.path)
@@ -315,9 +338,12 @@ var zeroIsNone = map[string]bool{
 	"Endpoint.containerPort":          true,
 }
 
-// neverNil are lists this program always makes, so that none is [] and not null.
+// neverNil are values this program always makes, so that an empty list is [] and not
+// null.
 var neverNil = map[string]bool{
 	"AgentHealthReport.conditions": true,
+	"SentWorkLine.arguments":       true,
+	"SentWorkItem.item":            true,
 }
 
 // typeCheck compares Go types with the schemas of one body.
@@ -420,6 +446,10 @@ func (c *typeCheck) fields(typ reflect.Type, found []*schema) {
 
 	for field := range typ.Fields() {
 		name, options, _ := strings.Cut(field.Tag.Get("json"), ",")
+		if name == "" && field.Anonymous {
+			c.fields(field.Type, found)
+		}
+
 		if name == "" || name == "-" || ownFields[typ.Name()+"."+name] {
 			continue
 		}
