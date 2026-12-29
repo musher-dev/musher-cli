@@ -211,6 +211,12 @@ linters:
           deny:
             - pkg: modernc.org
               desc: only internal/deskwork/sqlitestore may import SQLite
+        updater_isolation:
+          files:
+            - "**/*.go"
+          deny:
+            - pkg: github.com/creativeprojects/go-selfupdate$
+              desc: it links the clients of three forges, about 5 MB; its update package needs none of them
         mcp_isolation:
           files:
             - "**/*.go"

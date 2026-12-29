@@ -152,7 +152,8 @@ Four parts are cut off from the rest, whatever their layer allows:
 opens a file, starts a program or uses the network.
 
 Some libraries have one door. Only `build` imports BuildKit, Buildpacks and Docker. Only `mcpserver` imports the MCP
-SDK, and only `deskwork/sqlitestore` imports SQLite. No package of commands may import `net/http`.
+SDK, and only `deskwork/sqlitestore` imports SQLite. Of `go-selfupdate`, only the package that replaces a program may be
+imported: the rest brings the clients of three forges, about 5 MB. No package of commands may import `net/http`.
 
 The table in `internal/policy/layers_test.go` says which layer each package is in, and it is the only place that does
 ([decision 0005](../decisions/0005-one-table-says-what-may-import-what.md)). `task check:policy` fails on an import the
@@ -211,7 +212,7 @@ All are under `internal/`.
 | `oauth`, `auth` | Signing in with a browser, and keeping credentials |
 | `session` | The credential and API client a command signs in with, and renewing a sign-in that expired |
 | `config` | Settings, profiles and what overrides them |
-| `update` | Self-update from GitHub Releases |
+| `update` | Self-update from GitHub Releases: choosing a release, reading it over HTTPS and holding it to its checksum. A library only puts the new program in place of the running one |
 | `output`, `prompt`, `tui`, `doctor` | Printing, asking, the interactive UI and the diagnostic checks |
 | `service` | What every long-running command needs, below |
 | `backoff` | How long to wait before something that failed is tried again: every policy, and its numbers |

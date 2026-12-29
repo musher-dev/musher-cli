@@ -5,7 +5,8 @@
 // There are three API clients, and they stay apart: internal/client for the public
 // API, internal/runner for the runner API and internal/chatbridge/relay for the chat
 // relay. This package makes no request and knows no API, so sharing it leads from none
-// to another. What they do differently is not here, and docs/engineering/architecture.md lists it.
+// to another. What they do differently is not here, and docs/engineering/architecture.md
+// lists it. internal/update reads GitHub's releases with it too, which are no API of ours.
 package transport
 
 import (
