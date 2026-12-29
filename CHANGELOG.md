@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.19](https://github.com/musher-dev/musher-cli/compare/v0.8.18...v0.8.19) (2026-12-29)
+
+
+### Features
+
+* **cli:** read this machine's worklist with desk work list --local ([#277](https://github.com/musher-dev/musher-cli/issues/277)) ([f1994fc](https://github.com/musher-dev/musher-cli/commit/f1994fc6b6f44a8525f1a87dee43fcda0c30dabe)), refs [#269](https://github.com/musher-dev/musher-cli/issues/269)
+
 ## [0.8.18](https://github.com/musher-dev/musher-cli/compare/v0.8.17...v0.8.18) (2026-12-29)
 
 
