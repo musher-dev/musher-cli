@@ -58,12 +58,13 @@ func configureRootRuntime(cmd *cobra.Command, out *output.Writer, flags *rootFla
 		stderrLogs = "off"
 	}
 
+	keepsOff := launchTUI || meta.LifecycleOf(cmd).HandsOver
 	logCfg := observability.Config{
 		Level:          meta.PickFlagOrEnv(flags.logLevel, env.LogLevel, "info"),
 		Format:         meta.PickFlagOrEnv(flags.logFormat, env.LogFormat, "json"),
 		LogFile:        meta.PickFlagOrEnv(flags.logFile, env.LogFile, ""),
-		StderrMode:     tuiStderrMode(stderrLogs, launchTUI),
-		InteractiveTTY: launchTUI,
+		StderrMode:     quietStderrMode(stderrLogs, keepsOff),
+		InteractiveTTY: keepsOff,
 		SessionID:      uuid.NewString(),
 		CommandPath:    cmd.CommandPath(),
 		Version:        buildinfo.Version,
@@ -90,13 +91,14 @@ func configureRootRuntime(cmd *cobra.Command, out *output.Writer, flags *rootFla
 	return &rootRuntimeState{out: out, launchTUI: launchTUI}, nil
 }
 
-// tuiStderrMode keeps structured logs off stderr while the TUI runs: "auto"
+// quietStderrMode keeps structured logs off stderr while another screen has the
+// terminal, the TUI's or that of a program the command starts: "auto"
 // already resolves to off for an interactive terminal, and an explicit "on"
-// is downgraded because it would corrupt the alternate screen. Logs still go
+// is downgraded because it would corrupt that screen. Logs still go
 // to --log-file or the default log file. Unknown values pass through so the
 // logger reports them.
-func tuiStderrMode(mode string, launchTUI bool) string {
-	if !launchTUI {
+func quietStderrMode(mode string, keepsOff bool) string {
+	if !keepsOff {
 		return mode
 	}
 

@@ -60,6 +60,8 @@ var waits = map[string]string{
 	"internal/platform/deployment.go":      "asks again how a deployment is",
 	"internal/runner/logs.go":              "sends log lines in batches",
 	"internal/safeio/safeio.go":            "replaces a file that Windows holds open",
+	"internal/service/attend.go":           "how long a program that was told to stop has",
+	"internal/service/await_unix.go":       "tells a program that stopped itself from one the terminal stopped",
 	"internal/service/service.go":          "waits between the tries of a service",
 	"internal/terminal/browser.go":         "how long a browser may take to open",
 	"internal/workflow/deploy.go":          "asks again how a rollout is",

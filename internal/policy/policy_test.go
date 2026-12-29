@@ -509,7 +509,9 @@ func TestAgentHealthReachesNothingElse(t *testing.T) {
 // listed here, on the use cases and on the client. link signs the agent in with what
 // internal/cli/signin has, and then it is a report.
 func TestAgentReportersCallOneOperation(t *testing.T) {
-	calls := map[string][]string{"agent.go": {"ReportAgentHealth"}, "link.go": nil, "plan.go": nil, "run.go": nil}
+	calls := map[string][]string{
+		"agent.go": {"ReportAgentHealth"}, "connect.go": {"Organization"}, "link.go": nil, "plan.go": nil, "run.go": nil, "start.go": nil,
+	}
 	seen := 0
 
 	for path, file := range commandFiles(t) {

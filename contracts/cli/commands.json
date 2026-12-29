@@ -287,8 +287,8 @@
     },
     {
       "path": "musher agent run",
-      "short": "Print how an agent would be started here from its spec",
-      "long": "Print how an agent would be started on this machine from its spec, an agent.yaml.\nThis version of musher starts nothing yet, so --dry-run is required.\n\npath is the spec, or a folder that holds one. Without it, the spec is the one of the\nproject here, .musher/agent.yaml.\n\nThe agent runs on a harness that is installed here, which today is Claude Code. The\nharness is told who the agent is, its charter, and with --desk the charter of the desk\nit staffs. For what the agent is responsible for, the desk's charter wins where the two\ndiffer. The limits of both apply, and the stricter one holds.\n\nWhat follows -- is passed to the harness as it is, such as its own flags or a first prompt.\n\n--dry-run prints the command, the files it would read, whole, and which fields of the\nspec would have no effect. It writes nothing and does not use the network.",
+      "short": "Start an agent here from its spec",
+      "long": "Start an agent in this terminal from its spec, an agent.yaml, and stay until it ends.\n\npath is the spec, or a folder that holds one. Without it, the spec is the one of the\nproject here, .musher/agent.yaml.\n\nThe agent runs on a harness that is installed here, which today is Claude Code. The\nharness is told who the agent is, its charter, and with --desk the charter of the desk\nit staffs. For what the agent is responsible for, the desk's charter wins where the two\ndiffer. The limits of both apply, and the stricter one holds.\n\nWhat follows -- is passed to the harness as it is, such as its own flags or a first prompt.\n\nMusher is told how the agent is while it runs, as by 'musher agent report'. The first\ntime, a person in your organization approves the agent in the browser, as with 'musher\nagent link'. Musher then shows the agent's name, title and health to the members of the\norganization. It does not receive the spec. When Musher cannot be told, the agent starts\nall the same and runs on. --no-connect leaves Musher out.\n\nThe harness keeps its own sign-in, settings and permissions. It has the terminal, so\nCtrl-C is the harness's. Asked to stop with SIGTERM, or when the terminal closes, the\ncommand passes that on, and after 7 seconds it ends the harness. It never starts one\nagain. It exits with 0 when the harness did or when it was asked to stop, with 6 when\nthe harness failed, and with 130 when Ctrl-C ended it.\n\nThe harness has MUSHER_AGENT_BRIEFED in its environment, set to the agent's slug, which\nsays that the agent was told who it is.\n\n--dry-run prints the command, the files it would read, whole, and which fields of the\nspec would have no effect. It writes nothing and does not use the network.",
       "usage": "musher agent run [path] [flags]",
       "arguments": [
         {
@@ -300,7 +300,11 @@
       "examples": [
         {
           "description": "",
-          "command": "musher agent run --dry-run"
+          "command": "musher agent run"
+        },
+        {
+          "description": "",
+          "command": "musher agent run agents/atlas --no-connect"
         },
         {
           "description": "",
@@ -308,7 +312,7 @@
         },
         {
           "description": "",
-          "command": "musher agent run agents/atlas --desk desks/platform/desk.yaml --dry-run"
+          "command": "musher agent run agents/atlas --desk desks/platform/desk.yaml"
         },
         {
           "description": "",
@@ -316,7 +320,7 @@
         },
         {
           "description": "",
-          "command": "musher agent run agents/atlas --dry-run -- \"Look at what broke CI last night\""
+          "command": "musher agent run agents/atlas -- \"Look at what broke CI last night\""
         }
       ],
       "aliases": [],
@@ -327,7 +331,11 @@
       "offerings": [
         "FT-101"
       ],
-      "operations": [],
+      "operations": [
+        "list_organizations",
+        "list_organization_agents",
+        "report_agent_health"
+      ],
       "flags": [
         {
           "name": "desk",
@@ -362,6 +370,24 @@
           "type": "bool",
           "default": "false",
           "usage": "help for run",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "no-browser",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Print the sign-in link instead of opening a browser",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "no-connect",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Leave Musher out: do not sign in, and do not report how the agent is",
           "persistent": false,
           "offerings": []
         }

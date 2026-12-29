@@ -112,6 +112,10 @@ depend on its environment, exit codes and documents.
   or chooses a flag, and an agent that cannot be told its charter is not started
   ([decision 0008](docs/decisions/0008-one-command-starts-an-agent-from-its-spec.md)). A change to what an agent is told
   shows in the saved plans: `go test ./internal/harness -update-golden`.
+- **The terminal is the harness's while `agent run` has it running.** Say nothing on stderr meanwhile: it goes to the log,
+  or waits until the harness ends. Do not pass Ctrl-C on, because the terminal gives it to both. Musher being away never
+  keeps an agent from starting. A change to `service.Attend` needs `go test ./test/script -run TestAgentRun`, which uses a
+  real terminal.
 - **`auth login --agent` signs an agent in as itself.** Never send its name to an API that does not advertise it, nor keep
   a sign-in that turned out to act as a person. Either would leave the agent working under somebody else's name.
 - Access tokens last 10 minutes, so a request takes a `client.Bearer`, which renews them under a file lock.

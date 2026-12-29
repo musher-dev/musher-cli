@@ -158,7 +158,7 @@ func TestAgentRunRefuses(t *testing.T) {
 		code int
 		says string
 	}{
-		"to start":              {[]string{"agents/atlas"}, clierrors.ExitUsage, "cannot start an agent yet"},
+		"a start as JSON":       {[]string{"agents/atlas", "--json"}, clierrors.ExitUsage, "--json is for the plan alone"},
 		"two specs":             {[]string{"agents/atlas", "agents/atlas", "--dry-run"}, clierrors.ExitUsage, "at most one argument"},
 		"no spec":               {[]string{"--dry-run"}, clierrors.ExitUsage, "no agent's spec here"},
 		"no spec, own argument": {[]string{"--dry-run", "--", "agents/atlas"}, clierrors.ExitUsage, "no agent's spec here"},

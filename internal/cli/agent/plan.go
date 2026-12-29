@@ -15,9 +15,7 @@ import (
 // printPlan shows a person how an agent would be started. Everything in it can hold the
 // words of a document, so nothing reaches the terminal as it is.
 func printPlan(out *output.Writer, plan *runPlan) {
-	on := strings.TrimSpace(plan.Harness.Product + " " + plan.Harness.Version)
-
-	out.Print("%s from %s would run on %s, not connected to Musher\n", who(plan.agent), wording.Printable(plan.File), on)
+	out.Print("%s\n", plan.line("would run", false))
 
 	if desk := plan.Briefing.Assignment; desk != nil && desk.Desk != nil {
 		out.Print("It staffs the desk %s, from %s\n", wording.Printable(desk.Desk.Name), wording.Printable(plan.Desk))
@@ -53,6 +51,18 @@ func printPlan(out *output.Writer, plan *runPlan) {
 	printNoEffect(out, plan)
 	out.Println()
 	out.Info("Nothing was started, written or sent")
+}
+
+// line says who the agent is, which file says so, on what it runs, and whether Musher is
+// told.
+func (p *runPlan) line(runs string, connected bool) string {
+	told := "not connected to Musher"
+	if connected {
+		told = "connected to Musher"
+	}
+
+	return who(p.agent) + " from " + wording.Printable(p.File) + " " + runs + " on " +
+		strings.TrimSpace(p.Harness.Product+" "+p.Harness.Version) + ", " + told
 }
 
 func printNoEffect(out *output.Writer, plan *runPlan) {

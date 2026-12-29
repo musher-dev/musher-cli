@@ -70,7 +70,7 @@ func Run(ctx context.Context, monitor *Monitor, send Send, say func(line string)
 
 			wait = failures.Next(schedule, retryAfter(err))
 			if before != trouble {
-				say(describe(err) + ". Trying again, at most " + max(schedule.Max, wait).String() + " apart")
+				say(Describe(err) + ". Trying again, at most " + max(schedule.Max, wait).String() + " apart")
 			}
 		}
 
@@ -96,8 +96,8 @@ func codeOf(err error) int {
 	return clierrors.ExitGeneral
 }
 
-// describe is an error on one line, with what to do about it.
-func describe(err error) string {
+// Describe is an error on one line, with what to do about it.
+func Describe(err error) string {
 	var cliErr *clierrors.CLIError
 	if clierrors.As(err, &cliErr) && cliErr.Hint != "" {
 		return strings.TrimRight(err.Error(), ".") + ". " + cliErr.Hint

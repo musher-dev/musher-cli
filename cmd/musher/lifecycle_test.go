@@ -34,7 +34,7 @@ func TestCommandPolicyLifecycle(t *testing.T) {
 		"hosted-agent chat-bridge run": {Service: true, NoConfig: true, NoUpdates: true},
 
 		"agent link": reporter,
-		"agent run":  quiet,
+		"agent run":  {NoUpdates: true, HandsOver: true},
 		"work":       quiet,
 		"work list":  quiet,
 		"work get":   quiet,

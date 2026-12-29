@@ -36,7 +36,7 @@ flowchart LR
     commands --> file[(Worklist file)]
     mcp --> file
     report --> api
-    launch -. "would start" .-> harness
+    launch -- starts --> harness
     runner --> runnerapi[(Runner API)]
     bridge --> relay[(Chat relay)]
     bridge --> harness[Agent's harness]
@@ -47,7 +47,7 @@ flowchart LR
 | Client | Builds, deploys and looks after apps, as commands or as the interactive UI | [Command conventions](command-conventions.md) |
 | Worklist | Keeps a desk's work in a file on this machine. Agents change it over MCP, and people read it | [Desk work](desk-work.md) |
 | Reporter | Tells Musher how an agent on this machine is | [Decision 0003](../decisions/0003-the-cli-reports-how-an-agent-is-and-never-acts-on-it.md) |
-| Launcher | Works out how an agent is started from its spec. It only prints that so far | [Decision 0008](../decisions/0008-one-command-starts-an-agent-from-its-spec.md) |
+| Launcher | Works out how an agent is started from its spec, starts it, and tells Musher how it is | [Decision 0008](../decisions/0008-one-command-starts-an-agent-from-its-spec.md) |
 | Chat bridge | Lets members chat with an agent that Musher hosts, from beside it | [The chat bridge](chat-bridge.md) |
 | Runner | Fetches and builds source inside an isolation guest | [Runner mode](runner-mode.md), [its commands](internal-commands.md) |
 
@@ -82,17 +82,18 @@ command that is not ordinary says so with `meta.WithLifecycle`, in `internal/cli
 | --- | --- |
 | `Service` | Runs until it is stopped |
 | `NoConfig` | Reads no config file, profile or keyring |
+| `HandsOver` | Gives its terminal to another program, so logs go to the log file and never to the terminal |
 | `NoUpdates` | Starts no background update check and prints no update notice |
 | `RootOK` | Gives no warning when it runs as root |
 
-The four are independent. `agent report` is a service that reads the config, and `runner` ends by itself but reads
+The five are independent. `agent report` is a service that reads the config, and `runner` ends by itself but reads
 none. A command takes the lifecycle of the nearest parent that declares one, and with none it is ordinary.
 
 | Command | `Service` | `NoConfig` | `NoUpdates` | `RootOK` | Why |
 | --- | --- | --- | --- | --- | --- |
 | `mcp serve` | Yes | Yes | Yes | | An agent starts it, and stdout is the protocol |
 | `agent report`, `agent link`, `desk work sync` | Yes | | Yes | | Nobody watches it, and the binary is in use |
-| `agent run` | | | Yes | | The terminal is the agent's |
+| `agent run` | | | Yes | | The terminal is the agent's, and it `HandsOver` |
 | `hosted-agent chat-bridge run` | Yes | Yes | Yes | | It has a key of its own, and the binary is in use |
 | `runner` | | Yes | Yes | | It reads only the guest's environment |
 | `work`, `validate` | | | Yes | | It is local work |
@@ -123,7 +124,7 @@ flowchart TD
     cases["<b>Use cases</b><br/>platform, workflow, runner,<br/>deskwork, worksync, mcpserver,<br/>agenthealth, chatbridge, briefing, harness"]
     docs["<b>Documents</b><br/>project, document, valueschema,<br/>deployspec, markdown"]
     engines["<b>Engines and state</b><br/>client, build, oauth,<br/>auth, session, config, update"]
-    base["<b>Foundation</b><br/>errors, env, paths, safeio, terminal,<br/>validate, observability, buildinfo, service, wording, backoff,<br/>transport, computer"]
+    base["<b>Foundation</b><br/>errors, env, paths, safeio, terminal,<br/>validate, observability, buildinfo, service, wording, backoff,<br/>transport, computer, rundir"]
 
     cmd --> front
     cmd --> cases
@@ -218,6 +219,7 @@ All are under `internal/`.
 | `computer` | What is known of this machine: its system, its size, and whether it is a container |
 | `transport` | What every API client does alike: user agent, TLS, custom certificates, how much of a refusal is read |
 | `errors`, `env`, `paths` | Exit codes, every environment variable, and where files go |
+| `rundir` | A folder for one run that only this user can read, held by a lock, and the removal of dead runs' folders |
 | `safeio`, `terminal`, `observability`, `buildinfo` | Safe file access, terminal detection, logs, and the build's version and edition |
 | `wording` | How values and texts read on a terminal: ages, sizes, a stranger's text |
 | `policy`, `testutil` | Tests of the architecture, and helpers for tests |
@@ -283,6 +285,7 @@ share, and imports nothing of ours:
 | `Retry` | Says how long to wait after a failure. The waits grow, and another kind of failure starts them again |
 | `Sleep` | Waits, and stops waiting when the context ends |
 | `Hide` | On Linux, keeps other processes of the same user from reading this one's environment and memory |
+| `Attend` | Starts one program that has the terminal and stays until it ends. Passes a request to stop on once, kills after a time, and is suspended with it |
 
 The package prints nothing, reads no credential, restarts nothing and chooses no exit code. Those belong to the command.
 

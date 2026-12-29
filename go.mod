@@ -12,6 +12,7 @@ require (
 	github.com/charmbracelet/x/ansi v0.12.2
 	github.com/coder/websocket v1.8.17
 	github.com/containerd/platforms v1.0.0-rc.5
+	github.com/creack/pty v1.1.24
 	github.com/creativeprojects/go-selfupdate v1.7.2
 	github.com/docker/cli v29.10.2+incompatible
 	github.com/fatih/color v1.19.0
