@@ -11,6 +11,7 @@ import (
 // unpublished are the variables no person is told to set, and why.
 var unpublished = map[string]string{
 	APIURL:           "a configuration key has it",
+	AgentBriefed:     "set for the harness of an agent, as the help of agent run says",
 	InputsFile:       "runner mode",
 	ResultsFile:      "runner mode",
 	RegistryHost:     "runner mode",

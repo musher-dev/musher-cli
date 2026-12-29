@@ -11,9 +11,11 @@ import (
 	"github.com/musher-dev/musher-cli/internal/briefing"
 	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/cli/meta"
+	"github.com/musher-dev/musher-cli/internal/cli/signin"
 	"github.com/musher-dev/musher-cli/internal/cli/source"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/computer"
+	"github.com/musher-dev/musher-cli/internal/env"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/harness"
 	"github.com/musher-dev/musher-cli/internal/paths"
@@ -29,6 +31,9 @@ type runFlags struct {
 	harness string
 	desk    string
 	dryRun  bool
+	// alone leaves Musher out, and noBrowser asks for a code to paste.
+	alone     bool
+	noBrowser bool
 
 	// path and own are the arguments before and after --.
 	path string
@@ -40,9 +45,8 @@ func newAgentRunCmd(factory kit.Factory) *cobra.Command {
 
 	cmd := kit.NewRunCmd(factory, &kit.CommandSpec{
 		Use:   "run [path]",
-		Short: "Print how an agent would be started here from its spec",
-		Long: `Print how an agent would be started on this machine from its spec, an agent.yaml.
-This version of musher starts nothing yet, so --dry-run is required.
+		Short: "Start an agent here from its spec",
+		Long: `Start an agent in this terminal from its spec, an agent.yaml, and stay until it ends.
 
 path is the spec, or a folder that holds one. Without it, the spec is the one of the
 project here, .musher/agent.yaml.
@@ -54,29 +58,49 @@ differ. The limits of both apply, and the stricter one holds.
 
 What follows -- is passed to the harness as it is, such as its own flags or a first prompt.
 
+Musher is told how the agent is while it runs, as by 'musher agent report'. The first
+time, a person in your organization approves the agent in the browser, as with 'musher
+agent link'. Musher then shows the agent's name, title and health to the members of the
+organization. It does not receive the spec. When Musher cannot be told, the agent starts
+all the same and runs on. --no-connect leaves Musher out.
+
+The harness keeps its own sign-in, settings and permissions. It has the terminal, so
+Ctrl-C is the harness's. Asked to stop with SIGTERM, or when the terminal closes, the
+command passes that on, and after 7 seconds it ends the harness. It never starts one
+again. It exits with 0 when the harness did or when it was asked to stop, with 6 when
+the harness failed, and with 130 when Ctrl-C ended it.
+
+The harness has MUSHER_AGENT_BRIEFED in its environment, set to the agent's slug, which
+says that the agent was told who it is.
+
 --dry-run prints the command, the files it would read, whole, and which fields of the
 spec would have no effect. It writes nothing and does not use the network.`,
-		Example: `  musher agent run --dry-run
+		Example: `  musher agent run
+  musher agent run agents/atlas --no-connect
   musher agent run agents/atlas --dry-run
-  musher agent run agents/atlas --desk desks/platform/desk.yaml --dry-run
+  musher agent run agents/atlas --desk desks/platform/desk.yaml
   musher agent run agents/atlas --harness claude-code --dry-run --json
-  musher agent run agents/atlas --dry-run -- "Look at what broke CI last night"`,
+  musher agent run agents/atlas -- "Look at what broke CI last night"`,
+		Operations: []string{"list_organizations", "list_organization_agents", "report_agent_health"},
+		// It signs in itself, as the agent, and runs without.
 		Local: true,
 		Flags: func(set *pflag.FlagSet) {
 			set.StringVar(&flags.harness, "harness", "", "Harness to run the agent on (default: the one its spec names)")
 			set.StringVar(&flags.desk, "desk", "", "Desk the agent staffs, as a desk.yaml `file`")
 			set.BoolVar(&flags.dryRun, "dry-run", false, "Print how the agent would be started, and start nothing")
-		},
-		Check: func() error {
-			if flags.dryRun {
-				return nil
-			}
-
-			return clierrors.UsageFailure("This version of musher cannot start an agent yet. It prints how it would",
-				"Add --dry-run")
+			set.BoolVar(&flags.alone, "no-connect", false, "Leave Musher out: do not sign in, and do not report how the agent is")
+			set.BoolVar(&flags.noBrowser, signin.FlagNoBrowser, false, signin.UsageNoBrowser)
 		},
 	}, func(ctx context.Context, c *kit.Call) error {
-		plan, err := planRun(ctx, flags)
+		if !flags.dryRun {
+			if c.Out.JSON {
+				return clierrors.UsageFailure("--json is for the plan alone: the terminal is the agent's while it runs", "Add --dry-run")
+			}
+
+			return startAgent(ctx, factory.Service, c.Out, flags, approveToRun(!flags.noBrowser))
+		}
+
+		plan, err := planRun(ctx, flags, dryRunDirectory)
 		if err != nil {
 			return err
 		}
@@ -92,7 +116,7 @@ spec would have no effect. It writes nothing and does not use the network.`,
 
 	cmd.Args = flags.split
 
-	return meta.WithLifecycle(cmd, meta.Lifecycle{NoUpdates: true})
+	return meta.WithLifecycle(cmd, meta.Lifecycle{NoUpdates: true, HandsOver: true})
 }
 
 // split tells the spec's path from the harness's own arguments. Only -- does: a
@@ -124,6 +148,8 @@ type runPlan struct {
 	*harness.Plan
 
 	agent *project.Agent
+	// missing says that the harness is not on this machine.
+	missing bool
 }
 
 // usedHarness is a harness as it is on this machine.
@@ -133,8 +159,19 @@ type usedHarness struct {
 	Version string `json:"version,omitempty"`
 }
 
+// dryRunDirectory is where the files of a run would be. It is not made.
+func dryRunDirectory() (string, error) {
+	runs, err := paths.AgentRunsDir()
+	if err != nil {
+		return "", clierrors.Wrap(clierrors.ExitGeneral, "Could not find the folder for the agent's files", err)
+	}
+
+	return filepath.Join(runs, "dry-run"), nil
+}
+
 // planRun works out how an agent is started. It reads this machine and changes nothing.
-func planRun(ctx context.Context, flags *runFlags) (*runPlan, error) {
+// directory is asked for once nothing in the documents stands in the way.
+func planRun(ctx context.Context, flags *runFlags, directory func() (string, error)) (*runPlan, error) {
 	spec, err := readAgentSpec("musher agent run", flags.path, notStarted)
 	if err != nil {
 		return nil, err
@@ -157,39 +194,43 @@ func planRun(ctx context.Context, flags *runFlags) (*runPlan, error) {
 		return nil, err //nolint:wrapcheck // it says what to choose from
 	}
 
-	runs, err := paths.AgentRunsDir()
+	folder, err := directory()
 	if err != nil {
-		return nil, clierrors.Wrap(clierrors.ExitGeneral, "Could not find the folder for the agent's files", err)
+		return nil, err
 	}
 
-	version, missing := versionHere(ctx, chosen)
+	version, missing, problem := versionHere(ctx, chosen)
 	made.Harness = usedHarness{Name: chosen.Name(), Product: chosen.Product(), Version: version}
 
 	made.Plan, err = chosen.Plan(briefing.New(spec.Agent, desk, computer.Read(".")), &harness.Options{
-		Agent: spec.Agent, Directory: filepath.Join(runs, "dry-run"), Version: version, Arguments: flags.own,
+		Agent: spec.Agent, Directory: folder, Version: version, Arguments: flags.own,
 	})
 	if err != nil {
 		return nil, err //nolint:wrapcheck // it says what stands in the way
 	}
 
-	if missing != "" {
-		made.Warnings = append(made.Warnings, missing)
+	// The plan hands the briefing over, whatever is in it.
+	made.Environment[env.AgentBriefed] = spec.Slug
+	made.missing = missing
+
+	if problem != "" {
+		made.Warnings = append(made.Warnings, problem)
 	}
 
 	return made, nil
 }
 
 // versionHere asks a harness for its version, and says what is wrong with it.
-func versionHere(ctx context.Context, chosen harness.Harness) (version, missing string) {
+func versionHere(ctx context.Context, chosen harness.Harness) (version string, missing bool, problem string) {
 	version, ready := agenthealth.NewClaudeCode().Version(ctx)
 
 	switch {
 	case ready.Reason == client.ReasonNotInstalled:
-		return "", chosen.Program() + " is not on the PATH, so the agent could not be started here"
+		return "", true, chosen.Program() + " is not on the PATH, so the agent could not be started here"
 	case version == "":
-		return "", chosen.Program() + " did not say its version"
+		return "", false, chosen.Program() + " did not say its version"
 	default:
-		return version, ""
+		return version, false, ""
 	}
 }
 

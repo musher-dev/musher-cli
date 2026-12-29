@@ -28,8 +28,8 @@ func TestTUIStderrMode(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		if got := tuiStderrMode(tt.mode, tt.tui); got != tt.want {
-			t.Errorf("tuiStderrMode(%q, %v) = %q, want %q", tt.mode, tt.tui, got, tt.want)
+		if got := quietStderrMode(tt.mode, tt.tui); got != tt.want {
+			t.Errorf("quietStderrMode(%q, %v) = %q, want %q", tt.mode, tt.tui, got, tt.want)
 		}
 	}
 }

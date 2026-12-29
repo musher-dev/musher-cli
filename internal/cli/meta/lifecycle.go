@@ -20,6 +20,9 @@ type Lifecycle struct {
 	// NoUpdates marks a command that neither looks for a new version of musher nor
 	// says that there is one.
 	NoUpdates bool
+	// HandsOver marks a command that gives its terminal to another program. Logs then go
+	// to the log file, and never to the terminal.
+	HandsOver bool
 	// RootOK marks a command that may well be run as root, so nobody is warned.
 	RootOK bool
 }
@@ -35,6 +38,7 @@ var lifecycleWords = []struct {
 	{"service", func(l *Lifecycle) *bool { return &l.Service }},
 	{"no-config", func(l *Lifecycle) *bool { return &l.NoConfig }},
 	{"no-updates", func(l *Lifecycle) *bool { return &l.NoUpdates }},
+	{"hands-over", func(l *Lifecycle) *bool { return &l.HandsOver }},
 	{"root-ok", func(l *Lifecycle) *bool { return &l.RootOK }},
 }
 
