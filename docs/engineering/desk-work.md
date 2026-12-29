@@ -90,6 +90,10 @@ A refusal begins with its code and ends with what to do next. Nothing has change
 
 An `UNAVAILABLE` answer is no refusal: the file could not be used.
 
+A text with a control character is `INVALID`, because Musher refuses one too. Line breaks and tabs may be in a text of several
+lines, but not in a title, a name or another text of one line. A link may not hold white space either. Joined emoji and
+right-to-left text are fine.
+
 ## The file
 
 `work/worklists.db` under the data directory, `~/.local/share/musher` unless `MUSHER_DATA_HOME` or `XDG_DATA_HOME` says
@@ -117,6 +121,8 @@ network share.
   same item before it are not sent either, because Musher's version has replaced what they did.
 - **Results, evidence and reasons are sent whole.** Of any other text a line has only the field's name, in `fields`. The
   cut is made in `Unsent`, and the log here keeps everything.
+- **Control characters of an older list are not sent.** `Unsent` puts `U+FFFD` in the place of each, and names the item's fields
+  in `Cleaned`. In a link it writes them percent-encoded. The list here is not changed.
 - **An item can have another id and ref on Musher.** `Unsent` answers with Musher's, and everything else with the ones here.
 - **A change that was not applied leaves a mark** with the reason and Musher's version. `list_work` and `get_work` show it as
   `notApplied`, until a later change of the item is applied. The item here stays as the agent left it, unless it is closed on

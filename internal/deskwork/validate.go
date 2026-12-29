@@ -56,7 +56,7 @@ func CheckDesk(desk string) error {
 
 // checkText holds a text to its length. A required one may not be blank.
 func checkText(field, value string, most int, required bool) error {
-	if required && strings.TrimSpace(value) == "" {
+	if required && blank(value) {
 		return refuse(CodeInvalid, "Send it again with "+field, "%s is needed", field)
 	}
 
@@ -69,7 +69,9 @@ func checkText(field, value string, most int, required bool) error {
 			"%s has %d characters and may have %d", field, got, most)
 	}
 
-	return nil
+	found, has := textControl(value)
+
+	return checkControl(field, found, has)
 }
 
 // checkLine is checkText for a text on one line, with no space around it.
@@ -86,7 +88,9 @@ func checkLine(field, value string, most int, required bool) error {
 		return refuse(CodeInvalid, "Remove it", "%s has space around it", field)
 	}
 
-	return nil
+	found, has := lineControl(value)
+
+	return checkControl(field, found, has)
 }
 
 // checkLink holds a link to the grammar the desk schema gives one. It is never
@@ -96,7 +100,7 @@ func checkLink(field, link string, required bool) error {
 		return nil
 	}
 
-	if utf8.RuneCountInString(link) > maxLink || !linkGrammar.MatchString(link) {
+	if utf8.RuneCountInString(link) > maxLink || !linkGrammar.MatchString(link) || strings.IndexFunc(link, notInLink) >= 0 {
 		return refuse(CodeInvalid, "Use the full https address of the page",
 			"%s is not an https link of at most %d characters", field, maxLink)
 	}
