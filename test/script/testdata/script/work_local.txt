@@ -1,0 +1,24 @@
+# This machine's worklist is read signed out and offline, and looking makes nothing.
+
+exec $MUSHER_BIN --no-color --json desk work list --local
+stdout '^{"data":\[\],"meta":{"hasMore":false},"worklist":{"source":"THIS_MACHINE"},"worklists":\[\]}$'
+! exec $MUSHER_BIN --json desk work list --local --desk support
+! stdout .
+stderr '"exitCode":14'
+! exec $MUSHER_BIN --json desk work get w-7k3f --local --desk support
+stderr '"exitCode":14'
+! exists $MUSHER_DATA_HOME/work
+
+stdin empty
+exec $MUSHER_BIN mcp serve --desk support --role coordinator --name d2 --limit 3
+exec $MUSHER_BIN --json desk work list --local --desk support
+stdout '"worklists":\[{"desk":"support","limit":3,"open":0,"closed":0}\]'
+! stderr .
+! exec $MUSHER_BIN --json desk work get w-7k3f --local --desk support
+stderr '"exitCode":14'
+
+# without --local a desk has to be named
+! exec $MUSHER_BIN --json desk work list
+stderr '"exitCode":64'
+
+-- empty --

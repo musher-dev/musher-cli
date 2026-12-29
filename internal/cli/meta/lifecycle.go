@@ -42,6 +42,15 @@ var lifecycleWords = []struct {
 	{"root-ok", func(l *Lifecycle) *bool { return &l.RootOK }},
 }
 
+// annotationOffline names the flag with which a command works on this machine alone.
+const annotationOffline = "musher.dev/offline-flag"
+
+// OfflineWith declares that cmd reads no config and looks for no update when its flag is
+// given. Without the flag it runs as it declares otherwise.
+func OfflineWith(cmd *cobra.Command, flag string) *cobra.Command {
+	return annotate(cmd, annotationOffline, flag)
+}
+
 // WithLifecycle declares how cmd, and each command under it that declares nothing
 // itself, runs. An ordinary command needs none.
 func WithLifecycle(cmd *cobra.Command, declared Lifecycle) *cobra.Command {
@@ -58,6 +67,12 @@ func WithLifecycle(cmd *cobra.Command, declared Lifecycle) *cobra.Command {
 
 // LifecycleOf reads what cmd declares, or else the nearest command above it.
 func LifecycleOf(cmd *cobra.Command) Lifecycle {
+	if cmd != nil {
+		if flag := cmd.Flags().Lookup(cmd.Annotations[annotationOffline]); flag != nil && flag.Value.String() == "true" {
+			return Lifecycle{NoConfig: true, NoUpdates: true}
+		}
+	}
+
 	for ; cmd != nil; cmd = cmd.Parent() {
 		// Cobra makes this one while it executes, and it can declare nothing.
 		if cmd.Name() == cobra.ShellCompRequestCmd {

@@ -156,28 +156,6 @@ func whereItLives(item *client.WorkItem) (link string, index int) {
 	return item.Links[index].Link, index
 }
 
-// ListWorkInput selects the work at a desk.
-type ListWorkInput struct {
-	PageInput
-
-	Desk string
-	// Phase is a state of a WorkRecord. Empty is any but client.WorkBacklog and
-	// client.WorkReady.
-	Phase string
-}
-
-// selects reports whether the list has the record. Work that nobody took is there only
-// when its phase is asked for: a record was always of work somebody took, and scripts
-// read when.
-func (i *ListWorkInput) selects(record *WorkRecord) bool {
-	switch record.Phase {
-	case client.WorkBacklog, client.WorkReady:
-		return i.Phase == record.Phase
-	default:
-		return (i.Phase == "" || i.Phase == record.Phase) && !record.TakenAt.IsZero()
-	}
-}
-
 // ListWork lists the work somebody took at a desk: what is in progress in the
 // worklist's order, then what has ended, the last ended first. With the phase, it lists
 // what nobody holds.

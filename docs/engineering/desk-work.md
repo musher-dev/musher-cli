@@ -25,6 +25,11 @@ What waits for a person's answer comes first, with the link where they answer. T
 `READY` and `BACKLOG` in their order, and the ten items closed last. `--all` lists every closed item. Both commands take
 `--json`.
 
+`musher desk work list --local` and `get --local` read the same file, and are in the slim edition too. They need no sign-in, no
+config and no network, and make no file. They exit with 14 when the desk has no worklist here, or the list no such item.
+Their `--json` is that of the commands without `--local`, with more fields. Without `--limit` a list has every open item and
+the ten closed last, and `--all` lists every item.
+
 ## Give an agent the worklist
 
 Put `musher mcp serve` in the agent's MCP configuration. In Claude Code:

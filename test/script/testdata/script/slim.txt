@@ -45,7 +45,7 @@ stderr 'The API may be down'
 stderr 'run this command again'
 ! stderr 'musher validate'
 ! exec $MUSHER_BIN --no-color mcp serve --desk support --role worker --name d2-w1
-stderr 'A coordinator sees it with list_work'
+stderr 'musher desk work list --local'
 
 -- broken/agent.yaml --
 specVersion: v2

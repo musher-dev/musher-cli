@@ -34,6 +34,13 @@ func addDeskFlag(set *pflag.FlagSet, desk *string) {
 	set.StringVar(desk, "desk", "", "Desk the work is at, by handle, name or id (required)")
 }
 
+// localFlag has a command read this machine's list and use nothing else.
+const localFlag = "local"
+
+func addLocalFlag(set *pflag.FlagSet, local *bool) {
+	set.BoolVar(local, localFlag, false, "Read this machine's list, claimed or not, signed out and offline. --desk is then optional")
+}
+
 // needFlag refuses a blank value of a flag that verb cannot do without.
 func needFlag(name, value, verb string) error {
 	if strings.TrimSpace(value) != "" {
@@ -43,13 +50,25 @@ func needFlag(name, value, verb string) error {
 	return clierrors.UsageFailure("--"+name+" is needed to "+verb+" work", "See 'musher desk work "+verb+" --help'")
 }
 
+// workColumns are what a table of work shows.
+var workColumns = []kit.Column[platform.WorkRecord]{
+	{Title: "ID", Value: func(r *platform.WorkRecord) string { return r.ID }},
+	{Title: "REF", Value: func(r *platform.WorkRecord) string { return r.Ref }},
+	{Title: "STATE", Value: workState},
+	{Title: "TAKEN", Value: takenAge},
+	{Title: "TITLE", Value: func(r *platform.WorkRecord) string { return wording.OneLine(r.Title) }},
+}
+
 func newDeskWorkListCmd(factory kit.Factory) *cobra.Command {
 	var (
 		desk, phase, wire string
-		found             *workList
+		local             bool
+		limitGiven        func() bool
+		deskGiven         func() bool
+		found             listAnswer
 	)
 
-	return kit.NewListCmd(factory, &kit.ListSpec[platform.WorkRecord]{
+	return meta.OfflineWith(kit.NewListCmd(factory, &kit.ListSpec[platform.WorkRecord]{
 		Use:   "list",
 		Short: "List the work taken at a desk, in progress first",
 		Long: `List the work that somebody took at a desk: what is in progress, in the order of the
@@ -60,18 +79,31 @@ shaped, and --phase ready, after.
 
 Where an agent keeps the desk's worklist on this machine and sends it to Musher, that
 list is read, and nobody has to be signed in. Anywhere else it is Musher's. The answer
-says which, when the two were last the same, and what was not sent.`,
+says which, when the two were last the same, and what was not sent.
+
+--local reads this machine's list, whether or not Musher was ever told of it, and never
+uses the network. It lists what nobody took too: every open item and, without --limit,
+the ten closed last. Leave out --desk to see every desk with a worklist here.`,
 		Example: `  musher desk work list --desk product-engineering
-  musher desk work list --desk product-engineering --phase in-progress --json`,
+  musher desk work list --desk product-engineering --phase in-progress --json
+  musher desk work list --local --desk product-engineering --all --json`,
 		Operations:   []string{"list_organizations", "list_desks", "get_desk", "list_work_items"},
 		SignsInLater: true,
 		Flags: func(set *pflag.FlagSet) {
 			addDeskFlag(set, &desk)
+			addLocalFlag(set, &local)
+
+			limitGiven = func() bool { return set.Changed("limit") }
+			deskGiven = func() bool { return set.Changed("desk") }
+
 			set.StringVar(&phase, "phase", "", "Only work that is backlog, ready, in-progress, done or unfinished")
 		},
 		Check: func() error {
-			if err := needFlag("desk", desk, "list"); err != nil {
-				return err
+			// A script whose variable is empty means one desk, and not all of them.
+			if !local || deskGiven() {
+				if err := needFlag("desk", desk, "list"); err != nil {
+					return err
+				}
 			}
 
 			word, err := meta.WireWord("--phase", phase,
@@ -80,49 +112,70 @@ says which, when the two were last the same, and what was not sent.`,
 
 			return err
 		},
-		Things: "records of work",
-		Empty:  "No work to show.",
-		Columns: []kit.Column[platform.WorkRecord]{
-			{Title: "ID", Value: func(r *platform.WorkRecord) string { return r.ID }},
-			{Title: "REF", Value: func(r *platform.WorkRecord) string { return r.Ref }},
-			{Title: "STATE", Value: workState},
-			{Title: "TAKEN", Value: takenAge},
-			{Title: "TITLE", Value: func(r *platform.WorkRecord) string { return wording.OneLine(r.Title) }},
-		},
+		Things:  "records of work",
+		Empty:   "No work to show.",
+		Columns: workColumns,
 		Fetch: func(ctx context.Context, _ *kit.Call, page platform.PageInput) (_ *client.Page[platform.WorkRecord], err error) {
-			found, err = listWork(ctx, factory.Service, platform.ListWorkInput{PageInput: page, Desk: desk, Phase: wire})
+			input := platform.ListWorkInput{PageInput: page, Desk: desk, Phase: wire}
+
+			if local {
+				found, err = listLocal(ctx, &input, !limitGiven() && page.Limit > 0)
+			} else {
+				found, err = listWork(ctx, factory.Service, input)
+			}
+
 			if err != nil {
 				return nil, err
 			}
 
-			return found.Page, nil
+			return found.records(), nil
 		},
 		Answer: func() any { return found },
 		After:  func(out *output.Writer) { found.say(out) },
-	})
+	}), localFlag)
 }
 
 func newDeskWorkGetCmd(factory kit.Factory) *cobra.Command {
-	var desk string
+	var (
+		desk      string
+		local     bool
+		deskGiven func() bool
+	)
 
-	return kit.NewGetCmd(factory, &kit.GetSpec[*workItem]{
+	return meta.OfflineWith(kit.NewGetCmd(factory, &kit.GetSpec[*workItem]{
 		Use:   "get <work-id>",
 		Short: "Get a piece of a desk's work and its checks",
 		Long: `Get a piece of work by its id or its ref: what it is, where it stands, and the checks
 that say when it is done. It is read from this machine where an agent keeps the
-desk's worklist here, as in list.
+desk's worklist here, as in list. --local reads it from here in any case, with what was
+done to it, and needs --desk only when two desks have the ref.
 
 --json prints these with the worklist's own names, which are not those of list.`,
 		Example:      `  musher desk work get w-7k3f --desk product-engineering`,
 		Operations:   []string{"list_organizations", "list_desks", "get_desk", "list_work_items", "get_work_item"},
 		SignsInLater: true,
-		Flags:        func(set *pflag.FlagSet) { addDeskFlag(set, &desk) },
-		Check:        func() error { return needFlag("desk", desk, "get") },
+		Flags: func(set *pflag.FlagSet) {
+			addDeskFlag(set, &desk)
+			addLocalFlag(set, &local)
+
+			deskGiven = func() bool { return set.Changed("desk") }
+		},
+		Check: func() error {
+			if local && !deskGiven() {
+				return nil
+			}
+
+			return needFlag("desk", desk, "get")
+		},
 		Fetch: func(ctx context.Context, c *kit.Call) (*workItem, error) {
+			if local {
+				return getLocal(ctx, desk, c.Name)
+			}
+
 			return getWork(ctx, factory.Service, desk, c.Name)
 		},
 		Text: renderDeskWork,
-	})
+	}), localFlag)
 }
 
 // renderDeskWork writes an item to stdout. Its text may come from a stranger.

@@ -149,7 +149,7 @@ func unclaimedNote(ctx context.Context, lists *deskwork.Service, wanted string) 
 	}
 
 	return "This machine has a worklist of " + desk + " too, which is not sent to Musher. " +
-		"'musher desk work sync --desk " + desk + "' sends it"
+		"'musher desk work list --local --desk " + desk + "' shows it, and 'musher desk work sync --desk " + desk + "' sends it"
 }
 
 // ask completes what is said of Musher's list with who keeps it.
@@ -171,6 +171,8 @@ func (f *readFrom) say(out *output.Writer) {
 			wording.Counted(*f.UnsentChanges, "change", "changes"))
 	case f.writer != nil:
 		out.Info("Read from Musher, which has a copy. The worklist is kept by %s", platform.WriterText(f.writer))
+	case f.Source == fromThisMachine:
+		out.Info("Read from this machine. Musher was never told of this list")
 	default:
 		out.Info("Read from Musher")
 	}
@@ -211,6 +213,8 @@ type workList struct {
 	Worklist   readFrom     `json:"worklist"`
 	NotApplied []notApplied `json:"notApplied,omitempty"`
 }
+
+func (l *workList) records() *client.Page[platform.WorkRecord] { return l.Page }
 
 func listWork(ctx context.Context, signIn signedIn, input platform.ListWorkInput) (*workList, error) {
 	reader, err := readWork(ctx, signIn, input.Desk)
@@ -279,6 +283,11 @@ type workItem struct {
 	HeldBy     string      `json:"heldBy,omitempty"`
 	NotApplied *notApplied `json:"notApplied,omitempty"`
 	Worklist   readFrom    `json:"worklist"`
+
+	// These are of an item that is read with --local.
+	Desk        string               `json:"desk,omitempty"`
+	AddedByName string               `json:"addedByName,omitempty"`
+	History     []deskwork.Operation `json:"history,omitempty"`
 }
 
 func getWork(ctx context.Context, signIn signedIn, wanted, work string) (*workItem, error) {

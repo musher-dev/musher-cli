@@ -97,6 +97,7 @@ none. A command takes the lifecycle of the nearest parent that declares one, and
 | `hosted-agent chat-bridge run` | Yes | Yes | Yes | | It has a key of its own, and the binary is in use |
 | `runner` | | Yes | Yes | | It reads only the guest's environment |
 | `work`, `validate` | | | Yes | | It is local work |
+| `desk work list --local`, `desk work get --local` | | Yes | Yes | | It reads one file. Without the flag they are ordinary |
 | `completion` | | | Yes | | A shell runs it |
 | `update` | | | Yes | Yes | It is the update |
 | Every other command | | | | | |
