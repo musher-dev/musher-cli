@@ -39,6 +39,7 @@ import (
 
 	"github.com/musher-dev/musher-cli/internal/buildinfo"
 	"github.com/musher-dev/musher-cli/internal/cli"
+	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	"github.com/musher-dev/musher-cli/internal/output"
 )
 
@@ -55,6 +56,9 @@ const (
 	listPath  = "/repos/musher-dev/musher-cli/releases"
 
 	newProgram = "the new program"
+
+	// GitHub lists as many when it is not asked for more.
+	listed = 30
 )
 
 func TestMain(m *testing.M) {
@@ -73,8 +77,9 @@ func runProgram(version string) int {
 
 	buildinfo.Version = version
 	out := output.Default()
+	ordinary := &cobra.Command{Use: "ordinary", Annotations: meta.Calls(), RunE: func(*cobra.Command, []string) error { return nil }}
 
-	root := cli.NewRoot(out, &cli.Program{Groups: []cli.Group{{ID: "machine", Title: "Machine:", Commands: []*cobra.Command{NewUpdate()}}}})
+	root := cli.NewRoot(out, &cli.Program{Groups: []cli.Group{{ID: "machine", Title: "Machine:", Commands: []*cobra.Command{NewUpdate(), ordinary}}}, Updates: Updates{}})
 	if err := root.Execute(); err != nil {
 		out.JSON = out.JSON || cli.AsksForJSON(os.Args[1:])
 
@@ -183,7 +188,18 @@ func (h *gitHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case asked == apiHost+listPath:
 		w.Header().Set("Content-Type", "application/json")
 
-		if err := json.NewEncoder(w).Encode(h.releases); err != nil {
+		if err := json.NewEncoder(w).Encode(h.releases[:min(len(h.releases), listed)]); err != nil {
+			panic(err)
+		}
+	case strings.HasPrefix(asked, apiHost+listPath+"/tags/"):
+		index := slices.IndexFunc(h.releases, func(release ghRelease) bool { return release.Tag == id && !release.Draft })
+		if index < 0 {
+			http.NotFound(w, r)
+
+			return
+		}
+
+		if err := json.NewEncoder(w).Encode(h.releases[index]); err != nil {
 			panic(err)
 		}
 	case strings.HasPrefix(asked, apiHost+listPath+"/assets/") && r.Header.Get("Accept") == "application/octet-stream":
@@ -311,6 +327,7 @@ func archiveWith(t *testing.T, names []string, content string) []byte {
 // program is an installed copy of musher, which is this test binary.
 type program struct {
 	path    string
+	dir     string
 	version string
 	env     []string
 }
@@ -323,7 +340,7 @@ func install(t *testing.T, hub *gitHub, version string) *program {
 	defer hub.mu.Unlock()
 
 	dir := t.TempDir()
-	installed := &program{path: filepath.Join(dir, "bin", programName()), version: version}
+	installed := &program{dir: dir, path: filepath.Join(dir, "bin", programName()), version: version}
 
 	if err := os.Mkdir(filepath.Dir(installed.path), 0o755); err != nil {
 		t.Fatal(err)

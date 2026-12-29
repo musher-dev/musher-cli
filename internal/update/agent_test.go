@@ -12,16 +12,7 @@ func TestSaveCheckResult(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("MUSHER_STATE_HOME", filepath.Join(dir, "state"))
 
-	// Override the executable path so CurrentInstallContext doesn't fail
-	original := executablePath
-
-	t.Cleanup(func() { executablePath = original })
-
-	executablePath = func() (string, error) {
-		return "/usr/local/bin/musher", nil
-	}
-
-	err := SaveCheckResult("1.0.0", "2.0.0", "https://example.com/release")
+	err := SaveCheckResult(InstallSourceStandalone, "1.0.0", "2.0.0", "https://example.com/release")
 	if err != nil {
 		t.Fatalf("SaveCheckResult: %v", err)
 	}
@@ -214,15 +205,7 @@ func TestSaveCheckResultWithRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("MUSHER_STATE_HOME", filepath.Join(dir, "state"))
 
-	original := executablePath
-
-	t.Cleanup(func() { executablePath = original })
-
-	executablePath = func() (string, error) {
-		return "/usr/local/bin/musher", nil
-	}
-
-	if err := SaveCheckResult("1.5.0", "2.0.0", "https://example.com/v2"); err != nil {
+	if err := SaveCheckResult(InstallSourceStandalone, "1.5.0", "2.0.0", "https://example.com/v2"); err != nil {
 		t.Fatalf("SaveCheckResult: %v", err)
 	}
 

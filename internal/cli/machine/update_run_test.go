@@ -53,5 +53,5 @@ func TestSaveCheckState(t *testing.T) {
 	t.Setenv("MUSHER_STATE_HOME", filepath.Join(dir, "state"))
 
 	// Should not panic
-	saveCheckState("1.0.0", "2.0.0", "https://example.com")
+	saveCheckState("standalone", "1.0.0", "2.0.0", "https://example.com")
 }

@@ -73,7 +73,7 @@ func TestReceipt(t *testing.T) {
 		t.Fatal("a copy without a receipt has one")
 	}
 
-	if err := WriteReceipt(); err != nil {
+	if err := WriteReceipt(binary); err != nil {
 		t.Fatalf("WriteReceipt: %v", err)
 	}
 
@@ -85,7 +85,7 @@ func TestReceipt(t *testing.T) {
 		t.Error("the receipt covers another copy")
 	}
 
-	if err := RemoveReceipt(); err != nil {
+	if err := RemoveReceipt(binary); err != nil {
 		t.Fatalf("RemoveReceipt: %v", err)
 	}
 
@@ -114,7 +114,7 @@ func TestRemoveReceiptKeepsAnotherCopys(t *testing.T) {
 	other := filepath.Join(filepath.Dir(binary), "other")
 	writeReceiptFile(t, other)
 
-	if err := RemoveReceipt(); err != nil {
+	if err := RemoveReceipt(binary); err != nil {
 		t.Fatalf("RemoveReceipt: %v", err)
 	}
 
@@ -127,12 +127,27 @@ func TestNoReceiptUnderSudo(t *testing.T) {
 	binary := installed(t)
 	t.Setenv("SUDO_USER", "somebody")
 
-	if err := WriteReceipt(); err != nil {
+	if err := WriteReceipt(binary); err != nil {
 		t.Fatalf("WriteReceipt: %v", err)
 	}
 
 	if HasReceipt(binary) {
 		t.Error("a receipt was written under sudo")
+	}
+}
+
+// TestSudoRemovesTheReceipt leaves no file that belongs to root.
+func TestSudoRemovesTheReceipt(t *testing.T) {
+	binary := installed(t)
+	writeReceiptFile(t, binary)
+	t.Setenv("SUDO_USER", "somebody")
+
+	if err := RemoveReceipt(binary); err != nil {
+		t.Fatalf("RemoveReceipt: %v", err)
+	}
+
+	if entries, err := os.ReadDir(os.Getenv("MUSHER_DATA_HOME")); err != nil || len(entries) != 0 {
+		t.Errorf("the data directory has %v, %v, want nothing", entries, err)
 	}
 }
 
@@ -159,7 +174,7 @@ func TestRunAgentStartsAStagedUpdateOncePerInterval(t *testing.T) {
 	}
 
 	// What the update itself records must keep who started it.
-	if err := SaveCheckResult("1.0.0", "2.0.0", ""); err != nil {
+	if err := SaveCheckResult(InstallSourceStandalone, "1.0.0", "2.0.0", ""); err != nil {
 		t.Fatal(err)
 	}
 

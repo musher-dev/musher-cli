@@ -27,13 +27,21 @@ type releases struct {
 }
 
 func (r releases) RoundTrip(req *http.Request) (*http.Response, error) {
-	if req.URL.String() == releasesURL {
+	asked := req.URL.String()
+	if asked == releasesURL || strings.HasPrefix(asked, releasesURL+"/tags/") {
 		listed := published{Tag: r.tag}
 		for i, name := range r.assets {
 			listed.Files = append(listed.Files, file{ID: int64(i + 1), Name: name})
 		}
 
-		list, err := json.Marshal([]published{listed})
+		var found any = listed
+		if asked == releasesURL {
+			found = []published{listed}
+		} else if asked != releasesURL+"/tags/"+r.tag {
+			return answered(req, http.StatusNotFound, `{"message":"Not Found"}`), nil
+		}
+
+		list, err := json.Marshal(found)
 		if err != nil {
 			return nil, repoerrors.Errorf("list: %w", err)
 		}
@@ -41,7 +49,7 @@ func (r releases) RoundTrip(req *http.Request) (*http.Response, error) {
 		return answered(req, http.StatusOK, string(list)), nil
 	}
 
-	id, err := strconv.Atoi(strings.TrimPrefix(req.URL.String(), releasesURL+"/assets/"))
+	id, err := strconv.Atoi(strings.TrimPrefix(asked, releasesURL+"/assets/"))
 	if err != nil {
 		return nil, repoerrors.Errorf("no file has this address: %w", err)
 	}
@@ -76,8 +84,11 @@ func TestFindVersion(t *testing.T) {
 		}
 	}
 
-	if _, err := updater.FindVersion(t.Context(), "9.9.9"); err == nil {
-		t.Error("FindVersion found a version that was never released")
+	// One that is no version must not lead to another address either.
+	for _, version := range []string{"9.9.9", "../v1.2.3", "1.2.3?x", ""} {
+		if _, err := updater.FindVersion(t.Context(), version); !errors.Is(err, ErrNotFound) {
+			t.Errorf("FindVersion(%q) = %v, want that there is none", version, err)
+		}
 	}
 }
 
@@ -124,6 +135,63 @@ func TestRedirects(t *testing.T) {
 		if err != nil && (asked != 1 || strings.Contains(err.Error(), "hunter2")) {
 			t.Errorf("%s: %d requests, %v", location, asked, err)
 		}
+	}
+}
+
+// TestFilesThatAreStillBeingSent is a release while it is uploaded. Its files arrive one by
+// one, and GitHub lists one before it has all of it.
+func TestFilesThatAreStillBeingSent(t *testing.T) {
+	t.Parallel()
+
+	archive := file{ID: 1, Name: "musher_1.2.3_linux_amd64.tar.gz", State: "uploaded"}
+	sums := file{ID: 2, Name: checksumsName, State: "uploaded"}
+	sending := func(whole file) file {
+		whole.State = "starter"
+
+		return whole
+	}
+
+	for name, test := range map[string]struct {
+		files []file
+		ready bool
+	}{
+		"none":                   {nil, false},
+		"only the archive":       {[]file{archive}, false},
+		"only the checksums":     {[]file{sums}, false},
+		"the archive is sent":    {[]file{sending(archive), sums}, false},
+		"the checksums are sent": {[]file{archive, sending(sums)}, false},
+		"both":                   {[]file{archive, sums}, true},
+	} {
+		release := published{Tag: "v1.2.3", Files: test.files}
+		updater := newUpdaterFrom(newGitHub(roundTrip(func(req *http.Request) (*http.Response, error) {
+			var found any = release
+			if req.URL.String() == releasesURL {
+				found = []published{release}
+			}
+
+			content, err := json.Marshal(found)
+
+			return answered(req, http.StatusOK, string(content)), err
+		}), ""), "linux", "amd64")
+
+		if info, err := updater.CheckLatest(t.Context(), "1.0.0"); err != nil || info.UpdateAvailable != test.ready {
+			t.Errorf("%s: CheckLatest = %+v, %v, want an update: %v", name, info, err, test.ready)
+		}
+
+		if _, err := updater.FindVersion(t.Context(), "1.2.3"); (err == nil) != test.ready || !test.ready && !errors.Is(err, ErrNoFiles) {
+			t.Errorf("%s: FindVersion = %v", name, err)
+		}
+	}
+}
+
+func TestApplyNeedsThePath(t *testing.T) {
+	t.Parallel()
+
+	gone := errors.New("gone")
+	updater := newUpdaterFrom(newGitHub(releases{}, ""), "linux", "amd64")
+
+	if err := updater.Apply(t.Context(), InstallContext{unknown: gone}, &Release{}); !errors.Is(err, gone) {
+		t.Errorf("Apply = %v, want why the path is not known", err)
 	}
 }
 

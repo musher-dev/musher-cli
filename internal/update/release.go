@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/Masterminds/semver/v3"
-	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
 const checksumsName = "checksums.txt"
@@ -20,8 +19,9 @@ type published struct {
 }
 
 type file struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
+	ID    int64  `json:"id"`
+	Name  string `json:"name"`
+	State string `json:"state"`
 }
 
 // Release is a release that has the full edition's archive for a platform.
@@ -53,31 +53,32 @@ func archiveFilter(goos, goarch string) *regexp.Regexp {
 // versionAtEnd is the version in a tag, and all that follows it.
 var versionAtEnd = regexp.MustCompile(`\d+\.\d+\.\d+.*$`)
 
-// choose finds the release with a tag, or without one the highest version that is neither a
-// draft nor a prerelease. A release that lacks the archive is passed over: it is listed
-// before its files are there. One that lacks only the checksums is an error, and none is nil.
-func choose(list []published, tag string, archive *regexp.Regexp) (*Release, error) {
+// newest finds the highest version that is neither a draft nor a prerelease, or nil. A release
+// that lacks the archive or the checksums is passed over: it is listed before its files are
+// there, and they arrive one by one.
+func newest(list []published, archive *regexp.Regexp) *Release {
 	var best *Release
 
 	for index := range list {
 		listed := &list[index]
-		if tag != "" && listed.Tag != tag || tag == "" && (listed.Draft || listed.Prerelease) {
+		if listed.Draft || listed.Prerelease {
 			continue
 		}
 
-		if found := listed.offer(archive); found != nil && (best == nil || found.version.GreaterThan(best.version)) {
+		if found := listed.offer(archive); found.complete() && (best == nil || found.version.GreaterThan(best.version)) {
 			best = found
 		}
 	}
 
-	if best != nil && best.checksumsID == 0 {
-		return nil, repoerrors.Errorf("validation file not found: %q", checksumsName)
-	}
-
-	return best, nil
+	return best
 }
 
-// offer is what a release has for a platform, or nil. A tag that has no version has nothing.
+// complete reports whether the release can be installed, and held to its checksum.
+func (r *Release) complete() bool {
+	return r != nil && r.archiveID != 0 && r.checksumsID != 0
+}
+
+// offer is what a release has for a platform so far. A tag that has no version has nothing.
 func (p *published) offer(archive *regexp.Regexp) *Release {
 	version, ok := parseSemver(versionAtEnd.FindString(p.Tag))
 	if !ok {
@@ -88,15 +89,13 @@ func (p *published) offer(archive *regexp.Regexp) *Release {
 
 	for _, found := range p.Files {
 		switch {
+		case found.State != "" && found.State != "uploaded":
+			// GitHub lists a file while it is still being sent.
 		case found.Name == checksumsName:
 			offered.checksumsID = found.ID
 		case offered.AssetName == "" && archive.MatchString(found.Name):
 			offered.AssetName, offered.archiveID = found.Name, found.ID
 		}
-	}
-
-	if offered.AssetName == "" {
-		return nil
 	}
 
 	return offered
