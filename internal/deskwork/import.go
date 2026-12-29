@@ -27,14 +27,7 @@ func (c *settling) takeIn(ctx context.Context, changes []Item) error {
 			added[mine.ID] = true
 		}
 
-		known := c.of(mine)
-		if theirs.Generation <= known.Generation {
-			continue // told before, and an agent may have changed it since
-		}
-
-		fresh[i] = known
-
-		if err := c.learn(ctx, known, theirs, !theirs.IsOpen()); err != nil {
+		if fresh[i], err = c.meet(ctx, mine, theirs); err != nil {
 			return err
 		}
 	}
@@ -50,6 +43,25 @@ func (c *settling) takeIn(ctx context.Context, changes []Item) error {
 	}
 
 	return nil
+}
+
+// meet learns what Musher calls an item, and answers with it when Musher's version is
+// to be looked at too.
+func (c *settling) meet(ctx context.Context, mine, theirs *Item) (*ItemCopy, error) {
+	known := c.of(mine)
+	if theirs.Generation <= known.Generation {
+		return nil, nil //nolint:nilnil // told before, and an agent may have changed it since
+	}
+
+	// Closed here before the first claim, and still open on Musher: its lines are sent
+	// like those of open work, and close it there too.
+	if c.isFirst && !mine.IsOpen() && theirs.IsOpen() {
+		known.StaysHere = false
+
+		return nil, c.learn(ctx, known, theirs, false)
+	}
+
+	return known, c.learn(ctx, known, theirs, !theirs.IsOpen())
 }
 
 func (c *settling) takeInOne(ctx context.Context, known *ItemCopy, theirs *Item, added bool) error {
@@ -266,15 +278,15 @@ func (c *settling) refHere(ctx context.Context, ref string) (string, error) {
 	}
 
 	item, found, err := c.Item(ctx, ref)
-	if err != nil || !found || c.of(item).musherRef() != ref {
+	if err != nil || !found || c.of(item).RefThere() != ref {
 		return "", err
 	}
 
 	return ref, nil
 }
 
-// checkTheirs refuses an item that this list could not hold or work with.
-func checkTheirs(item *Item) error {
+// CheckTheirs refuses an item that this list could not hold or work with.
+func CheckTheirs(item *Item) error {
 	inProgress := item.Phase == PhaseInProgress
 
 	switch {

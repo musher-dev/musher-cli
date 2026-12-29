@@ -22,6 +22,10 @@ func Failure(message string, err error) error {
 		return cliErr
 	}
 
+	if writer := WriterOf(err); writer != nil {
+		return writerFailure(message, writer, err)
+	}
+
 	var statusErr *client.HTTPStatusError
 	if errors.As(err, &statusErr) {
 		cliErr = clierrors.Wrap(statusErr.ExitCode(), message, err)

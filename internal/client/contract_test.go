@@ -267,18 +267,41 @@ func TestTypesMatchThePublicContract(t *testing.T) {
 func TestWorkRecordsMatchTheOlderContract(t *testing.T) {
 	t.Parallel()
 
-	contract := loadContractFile(t, "desk-work-contract.json")
-
 	const work = "/v1/organizations/{}/desks/{}/work"
 
-	for _, operation := range []struct {
-		method, path      string
-		request, response any
-	}{
+	matchContractFile(t, "desk-work-contract.json", []servedOperation{
 		{"get", work, nil, Page[WorkRecord]{}},
 		{"post", work, TakeWorkRecordInput{}, WorkRecord{}},
 		{"post", work + "/{}:end", EndWorkRecordInput{}, WorkRecord{}},
-	} {
+	})
+}
+
+// TestWriterTypesMatchTheirContract holds desk_writer.go to a commit of platform-api
+// that no release has yet (scripts/public_contract.py).
+func TestWriterTypesMatchTheirContract(t *testing.T) {
+	t.Parallel()
+
+	const worklist = "/v1/organizations/{}/desks/{}/worklist"
+
+	matchContractFile(t, "desk-writer-contract.json", []servedOperation{
+		{"get", worklist, nil, CopiedWorklist{}},
+		{"get", worklist + "/{}", nil, CopiedWorkItem{}},
+		{"post", worklist + ":claim", ClaimWorklistInput{}, WorklistClaim{}},
+		{"post", worklist + ":sync", SyncWorklistInput{}, WorklistSync{}},
+	})
+}
+
+type servedOperation struct {
+	method, path      string
+	request, response any
+}
+
+func matchContractFile(t *testing.T, name string, operations []servedOperation) {
+	t.Helper()
+
+	contract := loadContractFile(t, name)
+
+	for _, operation := range operations {
 		served, ok := contract.Paths[operation.path][operation.method]
 		if !ok {
 			t.Fatalf("%s %s is not in the contract file", operation.method, operation.path)
@@ -315,9 +338,12 @@ var zeroIsNone = map[string]bool{
 	"Endpoint.containerPort":          true,
 }
 
-// neverNil are lists this program always makes, so that none is [] and not null.
+// neverNil are values this program always makes, so that an empty list is [] and not
+// null.
 var neverNil = map[string]bool{
 	"AgentHealthReport.conditions": true,
+	"SentWorkLine.arguments":       true,
+	"SentWorkItem.item":            true,
 }
 
 // typeCheck compares Go types with the schemas of one body.
@@ -420,6 +446,10 @@ func (c *typeCheck) fields(typ reflect.Type, found []*schema) {
 
 	for field := range typ.Fields() {
 		name, options, _ := strings.Cut(field.Tag.Get("json"), ",")
+		if name == "" && field.Anonymous {
+			c.fields(field.Type, found)
+		}
+
 		if name == "" || name == "-" || ownFields[typ.Name()+"."+name] {
 			continue
 		}

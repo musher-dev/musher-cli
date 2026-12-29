@@ -721,35 +721,69 @@ func TestReopeningIsNamedAfterItsLineWasSent(t *testing.T) {
 	}
 }
 
-// TestClosedHereAndOpenOnMusher takes in work that was closed before the first
-// claim and that Musher still has open.
+// TestClosedHereAndOpenOnMusher closes work on Musher that was closed here before the
+// first claim, whichever way it is found to be the same.
 func TestClosedHereAndOpenOnMusher(t *testing.T) {
 	t.Parallel()
 
-	test := newCopyTest(t)
 	source := &deskwork.Source{System: "github", ExternalID: "acme/shop#1"}
-	item := test.do(&deskwork.Add{Title: "Ours", Source: source})
-	test.do(&deskwork.Close{Ref: item.Ref, Outcome: deskwork.OutcomeCompleted, Result: "Only here."})
 
-	open := theirs("1", "w-aaaa", "Musher's", 3)
-	open.Source = source
-	test.claim(open)
+	for name, change := range map[string]func(open, mine *deskwork.Item){
+		"by source": func(open, _ *deskwork.Item) { open.Source = source },
+		"by id":     func(open, mine *deskwork.Item) { open.ID, open.Ref = mine.ID, mine.Ref },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 
-	if got := test.get(item.Ref).Item; !got.IsOpen() || got.ID != item.ID || got.Title != "Musher's" {
-		t.Errorf("the item is %+v", got)
-	}
+			test := newCopyTest(t)
+			item := test.do(&deskwork.Add{Title: "Ours", Source: source, Checks: []deskwork.NewCheck{{ID: "c-1", Sentence: "It holds"}}})
+			test.do(&deskwork.MeetCheck{Ref: item.Ref, CheckID: "c-1", Evidence: "Seen"})
+			test.do(&deskwork.Close{Ref: item.Ref, Outcome: deskwork.OutcomeCompleted, Result: "Done here."})
 
-	test.sends("", "")
+			other := test.do(&deskwork.Add{Title: "Not on Musher"})
+			test.do(&deskwork.Close{Ref: other.Ref, Outcome: deskwork.OutcomeNotPlanned})
 
-	if outgoing := test.unsent(); !slices.Equal(outgoing.Order, []string{open.ID}) {
-		t.Errorf("the order is %v", outgoing.Order)
-	}
+			open := theirs("1", "w-aaaa", "Musher's", 3)
+			change(&open, item)
+			test.claim(open)
 
-	// Its earlier closing stays here, and a new one is sent.
-	test.do(&deskwork.Close{Ref: item.Ref, Outcome: deskwork.OutcomeNotPlanned})
+			if got := test.get(item.Ref).Item; got.IsOpen() || got.Title != "Ours" || got.Result != "Done here." {
+				t.Errorf("the item is %+v", got)
+			}
 
-	if outgoing := test.unsent(); len(outgoing.Lines) != 1 || strings.Contains(string(outgoing.Lines[0].Arguments), "Only here") {
-		t.Errorf("the lines are %+v", outgoing.Lines)
+			test.sends(open.Ref+" add, "+open.Ref+" meet-check, "+open.Ref+" close", open.Ref)
+
+			outgoing := test.unsent()
+			if sent := &outgoing.Items[0]; sent.Item.ID != open.ID || sent.Reopens != 0 || sent.Item.Result != "Done here." {
+				t.Errorf("sent %+v", sent)
+			}
+
+			for index, said := range map[int]string{1: "Seen", 2: "Done here."} {
+				if line := string(outgoing.Lines[index].Arguments); !strings.Contains(line, said) {
+					t.Errorf("line %d does not say %q: %s", index, said, line)
+				}
+			}
+
+			// Somebody else can have it in progress there. It stays closed here, and says so.
+			held := open
+			held.Phase, held.Holder, held.StartedAt = deskwork.PhaseInProgress, &deskwork.Party{Name: "other"}, &midday
+			test.settle(&deskwork.Answer{Applied: last(outgoing), Results: []deskwork.ItemAnswer{
+				{ItemID: open.ID, Refused: deskwork.ReasonHeldByAnother, Current: &held},
+			}})
+
+			if got := test.get(item.Ref); got.Item.IsOpen() || got.NotApplied == nil || got.NotApplied.Reason != deskwork.ReasonHeldByAnother {
+				t.Errorf("the item is %+v, not applied: %+v", got.Item, got.NotApplied)
+			}
+
+			test.sends("", "")
+
+			// A later claim brings the same version, which opens nothing here.
+			test.settle(&deskwork.Answer{Writer: 2, Applied: last(outgoing), Changes: []deskwork.Item{held}})
+
+			if test.get(item.Ref).Item.IsOpen() {
+				t.Error("a later claim opened the item here")
+			}
+		})
 	}
 }
 

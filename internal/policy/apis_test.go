@@ -54,6 +54,7 @@ var apis = map[string]api{
 			"internal/session":              "signs the client in",
 			"internal/testutil":             "a client for tests",
 			"internal/testutil/projecttest": "the platform a project is deployed to in tests",
+			"internal/testutil/desktest":    "the platform a worklist is synced to in tests",
 			"internal/tui":                  "shows what the client answers",
 			"internal/workflow":             "deploys a project",
 		},

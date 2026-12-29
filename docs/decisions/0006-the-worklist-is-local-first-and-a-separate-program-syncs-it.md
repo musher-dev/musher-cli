@@ -27,7 +27,9 @@ now has rules for a host that keeps a copy of an agent's list (§13.5, DESK-LIST
 2. **Syncing will be a separate program**, signed in as the agent. It reads what was not sent, sends it, and writes down
    what Musher answered. Workers and feeders hold no credential, so the server they start cannot be that program.
 3. **Nothing leaves the machine until an agent claims its desk.** The first claim sends the open items with their own
-   history, and everything after it. Work that was closed earlier stays on the machine.
+   history, and everything after it. Work that was closed earlier stays on the machine, unless Musher still has the same item
+   open, by id or by source. Then it is sent as well, with its history, and closed there too. If somebody else has it in
+   progress on Musher, that is refused and marked like any other change.
 4. **The agent's version of an open item wins**, unless somebody else has it in progress on Musher.
 5. **An item that is closed on Musher is frozen**, and is closed here too. Only an explicit reopening changes it.
 6. **What Musher did not apply is marked** on the item, with the reason and Musher's version, and the agent's tools show it.
@@ -47,6 +49,7 @@ now has rules for a host that keeps a copy of an agent's list (§13.5, DESK-LIST
 - **Merge both versions of an item, field by field.** Two half-edits make a text that nobody wrote.
 - **Migrate when the file is opened, as before.** Looking at the list with a new `musher` would stop an agent whose older
   server is running, for a sync that nobody asked for.
+- **Open work here again that Musher still has open.** The agent had finished it, and would find its own result gone.
 - **A second file for what a sync knows.** A crash between the two would leave them in disagreement. In one file, an answer and
   what it changes are one transaction.
 
@@ -67,7 +70,7 @@ now has rules for a host that keeps a copy of an agent's list (§13.5, DESK-LIST
 ## Enforcement
 
 `TestWorklistReachesNoNetwork` keeps the network out of the worklist and its server. `TestImportIsNeverSent`,
-`TestFirstClaimLeavesClosedWorkHere` and `TestHistoryLeavesOutTheTextsOfAnEdit` hold what is sent.
+`TestFirstClaimLeavesClosedWorkHere`, `TestClosedHereAndOpenOnMusher` and `TestHistoryLeavesOutTheTextsOfAnEdit` hold what is sent.
 `TestClosedOnMusherIsFrozenUntilReopened` holds the freeze, and `TestAnswersWithoutAMarkStayAsTheyWere` the tools' answers.
 `TestFileStaysReadableToOlderVersions` and `TestConnectingKeepsTheWork` hold when the file changes, with one that version 0.8.9
 wrote. `TestFailedConnectLeavesTheVersion` and `TestFailedSettleLeavesNothing` break it halfway, and
