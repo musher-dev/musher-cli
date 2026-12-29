@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.14](https://github.com/musher-dev/musher-cli/compare/v0.8.13...v0.8.14) (2026-12-29)
+
+
+### Bug Fixes
+
+* **cli:** refuse control characters in desk work ([#258](https://github.com/musher-dev/musher-cli/issues/258)) ([8a9cc4e](https://github.com/musher-dev/musher-cli/commit/8a9cc4eda5b15cd6b5ec8d3375ad28a7e70c6c59))
+
 ## [0.8.13](https://github.com/musher-dev/musher-cli/compare/v0.8.12...v0.8.13) (2026-12-29)
 
 
