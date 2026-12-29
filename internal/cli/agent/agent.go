@@ -5,6 +5,7 @@ package agent
 import (
 	"context"
 	"log/slog"
+	"os/exec"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -16,6 +17,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/harness"
 	"github.com/musher-dev/musher-cli/internal/observability"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/paths"
@@ -38,13 +40,15 @@ run starts an agent from its spec. link and report say how one that already runs
 
 // reportFlags holds the flags of a command that reports.
 type reportFlags struct {
-	once   bool
-	dryRun bool
+	once    bool
+	dryRun  bool
+	harness string
 }
 
 func (f *reportFlags) add(set *pflag.FlagSet) {
 	set.BoolVar(&f.once, "once", false, "Send one report and exit, with 0 if Musher took it")
 	set.BoolVar(&f.dryRun, "dry-run", false, "Print the report that would be sent, as JSON, and send nothing")
+	set.StringVar(&f.harness, "harness", "", "Harness the agent runs on (default: the first one here that Musher takes reports of)")
 }
 
 func newAgentReportCmd(factory kit.Factory) *cobra.Command {
@@ -57,10 +61,11 @@ func newAgentReportCmd(factory kit.Factory) *cobra.Command {
 stopped with Ctrl-C or SIGTERM. Run it beside the agent, signed in as the agent:
 put the agent's own key in MUSHER_API_KEY.
 
-A report says whether Claude Code is there, signed in, and working, waiting for a
-person or idle, and whether the machine has disk and memory left. It holds only
-versions, times, counts and fixed words. It never holds a prompt, code, a path, a
-machine name, an address or a secret. --dry-run prints one and sends nothing.
+A report says whether the agent's harness, such as Claude Code, is there, signed
+in, and working, waiting for a person or idle, and whether the machine has disk
+and memory left. It holds only versions, times, counts and fixed words. It never
+holds a prompt, code, a path, a machine name, an address or a secret. --dry-run
+prints one and sends nothing.
 
 It only reads. It starts, stops and changes nothing of the agent's, and when
 Musher cannot be reached it goes on trying. It ends by itself only when a reporter
@@ -75,16 +80,63 @@ agent/conditions.d in Musher's runtime directory.`,
 		// It signs in when it first sends, and again when a sign-in is refused.
 		Local: true,
 		Flags: flags.add,
-	}, func(ctx context.Context, c *kit.Call) error { return reportAgent(ctx, factory.Service, c.Out, flags) }), besideAgent)
+	}, func(ctx context.Context, c *kit.Call) error {
+		reader, err := reportedOn(flags, "")
+		if err != nil {
+			return err
+		}
+
+		return reportAgent(ctx, factory.Service, c.Out, flags, reader)
+	}), besideAgent)
 }
 
-func reportAgent(ctx context.Context, signIn signedIn, out *output.Writer, flags *reportFlags) error {
+// reportedOn chooses the harness that is reported on: the one asked for, or the one the
+// agent's spec names, or else the first that is here. Of the last two only one that
+// Musher takes reports of counts. Without any it is the first of all, which is then
+// reported as not installed.
+func reportedOn(flags *reportFlags, stated string) (agenthealth.Harness, error) {
+	if flags.harness != "" {
+		chosen, err := harness.Choose(flags.harness, "")
+		if err != nil {
+			return nil, err //nolint:wrapcheck // it says what to choose from
+		}
+
+		reader := agenthealth.ReaderOf(chosen.Name())
+		if !flags.dryRun && !client.TakesReportsOf(reader.Kind()) {
+			return nil, clierrors.UsageFailure("Musher takes no reports of an agent on "+chosen.Product()+" yet",
+				"Add --dry-run to see what a report would hold")
+		}
+
+		return reader, nil
+	}
+
+	if chosen, err := harness.Choose("", stated); err == nil {
+		if reader := agenthealth.ReaderOf(chosen.Name()); client.TakesReportsOf(reader.Kind()) {
+			return reader, nil
+		}
+	}
+
+	known := harness.All()
+
+	for _, each := range known {
+		reader := agenthealth.ReaderOf(each.Name())
+		if _, err := exec.LookPath(each.Program()); err == nil && client.TakesReportsOf(reader.Kind()) {
+			return reader, nil
+		}
+	}
+
+	return agenthealth.ReaderOf(known[0].Name()), nil
+}
+
+func reportAgent(
+	ctx context.Context, signIn signedIn, out *output.Writer, flags *reportFlags, reader agenthealth.Harness,
+) error {
 	ctx, stop := service.Context(ctx)
 	defer stop()
 
 	say := func(line string) { out.Info("%s %s", time.Now().UTC().Format(time.RFC3339), line) }
 
-	monitor, err := newAgentMonitor(say)
+	monitor, err := newAgentMonitor(say, reader)
 	if err != nil {
 		return err
 	}
@@ -117,7 +169,7 @@ func reportAgent(ctx context.Context, signIn signedIn, out *output.Writer, flags
 	return err
 }
 
-func newAgentMonitor(say func(string)) (*agenthealth.Monitor, error) {
+func newAgentMonitor(say func(string), reader agenthealth.Harness) (*agenthealth.Monitor, error) {
 	file, err := paths.AgentReporterFile()
 	if err != nil {
 		return nil, clierrors.ConfigFailed("find Musher's state directory", err)
@@ -134,7 +186,7 @@ func newAgentMonitor(say func(string)) (*agenthealth.Monitor, error) {
 	}
 
 	return agenthealth.NewMonitor(&agenthealth.Options{
-		ReporterID: id, Version: buildinfo.Version, Harness: agenthealth.NewClaudeCode(), ConditionsDir: conditions,
+		ReporterID: id, Version: buildinfo.Version, Harness: reader, ConditionsDir: conditions,
 	}), nil
 }
 

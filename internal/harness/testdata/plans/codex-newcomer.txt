@@ -1,0 +1,27 @@
+COMMAND
+codex
+--profile
+musher-1
+--no-daemon
+
+ENVIRONMENT
+
+CHECK
+codex
+--profile
+musher-1
+--no-daemon
+debug
+prompt-input
+
+WARNINGS
+No charter is stated, so the agent is told neither its responsibilities nor its limits
+
+NO EFFECT
+
+FILE 0400 /home/person/.codex/musher-1.config.toml
+developer_instructions = """
+You are Newcomer.
+
+You run on macOS 26.1 (arm64), with 10 vCPUs, 32 GiB of memory and 460 GiB of disk. You are driven by Codex 2.1.358.
+"""

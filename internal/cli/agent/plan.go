@@ -25,12 +25,7 @@ func printPlan(out *output.Writer, plan *runPlan) {
 		out.Warning("%s", warning)
 	}
 
-	command := make([]string, 0, len(plan.Command))
-	for _, argument := range plan.Command {
-		command = append(command, typed(argument))
-	}
-
-	out.Print("\nCommand:\n  %s\n", strings.Join(command, " "))
+	out.Print("\nCommand:\n  %s\n", asTyped(plan.Command))
 
 	if len(plan.Environment) > 0 {
 		out.Print("\nEnvironment:\n")
@@ -46,6 +41,10 @@ func printPlan(out *output.Writer, plan *runPlan) {
 		for line := range strings.SplitSeq(wording.Paragraph(file.Content), "\n") {
 			out.Print("%s\n", strings.TrimRight("  "+line, " "))
 		}
+	}
+
+	if plan.Check != nil {
+		out.Print("\nChecked before the agent starts, that the text above is told to it:\n  %s\n", asTyped(plan.Check.Command))
 	}
 
 	printNoEffect(out, plan)
@@ -78,6 +77,15 @@ func printNoEffect(out *output.Writer, plan *runPlan) {
 	}
 
 	_ = table.Flush() //nolint:errcheck // a broken pipe has nobody left to tell
+}
+
+func asTyped(command []string) string {
+	arguments := make([]string, 0, len(command))
+	for _, argument := range command {
+		arguments = append(arguments, typed(argument))
+	}
+
+	return strings.Join(arguments, " ")
 }
 
 // plainArgument needs no quotes in a shell.

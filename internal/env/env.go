@@ -76,6 +76,8 @@ const (
 	// nobody here. It says that the harness was handed an agent's briefing, and holds the
 	// agent's slug, so that what else would introduce the agent can leave it out.
 	AgentBriefed = "MUSHER_AGENT_BRIEFED"
+	// CodexHome is where Codex keeps a person's sign-in and settings.
+	CodexHome = "CODEX_HOME"
 	// TmpDir is the process's scratch directory; the guest points it at /scratch.
 	TmpDir = "TMPDIR"
 

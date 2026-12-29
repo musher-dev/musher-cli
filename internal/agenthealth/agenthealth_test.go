@@ -26,6 +26,10 @@ type fakeHarness struct {
 
 func (*fakeHarness) Kind() string { return client.HarnessClaudeCode }
 
+func (f *fakeHarness) Version(context.Context) (version string, ready Reading) {
+	return f.standing.Version, f.standing.Ready
+}
+
 func (f *fakeHarness) Standing(context.Context) Standing {
 	f.standingRead++
 

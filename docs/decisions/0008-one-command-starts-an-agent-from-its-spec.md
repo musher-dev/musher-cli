@@ -59,6 +59,29 @@ nothing of a person who asks the CLI to start one.
     them first what Musher will show and to whom, and asks a Musher that does not answer for 15 seconds at most. Failing
     is a warning, and never keeps an agent from starting or stops one. Musher does not receive the spec yet.
 
+### How each harness is told
+
+| | Claude Code | Codex |
+| --- | --- | --- |
+| The briefing | A file in the folder of the run, named by `--append-system-prompt-file` | `developer_instructions` in a profile, `$CODEX_HOME/musher-run-<id>.config.toml`, chosen with `--profile` |
+| The person's own files | Untouched | Untouched. For this run the profile replaces a `developer_instructions` of their own, and the plan warns of that |
+| A conversation that is resumed | Told again, with `--system-prompt-snapshot off` | Refused. Codex goes on with the text the conversation began with, and nothing turns that off |
+| What else could replace it | Nothing known | `developer_instructions` in a `.codex/config.toml` of the project, or in settings that count for more |
+
+Codex reads a profile only from its own folder, so that one file is not in the folder of the run. Its name has the run's in
+it. The run notes the file before it is made, and it is removed with the run, or by the next start after a run that was
+killed. The folder is held to the rule of point 10.
+
+Codex says nothing when a profile is missing or another setting replaces the briefing. So an agent on Codex is started only
+when two things are so:
+
+- **No `.codex/config.toml` in this folder or above it names `developer_instructions`.** Codex reads that file once the
+  person trusts the folder, which can also be after the start.
+- **Codex itself says that it would tell the agent the whole briefing.** `codex debug prompt-input` prints what the model
+  would be sent, without sending it. It starts the person's MCP servers, as the session does right after.
+
+This was tried with Codex 0.163.0 and a stand-in for its model that kept each request.
+
 The exit code says how the harness ended:
 
 | Harness | Exit code |
@@ -80,6 +103,10 @@ The exit code says how the harness ended:
   can go around them.
 - **A terminal of our own around the harness**, as an early version of the CLI had. It is much code, and what it could add
   is not needed to start an agent.
+- **Passing Codex the text with `-c`.** It would count for more than a project's file, but it is an argument, which every user
+  of the machine can read.
+- **Naming the profile after the agent, and keeping it.** What Codex saves in it would last, but two runs of one agent would
+  share a file, and a charter would stay on the machine after the agent is gone.
 - **Checking the whole of a desk's document.** The rules of the desk specification would have to be written and vendored for
   a file of which four fields are read. Those four are checked, and so are the names of the fields around them.
 
@@ -88,6 +115,9 @@ The exit code says how the harness ended:
 - Nothing makes an agent keep to its charter. It is told, and its credentials bound it.
 - Claude Code keeps the text a conversation began with, so one that is resumed would go on without the charter. The command
   turns that off when it is started with a conversation to resume. It cannot for one that is opened from inside Claude Code.
+- Neither can it stop `/resume` inside Codex.
+- Codex saves what a person chooses during a run, such as to trust the folder or a model, in the profile. It is gone when
+  the run ends. Choices made in Codex without musher last.
 - An agent that another starts, such as a subagent, is told only what its harness tells it.
 - A new field of the agent specification fails a test until somebody says what it does here.
 - Where a group can write in the home folder, or a folder above it belongs to a third user, no agent is started until
@@ -99,7 +129,8 @@ The exit code says how the harness ended:
 
 `internal/policy` `TestPlansArePure` lists all that the two packages may import. `TestSavedPlans` compares the plan of each
 example agent with a saved one, and `TestEveryFieldIsAccountedFor` walks the agent schema. `TestBriefingIsTheSpecifications`
-holds the briefing to the vendored schema. `TestClaudeCodeRefusesToRunUntold` lists the arguments that are refused.
+holds the briefing to the vendored schema. `TestClaudeCodeRefusesToRunUntold` and `TestCodexRefusesToRunUntold` list the arguments that are refused, and
+`TestCodexIsNotStartedUntold` what else keeps an agent on Codex from starting.
 
 `internal/rundir` tests who may write above a run and that no link is followed. `test/script` runs the real program around
 a harness in a pseudo-terminal: `TestAgentRunInATerminal` for Ctrl-C and a terminal that closes, `TestAgentRunIsSuspended`

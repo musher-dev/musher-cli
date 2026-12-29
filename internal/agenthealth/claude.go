@@ -1,39 +1,20 @@
 package agenthealth
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
-	"os"
-	"os/exec"
 	"regexp"
-	"slices"
-	"strings"
 	"time"
 
 	"github.com/musher-dev/musher-cli/internal/client"
-	"github.com/musher-dev/musher-cli/internal/env"
-	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 )
-
-const (
-	// claudeTimeout is how long one question to Claude Code may take.
-	claudeTimeout = 10 * time.Second
-	// mostOutput is the most that is read of one answer.
-	mostOutput = 1 << 20
-)
-
-// errNotInstalled says that there is no Claude Code on the PATH.
-var errNotInstalled = errors.New("claude is not on the PATH")
 
 // ClaudeCode reads Claude Code through three of its commands and nothing else. Its
 // credentials and transcripts are never opened: Anthropic's terms keep them from
 // other programs. Of an answer only the fields used here are decoded, because
 // `claude auth status` also names the person and their organization.
 type ClaudeCode struct {
-	// ask runs claude with arguments and returns its stdout, whatever it exits with.
-	ask func(ctx context.Context, args ...string) ([]byte, error)
+	ask question
 }
 
 // NewClaudeCode reads the Claude Code that is on the PATH.
@@ -50,18 +31,7 @@ var claudeVersion = regexp.MustCompile(`^(\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.+-]+)?)
 // Version reads whether Claude Code runs here and which version it is, "" when it does
 // not say, with `claude --version`.
 func (c *ClaudeCode) Version(ctx context.Context) (version string, ready Reading) {
-	answer, err := c.ask(ctx, "--version")
-
-	switch found := claudeVersion.FindSubmatch(answer); {
-	case errors.Is(err, errNotInstalled):
-		return "", bad(client.ReasonNotInstalled)
-	case err != nil:
-		return "", bad(client.ReasonNotAnswering)
-	case found != nil:
-		return string(found[1]), good
-	default:
-		return "", unknown
-	}
+	return versionOf(ctx, c.ask, claudeVersion)
 }
 
 // Standing implements Harness with `claude --version` and `claude auth status`.
@@ -132,62 +102,7 @@ func (c *ClaudeCode) Conversations(ctx context.Context) Conversations {
 	return found
 }
 
-// askClaude runs claude itself and no shell. What it writes to stderr is dropped.
+// askClaude keeps claude from updating itself for being asked how it is.
 func askClaude(ctx context.Context, args ...string) ([]byte, error) {
-	program, err := exec.LookPath("claude")
-	if err != nil {
-		return nil, errNotInstalled
-	}
-
-	ctx, cancel := context.WithTimeout(ctx, claudeTimeout)
-	defer cancel()
-
-	answer := &limitedBuffer{left: mostOutput}
-
-	cmd := exec.CommandContext(ctx, program, args...) //nolint:gosec // G204: Claude Code, with arguments fixed above
-	cmd.Stdout = answer
-	cmd.Env = claudeEnvironment(os.Environ())
-	// Something it started could keep its stdout open after it was killed.
-	cmd.WaitDelay = time.Second
-
-	// The directory the reporter was started in may go, and claude does not start
-	// in one that is gone.
-	if home, homeErr := os.UserHomeDir(); homeErr == nil {
-		cmd.Dir = home
-	}
-
-	if err := cmd.Run(); err != nil {
-		return answer.held.Bytes(), repoerrors.Errorf("run claude: %w", err)
-	}
-
-	return answer.held.Bytes(), nil
-}
-
-// claudeEnvironment is what claude is given of this process's environment: all but
-// the agent's Musher key, which it has no use for. Being asked how it is must not
-// make it update itself.
-func claudeEnvironment(own []string) []string {
-	given := slices.DeleteFunc(slices.Clone(own), func(each string) bool {
-		return strings.HasPrefix(each, env.APIKey+"=")
-	})
-
-	return append(given, "DISABLE_AUTOUPDATER=1")
-}
-
-// limitedBuffer holds up to so many bytes and refuses more. The buffer is a field
-// of its own, because io.Copy would go past the limit through its ReadFrom.
-type limitedBuffer struct {
-	held bytes.Buffer
-	left int
-}
-
-// Write implements io.Writer.
-func (b *limitedBuffer) Write(data []byte) (int, error) {
-	if len(data) > b.left {
-		return 0, errors.New("claude said more than expected")
-	}
-
-	b.left -= len(data)
-
-	return b.held.Write(data) //nolint:wrapcheck // a buffer's write never fails
+	return ask(ctx, "claude", []string{"DISABLE_AUTOUPDATER=1"}, args)
 }

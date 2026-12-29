@@ -2,7 +2,6 @@ package harness
 
 import (
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -26,6 +25,10 @@ func (ClaudeCode) Product() string { return "Claude Code" }
 // Program implements Harness.
 func (ClaudeCode) Program() string { return "claude" }
 
+// Settings implements Harness: Claude Code takes the briefing beside what the person's own
+// settings say.
+func (ClaudeCode) Settings() *Settings { return nil }
+
 const (
 	claudePromptFile = "--append-system-prompt-file"
 	claudeModel      = "--model"
@@ -42,16 +45,10 @@ func (c ClaudeCode) Plan(brief *briefing.Briefing, options *Options) (*Plan, err
 	}
 
 	model, own := claudeModelOf(options)
-	started := *brief
-	started.Engine = &briefing.Engine{Harness: &briefing.Product{Name: c.Product(), Version: options.Version}}
 
-	if model != "" {
-		started.Engine.Model = &briefing.Product{Name: model}
-	}
-
-	text, err := started.Text()
+	started, text, err := startedOn(c, brief, options.Version, model)
 	if err != nil {
-		return nil, err //nolint:wrapcheck // it says what is wrong with the charter
+		return nil, err
 	}
 
 	prompt := File{Path: filepath.Join(options.Directory, "briefing.md"), Mode: readOnly, Content: text}
@@ -63,7 +60,7 @@ func (c ClaudeCode) Plan(brief *briefing.Briefing, options *Options) (*Plan, err
 
 	// Otherwise a conversation that is resumed goes on with the text it began with, and
 	// one that began without the charter would go on without it.
-	if resumesInClaude(options.Arguments) && !statesInClaude(options.Arguments, claudeSnapshot) {
+	if resumesInClaude(options.Arguments) && !states(options.Arguments, claudeSnapshot) {
 		command = append(command, claudeSnapshot, "off")
 	}
 
@@ -73,7 +70,7 @@ func (c ClaudeCode) Plan(brief *briefing.Briefing, options *Options) (*Plan, err
 		Files:       []File{prompt},
 		Warnings:    warnings(brief),
 		NoEffect:    noEffect(c, options.Agent, own),
-		Briefing:    &started,
+		Briefing:    started,
 	}, nil
 }
 
@@ -83,18 +80,18 @@ var claudeElsewhere = []string{"--bg", "--background", "--cloud", "--remote", "-
 
 // claudeCanBeTold refuses arguments with which the agent could lack its briefing.
 func claudeCanBeTold(arguments []string) error {
-	if statesInClaude(arguments, claudePromptFile) {
+	if states(arguments, claudePromptFile) {
 		return clierrors.UsageFailure("Claude Code takes one "+claudePromptFile+", and musher gives it the agent's briefing with that",
 			"Pass your own text with --append-system-prompt instead. Claude Code then uses both")
 	}
 
-	if resumesInClaude(arguments) && statesInClaude(arguments, claudeSnapshot) && valueInClaude(arguments, claudeSnapshot) != "off" {
+	if resumesInClaude(arguments) && states(arguments, claudeSnapshot) && valueInClaude(arguments, claudeSnapshot) != "off" {
 		return clierrors.UsageFailure("With "+claudeSnapshot+" on, a conversation that is resumed keeps the text it began with, "+
 			"and the agent might not be told its charter", "Leave out "+claudeSnapshot)
 	}
 
 	for _, elsewhere := range claudeElsewhere {
-		if statesInClaude(arguments, elsewhere) {
+		if states(arguments, elsewhere) {
 			return clierrors.UsageFailure("With "+elsewhere+" the session leaves this terminal, and musher could not stay beside the agent",
 				"Leave out "+elsewhere)
 		}
@@ -102,10 +99,6 @@ func claudeCanBeTold(arguments []string) error {
 
 	return nil
 }
-
-// modelName is what a model's name may be made of. It comes from a document and becomes
-// an argument, so one that could be read as a flag is not passed on.
-var modelName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@\[\]-]*$`)
 
 // claudeModelOf is the model to start with, or "" for Claude Code's own choice, and why
 // what the document says of its model has no effect.
@@ -119,7 +112,7 @@ func claudeModelOf(options *Options) (model string, unused map[string]string) {
 
 	switch {
 	case len(asked.Preferred) == 0:
-	case statesInClaude(options.Arguments, claudeModel):
+	case states(options.Arguments, claudeModel):
 		unused[fieldPreferred] = "Your own " + claudeModel + " names the model"
 	case asked.Protocol != claudeProtocol:
 		unused[fieldPreferred] = "Claude Code cannot reach a model that speaks " + asked.Protocol
@@ -130,24 +123,6 @@ func claudeModelOf(options *Options) (model string, unused map[string]string) {
 	}
 
 	return model, unused
-}
-
-// ownArguments are those that Claude Code reads as flags or their values: what follows
-// "--" is a prompt.
-func ownArguments(arguments []string) []string {
-	if end := slices.Index(arguments, "--"); end >= 0 {
-		return arguments[:end]
-	}
-
-	return arguments
-}
-
-// statesInClaude reports whether the arguments hold a flag, as --flag or --flag=value. A
-// value that reads like the flag counts too, which refuses more than it has to.
-func statesInClaude(arguments []string, flag string) bool {
-	return slices.ContainsFunc(ownArguments(arguments), func(argument string) bool {
-		return argument == flag || strings.HasPrefix(argument, flag+"=")
-	})
 }
 
 // valueInClaude is the last value the arguments give a flag, which is the one that counts.
@@ -169,7 +144,7 @@ func valueInClaude(arguments []string, flag string) string {
 // flags can be written together, as in -cp.
 func resumesInClaude(arguments []string) bool {
 	for _, flag := range []string{"--continue", "--resume", "--from-pr", "--teleport"} {
-		if statesInClaude(arguments, flag) {
+		if states(arguments, flag) {
 			return true
 		}
 	}

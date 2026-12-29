@@ -85,6 +85,11 @@ func linkAgent(ctx context.Context, signIn signedIn, c *kit.Call, flags *reportF
 		return err
 	}
 
+	reader, err := reportedOn(flags, spec.Harness)
+	if err != nil {
+		return err
+	}
+
 	c.Out.Success("Read %s: %s", wording.Printable(spec.File), who(spec.Agent))
 
 	c.Out.Info("Musher does not receive the spec yet, only how the agent is")
@@ -95,7 +100,7 @@ func linkAgent(ctx context.Context, signIn signedIn, c *kit.Call, flags *reportF
 		}
 	}
 
-	return reportAgent(ctx, signIn, c.Out, flags)
+	return reportAgent(ctx, signIn, c.Out, flags, reader)
 }
 
 // agentSpec is an agent's document, and the file it came from, with slashes.
