@@ -4851,7 +4851,7 @@
     {
       "path": "musher desk work get",
       "short": "Get a piece of a desk's work and its checks",
-      "long": "Get a piece of work by its id or its ref: what it is, where it stands, and the checks\nthat say when it is done.\n\n--json prints these with the worklist's own names, which are not those of list.",
+      "long": "Get a piece of work by its id or its ref: what it is, where it stands, and the checks\nthat say when it is done. It is read from this machine where an agent keeps the\ndesk's worklist here, as in list.\n\n--json prints these with the worklist's own names, which are not those of list.",
       "usage": "musher desk work get <work-id> [flags]",
       "arguments": [
         {
@@ -4877,6 +4877,7 @@
       "operations": [
         "list_organizations",
         "list_desks",
+        "get_desk",
         "list_work_items",
         "get_work_item"
       ],
@@ -4904,7 +4905,7 @@
     {
       "path": "musher desk work list",
       "short": "List the work taken at a desk, in progress first",
-      "long": "List the work that somebody took at a desk: what is in progress, in the order of the\ndesk's worklist, and then what has ended, the last ended first.\n\nWork on the worklist that nobody holds is listed with --phase backlog, before it is\nshaped, and --phase ready, after.",
+      "long": "List the work that somebody took at a desk: what is in progress, in the order of the\ndesk's worklist, and then what has ended, the last ended first.\n\nWork on the worklist that nobody holds is listed with --phase backlog, before it is\nshaped, and --phase ready, after.\n\nWhere an agent keeps the desk's worklist on this machine and sends it to Musher, that\nlist is read, and nobody has to be signed in. Anywhere else it is Musher's. The answer\nsays which, when the two were last the same, and what was not sent.",
       "usage": "musher desk work list [flags]",
       "arguments": [],
       "examples": [
@@ -4928,6 +4929,7 @@
       "operations": [
         "list_organizations",
         "list_desks",
+        "get_desk",
         "list_work_items"
       ],
       "flags": [

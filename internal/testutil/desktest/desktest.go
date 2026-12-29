@@ -67,6 +67,8 @@ type Platform struct {
 	Fault func(operation string, count int) Fault
 	// PageSize is how many of Musher's own changes one answer has, or 0 for all.
 	PageSize int
+	// IsDown refuses every request, those for the desk itself included.
+	IsDown bool
 
 	schemas map[string]*jsonschema.Schema
 
@@ -81,7 +83,7 @@ func New(tb testing.TB) *Platform {
 	tb.Helper()
 
 	platform := &Platform{TB: tb, schemas: map[string]*jsonschema.Schema{}, counts: map[string]int{}}
-	platform.desk.items = map[string]Object{}
+	platform.desk.items, platform.desk.name = map[string]Object{}, "Support"
 
 	compiler := jsonschema.NewCompiler()
 	contract := filepath.Join(bridgetest.Root(tb), "internal", "client", "testdata", "desk-writer-contract.json")
@@ -128,6 +130,12 @@ func (t transport) RoundTrip(request *http.Request) (response *http.Response, er
 
 // ServeHTTP answers a request, once what goes wrong with it has.
 func (p *Platform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if p.IsDown {
+		p.write(w, http.StatusServiceUnavailable, "", problem("fault", nil))
+
+		return
+	}
+
 	path := strings.TrimPrefix(r.URL.Path, "/v1/organizations")
 	deskPath := "/" + Organization + "/desks"
 
@@ -142,9 +150,9 @@ func (p *Platform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "":
 		p.write(w, http.StatusOK, "", page(Object{"id": Organization, "name": "Acme", "handle": "acme"}))
 	case deskPath:
-		p.write(w, http.StatusOK, "", page(Object{"id": Desk, "name": "Support", "handle": Handle}))
+		p.write(w, http.StatusOK, "", page(Object{"id": Desk, "name": p.deskName(), "handle": Handle}))
 	case deskPath + "/" + Desk:
-		p.write(w, http.StatusOK, "", Object{"id": Desk, "name": "Support", "handle": Handle, "readiness": Object{}})
+		p.write(w, http.StatusOK, "", Object{"id": Desk, "name": p.deskName(), "handle": Handle, "readiness": Object{}})
 	case deskPath + "/" + Desk + "/worklist":
 		p.meet(w, r, List, "WorkItemListResponse", func() (int, any) { return p.list(r) })
 	case deskPath + "/" + Desk + "/worklist:claim":
@@ -161,6 +169,13 @@ func (p *Platform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 		p.meet(w, r, Get, "WorkItemResponse", func() (int, any) { return p.get(ref) })
 	}
+}
+
+func (p *Platform) deskName() string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	return p.desk.name
 }
 
 // direct is what a direct change meets. This platform has none that works.

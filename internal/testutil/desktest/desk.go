@@ -13,6 +13,7 @@ import (
 
 // desk is what the platform keeps of the one desk it has.
 type desk struct {
+	name  string
 	items map[string]Object
 	// open are the IDs of the open items, in order.
 	open    []string

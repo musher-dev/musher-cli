@@ -44,7 +44,10 @@ func needFlag(name, value, verb string) error {
 }
 
 func newDeskWorkListCmd(factory kit.Factory) *cobra.Command {
-	var desk, phase, wire string
+	var (
+		desk, phase, wire string
+		found             *workList
+	)
 
 	return kit.NewListCmd(factory, &kit.ListSpec[platform.WorkRecord]{
 		Use:   "list",
@@ -53,10 +56,15 @@ func newDeskWorkListCmd(factory kit.Factory) *cobra.Command {
 desk's worklist, and then what has ended, the last ended first.
 
 Work on the worklist that nobody holds is listed with --phase backlog, before it is
-shaped, and --phase ready, after.`,
+shaped, and --phase ready, after.
+
+Where an agent keeps the desk's worklist on this machine and sends it to Musher, that
+list is read, and nobody has to be signed in. Anywhere else it is Musher's. The answer
+says which, when the two were last the same, and what was not sent.`,
 		Example: `  musher desk work list --desk product-engineering
   musher desk work list --desk product-engineering --phase in-progress --json`,
-		Operations: []string{"list_organizations", "list_desks", "list_work_items"},
+		Operations:   []string{"list_organizations", "list_desks", "get_desk", "list_work_items"},
+		SignsInLater: true,
 		Flags: func(set *pflag.FlagSet) {
 			addDeskFlag(set, &desk)
 			set.StringVar(&phase, "phase", "", "Only work that is backlog, ready, in-progress, done or unfinished")
@@ -81,34 +89,45 @@ shaped, and --phase ready, after.`,
 			{Title: "TAKEN", Value: takenAge},
 			{Title: "TITLE", Value: func(r *platform.WorkRecord) string { return wording.OneLine(r.Title) }},
 		},
-		Fetch: func(ctx context.Context, c *kit.Call, page platform.PageInput) (*client.Page[platform.WorkRecord], error) {
-			return c.ListWork(ctx, platform.ListWorkInput{PageInput: page, Desk: desk, Phase: wire})
+		Fetch: func(ctx context.Context, _ *kit.Call, page platform.PageInput) (_ *client.Page[platform.WorkRecord], err error) {
+			found, err = listWork(ctx, factory.Service, platform.ListWorkInput{PageInput: page, Desk: desk, Phase: wire})
+			if err != nil {
+				return nil, err
+			}
+
+			return found.Page, nil
 		},
+		Answer: func() any { return found },
+		After:  func(out *output.Writer) { found.say(out) },
 	})
 }
 
 func newDeskWorkGetCmd(factory kit.Factory) *cobra.Command {
 	var desk string
 
-	return kit.NewGetCmd(factory, &kit.GetSpec[*client.WorkItem]{
+	return kit.NewGetCmd(factory, &kit.GetSpec[*workItem]{
 		Use:   "get <work-id>",
 		Short: "Get a piece of a desk's work and its checks",
 		Long: `Get a piece of work by its id or its ref: what it is, where it stands, and the checks
-that say when it is done.
+that say when it is done. It is read from this machine where an agent keeps the
+desk's worklist here, as in list.
 
 --json prints these with the worklist's own names, which are not those of list.`,
-		Example:    `  musher desk work get w-7k3f --desk product-engineering`,
-		Operations: []string{"list_organizations", "list_desks", "list_work_items", "get_work_item"},
-		Flags:      func(set *pflag.FlagSet) { addDeskFlag(set, &desk) },
-		Check:      func() error { return needFlag("desk", desk, "get") },
-		Fetch:      func(ctx context.Context, c *kit.Call) (*client.WorkItem, error) { return c.GetWork(ctx, desk, c.Name) },
-		Text:       renderDeskWork,
+		Example:      `  musher desk work get w-7k3f --desk product-engineering`,
+		Operations:   []string{"list_organizations", "list_desks", "get_desk", "list_work_items", "get_work_item"},
+		SignsInLater: true,
+		Flags:        func(set *pflag.FlagSet) { addDeskFlag(set, &desk) },
+		Check:        func() error { return needFlag("desk", desk, "get") },
+		Fetch: func(ctx context.Context, c *kit.Call) (*workItem, error) {
+			return getWork(ctx, factory.Service, desk, c.Name)
+		},
+		Text: renderDeskWork,
 	})
 }
 
 // renderDeskWork writes an item to stdout. Its text may come from a stranger.
-func renderDeskWork(out *output.Writer, item *client.WorkItem) {
-	record := platform.WorkRecordOf(item)
+func renderDeskWork(out *output.Writer, item *workItem) {
+	record := platform.WorkRecordOf(item.WorkItem)
 
 	fmt.Fprintf(out.Out, "%s, %s\n%s\n", item.Ref, workState(record), wording.OneLine(item.Title))
 
@@ -148,6 +167,12 @@ func renderDeskWork(out *output.Writer, item *client.WorkItem) {
 	renderList(out, "Links", links)
 	renderText(out, "Notes", wording.Paragraph(item.Notes))
 	renderText(out, "What came of it", wording.Paragraph(record.Summary))
+
+	if item.NotApplied != nil {
+		renderText(out, "Not applied on Musher", item.NotApplied.text())
+	}
+
+	item.Worklist.say(out)
 }
 
 func newDeskWorkTakeCmd(factory kit.Factory) *cobra.Command {

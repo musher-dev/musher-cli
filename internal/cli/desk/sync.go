@@ -183,9 +183,14 @@ func (d *deskAtMusher) Place(ctx context.Context) (worksync.Place, error) {
 	})
 }
 
+// apiURL names the Musher that this CLI talks to.
+func apiURL(ctx context.Context) string {
+	return strings.TrimRight(config.FromContext(ctx).APIURL(), "/")
+}
+
 func addressOf(ctx context.Context, desk *platform.DeskCopy) deskwork.Address {
 	return deskwork.Address{
-		API: strings.TrimRight(config.FromContext(ctx).APIURL(), "/"), Organization: desk.OrganizationID, Desk: desk.DeskID,
+		API: apiURL(ctx), Organization: desk.OrganizationID, Desk: desk.DeskID,
 	}
 }
 

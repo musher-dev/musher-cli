@@ -57,6 +57,11 @@ func (*fakeDesks) EndStaffing(context.Context, string, string, string) (*client.
 	return &client.Staffing{ID: "staffing-1", Phase: "ENDED"}, nil
 }
 
+// ListCopiedWork says that nobody keeps the worklist elsewhere.
+func (*fakeDesks) ListCopiedWork(context.Context, string, string, int, string) (*client.CopiedWorklist, error) {
+	return &client.CopiedWorklist{}, nil
+}
+
 func (f *fakeDesks) ListWorkItems(
 	_ context.Context, _, _, phase string, limit int, _ string,
 ) (*client.Page[client.WorkItem], error) {

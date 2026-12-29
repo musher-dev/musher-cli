@@ -138,3 +138,11 @@ func (p *Platform) ForgetLine() {
 
 	p.desk.current().last = Object{"sequence": 7, "operationId": "0195f2a0-0000-7000-8000-0000000000ee"}
 }
+
+// RenameDesk gives the desk another name. Its handle stays.
+func (p *Platform) RenameDesk(name string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	p.desk.name = name
+}

@@ -71,7 +71,7 @@ type WorkItem struct {
 	// Result is what came of it.
 	Result string `json:"result,omitempty"`
 	// AddedBy is whose credential added it, and AddedAs the part they said they play.
-	AddedBy DeskHolder `json:"addedBy"`
+	AddedBy DeskHolder `json:"addedBy,omitzero"`
 	AddedAs string     `json:"addedAs"`
 	AddedAt APITime    `json:"addedAt,omitzero"`
 	// ShapedAt is when it was made ready.

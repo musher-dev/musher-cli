@@ -131,6 +131,12 @@ often. It stops within 10 seconds of SIGTERM, wherever it is: the next one finds
 
 Do not put `--yes` in a supervisor's command: it would claim a worklist again that somebody released.
 
+`musher desk work list` and `get` read the list of this machine where it was claimed, without a sign-in, and Musher's anywhere
+else. They say which, when the two were last the same and how many changes were not sent. With `--json` that is `worklist`, and
+an item that Musher did not take has `notApplied`. A list here that was never claimed is not read, because its handle may be
+another desk's on Musher. Musher's `holder` is an ID that this machine is not told, so an item of the list here has `heldBy`, a
+name, in `get`, and no `holder`.
+
 | When | Do |
 | --- | --- |
 | The machine is lost | On the new one, `musher desk work sync --desk support --take-over N`. It gets what Musher had. What was not sent is gone |
