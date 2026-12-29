@@ -261,9 +261,9 @@ func TestClaimClosesWhatWasClosedHere(t *testing.T) {
 			musher.Put(test.holder, test.there(item))
 
 			if test.isLost {
-				musher.Fault = func(operation string, count int) desktest.Fault {
+				musher.SetFault(func(operation string, count int) desktest.Fault {
 					return desktest.Fault{IsLost: operation == desktest.Sync && count == 1}
-				}
+				})
 
 				here.start()
 
@@ -319,7 +319,7 @@ func TestTwoDaysOffline(t *testing.T) {
 	gone := here.add("Closed meanwhile")
 	here.once()
 
-	musher.Fault = func(string, int) desktest.Fault { return desktest.Fault{Status: 503} }
+	musher.SetFault(func(string, int) desktest.Fault { return desktest.Fault{Status: 503} })
 
 	here.do(&deskwork.Take{Ref: kept.Ref})
 	here.do(closing(kept.Ref))
@@ -332,7 +332,7 @@ func TestTwoDaysOffline(t *testing.T) {
 		t.Errorf("%d lines are left to send", here.unsent())
 	}
 
-	musher.Fault = nil
+	musher.SetFault(nil)
 	musher.ChangeItself(gone.Ref, desktest.Object{"phase": "CLOSED", "outcome": "NOT_PLANNED"})
 
 	if outcome := here.once(); outcome.Lines != 5 || outcome.Refused != 1 {
@@ -379,9 +379,9 @@ func TestLostAnswer(t *testing.T) {
 			here.add("Good")
 
 			count := musher.Count(desktest.Sync)
-			musher.Fault = func(operation string, now int) desktest.Fault {
+			musher.SetFault(func(operation string, now int) desktest.Fault {
 				return desktest.Fault{IsLost: operation == desktest.Sync && now == count+1}
-			}
+			})
 
 			here.fails(clierrors.ExitNetwork)
 			meanwhile(here)
@@ -629,9 +629,12 @@ func TestAnotherWriter(t *testing.T) {
 	lost.start()
 	lost.fails(clierrors.ExitSuperseded, "writer 2")
 
+	lost.do(&deskwork.Describe{Ref: shared.Ref, Standing: new("Still at it")})
 	lost.takeOver = 2
 	lost.start()
 	lost.once()
+
+	lost.wantSaid(shared.Ref + " was not applied: it is closed on Musher")
 
 	if lost.get(shared.Ref).Item.IsOpen() {
 		t.Error("what the other machine closed is open on the one that came back")
@@ -650,9 +653,9 @@ func TestClaimThatWasNotWrittenDown(t *testing.T) {
 	here := newMachine(t, musher)
 	here.add("One")
 
-	musher.Fault = func(operation string, count int) desktest.Fault {
+	musher.SetFault(func(operation string, count int) desktest.Fault {
 		return desktest.Fault{IsLost: operation == desktest.Claim && count == 1}
-	}
+	})
 
 	here.fails(clierrors.ExitNetwork)
 
@@ -668,13 +671,13 @@ func TestClaimThatWasNotWrittenDown(t *testing.T) {
 	// Between the look and the claim, somebody else was faster.
 	musher = desktest.New(t)
 	slow := newMachine(t, musher)
-	musher.Fault = func(operation string, _ int) desktest.Fault {
+	musher.SetFault(func(operation string, _ int) desktest.Fault {
 		if operation != desktest.Claim {
 			return desktest.Fault{}
 		}
 
 		return desktest.Fault{Before: func() { musher.ClaimAs(desktest.Other) }}
-	}
+	})
 
 	slow.fails(clierrors.ExitConflict, "agent "+desktest.Other)
 }
@@ -710,7 +713,8 @@ func TestTwoAtOnce(t *testing.T) {
 	here.add("One")
 
 	isIn := false
-	musher.Fault = func(operation string, _ int) desktest.Fault {
+
+	musher.SetFault(func(operation string, _ int) desktest.Fault {
 		if operation != desktest.Sync || isIn {
 			return desktest.Fault{}
 		}
@@ -722,7 +726,7 @@ func TestTwoAtOnce(t *testing.T) {
 			twin.once()
 			here.add("Three")
 		}}
-	}
+	})
 
 	here.once()
 	here.once()
@@ -741,13 +745,13 @@ func TestCopiedFile(t *testing.T) {
 	here := newMachine(t, musher)
 	here.once()
 
-	musher.Fault = func(operation string, _ int) desktest.Fault {
+	musher.SetFault(func(operation string, _ int) desktest.Fault {
 		if operation != desktest.Sync {
 			return desktest.Fault{}
 		}
 
 		return desktest.Fault{Before: func() { musher.ForgetLine() }}
-	}
+	})
 
 	here.add("One")
 	here.fails(clierrors.ExitConflict, "the file was copied, or put back from a backup")

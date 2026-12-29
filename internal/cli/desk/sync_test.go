@@ -70,7 +70,7 @@ func TestSyncSaysWhatIsWrong(t *testing.T) {
 	withWorklist(t, "First")
 
 	musher := desktest.New(t)
-	musher.Fault = func(string, int) desktest.Fault { return desktest.Fault{Status: 503} }
+	musher.SetFault(func(string, int) desktest.Fault { return desktest.Fault{Status: 503} })
 
 	_, _, err := runAgainst(t, musher.Client(desktest.Agent), "desk", "work", "sync", "--desk", "support", "--once", "--yes")
 	clitest.WantExit(t, err, clierrors.ExitNetwork, "")

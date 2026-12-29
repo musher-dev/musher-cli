@@ -38,7 +38,7 @@ func newDeskWorkSyncCmd(factory kit.Factory) *cobra.Command {
 		Short: "Send this machine's worklist to Musher, until stopped",
 		Long: `Send the worklist that an agent keeps on this machine to Musher, and go on with each
 change, until stopped with Ctrl-C or SIGTERM. Run it beside the agent, signed in as
-whoever staffs the desk: put the agent's own key in MUSHER_API_KEY. The agent goes on
+the agent that staffs the desk, with 'musher auth login --agent'. The agent goes on
 working while Musher cannot be reached, and what it did is sent afterwards.
 
 The first time, this machine claims the desk's worklist, and the command says what

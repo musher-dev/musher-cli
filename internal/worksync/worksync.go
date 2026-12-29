@@ -85,7 +85,7 @@ func (o *Outcome) String() string {
 	}
 
 	if o.TakenIn > 0 {
-		text += ". Took in " + wording.Counted(o.TakenIn, "item", "items") + " that Musher changed"
+		text += ". Took in " + wording.Counted(o.TakenIn, "item", "items") + " from Musher"
 	}
 
 	return text

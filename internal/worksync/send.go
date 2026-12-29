@@ -199,14 +199,14 @@ func (s *Syncer) sayRefused(ctx context.Context, results []client.SentItemResult
 			}
 		}
 
-		s.options.Say(refs[result.ItemID] + " was not applied: " + whyRefused(result))
+		s.options.Say(refs[result.ItemID] + " was not applied: " + whyRefused(deskwork.Reason(result.Refused), result.Detail))
 	}
 
 	return nil
 }
 
-func whyRefused(result *client.SentItemResult) string {
-	switch deskwork.Reason(result.Refused) {
+func whyRefused(reason deskwork.Reason, detail string) string {
+	switch reason {
 	case deskwork.ReasonClosed:
 		return "it is closed on Musher, so it is closed here now. Reopen it to go on with it"
 	case deskwork.ReasonSourceTaken:
@@ -216,9 +216,9 @@ func whyRefused(result *client.SentItemResult) string {
 	case deskwork.ReasonChangedThere:
 		return "Musher had changed it, and this list was not told yet. It stays as it is here, and goes with its next change"
 	default:
-		text := "Musher said " + wording.OneLine(result.Refused)
-		if result.Detail != "" {
-			text += " (" + wording.OneLine(result.Detail) + ")"
+		text := "Musher said " + wording.OneLine(string(reason))
+		if detail != "" {
+			text += " (" + wording.OneLine(detail) + ")"
 		}
 
 		return text + ". It stays as it is here, and goes with its next change"

@@ -102,8 +102,9 @@ musher desk work sync --desk support --once --yes   # by hand, once: claim the d
 musher desk work sync --desk support                # beside the agent, from then on
 ```
 
-Run it signed in as the agent that staffs the desk: with the agent's own key in `MUSHER_API_KEY`, for example. The server of
-`musher mcp serve` needs none, and does not notice whether a sync runs.
+Run it signed in as the agent that staffs the desk, with `musher auth login --agent`. The Viewer role is enough. An API key that
+may not read desks is not: the sync looks the desk up first, like every `musher desk` command. The server of `musher mcp serve`
+needs no sign-in, and does not notice whether a sync runs.
 
 | Flag | Meaning |
 | --- | --- |

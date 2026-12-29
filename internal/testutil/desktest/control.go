@@ -7,6 +7,15 @@ import (
 	"github.com/musher-dev/musher-cli/internal/client"
 )
 
+// SetFault says what goes wrong with the nth request of an operation, counted from 1,
+// from now on. Nil is nothing.
+func (p *Platform) SetFault(fault func(operation string, count int) Fault) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	p.fault = fault
+}
+
 // Put writes an item on the platform, as a direct change of an agent there. Fields
 // are those of the wire, and what is missing gets a value that is fit.
 func (p *Platform) Put(holder string, fields Object) {

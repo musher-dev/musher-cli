@@ -91,7 +91,7 @@ func TestRunThroughTwoDaysOfTrouble(t *testing.T) {
 		here := runs(t, musher)
 		said, asked := len(here.said), musher.Count(desktest.Sync)
 
-		musher.Fault = func(string, int) desktest.Fault { return desktest.Fault{Status: 503} }
+		musher.SetFault(func(string, int) desktest.Fault { return desktest.Fault{Status: 503} })
 
 		for range 48 {
 			here.add("Offline")
@@ -106,7 +106,7 @@ func TestRunThroughTwoDaysOfTrouble(t *testing.T) {
 			t.Errorf("it tried %d times in two days", tries)
 		}
 
-		musher.Fault = nil
+		musher.SetFault(nil)
 
 		here.wait(10 * time.Minute)
 
@@ -126,7 +126,7 @@ func TestRunWaitsAsLongAsItIsAsked(t *testing.T) {
 		musher := desktest.New(t)
 		here := runs(t, musher)
 
-		musher.Fault = func(string, int) desktest.Fault { return desktest.Fault{Status: 429, RetryAfter: 1200} }
+		musher.SetFault(func(string, int) desktest.Fault { return desktest.Fault{Status: 429, RetryAfter: 1200} })
 
 		here.wait(2 * time.Minute)
 
@@ -198,19 +198,19 @@ func TestRunStopsInASend(t *testing.T) {
 		musher := desktest.New(t)
 		here := runs(t, musher)
 
-		musher.Fault = func(operation string, _ int) desktest.Fault {
+		musher.SetFault(func(operation string, _ int) desktest.Fault {
 			if operation != desktest.Sync {
 				return desktest.Fault{}
 			}
 
 			return desktest.Fault{Before: here.stop, IsLost: true}
-		}
+		})
 
 		here.add("One")
 		here.wait(5 * time.Second)
 		here.ends(0)
 
-		musher.Fault = nil
+		musher.SetFault(nil)
 
 		here.start()
 		here.once()
@@ -228,13 +228,13 @@ func TestRunStartsWithoutMusher(t *testing.T) {
 
 	synctest.Test(t, func(t *testing.T) {
 		musher := desktest.New(t)
-		musher.Fault = func(operation string, count int) desktest.Fault {
+		musher.SetFault(func(operation string, count int) desktest.Fault {
 			if operation == desktest.Claim && count < 4 || operation == desktest.List && count < 3 {
 				return desktest.Fault{Status: 503}
 			}
 
 			return desktest.Fault{}
-		}
+		})
 
 		here := runs(t, musher)
 		here.wait(time.Hour)

@@ -36,13 +36,14 @@ func worklistIsSynced(t *testing.T, _, binary string) {
 	var holds atomic.Bool
 
 	inSend, goOn := make(chan struct{}, 100), make(chan struct{})
-	musher.Fault = func(operation string, _ int) desktest.Fault {
+
+	musher.SetFault(func(operation string, _ int) desktest.Fault {
 		if operation != desktest.Sync || !holds.Load() {
 			return desktest.Fault{}
 		}
 
 		return desktest.Fault{IsLost: true, Before: func() { inSend <- struct{}{}; <-goOn }}
-	}
+	})
 
 	served := httptest.NewServer(musher)
 	t.Cleanup(served.Close)

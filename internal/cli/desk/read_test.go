@@ -49,7 +49,7 @@ func TestListReadsThisMachine(t *testing.T) {
 	musher, first, closed := keepsWorklist(t)
 
 	// Musher cannot be reached, and is not asked.
-	musher.Fault = func(string, int) desktest.Fault { return desktest.Fault{Status: 503} }
+	musher.SetFault(func(string, int) desktest.Fault { return desktest.Fault{Status: 503} })
 	api := musher.Client(desktest.Agent)
 
 	stdout, stderr, err := runAgainst(t, api, "desk", "work", "list", "--desk", "Support")
@@ -101,7 +101,7 @@ func TestListReadsThisMachine(t *testing.T) {
 
 func TestGetReadsThisMachine(t *testing.T) {
 	musher, first, _ := keepsWorklist(t)
-	musher.Fault = func(string, int) desktest.Fault { return desktest.Fault{Status: 503} }
+	musher.SetFault(func(string, int) desktest.Fault { return desktest.Fault{Status: 503} })
 	api := musher.Client(desktest.Agent)
 
 	for _, name := range []string{first.ID, first.Ref} {

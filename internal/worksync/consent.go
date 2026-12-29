@@ -80,9 +80,10 @@ func (s *Syncer) firstSent(ctx context.Context) ([]string, error) {
 	closed := list.Count(deskwork.PhaseClosed)
 	open := len(list.Items) - closed
 
-	told := []string{
-		"Musher gets the " + wording.Counted(open, "open item", "open items") + " of this machine with their history, " +
-			"and every change from now on. Everybody who may read the desk sees them",
+	told := []string{"Musher gets every change of this machine from now on. Everybody who may read the desk sees them"}
+	if open > 0 {
+		told[0] = "Musher gets the " + wording.Counted(open, "open item", "open items") + " of this machine with their history, " +
+			"and every change from now on. Everybody who may read the desk sees them"
 	}
 
 	if len(closing) > 0 {

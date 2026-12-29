@@ -38,13 +38,13 @@ func TestClaimRefusalsSayWhatToDo(t *testing.T) {
 		http.StatusForbidden: {clierrors.ExitPermission, "release its worklist"},
 	} {
 		musher := desktest.New(t)
-		musher.Fault = func(operation string, _ int) desktest.Fault {
+		musher.SetFault(func(operation string, _ int) desktest.Fault {
 			if operation != desktest.Claim {
 				return desktest.Fault{}
 			}
 
 			return desktest.Fault{Status: status}
-		}
+		})
 
 		desk, err := platform.New(musher.Client(desktest.Agent), platform.Scope{}).DeskCopy(t.Context(), desktest.Handle)
 		if err != nil {

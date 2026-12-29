@@ -62,9 +62,6 @@ type Fault struct {
 type Platform struct {
 	testing.TB
 
-	// Fault says what goes wrong with the nth request of an operation, counted from
-	// 1. It is nil when nothing does.
-	Fault func(operation string, count int) Fault
 	// PageSize is how many of Musher's own changes one answer has, or 0 for all.
 	PageSize int
 	// IsDown refuses every request, those for the desk itself included.
@@ -73,6 +70,7 @@ type Platform struct {
 	schemas map[string]*jsonschema.Schema
 
 	mu     sync.Mutex
+	fault  func(operation string, count int) Fault
 	counts map[string]int
 	sends  []Object
 	desk   desk
@@ -197,12 +195,12 @@ func caller(r *http.Request) string {
 func (p *Platform) meet(w http.ResponseWriter, r *http.Request, operation, answer string, answered func() (int, any)) {
 	p.mu.Lock()
 	p.counts[operation]++
-	count := p.counts[operation]
+	count, goesWrong := p.counts[operation], p.fault
 	p.mu.Unlock()
 
 	var fault Fault
-	if p.Fault != nil {
-		fault = p.Fault(operation, count)
+	if goesWrong != nil {
+		fault = goesWrong(operation, count)
 	}
 
 	if fault.Before != nil {

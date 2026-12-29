@@ -150,6 +150,11 @@ func (s *Syncer) claim(ctx context.Context, takeOverFrom int, outcome *Outcome) 
 		answer.Results, skipped = late, append(skipped, more...)
 	}
 
+	before, err := s.list.CopyState(ctx, s.place.Handle)
+	if err != nil {
+		return localFailure(err)
+	}
+
 	if err := s.write(ctx, answer, skipped); err != nil {
 		return err
 	}
@@ -157,6 +162,32 @@ func (s *Syncer) claim(ctx context.Context, takeOverFrom int, outcome *Outcome) 
 	outcome.TakenIn += len(items)
 
 	s.sayClaimed(claim)
+
+	return s.sayMarked(ctx, before)
+}
+
+// sayMarked names the items whose change a claim did not keep, because the item was
+// closed on Musher in the meantime.
+func (s *Syncer) sayMarked(ctx context.Context, before *deskwork.CopyState) error {
+	after, err := s.list.CopyState(ctx, s.place.Handle)
+	if err != nil {
+		return localFailure(err)
+	}
+
+	known := map[string]int64{}
+
+	for i := range before.Items {
+		if mark := before.Items[i].NotApplied; mark != nil {
+			known[before.Items[i].ID] = mark.Sequence
+		}
+	}
+
+	for i := range after.Items {
+		item := &after.Items[i]
+		if item.NotApplied != nil && item.NotApplied.Sequence != known[item.ID] {
+			s.options.Say(item.Ref + " was not applied: " + whyRefused(item.NotApplied.Reason, item.NotApplied.Detail))
+		}
+	}
 
 	return nil
 }
