@@ -27,6 +27,9 @@ type OutgoingItem struct {
 	// Reopens is the generation Musher gave the closed item that an agent reopened,
 	// or 0. Without it Musher leaves an item that is closed there as it is.
 	Reopens int
+	// Cleaned names the fields that held characters Musher refuses, which Item does
+	// not hold any more. The list here keeps them.
+	Cleaned []string
 }
 
 // Unsent reads what Musher has to be sent, in one read that no change can come
@@ -87,6 +90,10 @@ func readUnsent(ctx context.Context, reader Reader) (*Outgoing, error) {
 		if lineErr := theirs.line(&outgoing.Lines[i]); lineErr != nil {
 			return nil, lineErr
 		}
+	}
+
+	if cleanErr := outgoing.cleanAll(); cleanErr != nil {
+		return nil, cleanErr
 	}
 
 	open, err := reader.Open(ctx)
