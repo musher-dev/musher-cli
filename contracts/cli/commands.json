@@ -5022,7 +5022,9 @@
         "list_desks",
         "get_desk",
         "list_work_items",
-        "get_work_item"
+        "get_work_item",
+        "claim_desk_worklist",
+        "sync_desk_worklist"
       ],
       "flags": [
         {

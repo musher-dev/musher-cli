@@ -14,11 +14,6 @@ To move to another platform-api release:
 testdata/desk-work-contract.json is the same for the desk work routes that 52.0.0
 removed, cut from 51.0.1 with a third argument, `desk-work`. It goes with
 internal/client/work_records.go.
-
-testdata/desk-writer-contract.json has the routes of a worklist's writer, cut with
-the argument `desk-writer`. No release has all of them yet, so it is cut from a
-commit of main, which its version names. Once one does, move the pin, move
-WRITER_OPERATIONS into OPERATIONS, and delete that file.
 """
 
 import hashlib
@@ -33,13 +28,6 @@ RECORDS_OPERATIONS = [
     "GET /v1/organizations/{}/desks/{}/work",
     "POST /v1/organizations/{}/desks/{}/work",
     "POST /v1/organizations/{}/desks/{}/work/{}:end",
-]
-WRITER_OUT = OUT.with_name("desk-writer-contract.json")
-WRITER_OPERATIONS = [
-    "GET /v1/organizations/{}/desks/{}/worklist",
-    "GET /v1/organizations/{}/desks/{}/worklist/{}",
-    "POST /v1/organizations/{}/desks/{}/worklist:claim",
-    "POST /v1/organizations/{}/desks/{}/worklist:sync",
 ]
 LIBRARIES = ("components", "blueprints")
 OPERATIONS = [
@@ -91,6 +79,8 @@ OPERATIONS = [
     "PATCH /v1/organizations/{}/desks/{}/worklist/{}",
     "POST /v1/organizations/{}/desks/{}/worklist/{}:take",
     "POST /v1/organizations/{}/desks/{}/worklist/{}:close",
+    "POST /v1/organizations/{}/desks/{}/worklist:claim",
+    "POST /v1/organizations/{}/desks/{}/worklist:sync",
     "GET /v1/deployments/{}",
     "POST /v1/deployments/{}:update",
     "DELETE /v1/deployments/{}",
@@ -188,8 +178,6 @@ def main() -> None:
     out, operations = OUT, OPERATIONS
     if sys.argv[3:] == ["desk-work"]:
         out, operations = RECORDS_OUT, RECORDS_OPERATIONS
-    elif sys.argv[3:] == ["desk-writer"]:
-        out, operations = WRITER_OUT, WRITER_OPERATIONS
     spec = json.loads(source)
     schemas = spec["components"]["schemas"]
     paths = {re.sub(r"\{[^}]*\}", "{}", path): item for path, item in spec["paths"].items()}

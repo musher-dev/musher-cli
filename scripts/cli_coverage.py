@@ -72,6 +72,7 @@ MAPPED = {
     "desk leave": "end_staffing list_own_desk_staffings",
     "desk work list": "list_work_items",
     "desk work get": "get_work_item",
+    "desk work sync": "claim_desk_worklist sync_desk_worklist",
     "desk work take": "add_work_item take_work_item",
     "desk work end": "close_work_item",
     "environment list": "list_environments",
@@ -267,7 +268,7 @@ NOTES = {
 CONSENT = "Consent is given on a page in the browser, never in the CLI."
 SIGN_IN = "Changing how a person signs in stays in the Console."
 EXCLUDED = {
-    "The CLI signs in with its own browser flow.": "complete_oauth_flow start_oauth_flow",
+    "The CLI signs in with its own browser flow.": "complete_oauth_flow start_oauth_flow start_oauth_sign_in",
     CONSENT: """
         accept_invitation accept_tos authorize_client_authorization_request authorize_oidc_authorization_request connect_agent
         decline_client_authorization_request decline_oidc_authorization_request get_client_authorization_request

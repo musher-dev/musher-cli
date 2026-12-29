@@ -118,6 +118,8 @@ func TestTypesMatchThePublicContract(t *testing.T) {
 		"PATCH /v1/organizations/{}/desks/{}/worklist/{}":        {workLinksInput{}, WorkItem{}},
 		"POST /v1/organizations/{}/desks/{}/worklist/{}:take":    {takeWorkItemInput{}, WorkItem{}},
 		"POST /v1/organizations/{}/desks/{}/worklist/{}:close":   {CloseWorkItemInput{}, WorkItem{}},
+		"POST /v1/organizations/{}/desks/{}/worklist:claim":      {ClaimWorklistInput{}, WorklistClaim{}},
+		"POST /v1/organizations/{}/desks/{}/worklist:sync":       {SyncWorklistInput{}, WorklistSync{}},
 		"GET /v1/deployments/{}":                                 {response: Deployment{}},
 		"POST /v1/deployments/{}:update":                         {DeploymentUpdateInput{}, Deployment{}},
 		"DELETE /v1/deployments/{}":                              {requiredReasonInput{}, Deployment{}},
@@ -276,18 +278,16 @@ func TestWorkRecordsMatchTheOlderContract(t *testing.T) {
 	})
 }
 
-// TestWriterTypesMatchTheirContract holds desk_writer.go to a commit of platform-api
-// that no release has yet (scripts/public_contract.py).
-func TestWriterTypesMatchTheirContract(t *testing.T) {
+// TestCopiedTypesMatchTheContract holds the second reading of the worklist's routes,
+// with all that a sync needs of an item, to the released contract.
+func TestCopiedTypesMatchTheContract(t *testing.T) {
 	t.Parallel()
 
 	const worklist = "/v1/organizations/{}/desks/{}/worklist"
 
-	matchContractFile(t, "desk-writer-contract.json", []servedOperation{
+	matchContractFile(t, "public-contract.json", []servedOperation{
 		{"get", worklist, nil, CopiedWorklist{}},
 		{"get", worklist + "/{}", nil, CopiedWorkItem{}},
-		{"post", worklist + ":claim", ClaimWorklistInput{}, WorklistClaim{}},
-		{"post", worklist + ":sync", SyncWorklistInput{}, WorklistSync{}},
 	})
 }
 

@@ -55,9 +55,10 @@ which items that are, and the agent's own tools show it too.`,
 		Example: `  musher desk work sync --desk product-engineering
   musher desk work sync --desk product-engineering --once --yes
   musher desk work sync --desk product-engineering --take-over 3`,
-		// It also calls claim_desk_worklist and sync_desk_worklist. Name them here when the
-		// pinned release has them: coverage.json knows no operation of a later one.
-		Operations: []string{"list_organizations", "list_desks", "get_desk", "list_work_items", "get_work_item"},
+		Operations: []string{
+			"list_organizations", "list_desks", "get_desk", "list_work_items", "get_work_item",
+			"claim_desk_worklist", "sync_desk_worklist",
+		},
 		// It signs in when it first needs to: a platform that cannot be reached when it
 		// starts is only one more thing to try again.
 		Local: true,

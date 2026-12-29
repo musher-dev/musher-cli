@@ -84,7 +84,7 @@ func New(tb testing.TB) *Platform {
 	platform.desk.items, platform.desk.name = map[string]Object{}, "Support"
 
 	compiler := jsonschema.NewCompiler()
-	contract := filepath.Join(bridgetest.Root(tb), "internal", "client", "testdata", "desk-writer-contract.json")
+	contract := filepath.Join(bridgetest.Root(tb), "internal", "client", "testdata", "public-contract.json")
 
 	for _, name := range []string{
 		"ClaimDeskWorklistRequest", "DeskWorklistClaimResponse", "SyncDeskWorklistRequest", "DeskWorklistSyncResponse",
