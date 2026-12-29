@@ -83,7 +83,8 @@ func saved(made *harness.Plan) string {
 		fmt.Fprintf(&text, "\nFILE %s %s\n%s", file.Mode, file.Path, file.Content)
 	}
 
-	return text.String()
+	// A saved plan is the same on Windows, where a path has other separators.
+	return strings.ReplaceAll(text.String(), briefingAt, filepath.ToSlash(briefingAt))
 }
 
 func TestSavedPlans(t *testing.T) {

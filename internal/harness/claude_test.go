@@ -1,6 +1,7 @@
 package harness_test
 
 import (
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -8,10 +9,10 @@ import (
 	"github.com/musher-dev/musher-cli/internal/harness"
 )
 
-const (
-	promptFile = "--append-system-prompt-file"
-	briefingAt = runDirectory + "/briefing.md"
-)
+const promptFile = "--append-system-prompt-file"
+
+// briefingAt is the file as this system writes its path.
+var briefingAt = filepath.FromSlash(runDirectory + "/briefing.md")
 
 func TestClaudeCodeArguments(t *testing.T) {
 	t.Parallel()
