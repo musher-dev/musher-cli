@@ -28,13 +28,30 @@ type Harness interface {
 	Product() string
 	// Program is the command that starts it, as it is on the PATH.
 	Program() string
+	// Settings say where it keeps the settings that could replace the briefing, or are
+	// nil when none can.
+	Settings() *Settings
 	// Plan says how to start it for an agent. It fails when the agent could then lack
 	// something it has to be told, and an agent is not started without that.
 	Plan(brief *briefing.Briefing, options *Options) (*Plan, error)
 }
 
 // All are the harnesses this version can run.
-func All() []Harness { return []Harness{ClaudeCode{}} }
+func All() []Harness { return []Harness{ClaudeCode{}, Codex{}} }
+
+// Settings are the files of a harness that reads its briefing as one of its settings. The
+// same setting in a file that counts for more would replace the briefing.
+type Settings struct {
+	// HomeVariable names the person's folder of settings, in the environment. Without it
+	// that is Folder, in their home.
+	HomeVariable string
+	// Folder is also where a project keeps settings of its own.
+	Folder string
+	// File is the name of the settings in either.
+	File string
+	// Instructions is the setting.
+	Instructions string
+}
 
 // Options are what a plan depends on beside the briefing.
 type Options struct {
@@ -45,6 +62,12 @@ type Options struct {
 	// it. A harness that reads its text from a folder of its own names a file there
 	// instead, which is why a File has a whole path.
 	Directory string
+	// Home is the person's folder of settings, for a harness that has Settings.
+	Home string
+	// OwnInstructions says that the person's own settings hold instructions, and
+	// Overriding are the files of the project here that do.
+	OwnInstructions bool
+	Overriding      []string
 	// Version is the harness's own, or "" when it did not say.
 	Version string
 	// Arguments are the person's own for the harness. They come last and are passed on as
@@ -61,12 +84,22 @@ type Plan struct {
 	Environment map[string]string `json:"environment"`
 	// Files have to be there, whole, before the program starts.
 	Files []File `json:"files"`
+	// Check asks the harness what it would tell the agent, once the files are there. It is
+	// nil for a harness that refuses to start without them.
+	Check *Check `json:"check,omitempty"`
 	// Warnings are for the person who starts it.
 	Warnings []string `json:"warnings"`
 	// NoEffect are the fields of the agent's document that change nothing in this run.
 	NoEffect []Field `json:"noEffect"`
 	// Briefing is the one the plan was made for, with the engine it starts.
 	Briefing *briefing.Briefing `json:"briefing"`
+}
+
+// Check is a question to the harness itself. The agent is started only when the answer, in
+// JSON, has the text in it.
+type Check struct {
+	Command []string `json:"command"`
+	Holds   string   `json:"-"`
 }
 
 // File is a file that a harness reads.
@@ -97,6 +130,22 @@ func (m Mode) String() string {
 type Field struct {
 	Name   string `json:"field"`
 	Reason string `json:"reason"`
+}
+
+// startedOn is a briefing with the engine it is about to have, and its text.
+func startedOn(chosen Harness, brief *briefing.Briefing, version, model string) (started *briefing.Briefing, text string, err error) {
+	made := *brief
+	made.Engine = &briefing.Engine{Harness: &briefing.Product{Name: chosen.Product(), Version: version}}
+
+	if model != "" {
+		made.Engine.Model = &briefing.Product{Name: model}
+	}
+
+	if text, err = made.Text(); err != nil {
+		return nil, "", err //nolint:wrapcheck // it says what is wrong with the charter
+	}
+
+	return &made, text, nil
 }
 
 // warnings are the same on every harness.

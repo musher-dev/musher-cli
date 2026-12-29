@@ -150,7 +150,8 @@ Four parts are cut off from the rest, whatever their layer allows:
 | `agenthealth` | The worklist, credentials, the config, and any call but the one it is given |
 
 `briefing` and `harness` only work out how an agent is started. `TestPlansArePure` lists all that they may import, so neither
-opens a file, starts a program or uses the network.
+opens a file, starts a program or uses the network. `cli/agent` reads the settings that a plan depends on, and asks the
+harness what it would tell the agent.
 
 Some libraries have one door. Only `build` imports BuildKit, Buildpacks and Docker. Only `mcpserver` imports the MCP
 SDK, and only `deskwork/sqlitestore` imports SQLite. Of `go-selfupdate`, only the package that replaces a program may be

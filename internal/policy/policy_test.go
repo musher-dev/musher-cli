@@ -510,7 +510,8 @@ func TestAgentHealthReachesNothingElse(t *testing.T) {
 // internal/cli/signin has, and then it is a report.
 func TestAgentReportersCallOneOperation(t *testing.T) {
 	calls := map[string][]string{
-		"agent.go": {"ReportAgentHealth"}, "connect.go": {"Organization"}, "link.go": nil, "plan.go": nil, "run.go": nil, "start.go": nil,
+		"agent.go": {"ReportAgentHealth"}, "connect.go": {"Organization"}, "link.go": nil, "plan.go": nil, "run.go": nil, "settings.go": nil,
+		"start.go": nil,
 	}
 	seen := 0
 

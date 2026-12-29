@@ -117,6 +117,10 @@ func (d *Dir) Write(path, content string, mode os.FileMode) error {
 		return errors.Errorf("%s is not in the folder of the run", path)
 	}
 
+	return write(path, content, mode)
+}
+
+func write(path, content string, mode os.FileMode) error {
 	file, err := safeio.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
 	if err != nil {
 		return err //nolint:wrapcheck // it says what failed
@@ -143,10 +147,44 @@ func (d *Dir) Write(path, content string, mode os.FileMode) error {
 	return nil
 }
 
+// elsewhere is the file in the folder that names what Lend made outside of it.
+const elsewhere = "elsewhere"
+
+// Lend makes a file in another folder, for a harness that reads its text only there. It is
+// removed with the run, or by a later one when this one dies. Its name has the name of the
+// run's folder in it, so that nothing of anybody else's is ever taken for one. Nobody else
+// may be able to change the folder that path is in.
+//
+// A run lends one file at most.
+func (d *Dir) Lend(path, content string, mode os.FileMode) error {
+	if !d.lent(path) {
+		return errors.Errorf("%s does not have the name of the run", path)
+	}
+
+	folder := filepath.Dir(path)
+	if err := checkPlace(folder, folder); err != nil {
+		return err
+	}
+
+	// It is noted first, so that a run that dies in between leaves nothing unknown.
+	if err := d.Write(filepath.Join(d.Path, elsewhere), path, ownerOnly); err != nil {
+		return err
+	}
+
+	return write(path, content, mode)
+}
+
+const ownerOnly os.FileMode = 0o600
+
+// lent reports whether a path can be one that this run lent.
+func (d *Dir) lent(path string) bool {
+	return filepath.IsAbs(path) && strings.Contains(filepath.Base(path), filepath.Base(d.Path))
+}
+
 // Close removes the folder and lets go of its lock. What it cannot remove, a later run
 // does.
 func (d *Dir) Close() {
-	remove(d.Path, d.lock)
+	remove(d)
 }
 
 // removeDead removes the folders whose locks nobody holds. A link is never followed:
@@ -170,20 +208,36 @@ func removeDead(parent string) {
 		}
 
 		if holds(lock, path) {
-			remove(strings.TrimSuffix(path, lockSuffix), lock)
+			remove(&Dir{Path: strings.TrimSuffix(path, lockSuffix), lock: lock})
 		} else {
 			_ = lock.Close() //nolint:errcheck // nothing was written
 		}
 	}
 }
 
-// remove takes the folder first, so that one is never there without its lock.
-func remove(path string, lock *os.File) {
-	if err := os.RemoveAll(path); err != nil {
-		_ = lock.Close() //nolint:errcheck // nothing was written
+// remove takes what was lent first and the lock last, so that whatever is left is found
+// again.
+func remove(dir *Dir) {
+	if removeLent(dir) != nil || os.RemoveAll(dir.Path) != nil {
+		_ = dir.lock.Close() //nolint:errcheck // nothing was written
 
 		return
 	}
 
-	removeLock(path+lockSuffix, lock)
+	removeLock(dir.Path+lockSuffix, dir.lock)
+}
+
+// removeLent removes the file that a run lent, or a link in its place. The harness may have
+// replaced it by one of its own.
+func removeLent(dir *Dir) error {
+	path, err := safeio.ReadFile(filepath.Join(dir.Path, elsewhere))
+	if err != nil || !dir.lent(string(path)) {
+		return nil //nolint:nilerr // nothing was lent
+	}
+
+	if err := os.Remove(string(path)); err != nil && !os.IsNotExist(err) {
+		return err //nolint:wrapcheck // a later run tries again
+	}
+
+	return nil
 }

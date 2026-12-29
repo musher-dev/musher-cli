@@ -37,9 +37,19 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 
+	if err := dir.Lend(lentBy(dir, filepath.Join(parent, "settings")), "You are Atlas.", 0o400); err != nil {
+		fmt.Println(err)
+		os.Exit(1)
+	}
+
 	fmt.Println(dir.Path)
 
 	_, _ = io.Copy(io.Discard, os.Stdin)
+}
+
+// lentBy is a name in a folder that a run may use.
+func lentBy(dir *rundir.Dir, folder string) string {
+	return filepath.Join(folder, "musher-"+filepath.Base(dir.Path)+".config.toml")
 }
 
 // newRoot is a folder that only this user can write in, whatever the umask is.
@@ -177,6 +187,11 @@ func TestADeadRunIsRemoved(t *testing.T) {
 	t.Parallel()
 
 	root := newRoot(t)
+	settings := filepath.Join(root, "settings")
+
+	if err := os.Mkdir(settings, 0o700); err != nil {
+		t.Fatal(err)
+	}
 
 	running := exec.CommandContext(t.Context(), os.Args[0])
 
@@ -206,8 +221,8 @@ func TestADeadRunIsRemoved(t *testing.T) {
 
 	open(t, root, root)
 
-	if !exists(t, dead) {
-		t.Error("the folder of a run that lives was removed")
+	if !exists(t, dead) || len(here(t, settings)) != 1 {
+		t.Error("the files of a run that lives were removed")
 	}
 
 	if err := running.Process.Kill(); err != nil {
@@ -222,8 +237,8 @@ func TestADeadRunIsRemoved(t *testing.T) {
 
 	open(t, root, root)
 
-	if exists(t, dead) || exists(t, dead+".lock") {
-		t.Errorf("a dead run is still there: %v", here(t, root))
+	if exists(t, dead) || exists(t, dead+".lock") || len(here(t, settings)) != 0 {
+		t.Errorf("a dead run is still there: %v, %v", here(t, root), here(t, settings))
 	}
 }
 
@@ -409,5 +424,67 @@ func TestNoLinkIsFollowed(t *testing.T) {
 
 	if content, err := os.ReadFile(kept); err != nil || string(content) != "kept" {
 		t.Errorf("behind the link is %q, %v", content, err)
+	}
+}
+
+func TestAFileIsLent(t *testing.T) {
+	t.Parallel()
+
+	root, settings := newRoot(t), newRoot(t)
+
+	const theirs = "config.toml"
+	if err := os.WriteFile(filepath.Join(settings, theirs), []byte("model = 1"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	dir := open(t, root, root)
+	path := lentBy(dir, settings)
+
+	for name, wrong := range map[string]string{
+		"a name of the person's": filepath.Join(settings, theirs),
+		"no whole path":          filepath.Base(path),
+	} {
+		if err := dir.Lend(wrong, "x", 0o400); err == nil {
+			t.Errorf("%s: it was written", name)
+		}
+	}
+
+	// Windows puts no file in the place of one that is read-only.
+	if err := dir.Lend(path, "You are Atlas.", 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// Codex writes what a person chooses by putting a new file in the place of this one.
+	replaced := filepath.Join(settings, "new")
+	if err := os.WriteFile(replaced, []byte("You are Atlas. More."), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.Rename(replaced, path); err != nil {
+		t.Fatal(err)
+	}
+
+	dir.Close()
+
+	if left := here(t, settings); !slices.Equal(left, []string{theirs}) || len(here(t, root)) != 0 {
+		t.Errorf("left behind: %v, %v", left, here(t, root))
+	}
+}
+
+func TestNothingIsLentWhereOthersCanWrite(t *testing.T) {
+	t.Parallel()
+
+	if runtime.GOOS == "windows" {
+		t.Skip("who may write is not read there")
+	}
+
+	root, settings := newRoot(t), newRoot(t)
+	if err := os.Chmod(settings, 0o770); err != nil {
+		t.Fatal(err)
+	}
+
+	dir := open(t, root, root)
+	if err := dir.Lend(lentBy(dir, settings), "You are Atlas.", 0o400); err == nil || len(here(t, settings)) != 0 {
+		t.Errorf("it was written: %v, %v", err, here(t, settings))
 	}
 }

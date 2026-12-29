@@ -585,6 +585,20 @@ func TestConstantsMatchThePublicContract(t *testing.T) {
 	}
 }
 
+// TestReportsAreSentOfKindsThePlatformTakes fails when the contract gains a kind of harness
+// that this CLI already reads: TakesReportsOf then has to say so.
+func TestReportsAreSentOfKindsThePlatformTakes(t *testing.T) {
+	t.Parallel()
+
+	known := ContractValues(t, "ReportedHarnessKind")
+
+	for _, kind := range []string{HarnessClaudeCode, HarnessCodex} {
+		if taken := slices.Contains(known, kind); TakesReportsOf(kind) != taken {
+			t.Errorf("TakesReportsOf(%s) = %v, and the platform has the kinds %v", kind, !taken, known)
+		}
+	}
+}
+
 // ContractValues are the values a schema, or a field of one, can have.
 func ContractValues(t *testing.T, name string) []string {
 	t.Helper()

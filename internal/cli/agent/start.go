@@ -5,10 +5,12 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/paths"
@@ -64,10 +66,12 @@ func (s *starter) start(parent context.Context, out *output.Writer, flags *runFl
 		}
 	}
 
-	for _, file := range plan.Files {
-		if err := folder.Write(file.Path, file.Content, os.FileMode(file.Mode)); err != nil {
-			return unwritable(err)
-		}
+	if err := writeFiles(folder, plan); err != nil {
+		return err
+	}
+
+	if err := checkTold(ctx, plan); err != nil && ctx.Err() == nil {
+		return err
 	}
 
 	var (
@@ -75,8 +79,14 @@ func (s *starter) start(parent context.Context, out *output.Writer, flags *runFl
 		trouble string
 	)
 
-	if !flags.alone {
-		conn, trouble = s.connect(ctx, out, plan.agent)
+	switch {
+	case flags.alone || ctx.Err() != nil:
+	case !client.TakesReportsOf(plan.reader.Kind()):
+		trouble = "Musher takes no reports of an agent on " + plan.Harness.Product + " yet, so it is not told how this one is"
+	default:
+		if conn, trouble = s.connect(ctx, out, plan.agent); conn != nil {
+			conn.harness = plan.reader
+		}
 	}
 
 	if ctx.Err() != nil {
@@ -94,6 +104,35 @@ func (s *starter) start(parent context.Context, out *output.Writer, flags *runFl
 	}
 
 	return s.attend(ctx, out, plan, conn)
+}
+
+// writeFiles writes what the harness reads, in the folder of the run or in the harness's.
+func writeFiles(folder *rundir.Dir, plan *runPlan) error {
+	for _, file := range plan.Files {
+		if filepath.Dir(file.Path) == folder.Path {
+			if err := folder.Write(file.Path, file.Content, os.FileMode(file.Mode)); err != nil {
+				return unwritable(err)
+			}
+
+			continue
+		}
+
+		err := makeHome(plan.settings, plan.home)
+		if err == nil {
+			err = folder.Lend(file.Path, file.Content, os.FileMode(file.Mode))
+		}
+
+		if err != nil {
+			return &clierrors.CLIError{
+				Message: "The agent's briefing cannot be kept safely where " + plan.Harness.Product + " reads it, so " + notStarted,
+				Hint:    "Only you may be able to write in " + wording.Printable(plan.home) + ", and in the folders above it",
+				Cause:   err,
+				Code:    clierrors.ExitConfig,
+			}
+		}
+	}
+
+	return nil
 }
 
 func interrupted() error {

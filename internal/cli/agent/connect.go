@@ -34,6 +34,8 @@ const (
 // nothing.
 type connection struct {
 	reporter *agentReporter
+	// harness is what runs the agent.
+	harness agenthealth.Harness
 	// checked says that the sign-in is this agent's. Until then nothing is sent.
 	checked bool
 	check   func(ctx context.Context) error
@@ -155,7 +157,7 @@ func (c *connection) start(ctx context.Context) (finish func(out *output.Writer)
 	go func() {
 		defer close(done)
 
-		monitor, err := newAgentMonitor(say)
+		monitor, err := newAgentMonitor(say, c.harness)
 		if err == nil {
 			err = agenthealth.Run(withoutRequestLogs(reporting), monitor, c.send, say)
 		}

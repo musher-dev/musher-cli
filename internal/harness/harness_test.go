@@ -47,10 +47,14 @@ func loadDesk(t *testing.T) *project.Desk {
 func plan(t *testing.T, agent *project.Agent, desk *project.Desk, arguments ...string) (*harness.Plan, error) {
 	t.Helper()
 
-	chosen, err := harness.Choose("", "Claude Code")
-	if err != nil {
-		t.Fatal(err)
-	}
+	return planOn(t, harness.ClaudeCode{}, agent, desk, &harness.Options{Arguments: arguments})
+}
+
+// planOn fills in what is the same for every test.
+func planOn(
+	t *testing.T, chosen harness.Harness, agent *project.Agent, desk *project.Desk, options *harness.Options,
+) (*harness.Plan, error) {
+	t.Helper()
 
 	// The same machine on every machine that runs the test.
 	machine := &computer.Computer{
@@ -58,9 +62,9 @@ func plan(t *testing.T, agent *project.Agent, desk *project.Desk, arguments ...s
 		CPUArchitecture: "arm64", VCPUs: 10, MemoryMiB: 32768, DiskGiB: 460,
 	}
 
-	return chosen.Plan(briefing.New(agent, desk, machine), &harness.Options{ //nolint:wrapcheck // the test looks at it
-		Agent: agent, Directory: runDirectory, Version: "2.1.358", Arguments: arguments,
-	})
+	options.Agent, options.Directory, options.Version = agent, runDirectory, "2.1.358"
+
+	return chosen.Plan(briefing.New(agent, desk, machine), options) //nolint:wrapcheck // the test looks at it
 }
 
 // saved writes a plan so that a person can review a change to it.
@@ -68,6 +72,10 @@ func saved(made *harness.Plan) string {
 	var text strings.Builder
 
 	fmt.Fprintf(&text, "COMMAND\n%s\n\nENVIRONMENT\n", strings.Join(made.Command, "\n"))
+
+	if made.Check != nil {
+		text.WriteString("\nCHECK\n" + strings.Join(made.Check.Command, "\n") + "\n")
+	}
 
 	for name, value := range made.Environment {
 		fmt.Fprintf(&text, "%s=%s\n", name, value)
@@ -84,7 +92,7 @@ func saved(made *harness.Plan) string {
 	}
 
 	// A saved plan is the same on Windows, where a path has other separators.
-	return strings.ReplaceAll(text.String(), briefingAt, filepath.ToSlash(briefingAt))
+	return strings.NewReplacer(briefingAt, filepath.ToSlash(briefingAt), profileAt, filepath.ToSlash(profileAt)).Replace(text.String())
 }
 
 func TestSavedPlans(t *testing.T) {
@@ -94,6 +102,7 @@ func TestSavedPlans(t *testing.T) {
 		agent     string
 		staffs    bool
 		arguments []string
+		codex     bool
 	}{
 		"atlas":              {agent: "atlas"},
 		"atlas-with-a-desk":  {agent: "atlas", staffs: true},
@@ -103,6 +112,15 @@ func TestSavedPlans(t *testing.T) {
 		"newcomer":           {agent: "newcomer"},
 		"quill":              {agent: "quill"},
 		"quill-in-one-reply": {agent: "quill", arguments: []string{"-p", "Say \"hello\"; $(whoami)", "--model", "haiku"}},
+
+		"codex-atlas":              {agent: "atlas", codex: true},
+		"codex-atlas-with-a-desk":  {agent: "atlas", staffs: true, codex: true},
+		"codex-beacon":             {agent: "beacon", codex: true},
+		"codex-compass":            {agent: "compass", codex: true},
+		"codex-forge":              {agent: "forge", codex: true},
+		"codex-newcomer":           {agent: "newcomer", codex: true},
+		"codex-quill":              {agent: "quill", codex: true},
+		"codex-quill-in-one-reply": {agent: "quill", codex: true, arguments: []string{"exec", "Say \"hello\"; $(whoami)", "--model", "gpt-5.5"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -112,7 +130,12 @@ func TestSavedPlans(t *testing.T) {
 				desk = loadDesk(t)
 			}
 
-			made, err := plan(t, load(t, given.agent), desk, given.arguments...)
+			var chosen harness.Harness = harness.ClaudeCode{}
+			if given.codex {
+				chosen = harness.Codex{}
+			}
+
+			made, err := planOn(t, chosen, load(t, given.agent), desk, &harness.Options{Home: codexHome, Arguments: given.arguments})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -146,10 +169,12 @@ func TestChoose(t *testing.T) {
 		{"", "claude code", "claude-code"},
 		{"", "CLAUDE-CODE", "claude-code"},
 		{"claude", "Codex", "claude-code"},
+		{"", "Codex", "codex"},
+		{"codex", "Claude Code", "codex"},
 		{"claude-code", "", "claude-code"},
 		{"", "", ""},
-		{"", "Codex", ""},
-		{"codex", "Claude Code", ""},
+		{"", "Gemini CLI", ""},
+		{"gemini", "Claude Code", ""},
 		{"", "Claude Codex", ""},
 		{"-", "", ""},
 	} {
@@ -164,7 +189,7 @@ func TestChoose(t *testing.T) {
 		}
 
 		var refusal *clierrors.CLIError
-		if !errors.As(err, &refusal) || refusal.Code != clierrors.ExitUsage || !strings.Contains(refusal.Hint, "claude-code") {
+		if !errors.As(err, &refusal) || refusal.Code != clierrors.ExitUsage || !strings.Contains(refusal.Hint, "claude-code, codex") {
 			t.Errorf("Choose(%q, %q) = %v; want a refusal that lists what there is", given.asked, given.stated, err)
 		}
 	}

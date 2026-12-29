@@ -167,7 +167,7 @@ func TestAgentRunRefuses(t *testing.T) {
 			[]string{"agents/atlas", "--desk", "agents/atlas/agent.yaml", "--dry-run"}, clierrors.ExitUsage, "is not a desk document",
 		},
 		"a limit it cannot read": {[]string{"agents/atlas", "--desk", "wrong.yaml", "--dry-run"}, clierrors.ExitInvalidSpec, "the agent was not started"},
-		"an unknown harness":     {[]string{"agents/atlas", "--harness", "codex", "--dry-run"}, clierrors.ExitUsage, "cannot run an agent on codex"},
+		"an unknown harness":     {[]string{"agents/atlas", "--harness", "gemini", "--dry-run"}, clierrors.ExitUsage, "cannot run an agent on gemini"},
 		"its own prompt file": {
 			[]string{"agents/atlas", "--dry-run", "--", "--append-system-prompt-file", "x"}, clierrors.ExitUsage, "takes one --append-system-prompt-file",
 		},

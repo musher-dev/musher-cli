@@ -10,14 +10,25 @@ import (
 // Harness reads one kind of program that runs an agent's conversations. It asks the
 // program itself, and opens none of its files.
 //
-// Neither method fails: what cannot be read is unknown.
+// No method fails: what cannot be read is unknown.
 type Harness interface {
 	// Kind is the harness's word in a report.
 	Kind() string
+	// Version reads whether it runs here and which version it is, "" when it does not say.
+	Version(ctx context.Context) (version string, ready Reading)
 	// Standing reads what seldom changes.
 	Standing(ctx context.Context) Standing
 	// Conversations reads what its conversations are doing now.
 	Conversations(ctx context.Context) Conversations
+}
+
+// ReaderOf reads the harness that --harness calls by a name.
+func ReaderOf(name string) Harness {
+	if name == "codex" {
+		return NewCodex()
+	}
+
+	return NewClaudeCode()
 }
 
 // Standing is whether a harness can work at all.

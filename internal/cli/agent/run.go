@@ -40,21 +40,16 @@ type runFlags struct {
 	own  []string
 }
 
-func newAgentRunCmd(factory kit.Factory) *cobra.Command {
-	flags := &runFlags{}
-
-	cmd := kit.NewRunCmd(factory, &kit.CommandSpec{
-		Use:   "run [path]",
-		Short: "Start an agent here from its spec",
-		Long: `Start an agent in this terminal from its spec, an agent.yaml, and stay until it ends.
+// runLong is what the help of `musher agent run` says.
+const runLong = `Start an agent in this terminal from its spec, an agent.yaml, and stay until it ends.
 
 path is the spec, or a folder that holds one. Without it, the spec is the one of the
 project here, .musher/agent.yaml.
 
-The agent runs on a harness that is installed here, which today is Claude Code. The
-harness is told who the agent is, its charter, and with --desk the charter of the desk
-it staffs. For what the agent is responsible for, the desk's charter wins where the two
-differ. The limits of both apply, and the stricter one holds.
+The agent runs on a harness that is installed here: Claude Code or Codex. The harness is
+told who the agent is, its charter, and with --desk the charter of the desk it staffs.
+For what the agent is responsible for, the desk's charter wins where the two differ. The
+limits of both apply, and the stricter one holds.
 
 What follows -- is passed to the harness as it is, such as its own flags or a first prompt.
 
@@ -63,6 +58,10 @@ time, a person in your organization approves the agent in the browser, as with '
 agent link'. Musher then shows the agent's name, title and health to the members of the
 organization. It does not receive the spec. When Musher cannot be told, the agent starts
 all the same and runs on. --no-connect leaves Musher out.
+
+On Codex a conversation that began earlier cannot be resumed, because it would keep the
+instructions it began with. What Codex saves of your choices in a run, such as to trust
+this folder, is gone when it ends. Musher takes no reports of an agent on Codex yet.
 
 The harness keeps its own sign-in, settings and permissions. It has the terminal, so
 Ctrl-C is the harness's. Asked to stop with SIGTERM, or when the terminal closes, the
@@ -74,12 +73,21 @@ The harness has MUSHER_AGENT_BRIEFED in its environment, set to the agent's slug
 says that the agent was told who it is.
 
 --dry-run prints the command, the files it would read, whole, and which fields of the
-spec would have no effect. It writes nothing and does not use the network.`,
+spec would have no effect. It writes nothing and does not use the network.`
+
+func newAgentRunCmd(factory kit.Factory) *cobra.Command {
+	flags := &runFlags{}
+
+	cmd := kit.NewRunCmd(factory, &kit.CommandSpec{
+		Use:   "run [path]",
+		Short: "Start an agent here from its spec",
+		Long:  runLong,
 		Example: `  musher agent run
   musher agent run agents/atlas --no-connect
   musher agent run agents/atlas --dry-run
   musher agent run agents/atlas --desk desks/platform/desk.yaml
   musher agent run agents/atlas --harness claude-code --dry-run --json
+  musher agent run agents/atlas --harness codex
   musher agent run agents/atlas -- "Look at what broke CI last night"`,
 		Operations: []string{"list_organizations", "list_organization_agents", "report_agent_health"},
 		// It signs in itself, as the agent, and runs without.
@@ -147,7 +155,12 @@ type runPlan struct {
 
 	*harness.Plan
 
-	agent *project.Agent
+	agent  *project.Agent
+	reader agenthealth.Harness
+	// settings and home are where the harness reads its briefing, if that is not in the
+	// folder of the run.
+	settings *harness.Settings
+	home     string
 	// missing says that the harness is not on this machine.
 	missing bool
 }
@@ -199,12 +212,21 @@ func planRun(ctx context.Context, flags *runFlags, directory func() (string, err
 		return nil, err
 	}
 
-	version, missing, problem := versionHere(ctx, chosen)
+	made.reader = agenthealth.ReaderOf(chosen.Name())
+	version, missing, problem := versionHere(ctx, chosen, made.reader)
 	made.Harness = usedHarness{Name: chosen.Name(), Product: chosen.Product(), Version: version}
 
-	made.Plan, err = chosen.Plan(briefing.New(spec.Agent, desk, computer.Read(".")), &harness.Options{
-		Agent: spec.Agent, Directory: folder, Version: version, Arguments: flags.own,
-	})
+	made.settings = chosen.Settings()
+	options := &harness.Options{Agent: spec.Agent, Directory: folder, Version: version, Arguments: flags.own}
+
+	err = readSettings(made.settings, options)
+	if err != nil {
+		return nil, err
+	}
+
+	made.home = options.Home
+
+	made.Plan, err = chosen.Plan(briefing.New(spec.Agent, desk, computer.Read(".")), options)
 	if err != nil {
 		return nil, err //nolint:wrapcheck // it says what stands in the way
 	}
@@ -221,8 +243,8 @@ func planRun(ctx context.Context, flags *runFlags, directory func() (string, err
 }
 
 // versionHere asks a harness for its version, and says what is wrong with it.
-func versionHere(ctx context.Context, chosen harness.Harness) (version string, missing bool, problem string) {
-	version, ready := agenthealth.NewClaudeCode().Version(ctx)
+func versionHere(ctx context.Context, chosen harness.Harness, reader agenthealth.Harness) (version string, missing bool, problem string) {
+	version, ready := reader.Version(ctx)
 
 	switch {
 	case ready.Reason == client.ReasonNotInstalled:

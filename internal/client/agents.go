@@ -12,8 +12,9 @@ const routeOwnHealthReport = "/v1/organizations/{org}/agents/mine/health-report"
 // The words of an agent health report. It has no others: a report never holds
 // text that somebody wrote.
 const (
-	// HarnessClaudeCode is the kind of the one harness this CLI reads.
+	// These are the kinds of the harnesses this CLI reads.
 	HarnessClaudeCode = "CLAUDE_CODE"
+	HarnessCodex      = "CODEX"
 
 	SystemLinux   = "LINUX"
 	SystemMacOS   = "MACOS"
@@ -52,6 +53,11 @@ const (
 	ReasonDisconnected  = "Disconnected"
 	ReasonOverdue       = "Overdue"
 )
+
+// TakesReportsOf reports whether the platform takes a report from an agent on a kind of
+// harness. It refuses the whole report for a kind it does not have. contract_test.go holds
+// this to the released API, so a kind joins here with the contract that has it.
+func TakesReportsOf(kind string) bool { return kind == HarnessClaudeCode }
 
 // AgentHealthReport is how an agent that runs elsewhere is, as the CLI beside it
 // last read it. A time that is not known is null.

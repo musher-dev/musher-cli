@@ -30,7 +30,8 @@ people can let it run there. Anthropic's terms also bar other programs from hand
    host name, an address or a secret. The reporter goes by a random id, kept in the CLI's state directory.
 4. **Claude Code is asked, never opened.** `claude --version`, `claude auth status` and `claude agents --json` are all it
    uses, each for at most 10 seconds and without a shell, and only the fields it needs are decoded. Nothing under
-   `~/.claude` is read. Another harness is another implementation of one small interface.
+   `~/.claude` is read. Another harness is another implementation of one small interface. Codex is asked with
+   `codex --version`, `codex login status` and, where that says nobody is signed in, `codex doctor --json`.
 5. **What cannot be read is `UNKNOWN`.** `claude agents` is a research preview, so a word it did not use before makes the
    state unknown. It is never an error, and never a guess.
 6. **Other programs of the same user add what they know as files**, described below. The CLI passes on only the words it
@@ -85,6 +86,10 @@ this shape. Where a file and the CLI, or two files, speak of one type, the `FALS
 
 - A session at Claude Code's question whether to trust a folder is not in `claude agents --json` yet, so it does not
   count as waiting. Its settings dialogs and an agent's own questions do.
+- Codex has no command that says what its conversations are doing, nor when its sign-in ends. Whether an agent on Codex
+  works or waits is `UNKNOWN`.
+- A harness whose reports the platform does not take yet is read, and nothing is sent. `client.TakesReportsOf` lists those it
+  takes, and a test holds that to the released contract.
 - A usage limit and the state of a channel are known only when another program writes a file about them.
 - Without `XDG_RUNTIME_DIR` the runtime directory is below `/tmp`, where another user can make it first. A file of theirs
   counts for nothing, but they can keep files from being written there.
