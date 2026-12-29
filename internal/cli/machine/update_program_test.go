@@ -61,6 +61,19 @@ func holding(archive func(t *testing.T) []byte) func(*testing.T, *gitHub) {
 	})
 }
 
+// manyAnd publishes an old version behind as many newer ones as GitHub lists.
+func manyAnd(old string) func(*testing.T, *gitHub) {
+	return func(t *testing.T, hub *gitHub) {
+		t.Helper()
+
+		for minor := range listed {
+			hub.release("v1."+strconv.Itoa(listed-minor)+".0", nil)
+		}
+
+		hub.publish(t, old)
+	}
+}
+
 type updateCase struct {
 	hub  func(*testing.T, *gitHub)
 	from string
@@ -125,13 +138,22 @@ func updateCases() map[string]updateCase {
 			hub: published(), args: "--force", code: 1, says: []string{"No release found for this platform", "Your OS/arch may not have a published binary"},
 		},
 
-		"a version":              {hub: published("1.3.0", "1.2.3"), args: "--version 1.2.3", installed: newProgram + " 1.2.3", says: []string{"Installed v1.2.3"}},
-		"a version with a v":     {hub: published("0.8.0"), args: "--version v0.8.0", installed: newProgram + " 0.8.0", says: []string{"Installed v0.8.0"}},
-		"a version, as JSON":     {hub: published("1.2.3"), args: "--version 1.2.3 --json", installed: newProgram + " 1.2.3", says: []string{`{"currentVersion":"1.2.3","latestVersion":"1.2.3","updateAvailable":false}`}},
-		"a version from dev":     {hub: published("1.2.3"), from: "dev", args: "--version 1.2.3", installed: newProgram + " 1.2.3"},
-		"dev":                    {hub: published("1.2.3"), from: "dev", says: []string{"Development build", "Install a release build: https://github.com/"}},
-		"a prerelease by name":   {hub: func(t *testing.T, hub *gitHub) { t.Helper(); hub.publish(t, "2.0.0-rc.1").Prerelease = true }, args: "--version 2.0.0-rc.1", installed: newProgram + " 2.0.0-rc.1"},
-		"a version there is not": {hub: published("1.2.3"), args: "--version 1.2.4", code: 1, asked: 1, says: []string{"Failed to install v1.2.4", "Cause: version 1.2.4 not found", "Check available versions at https://github.com/"}},
+		"a version":            {hub: published("1.3.0", "1.2.3"), args: "--version 1.2.3", installed: newProgram + " 1.2.3", says: []string{"Installed v1.2.3"}},
+		"a version with a v":   {hub: published("0.8.0"), args: "--version v0.8.0", installed: newProgram + " 0.8.0", says: []string{"Installed v0.8.0"}},
+		"a version, as JSON":   {hub: published("1.2.3"), args: "--version 1.2.3 --json", installed: newProgram + " 1.2.3", says: []string{`{"currentVersion":"1.2.3","latestVersion":"1.2.3","updateAvailable":false}`}},
+		"a version from dev":   {hub: published("1.2.3"), from: "dev", args: "--version 1.2.3", installed: newProgram + " 1.2.3"},
+		"dev":                  {hub: published("1.2.3"), from: "dev", says: []string{"Development build", "Install a release build: https://github.com/"}},
+		"a prerelease by name": {hub: func(t *testing.T, hub *gitHub) { t.Helper(); hub.publish(t, "2.0.0-rc.1").Prerelease = true }, args: "--version 2.0.0-rc.1", installed: newProgram + " 2.0.0-rc.1"},
+		"a version whose files are not there yet": {
+			hub:  func(_ *testing.T, hub *gitHub) { hub.release("v1.3.0", nil) },
+			args: "--version 1.3.0", code: 1, asked: 1,
+			says: []string{
+				"Failed to install v1.3.0", "Cause: version 1.3.0 is published, but its files for " + runtime.GOOS + "/" + runtime.GOARCH + " are not there yet",
+				"The files of a new release follow within minutes",
+			},
+		},
+		"a version that GitHub no longer lists": {hub: manyAnd("0.4.0"), args: "--version 0.4.0", installed: newProgram + " 0.4.0", says: []string{"Installed v0.4.0"}},
+		"a version there is not":                {hub: published("1.2.3"), args: "--version 1.2.4", code: 1, asked: 1, says: []string{"Failed to install v1.2.4", "Cause: version 1.2.4 not found", "Check available versions at https://github.com/"}},
 	}
 }
 
@@ -180,9 +202,13 @@ func TestUpdateRefuses(t *testing.T) {
 	name := archiveName("1.2.3")
 
 	runUpdateCases(t, map[string]updateCase{
-		"no checksums": {
-			hub: with(func(_ *testing.T, files map[string][]byte) { delete(files, "checksums.txt") }), args: "--json", code: 3,
-			says: []string{`"message":"Failed to check for updates"`, `validation file not found: \"checksums.txt\"`},
+		"no checksums yet": {
+			hub: with(func(_ *testing.T, files map[string][]byte) { delete(files, "checksums.txt") }), asked: 1,
+			says: []string{"Already up to date (v1.0.0)"},
+		},
+		"no checksums yet, by name": {
+			hub: with(func(_ *testing.T, files map[string][]byte) { delete(files, "checksums.txt") }), args: "--version 1.2.3", code: 1, asked: 1,
+			says: []string{"Failed to install v1.2.3", "are not there yet"},
 		},
 		"another file's checksum": {
 			hub: with(func(_ *testing.T, files map[string][]byte) {

@@ -21,6 +21,14 @@ import (
 
 const repoSlug = "musher-dev/musher-cli"
 
+var (
+	// ErrNotFound is that no release has the version that was asked for.
+	ErrNotFound = errors.New("not found")
+	// ErrNoFiles is that the release is there, and what this platform needs of it is not. A
+	// release is published some minutes before its files are.
+	ErrNoFiles = errors.New("is published, but its files for " + runtime.GOOS + "/" + runtime.GOARCH + " are not there yet")
+)
+
 // IsDisabled returns true if update checks are disabled via MUSHER_UPDATE_DISABLED.
 func IsDisabled() bool {
 	v := env.Get(env.UpdateDisabled)
@@ -62,21 +70,14 @@ func newUpdaterFrom(source *gitHub, goos, goarch string) *Updater {
 	return &Updater{gitHub: source, archive: archiveFilter(goos, goarch)}
 }
 
-func (u *Updater) find(ctx context.Context, tag string) (*Release, error) {
-	list, err := u.gitHub.releases(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	return choose(list, tag, u.archive)
-}
-
 // CheckLatest checks if a newer version is available.
 func (u *Updater) CheckLatest(ctx context.Context, currentVersion string) (*Info, error) {
-	latest, err := u.find(ctx, "")
+	list, err := u.gitHub.releases(ctx)
 	if err != nil {
 		return nil, repoerrors.Errorf("detect latest release: %w", err)
 	}
+
+	latest := newest(list, u.archive)
 
 	info := &Info{
 		CurrentVersion: currentVersion,
@@ -99,14 +100,13 @@ func (u *Updater) CheckLatest(ctx context.Context, currentVersion string) (*Info
 	return info, nil
 }
 
-// Apply downloads and installs the given release, replacing the current binary.
-func (u *Updater) Apply(ctx context.Context, release *Release) error {
-	execPath, err := executablePath()
-	if err != nil {
-		return repoerrors.Errorf("find executable path: %w", err)
+// Apply downloads and installs the given release, replacing the installed binary.
+func (u *Updater) Apply(ctx context.Context, install InstallContext, release *Release) error {
+	if !install.ExecPathKnown {
+		return repoerrors.Errorf("find executable path: %w", install.unknown)
 	}
 
-	if err := u.replace(ctx, release, execPath); err != nil {
+	if err := u.replace(ctx, release, install.ExecPath); err != nil {
 		return repoerrors.Errorf("apply update: %w", err)
 	}
 
@@ -147,28 +147,33 @@ func (u *Updater) replace(ctx context.Context, release *Release, execPath string
 }
 
 // FindVersion looks up a specific version, given with or without the "v" of its
-// tag.
+// tag, however old it is.
 func (u *Updater) FindVersion(ctx context.Context, version string) (*Release, error) {
-	release, err := u.find(ctx, tagOf(version))
+	listed, err := u.gitHub.tagged(ctx, tagOf(version))
+	if errors.Is(err, ErrNotFound) {
+		return nil, repoerrors.Errorf("version %s %w", version, err)
+	}
+
 	if err != nil {
 		return nil, repoerrors.Errorf("detect version %s: %w", version, err)
 	}
 
-	if release == nil {
-		return nil, repoerrors.Errorf("version %s not found", version)
+	release := listed.offer(u.archive)
+	if !release.complete() {
+		return nil, repoerrors.Errorf("version %s %w", version, ErrNoFiles)
 	}
 
 	return release, nil
 }
 
 // ApplyVersion downloads and installs a specific version.
-func (u *Updater) ApplyVersion(ctx context.Context, version string) (*Release, error) {
+func (u *Updater) ApplyVersion(ctx context.Context, install InstallContext, version string) (*Release, error) {
 	release, err := u.FindVersion(ctx, version)
 	if err != nil {
 		return nil, err
 	}
 
-	if err := u.Apply(ctx, release); err != nil {
+	if err := u.Apply(ctx, install, release); err != nil {
 		return nil, err
 	}
 

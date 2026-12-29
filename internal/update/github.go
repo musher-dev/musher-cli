@@ -91,6 +91,27 @@ func (g *gitHub) releases(ctx context.Context) ([]published, error) {
 	return list, nil
 }
 
+// tagged is the release with a tag, or ErrNotFound. The list would show it only while it is new.
+func (g *gitHub) tagged(ctx context.Context, tag string) (*published, error) {
+	content, err := g.get(ctx, releasesURL+"/tags/"+url.PathEscape(tag), "application/vnd.github+json", maxList)
+
+	var refused *refusal
+	if errors.As(err, &refused) && refused.status == http.StatusNotFound {
+		return nil, ErrNotFound
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	var found published
+	if err := json.Unmarshal(content, &found); err != nil {
+		return nil, repoerrors.Errorf("read the release: %w", err)
+	}
+
+	return &found, nil
+}
+
 func (g *gitHub) file(ctx context.Context, id, limit int64) ([]byte, error) {
 	return g.get(ctx, releasesURL+"/assets/"+strconv.FormatInt(id, 10), "application/octet-stream", limit)
 }

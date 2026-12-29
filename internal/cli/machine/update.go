@@ -4,6 +4,7 @@ package machine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -82,7 +83,10 @@ func runUpdate(cmd *cobra.Command, out *output.Writer, targetVersion string, for
 		return nil
 	}
 
-	updater, err := initUpdater()
+	// Once, because the program cannot find itself after it is replaced.
+	install := update.CurrentInstallContext()
+
+	updater, err := initUpdater(install)
 	if err != nil {
 		return err
 	}
@@ -90,14 +94,13 @@ func runUpdate(cmd *cobra.Command, out *output.Writer, targetVersion string, for
 	// Specific version mode
 	if targetVersion != "" {
 		targetVersion = strings.TrimPrefix(targetVersion, "v")
-		return updateToVersion(ctx, out, updater, targetVersion)
+		return updateToVersion(ctx, out, updater, install, targetVersion)
 	}
 
-	return updateToLatest(ctx, out, updater, currentVersion, force)
+	return updateToLatest(ctx, out, updater, install, currentVersion, force)
 }
 
-func initUpdater() (*update.Updater, error) {
-	install := update.CurrentInstallContext()
+func initUpdater(install update.InstallContext) (*update.Updater, error) {
 	if hint := update.UpgradeHint(install.Source); hint != "" {
 		return nil, clierrors.New(clierrors.ExitGeneral, fmt.Sprintf("This musher was installed by %s, which updates it", install.Source)).
 			WithHint(fmt.Sprintf("Run '%s' instead", hint))
@@ -111,7 +114,7 @@ func initUpdater() (*update.Updater, error) {
 	return updater, nil
 }
 
-func updateToLatest(ctx context.Context, out *output.Writer, updater *update.Updater, currentVersion string, force bool) error {
+func updateToLatest(ctx context.Context, out *output.Writer, updater *update.Updater, install update.InstallContext, currentVersion string, force bool) error {
 	var spin *output.Spinner
 	if !out.JSON {
 		spin = out.Spinner("Checking for updates")
@@ -133,7 +136,7 @@ func updateToLatest(ctx context.Context, out *output.Writer, updater *update.Upd
 
 	if !info.UpdateAvailable && !force {
 		spin.StopWithSuccess(fmt.Sprintf("Already up to date (v%s)", currentVersion))
-		saveCheckState(currentVersion, info.LatestVersion, info.ReleaseURL)
+		saveCheckState(install.Source, currentVersion, info.LatestVersion, info.ReleaseURL)
 
 		return nil
 	}
@@ -151,7 +154,7 @@ func updateToLatest(ctx context.Context, out *output.Writer, updater *update.Upd
 		spin.StopWithSuccess("Reinstalling v" + info.LatestVersion)
 	}
 
-	return applyUpdate(ctx, out, updater, info, currentVersion)
+	return applyUpdate(ctx, out, updater, install, info, currentVersion)
 }
 
 func wrapCheckLatestError(err error) error {
@@ -163,8 +166,8 @@ func wrapCheckLatestError(err error) error {
 	return cliErr
 }
 
-func applyUpdate(ctx context.Context, out *output.Writer, updater *update.Updater, info *update.Info, currentVersion string) error {
-	reexeced, err := ensureUpdateWritable(update.CurrentInstallContext())
+func applyUpdate(ctx context.Context, out *output.Writer, updater *update.Updater, install update.InstallContext, info *update.Info, currentVersion string) error {
+	reexeced, err := ensureUpdateWritable(install)
 	if err != nil {
 		return err
 	}
@@ -176,7 +179,7 @@ func applyUpdate(ctx context.Context, out *output.Writer, updater *update.Update
 	spin := out.Spinner("Downloading v" + info.LatestVersion)
 	spin.Start()
 
-	if err := updater.Apply(ctx, info.Release); err != nil {
+	if err := updater.Apply(ctx, install, info.Release); err != nil {
 		spin.Stop()
 
 		return clierrors.Wrap(clierrors.ExitGeneral, "Update failed", err).
@@ -185,19 +188,21 @@ func applyUpdate(ctx context.Context, out *output.Writer, updater *update.Update
 
 	spin.StopWithSuccess("Updated to v" + info.LatestVersion)
 
-	_ = update.WriteReceipt() //nolint:errcheck // without it, musher only says when there is an update
+	if err := update.WriteReceipt(install.ExecPath); err != nil {
+		out.Warning("musher will not update itself, and only says when there is an update: %v", err)
+	}
 
 	if info.ReleaseURL != "" {
 		out.Muted("Release notes: %s", info.ReleaseURL)
 	}
 
-	saveCheckState(currentVersion, info.LatestVersion, info.ReleaseURL)
+	saveCheckState(install.Source, currentVersion, info.LatestVersion, info.ReleaseURL)
 
 	return nil
 }
 
-func updateToVersion(ctx context.Context, out *output.Writer, updater *update.Updater, version string) error {
-	reexeced, err := ensureUpdateWritable(update.CurrentInstallContext())
+func updateToVersion(ctx context.Context, out *output.Writer, updater *update.Updater, install update.InstallContext, version string) error {
+	reexeced, err := ensureUpdateWritable(install)
 	if err != nil {
 		return err
 	}
@@ -212,22 +217,25 @@ func updateToVersion(ctx context.Context, out *output.Writer, updater *update.Up
 		spin.Start()
 	}
 
-	release, err := updater.ApplyVersion(ctx, version)
+	release, err := updater.ApplyVersion(ctx, install, version)
 	if err != nil {
 		if spin != nil {
 			spin.Stop()
 		}
 
-		cliErr := clierrors.Wrap(clierrors.ExitGeneral, "Failed to install v"+version, err)
-		if strings.Contains(err.Error(), "not found") {
-			cliErr = cliErr.WithHint("Check available versions at https://github.com/musher-dev/musher-cli/releases")
-		}
-
-		return cliErr
+		return wrapVersionError(version, err)
 	}
 
-	// Somebody chose this version, so it stays until they run "musher update".
-	_ = update.RemoveReceipt() //nolint:errcheck // best-effort; the version is installed either way
+	// Somebody chose this version, so it stays until they run "musher update". A script that
+	// asked for it has to learn that it may not.
+	if err := update.RemoveReceipt(install.ExecPath); err != nil {
+		if spin != nil {
+			spin.Stop()
+		}
+
+		return clierrors.Wrap(clierrors.ExitGeneral, "Installed v"+release.Version()+", but musher may still update itself to a later version", err).
+			WithHint("Run 'musher config set update.auto_apply false' to keep this version")
+	}
 
 	if out.JSON {
 		return kit.WriteJSONLine(out, &update.Info{CurrentVersion: release.Version(), LatestVersion: release.Version()})
@@ -238,8 +246,21 @@ func updateToVersion(ctx context.Context, out *output.Writer, updater *update.Up
 	return nil
 }
 
-func saveCheckState(current, latest, releaseURL string) {
-	_ = update.SaveCheckResult(current, latest, releaseURL) //nolint:errcheck // best-effort state persistence
+func wrapVersionError(version string, err error) error {
+	cliErr := clierrors.Wrap(clierrors.ExitGeneral, "Failed to install v"+version, err)
+
+	switch {
+	case errors.Is(err, update.ErrNotFound):
+		return cliErr.WithHint("Check available versions at https://github.com/musher-dev/musher-cli/releases")
+	case errors.Is(err, update.ErrNoFiles):
+		return cliErr.WithHint("The files of a new release follow within minutes, so try again then, or see what it has at https://github.com/musher-dev/musher-cli/releases")
+	default:
+		return cliErr
+	}
+}
+
+func saveCheckState(source update.InstallSource, current, latest, releaseURL string) {
+	_ = update.SaveCheckResult(source, current, latest, releaseURL) //nolint:errcheck // best-effort state persistence
 }
 
 func ensureUpdateWritable(install update.InstallContext) (bool, error) {

@@ -1,6 +1,8 @@
 package update
 
 import (
+	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -37,27 +39,14 @@ func HasReceipt(execPath string) bool {
 	return recorded != "" && resolved(recorded) == resolved(execPath)
 }
 
-// WriteReceipt lets the running copy keep itself up to date from now on.
-func WriteReceipt() error {
-	install := CurrentInstallContext()
-	if !install.ExecPathKnown {
+// WriteReceipt lets the copy at execPath keep itself up to date from now on. The caller names
+// the copy, as it was before the update: on Linux a program that was replaced finds only the
+// deleted file it was started from.
+func WriteReceipt(execPath string) error {
+	if HasReceipt(execPath) {
 		return nil
 	}
 
-	return saveReceipt(install.ExecPath)
-}
-
-// RemoveReceipt keeps the running copy at the version it has.
-func RemoveReceipt() error {
-	install := CurrentInstallContext()
-	if !HasReceipt(install.ExecPath) {
-		return nil
-	}
-
-	return saveReceipt("")
-}
-
-func saveReceipt(execPath string) error {
 	// Under sudo the file would belong to root in the user's own directory. A
 	// copy that needs sudo does not update itself anyway.
 	if env.Get(env.SudoUser) != "" {
@@ -75,6 +64,25 @@ func saveReceipt(execPath string) error {
 
 	if err := safeio.WriteFileAtomic(path, []byte(execPath+"\n"), 0o600); err != nil {
 		return repoerrors.Errorf("write install receipt: %w", err)
+	}
+
+	return nil
+}
+
+// RemoveReceipt keeps the copy at execPath at the version it has. It leaves nothing of root's
+// behind, so sudo may do it too.
+func RemoveReceipt(execPath string) error {
+	if !HasReceipt(execPath) {
+		return nil
+	}
+
+	path, err := paths.InstallReceiptFile()
+	if err != nil {
+		return repoerrors.Errorf("resolve install receipt path: %w", err)
+	}
+
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return repoerrors.Errorf("remove install receipt: %w", err)
 	}
 
 	return nil

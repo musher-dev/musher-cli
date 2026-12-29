@@ -1,6 +1,7 @@
 package update
 
 import (
+	"errors"
 	"strings"
 	"time"
 
@@ -13,13 +14,21 @@ type InstallContext struct {
 	Source         InstallSource
 	NeedsElevation bool
 	ExecPathKnown  bool
+
+	// unknown is why the path is not known.
+	unknown error
 }
 
-// CurrentInstallContext resolves the current binary path and install source.
+// CurrentInstallContext resolves the current binary path and install source. A command that
+// replaces the program asks once, before it does: on Linux the path is lost with the old file.
 func CurrentInstallContext() InstallContext {
 	execPath, err := executablePath()
-	if err != nil || strings.TrimSpace(execPath) == "" {
-		return InstallContext{Source: InstallSourceUnknown}
+	if err == nil && strings.TrimSpace(execPath) == "" {
+		err = errors.New("it is empty")
+	}
+
+	if err != nil {
+		return InstallContext{Source: InstallSourceUnknown, unknown: err}
 	}
 
 	return InstallContext{
@@ -44,10 +53,8 @@ func EnsureWritable(ctx InstallContext) (bool, error) {
 	return true, nil
 }
 
-// SaveCheckResult persists the last observed update state with the current install source.
-func SaveCheckResult(current, latest, releaseURL string) error {
-	install := CurrentInstallContext()
-
+// SaveCheckResult persists the last observed update state with the install source.
+func SaveCheckResult(source InstallSource, current, latest, releaseURL string) error {
 	previous, err := LoadState()
 	if err != nil {
 		previous = &State{}
@@ -58,7 +65,7 @@ func SaveCheckResult(current, latest, releaseURL string) error {
 		LatestVersion:  latest,
 		CurrentVersion: current,
 		ReleaseURL:     releaseURL,
-		InstallSource:  string(install.Source),
+		InstallSource:  string(source),
 		UpdatedFrom:    previous.UpdatedFrom,
 	}
 
