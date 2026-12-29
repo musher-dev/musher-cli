@@ -25,35 +25,35 @@ description = "What crosses between the chat bridge and Musher's relay: internal
 [[dependencies]]
 repository = "specifications"
 output = "core-release"
-version = "2.16.0"
+version = "2.17.0"
 description = "The core specification: the YAML profile internal/document parses by, the diagnostics registry its codes come from, and the parser conformance corpus."
 
 [[dependencies]]
 repository = "specifications"
 output = "component-release"
-version = "2.9.0"
+version = "2.10.0"
 description = "The component document format: its schema, embedded in the binary, and its conformance corpus."
 
 [[dependencies]]
 repository = "specifications"
 output = "blueprint-release"
-version = "2.10.0"
+version = "2.11.0"
 description = "The blueprint document format: its schema, embedded in the binary, and its conformance corpus."
 
 [[dependencies]]
 repository = "specifications"
 output = "listing-release"
-version = "2.5.0"
+version = "2.6.0"
 description = "The listing document format: its schema, embedded in the binary, and its conformance corpus."
 
 [[dependencies]]
 repository = "specifications"
 output = "agent-release"
-version = "2.4.0"
+version = "2.5.0"
 description = "The agent document format: its schema, embedded in the binary, and its conformance corpus."
 
 [[dependencies]]
 repository = "specifications"
 output = "project-release"
-version = "2.2.0"
+version = "2.3.0"
 description = "The project config format: its schema, embedded in the binary, and its conformance corpus."

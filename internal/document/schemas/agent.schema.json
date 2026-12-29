@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://specifications.musher.dev/agent/v2.4.0/agent.schema.json",
+  "$id": "https://specifications.musher.dev/agent/v2.5.0/agent.schema.json",
   "title": "Musher Agent Document",
   "description": "An agent document: who an agent is, what it is responsible for, where it is reached, what it should be given and what it runs on. Authored and portable; what the platform provisions, grants or observes is not here.",
   "$comment": "Structural validation only. Names that refer to other keys of the document, the charter's Markdown and the avatar on disk are later validation phases. See spec.md §11.",
