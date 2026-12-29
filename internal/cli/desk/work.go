@@ -19,12 +19,14 @@ import (
 )
 
 func newDeskWorkCmd(factory kit.Factory) *cobra.Command {
-	return kit.NewNounCmd("work", "List, get, take and end work at a desk",
-		`List the work on a desk's worklist, take a piece of it, and say how it ended.
+	return kit.NewNounCmd("work", "List, get, take, end and sync work at a desk",
+		`List the work on a desk's worklist, take a piece of it, and say how it ended. An agent
+that keeps the worklist on its own machine sends it with sync.
 
 What the worklist says is what the desk's staff reported. Musher does not check
 it.`,
-		newDeskWorkListCmd(factory), newDeskWorkGetCmd(factory), newDeskWorkTakeCmd(factory), newDeskWorkEndCmd(factory))
+		newDeskWorkListCmd(factory), newDeskWorkGetCmd(factory), newDeskWorkTakeCmd(factory), newDeskWorkEndCmd(factory),
+		newDeskWorkSyncCmd(factory))
 }
 
 // addDeskFlag names the desk whose work a command is about.

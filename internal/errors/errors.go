@@ -38,7 +38,7 @@ const (
 	ExitRateLimited  = 13 // 429 after retries were exhausted
 	ExitNotFound     = 14 // what the command names does not exist, or this credential cannot see it
 	ExitConfirmation = 15 // a change that destroys something was not confirmed
-	ExitSuperseded   = 16 // `agent report` and `agent link`: another reporter of the agent, started later, took over
+	ExitSuperseded   = 16 // `agent report`, `agent link` and `desk work sync`: another one took over, or the claim ended
 	ExitUsage        = 64
 	ExitInterrupted  = 130 // stopped with Ctrl-C
 )
@@ -94,7 +94,7 @@ var exitCodes = []ExitCode{
 	{ExitRateLimited, "ERR-RATE-LIMITED", "Too many requests. Wait, then try again"},
 	{ExitNotFound, "ERR-NOT-FOUND", "What was named does not exist, or cannot be seen"},
 	{ExitConfirmation, "ERR-CONFIRMATION-NEEDED", "The command asks first, and nobody confirmed. In a script, add --yes"},
-	{ExitSuperseded, "ERR-SUPERSEDED", "Another reporter of the same agent, started later, took over"},
+	{ExitSuperseded, "ERR-SUPERSEDED", "Another reporter of the same agent took over, or this machine's claim to a desk's worklist ended"},
 	{ExitUsage, "ERR-USAGE", "The command line is wrong"},
 	{ExitInterrupted, "ERR-INTERRUPTED", "Stopped with Ctrl-C"},
 }

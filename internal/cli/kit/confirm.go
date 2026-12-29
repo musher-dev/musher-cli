@@ -31,6 +31,15 @@ func newConfirmPrompter(out *output.Writer) confirmPrompter {
 	return prompt.New(out.ForPerson())
 }
 
+// Confirm asks a question for a command that has to do something first to know what
+// to ask. An action asks by its ActionSpec.
+func Confirm(out *output.Writer, asked Confirmation) error {
+	return confirm(newConfirmPrompter(out), asked)
+}
+
+// CanConfirm reports whether there is somebody to ask.
+func CanConfirm(out *output.Writer) bool { return newConfirmPrompter(out).CanPrompt() }
+
 // confirm asks the question, and fails unless the answer is yes. Without a
 // terminal to ask on it refuses, because nobody said yes: --yes says it.
 func confirm(prompter confirmPrompter, asked Confirmation) error {

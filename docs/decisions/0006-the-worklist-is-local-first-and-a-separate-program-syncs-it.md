@@ -24,7 +24,7 @@ now has rules for a host that keeps a copy of an agent's list (§13.5, DESK-LIST
 
 1. **The file on the machine is the worklist, and Musher keeps a copy.** `musher mcp serve` stays the only writer of an
    agent's changes, works signed out and never uses the network.
-2. **Syncing will be a separate program**, signed in as the agent. It reads what was not sent, sends it, and writes down
+2. **Syncing is a separate program**, `musher desk work sync`, signed in as the agent. It reads what was not sent, sends it, and writes down
    what Musher answered. Workers and feeders hold no credential, so the server they start cannot be that program.
 3. **Nothing leaves the machine until an agent claims its desk.** The first claim sends the open items with their own
    history, and everything after it. Work that was closed earlier stays on the machine, unless Musher still has the same item

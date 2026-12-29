@@ -57,6 +57,7 @@ var apis = map[string]api{
 			"internal/testutil/desktest":    "the platform a worklist is synced to in tests",
 			"internal/tui":                  "shows what the client answers",
 			"internal/workflow":             "deploys a project",
+			"internal/worksync":             "the shape of a send and its answer; the calls are given to it",
 		},
 		contract: "internal/client/testdata/public-contract.json",
 	},
