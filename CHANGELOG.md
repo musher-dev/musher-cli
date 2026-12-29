@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.13](https://github.com/musher-dev/musher-cli/compare/v0.8.12...v0.8.13) (2026-12-29)
+
+
+### Bug Fixes
+
+* **chatbridge:** end the first turn after a restart as it ended ([10a0f93](https://github.com/musher-dev/musher-cli/commit/10a0f934e1d68761146671e434bfa99259a3b76f))
+* **run:** end the first chat turn after a restart as it ended ([#255](https://github.com/musher-dev/musher-cli/issues/255)) ([10a0f93](https://github.com/musher-dev/musher-cli/commit/10a0f934e1d68761146671e434bfa99259a3b76f))
+
 ## [0.8.12](https://github.com/musher-dev/musher-cli/compare/v0.8.11...v0.8.12) (2026-12-28)
 
 
