@@ -73,6 +73,16 @@
       }
     },
     {
+      "output": "desk-release",
+      "version": "2.7.0",
+      "tag": "desk/v2.7.0",
+      "commit": "22b05adadbb9d5129377a1a98f83095e2d628926",
+      "archive": {
+        "path": "desk-v2.7.0.tar.gz",
+        "sha256": "8f32c370be49af219e2730ab1c0770e0b2ec8251115619f65097528d88c3a28e"
+      }
+    },
+    {
       "output": "project-release",
       "version": "2.3.0",
       "tag": "project/v2.3.0",
