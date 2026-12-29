@@ -17,7 +17,7 @@ from the first. They come to differ, and nobody can tell which is right.
 
 An agent also has to work while Musher cannot be reached. An incident at Musher is when its own agents need their list most.
 
-The [desk specification](https://github.com/musher-dev/specifications/blob/main/specifications/desk/v2/spec.md#worklist-copy)
+The [desk specification](https://specifications.musher.dev/reference/desk/v2/spec/#worklist-copy)
 now has rules for a host that keeps a copy of an agent's list (§13.5, DESK-LIST-010 to 016).
 
 ## Decision

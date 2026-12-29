@@ -54,6 +54,12 @@ description = "The agent document format: its schema, embedded in the binary, an
 
 [[dependencies]]
 repository = "specifications"
+output = "desk-release"
+version = "2.7.0"
+description = "The desk specification: the worklist schema and cases internal/deskwork is tested against."
+
+[[dependencies]]
+repository = "specifications"
 output = "project-release"
 version = "2.3.0"
 description = "The project config format: its schema, embedded in the binary, and its conformance corpus."

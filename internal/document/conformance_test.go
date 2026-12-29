@@ -92,7 +92,9 @@ func check(t *testing.T, family string, tc *conformanceCase) []document.Diagnost
 	return diagnostics
 }
 
-// TestConformance runs every document case of every vendored corpus. A parser
+// TestConformance runs every document case of core's corpus and of each family
+// this package has a schema for. A desk release has none: the CLI reads the
+// worklist cases it holds, not desk documents. A parser
 // or structural case must be accepted, or refused in its phase with each
 // diagnostic it declares. A case of a later phase must reach that phase: this
 // package decides nothing else about it.
@@ -100,6 +102,10 @@ func TestConformance(t *testing.T) {
 	t.Parallel()
 
 	for _, rel := range testutil.LoadSpecReleases(t) {
+		if rel.Schema == nil && rel.Family() != coreFamily {
+			continue
+		}
+
 		t.Run(rel.Family(), func(t *testing.T) {
 			t.Parallel()
 

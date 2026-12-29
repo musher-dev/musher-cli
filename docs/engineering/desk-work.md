@@ -5,7 +5,7 @@ MCP server. People read it with `musher work`, and steer it where the work comes
 
 Nobody has to be signed in, and nothing is sent anywhere until an agent [claims its desk on Musher](#send-the-work-to-musher).
 What an item is and how it may change is
-[desk v2 §13](https://github.com/musher-dev/specifications/blob/main/specifications/desk/v2/spec.md#worklist) in the
+[desk v2 §13](https://specifications.musher.dev/reference/desk/v2/spec/#worklist) in the
 specifications. Why the CLI works this way is in
 [decision 0002](../decisions/0002-agents-change-a-local-worklist-over-mcp.md).
 
@@ -184,6 +184,7 @@ is running answers `UNAVAILABLE` to each call from then on, until it is updated 
 
 ## Change the rules
 
-Every rule is in `internal/deskwork`, and the tools and commands only call it. `internal/deskwork/testdata` has the
-specification's cases, which the package has to pass. To move to a newer specification, copy `behavior.json` and
-`desk-work.schema.json` from it again and write its commit in `internal/deskwork/cases_test.go`.
+Every rule is in `internal/deskwork`, and the tools and commands only call it. The package has to pass the
+specification's cases, which its tests read from the desk release in `contracts/vendor/specifications`. To move to a newer
+specification, replace that archive and its pin in `vendored.json`, with the releases it was built on, and the version in
+`.repo/dependencies.toml`.

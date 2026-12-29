@@ -2,7 +2,6 @@ package deskwork_test
 
 import (
 	"encoding/json"
-	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -15,14 +14,15 @@ import (
 
 	"github.com/musher-dev/musher-cli/internal/deskwork"
 	"github.com/musher-dev/musher-cli/internal/deskwork/sqlitestore"
+	"github.com/musher-dev/musher-cli/internal/testutil"
 )
 
-// The worklist cases are the specification's: testdata/behavior.json and the
-// schema beside it are copies of specifications/desk/v2/conformance/behavior.json
-// and .../interfaces/desk-work.schema.json in musher-dev/specifications. Copy them
-// again to move to a newer version, and name the commit. Do not edit them here.
-//
-// Commit: 9b9c008badf338c25963565358221cf06294483c.
+// The worklist cases and schema are the specification's, read from the desk
+// release that contracts/vendor/specifications/vendored.json pins.
+const (
+	casesFile  = "conformance/behavior.json"
+	schemaFile = "interfaces/desk-work.schema.json"
+)
 
 type behaviorCase struct {
 	ID        string `json:"id"`
@@ -74,18 +74,27 @@ func TestSpecificationCases(t *testing.T) {
 	}
 }
 
+// deskRelease is the vendored release of the desk specification.
+func deskRelease(t *testing.T) *testutil.SpecRelease {
+	t.Helper()
+
+	for _, release := range testutil.LoadSpecReleases(t) {
+		if release.Family() == "desk" {
+			return release
+		}
+	}
+
+	t.Fatal("no desk release is vendored")
+
+	return nil
+}
+
 func readCases(t *testing.T) []behaviorCase {
 	t.Helper()
 
-	document, err := os.ReadFile(filepath.Join("testdata", "behavior.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	var cases []behaviorCase
-	if err := json.Unmarshal(document, &cases); err != nil {
-		t.Fatal(err)
-	}
+
+	deskRelease(t).Decode(t, casesFile, &cases)
 
 	if len(cases) == 0 {
 		t.Fatal("no cases")
@@ -266,10 +275,18 @@ func logged(t *testing.T, service *deskwork.Service, desk string) []deskwork.Ope
 func worklistSchema(t *testing.T) *jsonschema.Schema {
 	t.Helper()
 
+	var document any
+
+	deskRelease(t).Decode(t, schemaFile, &document)
+
 	compiler := jsonschema.NewCompiler()
 	compiler.AssertFormat()
 
-	schema, err := compiler.Compile(filepath.Join("testdata", "desk-work.schema.json"))
+	if err := compiler.AddResource(schemaFile, document); err != nil {
+		t.Fatal(err)
+	}
+
+	schema, err := compiler.Compile(schemaFile)
 	if err != nil {
 		t.Fatal(err)
 	}
