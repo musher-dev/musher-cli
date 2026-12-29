@@ -66,10 +66,22 @@ func (o *OpenClaw) isFollowed(turn wire.Turn) bool {
 }
 
 // complete sends the end of a turn, with what the turn used if its history says so.
+//
+// OpenClaw leaves the answer out of an end when it has saved it already, as it can do in
+// the first turn after a start. Then the history has it, and when that cannot be read
+// the relay hears that the text is not known, and not that it is empty.
 func (o *OpenClaw) complete(ctx context.Context, done *wire.TurnCompleted) {
 	answer, err := o.request(ctx, "chat.history", map[string]any{"sessionKey": done.ThreadID, "limit": endOfHistory}, nil)
 	if err == nil {
 		done.Usage = usageOf(loose.Of(answer).Rows("messages"), done.TurnID)
+	}
+
+	if loose.Value(done.Text) == "" {
+		done.Text = nil
+
+		if err == nil {
+			done.Text = new(answerOf(loose.Of(answer).Rows("messages"), done.TurnID))
+		}
 	}
 
 	o.emit(done)

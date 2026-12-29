@@ -269,6 +269,38 @@ func usageOf(rows []loose.Object, turnID string) *wire.Usage {
 	}
 }
 
+// answerOf is the last thing that the assistant said in a turn, after its last tool. It
+// is empty when the history has no such thing: the agent may have chosen to say nothing.
+func answerOf(rows []loose.Object, turnID string) string {
+	var (
+		answer string
+		// follows means that a row comes after the message that the turn is for, and
+		// before the next one. Not every row names its turn.
+		follows bool
+	)
+
+	for _, row := range rows {
+		isOfTurn := follows || loose.Value(row.Object("__openclaw").Text("runId")) == turnID
+
+		switch wire.Role(loose.Value(row.Text("role"))) {
+		case wire.User:
+			if origin, _ := originOf(row); origin == wire.Member {
+				follows = loose.Value(row.Text("idempotencyKey")) == turnID+":user"
+			}
+		case wire.Assistant:
+			if text := loose.TextOf(row["content"]); isOfTurn && text != "" {
+				answer = text
+			}
+		case "toolResult", wire.Tool:
+			if isOfTurn {
+				answer = ""
+			}
+		}
+	}
+
+	return answer
+}
+
 // callsIn are the rows that a call of the model left.
 func callsIn(rows []loose.Object) []loose.Object {
 	var calls []loose.Object

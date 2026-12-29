@@ -28,6 +28,10 @@ const (
 	// missed is how many checks in a row may have no good answer. A harness that is
 	// busy misses one.
 	missed = 3
+	// startingFor is how long a command waits for a Hermes that is still starting. The
+	// relay gives a command up after 30 seconds, and one that ran after that would
+	// surprise the member who was told that it had failed.
+	startingFor = 20 * time.Second
 )
 
 // Options say which Hermes, and what to do with what it says.
@@ -190,13 +194,32 @@ func (h *Hermes) become(ready bool) (changed bool) {
 }
 
 // call makes a request of a command.
+//
+// Hermes listens a little before it takes messages, and until then it refuses them
+// without keeping any. That is waited for here, so that a member who writes just after a
+// restart gets a late answer and no error.
 func (h *Hermes) call(ctx context.Context, request *request) (loose.Object, error) {
-	answer, err := h.api.call(ctx, request)
-	if isUnreachable(err) {
-		h.doubted()
-	}
+	until := time.Now().Add(startingFor)
 
-	return answer, err
+	for {
+		answer, err := h.api.call(ctx, request)
+		if isUnreachable(err) {
+			h.doubted()
+		}
+
+		var refused *notYetError
+		if !errors.As(err, &refused) {
+			return answer, err
+		}
+
+		if !time.Now().Before(until) {
+			return nil, wire.Refuse(wire.HarnessUnavailable, refused.Error())
+		}
+
+		if err := backoff.Sleep(ctx, backoff.BridgeStarting.Delay(1, 0)); err != nil {
+			return nil, err //nolint:wrapcheck // the command is over
+		}
+	}
 }
 
 // CreateThread opens a session.
@@ -384,12 +407,12 @@ func (h *Hermes) discardLost(ctx context.Context, threadID string) error {
 			continue
 		}
 
-		switch *status {
-		case "unknown":
+		switch {
+		case *status == "unknown":
 			lost[turnID] = run
-		case "queued":
+		case *status == "queued":
 			queued = append(queued, turnID)
-		case "completed", "failed", "canceled", "interrupted":
+		case hasEnded(*status):
 			h.runs.forget(turnID)
 		}
 	}

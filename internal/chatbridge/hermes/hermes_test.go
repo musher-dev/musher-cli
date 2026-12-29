@@ -92,6 +92,7 @@ func TestARunBehindALiveOneIsLeftAlone(t *testing.T) {
 
 	runs := map[string]string{}
 	f := newFake(t, home(t), server(runs))
+	f.stream = func(*io.PipeWriter) {} // nobody asks for a run whose events go on
 
 	defer f.running()()
 
