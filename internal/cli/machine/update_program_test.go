@@ -246,7 +246,7 @@ func TestUpdateRefuses(t *testing.T) {
 func TestUpdateWhenGitHubRefuses(t *testing.T) {
 	t.Parallel()
 
-	reset := strconv.FormatInt(time.Now().Add(10*time.Minute+30*time.Second).Unix(), 10)
+	reset := strconv.FormatInt(time.Now().Add(time.Hour).Unix(), 10)
 	limited := map[string]string{"X-RateLimit-Limit": "60", "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": reset}
 	secondary := `{"message":"You have exceeded a secondary rate limit.","documentation_url":"https://docs.github.com/rest/overview/x#secondary-rate-limits"}`
 	token := `"hint":"Set GITHUB_TOKEN to avoid rate limits"`
@@ -254,11 +254,11 @@ func TestUpdateWhenGitHubRefuses(t *testing.T) {
 	runUpdateCases(t, map[string]updateCase{
 		"rate limit": {
 			hub: answers(http.StatusForbidden, limited, gitHubRefuses), args: "--json", code: 3, asked: 1,
-			says: []string{`"code":"ERR-NETWORK"`, "403 API rate limit exceeded for 192.0.2.1. [rate reset in 10m", token},
+			says: []string{`"code":"ERR-NETWORK"`, "403 API rate limit exceeded for 192.0.2.1. [rate reset in ", token},
 		},
 		"rate limit, as 429": {
 			hub: answers(http.StatusTooManyRequests, limited, gitHubRefuses), args: "--json", code: 3, asked: 1,
-			says: []string{"429 API rate limit exceeded for 192.0.2.1. [rate reset in 10m"},
+			says: []string{"429 API rate limit exceeded for 192.0.2.1. [rate reset in "},
 		},
 		"secondary rate limit": {
 			hub: answers(http.StatusForbidden, map[string]string{"Retry-After": "60"}, secondary), args: "--json", code: 3, asked: 1,

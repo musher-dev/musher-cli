@@ -1,17 +1,20 @@
 // Package update provides self-update functionality for the Musher CLI.
 //
-// It wraps the go-selfupdate library to check for and apply updates
-// from GitHub Releases with checksum verification.
+// It finds a release on GitHub, holds the archive to its checksum and takes the
+// program out of it. Only putting that in place of the running program is left to a
+// library, go-selfupdate/update, which knows what each system allows there.
 package update
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"path/filepath"
 	"regexp"
 	"runtime"
 	"strings"
 
-	"github.com/Masterminds/semver/v3"
-	selfupdate "github.com/creativeprojects/go-selfupdate"
+	"github.com/creativeprojects/go-selfupdate/update"
 	"github.com/musher-dev/musher-cli/internal/env"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 )
@@ -36,59 +39,41 @@ type Info struct {
 	ReleaseURL      string `json:"releaseURL,omitempty"`
 
 	// Release is the underlying release metadata (nil if not available).
-	Release *selfupdate.Release `json:"-"`
+	Release *Release `json:"-"`
 }
 
 // Updater manages checking for and applying updates.
 type Updater struct {
-	updater *selfupdate.Updater
+	gitHub  *gitHub
+	archive *regexp.Regexp
 }
 
 // NewUpdater creates a new Updater configured for GitHub Releases.
 func NewUpdater() (*Updater, error) {
-	source, err := selfupdate.NewGitHubSource(selfupdate.GitHubConfig{
-		APIToken: env.Get(env.GitHubToken),
-	})
+	via, err := directly()
 	if err != nil {
-		return nil, repoerrors.Errorf("create github source: %w", err)
+		return nil, err
 	}
 
-	return newUpdaterFrom(source, runtime.GOOS, runtime.GOARCH)
+	return newUpdaterFrom(newGitHub(via, env.Get(env.GitHubToken)), runtime.GOOS, runtime.GOARCH), nil
 }
 
-// archiveFilter matches the name .goreleaser.yaml gives the full edition's
-// archive for a platform, whatever its version, and no other asset's. A filter
-// replaces the library's own match on the platform, so this names all of it. The
-// library lowercases a name before it matches.
-func archiveFilter(goos, goarch string) string {
-	ext := ".tar.gz"
-	if goos == "windows" {
-		ext = ".zip"
-	}
-
-	return `^musher_\d+\.\d+\.\d+(-[0-9a-z.-]+)?` + regexp.QuoteMeta("_"+goos+"_"+goarch+ext) + `$`
+func newUpdaterFrom(source *gitHub, goos, goarch string) *Updater {
+	return &Updater{gitHub: source, archive: archiveFilter(goos, goarch)}
 }
 
-func newUpdaterFrom(source selfupdate.Source, goos, goarch string) (*Updater, error) {
-	updater, err := selfupdate.NewUpdater(selfupdate.Config{
-		Source:    source,
-		Validator: &selfupdate.ChecksumValidator{UniqueFilename: "checksums.txt"},
-		OS:        goos,
-		Arch:      goarch,
-		// Without a filter the library takes the first asset that ends in the
-		// platform, whichever edition it is.
-		Filters: []string{archiveFilter(goos, goarch)},
-	})
+func (u *Updater) find(ctx context.Context, tag string) (*Release, error) {
+	list, err := u.gitHub.releases(ctx)
 	if err != nil {
-		return nil, repoerrors.Errorf("create updater: %w", err)
+		return nil, err
 	}
 
-	return &Updater{updater: updater}, nil
+	return choose(list, tag, u.archive)
 }
 
 // CheckLatest checks if a newer version is available.
 func (u *Updater) CheckLatest(ctx context.Context, currentVersion string) (*Info, error) {
-	latest, found, err := u.updater.DetectLatest(ctx, selfupdate.ParseSlug(repoSlug))
+	latest, err := u.find(ctx, "")
 	if err != nil {
 		return nil, repoerrors.Errorf("detect latest release: %w", err)
 	}
@@ -97,7 +82,7 @@ func (u *Updater) CheckLatest(ctx context.Context, currentVersion string) (*Info
 		CurrentVersion: currentVersion,
 	}
 
-	if !found {
+	if latest == nil {
 		info.LatestVersion = currentVersion
 		return info, nil
 	}
@@ -106,43 +91,56 @@ func (u *Updater) CheckLatest(ctx context.Context, currentVersion string) (*Info
 	info.ReleaseURL = latest.URL
 	info.Release = latest
 
-	current, currentOK := parseSemver(currentVersion)
-	if !currentOK {
-		// Can't parse current version (e.g. "dev"), treat as needing update
-		info.UpdateAvailable = true
-		return info, nil
-	}
+	current, ok := parseSemver(currentVersion)
 
-	latestSemver, latestOK := parseSemver(latest.Version())
-	if !latestOK {
-		return info, nil
-	}
-
-	if latestSemver.GreaterThan(current) {
-		info.UpdateAvailable = true
-	}
+	// One that cannot be parsed (e.g. "dev") is treated as needing the update.
+	info.UpdateAvailable = !ok || latest.version.GreaterThan(current)
 
 	return info, nil
 }
 
-func parseSemver(raw string) (*semver.Version, bool) {
-	version, err := semver.NewVersion(raw)
-	if err != nil {
-		return nil, false
-	}
-
-	return version, true
-}
-
 // Apply downloads and installs the given release, replacing the current binary.
-func (u *Updater) Apply(ctx context.Context, release *selfupdate.Release) error {
-	execPath, err := selfupdate.ExecutablePath()
+func (u *Updater) Apply(ctx context.Context, release *Release) error {
+	execPath, err := executablePath()
 	if err != nil {
 		return repoerrors.Errorf("find executable path: %w", err)
 	}
 
-	if err := u.updater.UpdateTo(ctx, release, execPath); err != nil {
+	if err := u.replace(ctx, release, execPath); err != nil {
 		return repoerrors.Errorf("apply update: %w", err)
+	}
+
+	return nil
+}
+
+// replace puts the program of a release in place of the one at execPath. Nothing there
+// changes before the archive is found to be the one that was published.
+func (u *Updater) replace(ctx context.Context, release *Release, execPath string) error {
+	if release == nil {
+		return errors.New("no release to install")
+	}
+
+	archive, err := u.gitHub.file(ctx, release.archiveID, maxArchive)
+	if err != nil {
+		return repoerrors.Errorf("failed to read asset %q: %w", release.AssetName, err)
+	}
+
+	checksums, err := u.gitHub.file(ctx, release.checksumsID, maxChecksums)
+	if err != nil {
+		return repoerrors.Errorf("failed reading validation data %q: %w", checksumsName, err)
+	}
+
+	if err = verify(release.AssetName, archive, checksums); err != nil {
+		return repoerrors.Errorf("failed validating asset content %q: %w", release.AssetName, err)
+	}
+
+	program, err := unpack(release.AssetName, archive, filepath.Base(execPath), maxUnpacked)
+	if err != nil {
+		return err
+	}
+
+	if err := update.Apply(bytes.NewReader(program), update.Options{TargetPath: execPath}); err != nil {
+		return repoerrors.Errorf("replace %s: %w", execPath, err)
 	}
 
 	return nil
@@ -150,16 +148,13 @@ func (u *Updater) Apply(ctx context.Context, release *selfupdate.Release) error 
 
 // FindVersion looks up a specific version, given with or without the "v" of its
 // tag.
-func (u *Updater) FindVersion(ctx context.Context, version string) (*selfupdate.Release, error) {
-	// The library compares the whole tag, and every release is tagged vX.Y.Z.
-	tag := "v" + strings.TrimPrefix(version, "v")
-
-	release, found, err := u.updater.DetectVersion(ctx, selfupdate.ParseSlug(repoSlug), tag)
+func (u *Updater) FindVersion(ctx context.Context, version string) (*Release, error) {
+	release, err := u.find(ctx, tagOf(version))
 	if err != nil {
 		return nil, repoerrors.Errorf("detect version %s: %w", version, err)
 	}
 
-	if !found {
+	if release == nil {
 		return nil, repoerrors.Errorf("version %s not found", version)
 	}
 
@@ -167,7 +162,7 @@ func (u *Updater) FindVersion(ctx context.Context, version string) (*selfupdate.
 }
 
 // ApplyVersion downloads and installs a specific version.
-func (u *Updater) ApplyVersion(ctx context.Context, version string) (*selfupdate.Release, error) {
+func (u *Updater) ApplyVersion(ctx context.Context, version string) (*Release, error) {
 	release, err := u.FindVersion(ctx, version)
 	if err != nil {
 		return nil, err
