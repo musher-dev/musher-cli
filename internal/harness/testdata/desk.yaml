@@ -1,0 +1,22 @@
+specVersion: v2
+kind: DESK
+metadata:
+  slug: platform
+spec:
+  name: Platform
+  purpose: Keeps the machinery that the other teams ship through working.
+  reportsTo: Head of Engineering
+  charter:
+    mission: Teams ship without waiting for a machine.
+    successCriteria:
+      - A change reaches staging within the hour.
+      - Nobody is blocked by CI for a day.
+    owns: |
+      - Infrastructure code and CI.
+      - The development environment.
+    doesNotOwn: |
+      - The product's own code, which is Product Engineering's.
+    never: |
+      - Merge its own change to CI. A person merges those.
+    stopsAndAsks: |
+      - Before a change that makes a machine unreachable.

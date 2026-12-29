@@ -7,6 +7,9 @@ deciders: ["@justinmerrell"]
 
 # 0003 — The CLI reports how an agent is, and never acts on it
 
+[0008](0008-one-command-starts-an-agent-from-its-spec.md) adds a command that starts an agent. This record stays true of
+`agent report` and `agent link`.
+
 ## Context
 
 An agent can run on a machine Musher does not host. Musher then knows that the agent signed in, and nothing after that:

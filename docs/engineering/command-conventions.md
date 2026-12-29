@@ -79,6 +79,10 @@ update notice and `--json`. It is the only way to change a worklist: `musher wor
 writes nothing to stdout. `musher agent link` checks the agent's spec, signs the agent in if it is not, and then is the
 same reporter ([decision 0003](../decisions/0003-the-cli-reports-how-an-agent-is-and-never-acts-on-it.md)).
 
+`musher agent run` is for a person at a terminal. It will start an agent's harness, and so far it prints how, with
+`--dry-run` ([decision 0008](../decisions/0008-one-command-starts-an-agent-from-its-spec.md)). What follows `--` is the
+harness's own, and is no argument of the command.
+
 ### Banned words
 
 | Word | Use |

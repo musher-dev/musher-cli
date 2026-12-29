@@ -197,6 +197,12 @@ func AgentConditionsDir() (string, error) {
 	return RuntimeDir(filepath.Join("agent", "conditions.d"))
 }
 
+// AgentRunsDir returns the directory that holds a directory for each agent that musher
+// started and that still runs.
+func AgentRunsDir() (string, error) {
+	return RuntimeDir(filepath.Join("agent", "runs"))
+}
+
 // HostIDFromURL parses the API URL and returns a filesystem-safe host identifier.
 // Port is omitted when it is the default for the scheme (443 for https, 80 for http).
 // Non-default ports are separated by underscore: "host_port".

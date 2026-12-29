@@ -1,0 +1,87 @@
+package agent
+
+import (
+	"maps"
+	"regexp"
+	"slices"
+	"strings"
+	"text/tabwriter"
+	"unicode"
+
+	"github.com/musher-dev/musher-cli/internal/output"
+	"github.com/musher-dev/musher-cli/internal/wording"
+)
+
+// printPlan shows a person how an agent would be started. Everything in it can hold the
+// words of a document, so nothing reaches the terminal as it is.
+func printPlan(out *output.Writer, plan *runPlan) {
+	on := strings.TrimSpace(plan.Harness.Product + " " + plan.Harness.Version)
+
+	out.Print("%s from %s would run on %s, not connected to Musher\n", who(plan.agent), wording.Printable(plan.File), on)
+
+	if desk := plan.Briefing.Assignment; desk != nil && desk.Desk != nil {
+		out.Print("It staffs the desk %s, from %s\n", wording.Printable(desk.Desk.Name), wording.Printable(plan.Desk))
+	}
+
+	for _, warning := range plan.Warnings {
+		out.Warning("%s", warning)
+	}
+
+	command := make([]string, 0, len(plan.Command))
+	for _, argument := range plan.Command {
+		command = append(command, typed(argument))
+	}
+
+	out.Print("\nCommand:\n  %s\n", strings.Join(command, " "))
+
+	if len(plan.Environment) > 0 {
+		out.Print("\nEnvironment:\n")
+
+		for _, name := range slices.Sorted(maps.Keys(plan.Environment)) {
+			out.Print("  %s=%s\n", name, typed(plan.Environment[name]))
+		}
+	}
+
+	for _, file := range plan.Files {
+		out.Print("\nFile %s, mode %s:\n", wording.Printable(file.Path), file.Mode)
+
+		for line := range strings.SplitSeq(wording.Paragraph(file.Content), "\n") {
+			out.Print("%s\n", strings.TrimRight("  "+line, " "))
+		}
+	}
+
+	printNoEffect(out, plan)
+	out.Println()
+	out.Info("Nothing was started, written or sent")
+}
+
+func printNoEffect(out *output.Writer, plan *runPlan) {
+	if len(plan.NoEffect) == 0 {
+		return
+	}
+
+	out.Print("\nFields of the spec that have no effect here:\n")
+
+	table := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
+	for _, field := range plan.NoEffect {
+		_, _ = table.Write([]byte("  " + field.Name + "\t" + field.Reason + "\n")) //nolint:errcheck // Flush says it
+	}
+
+	_ = table.Flush() //nolint:errcheck // a broken pipe has nobody left to tell
+}
+
+// plainArgument needs no quotes in a shell.
+var plainArgument = regexp.MustCompile(`^[A-Za-z0-9_@%+=:,./\[\]-]+$`)
+
+// typed is an argument as a person would type it in a shell. It is only shown: no shell
+// ever reads it.
+func typed(argument string) string {
+	switch {
+	case plainArgument.MatchString(argument):
+		return argument
+	case strings.ContainsFunc(argument, func(char rune) bool { return !unicode.IsPrint(char) }):
+		return wording.Printable(argument)
+	default:
+		return "'" + strings.ReplaceAll(argument, "'", `'\''`) + "'"
+	}
+}

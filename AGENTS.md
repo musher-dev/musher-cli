@@ -100,12 +100,16 @@ depend on its environment, exit codes and documents.
 - An item's text may come from a stranger. A view prints it through `oneLine` or `paragraph`, and a tool's answer carries
   the data notice.
 
-## Agents (read this before changing `internal/agenthealth` or signing in)
+## Agents (read this before changing `internal/agenthealth`, `internal/harness` or signing in)
 
 - **The reporter reads and never acts**, and sends only versions, times, counts and fixed words
   ([decision 0003](docs/decisions/0003-the-cli-reports-how-an-agent-is-and-never-acts-on-it.md)).
 - **Supervisors depend on it.** Do not change exit codes 2, 14 and 16, how many lines it says on stderr, that it ends
   within 10 seconds of SIGTERM, or that `--help` works for `agent report` and `agent link`.
+- **`agent run` plans first.** `internal/briefing` and `internal/harness` stay pure, a document's text never reaches a shell
+  or chooses a flag, and an agent that cannot be told its charter is not started
+  ([decision 0008](docs/decisions/0008-one-command-starts-an-agent-from-its-spec.md)). A change to what an agent is told
+  shows in the saved plans: `go test ./internal/harness -update-golden`.
 - **`auth login --agent` signs an agent in as itself.** Never send its name to an API that does not advertise it, nor keep
   a sign-in that turned out to act as a person. Either would leave the agent working under somebody else's name.
 - Access tokens last 10 minutes, so a request takes a `client.Bearer`, which renews them under a file lock.

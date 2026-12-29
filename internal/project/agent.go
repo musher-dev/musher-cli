@@ -1,11 +1,55 @@
 package project
 
-// Agent is who an agent document says the agent is.
+import (
+	"maps"
+	"slices"
+	"strings"
+)
+
+// Agent is what an agent document says of the agent. A text the document leaves out is
+// "".
 type Agent struct {
 	Slug        string
 	DisplayName string
 	// Title is "" for an agent with no job title.
-	Title string
+	Title       string
+	Description string
+	Locale      string
+	Timezone    string
+	Charter     string
+	Placement   AgentPlacement
+	// Channels and Surfaces are in the order the document has them.
+	Channels []AgentChannel
+	Surfaces []AgentSurface
+	// Harness is the product name of the harness the agent asks to run on.
+	Harness string
+	Model   AgentModel
+	// Fields are the fields the document states, as spec.profile.title. A name its
+	// author chose, such as a channel's, is written *, and what is in a list is not told
+	// apart.
+	Fields []string
+}
+
+// AgentPlacement is where the agent sits in its organization.
+type AgentPlacement struct {
+	Function, ReportsTo, Home, FrontDoor string
+}
+
+// AgentChannel is a place the agent is reached on or posts to.
+type AgentChannel struct {
+	Name, Type, Direction string
+}
+
+// AgentSurface is something the agent works on that people can watch.
+type AgentSurface struct {
+	Name, Type string
+}
+
+// AgentModel is the model an agent was written for. It is advice.
+type AgentModel struct {
+	Protocol string
+	// Preferred are the models' names at their provider, best first.
+	Preferred []string
 }
 
 // LoadAgent validates an agent document as [Validate] does a file, and says who
@@ -29,14 +73,79 @@ func LoadAgent(name string) (*Agent, *Report, error) {
 		return nil, nil, &PathError{Path: name, Reason: "is not an agent document: its kind is " + report.Documents[0].Kind}
 	}
 
-	stated := rootOf(source)
-	profile := stated.at("spec", "profile")
+	return agentIn(rootOf(source)), report, nil
+}
 
-	return &Agent{
+// agentIn reads a valid agent document.
+func agentIn(stated place) *Agent {
+	spec := stated.at("spec")
+	profile, placement, parts := spec.at("profile"), spec.at("placement"), spec.at("parts")
+
+	agent := &Agent{
 		Slug:        stated.at("metadata", "slug").text(),
 		DisplayName: profile.at("displayName").text(),
 		Title:       profile.at("title").text(),
-	}, report, nil
+		Description: profile.at("description").text(),
+		Locale:      profile.at("locale").text(),
+		Timezone:    profile.at("timezone").text(),
+		Charter:     spec.at("charter").text(),
+		Placement: AgentPlacement{
+			Function: placement.at("function").text(), ReportsTo: placement.at("reportsTo").text(),
+			Home: placement.at("home").text(), FrontDoor: placement.at("frontDoor").text(),
+		},
+		Harness: parts.at("harness", "name").text(),
+		Model:   AgentModel{Protocol: parts.at("model", "protocol").text()},
+		Fields:  fieldsIn(stated),
+	}
+
+	for _, channel := range spec.at("channels").members() {
+		agent.Channels = append(agent.Channels, AgentChannel{
+			Name: channel.name, Type: channel.at("type").text(), Direction: channel.at("direction").text(),
+		})
+	}
+
+	for _, surface := range spec.at("surfaces").members() {
+		agent.Surfaces = append(agent.Surfaces, AgentSurface{Name: surface.name, Type: surface.at("type").text()})
+	}
+
+	preferred := parts.at("model", "preferred")
+	for index := range preferred.list() {
+		agent.Model.Preferred = append(agent.Model.Preferred, preferred.item(index).text())
+	}
+
+	return agent
+}
+
+// namedByAuthor are the fields whose members the author names.
+var namedByAuthor = []string{"spec.accounts", "spec.channels", "spec.credentials", "spec.surfaces"}
+
+// fieldsIn lists what a document states, each field once.
+func fieldsIn(root place) []string {
+	seen := map[string]bool{}
+
+	var walk func(at place, path string)
+
+	walk = func(at place, path string) {
+		members := at.members()
+		if len(members) == 0 {
+			seen[path] = true
+
+			return
+		}
+
+		for _, member := range members {
+			name := member.name
+			if slices.Contains(namedByAuthor, path) {
+				name = "*"
+			}
+
+			walk(member.place, strings.TrimPrefix(path+"."+name, "."))
+		}
+	}
+
+	walk(root, "")
+
+	return slices.Sorted(maps.Keys(seen))
 }
 
 // agent decides whether the parts of an agent document that name each other do
