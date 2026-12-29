@@ -4,7 +4,6 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -12,19 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/creativeprojects/go-selfupdate"
 )
-
-// downloads is a release whose assets have content, by name.
-type downloads struct {
-	releases
-	content map[string][]byte
-}
-
-func (d downloads) DownloadReleaseAsset(_ context.Context, _ *selfupdate.Release, id int64) (io.ReadCloser, error) {
-	return io.NopCloser(bytes.NewReader(d.content[d.assets[id-1]])), nil
-}
 
 func archiveOf(t *testing.T, binary string) []byte {
 	t.Helper()
@@ -65,21 +52,18 @@ func TestUpdateRefusesAnotherAssetsChecksum(t *testing.T) {
 		want      error
 	}{
 		"its own checksum":              {full, line(slim, slimName) + line(full, fullName), nil},
-		"the slim checksum in its line": {full, line(slim, slimName) + line(slim, fullName), selfupdate.ErrChecksumValidationFailed},
-		"only the slim line":            {full, line(slim, slimName), selfupdate.ErrHashNotFound},
-		"the slim archive in its place": {slim, line(slim, slimName) + line(full, fullName), selfupdate.ErrChecksumValidationFailed},
+		"the slim checksum in its line": {full, line(slim, slimName) + line(slim, fullName), errChecksum},
+		"only the slim line":            {full, line(slim, slimName), errNoChecksum},
+		"the slim archive in its place": {slim, line(slim, slimName) + line(full, fullName), errChecksum},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			updater, err := newUpdaterFrom(downloads{
+			updater := newUpdaterFrom(newGitHub(releases{
 				tag:     "v1.2.3",
 				assets:  []string{slimName, fullName, "checksums.txt"},
 				content: map[string][]byte{slimName: slim, fullName: test.served, "checksums.txt": []byte(test.checksums)},
-			}, "linux", "amd64")
-			if err != nil {
-				t.Fatal(err)
-			}
+			}, ""), "linux", "amd64")
 
 			release, err := updater.FindVersion(t.Context(), "1.2.3")
 			if err != nil {
@@ -92,8 +76,8 @@ func TestUpdateRefusesAnotherAssetsChecksum(t *testing.T) {
 			}
 
 			// Apply does this for the running program, which here is the test.
-			if err = updater.updater.UpdateTo(t.Context(), release, program); !errors.Is(err, test.want) {
-				t.Errorf("UpdateTo = %v, want %v", err, test.want)
+			if err = updater.replace(t.Context(), release, program); !errors.Is(err, test.want) {
+				t.Errorf("replace = %v, want %v", err, test.want)
 			}
 
 			want := "the old program"

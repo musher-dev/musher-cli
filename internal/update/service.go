@@ -4,11 +4,8 @@ import (
 	"strings"
 	"time"
 
-	selfupdate "github.com/creativeprojects/go-selfupdate"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 )
-
-var executablePath = selfupdate.ExecutablePath
 
 // InstallContext captures install provenance and whether self-update needs elevation.
 type InstallContext struct {

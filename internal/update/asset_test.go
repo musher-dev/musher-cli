@@ -67,10 +67,7 @@ func TestUpdaterPicksTheFullArchive(t *testing.T) {
 				t.Run(version+"/"+name+"/"+order, func(t *testing.T) {
 					t.Parallel()
 
-					updater, err := newUpdaterFrom(releases{tag: "v" + version, assets: assets}, platform.goos, platform.goarch)
-					if err != nil {
-						t.Fatal(err)
-					}
+					updater := newUpdaterFrom(newGitHub(releases{tag: "v" + version, assets: assets}, ""), platform.goos, platform.goarch)
 
 					info, err := updater.CheckLatest(t.Context(), "1.0.0")
 					if err != nil {
@@ -105,10 +102,7 @@ func TestUpdaterNeverFallsBackToAnotherEdition(t *testing.T) {
 
 	assets := append(decoys("1.2.3", "linux_amd64", ".tar.gz"), "checksums.txt")
 
-	updater, err := newUpdaterFrom(releases{tag: "v1.2.3", assets: assets}, "linux", "amd64")
-	if err != nil {
-		t.Fatal(err)
-	}
+	updater := newUpdaterFrom(newGitHub(releases{tag: "v1.2.3", assets: assets}, ""), "linux", "amd64")
 
 	info, err := updater.CheckLatest(t.Context(), "1.0.0")
 	if err != nil {

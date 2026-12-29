@@ -27,6 +27,7 @@ var talksHTTP = map[string]string{
 	"internal/oauth":               "signing in with a browser",
 	"internal/runner":              "wraps the runner API's client, and makes the transfers a run is given",
 	"internal/build/registry":      "pushing an image",
+	"internal/update":              "the releases on GitHub",
 	"internal/workflow":            "only the names of status codes; to be removed",
 	"internal/testutil":            "the servers that tests talk to",
 

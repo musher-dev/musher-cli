@@ -15,7 +15,7 @@ vars:
   DEADCODE_VERSION: v0.54.0
   # The size `check:size` allows the linux/amd64 program of each edition, in MB
   # (10^6 bytes). It may only come down.
-  MAX_BINARY_MB: '62'
+  MAX_BINARY_MB: '57'
   MAX_SLIM_BINARY_MB: '25'
   # The total coverage floor `check:coverage:floor` enforces, locally and in CI.
   # Override one run with `task check:coverage:floor COVERAGE_THRESHOLD=90`.

@@ -1,15 +1,11 @@
 package update
 
 import (
-	"context"
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
-
-	selfupdate "github.com/creativeprojects/go-selfupdate"
 )
 
 // installed makes a copy of musher in a directory of its own, keeps musher's
@@ -229,71 +225,5 @@ func TestFailedBackgroundUpdateAsksTheUser(t *testing.T) {
 
 	if notice := CheckNotice("1.0.0"); notice == nil || notice.Kind != NoticeUpdateAvailable {
 		t.Errorf("notice an hour later = %+v, want NoticeUpdateAvailable", notice)
-	}
-}
-
-// releases is a release source with one release, tagged as ours are.
-type releases struct {
-	tag    string
-	assets []string
-}
-
-func (r releases) ListReleases(context.Context, selfupdate.Repository) ([]selfupdate.SourceRelease, error) {
-	return []selfupdate.SourceRelease{r}, nil
-}
-
-func (releases) DownloadReleaseAsset(context.Context, *selfupdate.Release, int64) (io.ReadCloser, error) {
-	return nil, errors.New("nothing to download")
-}
-
-func (releases) GetID() int64              { return 1 }
-func (r releases) GetTagName() string      { return r.tag }
-func (releases) GetDraft() bool            { return false }
-func (releases) GetPrerelease() bool       { return false }
-func (releases) GetPublishedAt() time.Time { return time.Time{} }
-func (releases) GetReleaseNotes() string   { return "" }
-func (r releases) GetName() string         { return r.tag }
-func (releases) GetURL() string            { return "" }
-
-func (r releases) GetAssets() []selfupdate.SourceAsset {
-	assets := make([]selfupdate.SourceAsset, 0, len(r.assets))
-	for i, name := range r.assets {
-		assets = append(assets, asset{int64(i + 1), name})
-	}
-
-	return assets
-}
-
-type asset struct {
-	id   int64
-	name string
-}
-
-func (a asset) GetID() int64                { return a.id }
-func (a asset) GetName() string             { return a.name }
-func (asset) GetSize() int                  { return 1 }
-func (asset) GetBrowserDownloadURL() string { return "" }
-
-func TestFindVersion(t *testing.T) {
-	t.Parallel()
-
-	updater, err := newUpdaterFrom(releases{tag: "v1.2.3", assets: fullArchives("1.2.3")}, "linux", "amd64")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	for _, version := range []string{"1.2.3", "v1.2.3"} {
-		release, err := updater.FindVersion(t.Context(), version)
-		if err != nil {
-			t.Fatalf("FindVersion(%q): %v", version, err)
-		}
-
-		if release.Version() != "1.2.3" {
-			t.Errorf("FindVersion(%q) = %s, want 1.2.3", version, release.Version())
-		}
-	}
-
-	if _, err := updater.FindVersion(t.Context(), "9.9.9"); err == nil {
-		t.Error("FindVersion found a version that was never released")
 	}
 }
