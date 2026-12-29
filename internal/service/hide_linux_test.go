@@ -4,40 +4,15 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"runtime"
 	"strings"
 	"syscall"
 	"testing"
-
-	"github.com/musher-dev/musher-cli/internal/service"
 )
 
-const (
-	hideRole   = "TEST_HIDE_ROLE"
-	hideSecret = "TEST_HIDE_SECRET=hunter2"
-)
-
-// TestMain is also the process that the test below looks into.
-func TestMain(m *testing.M) {
-	switch os.Getenv(hideRole) {
-	case "hidden":
-		if err := service.Hide(); err != nil {
-			fmt.Println(err)
-			os.Exit(1)
-		}
-
-		fallthrough
-	case "open":
-		fmt.Println("ready")
-
-		_, _ = io.Copy(io.Discard, os.Stdin)
-	default:
-		os.Exit(m.Run())
-	}
-}
+const hideSecret = "TEST_HIDE_SECRET=hunter2"
 
 // TestHideKeepsOthersOut tries what a neighbor of the same user could: to read the
 // environment and the memory of the process, and to trace it. The same attempts on a
@@ -47,7 +22,7 @@ func TestHideKeepsOthersOut(t *testing.T) {
 		t.Skip("nothing is hidden from root")
 	}
 
-	open, hidden := intrude(t, "open"), intrude(t, "hidden")
+	open, hidden := intrude(t, roleOpen), intrude(t, roleHidden)
 
 	if !strings.Contains(open.environ, hideSecret) {
 		t.Fatalf("the environment of a process that does not hide: %q, %v", open.environ, open.environErr)
@@ -82,7 +57,7 @@ func intrude(t *testing.T, role string) (found intrusion) {
 	t.Helper()
 
 	victim := exec.CommandContext(t.Context(), os.Args[0])
-	victim.Env = []string{hideRole + "=" + role, hideSecret}
+	victim.Env = []string{playsRole + "=" + role, hideSecret}
 
 	stdin, err := victim.StdinPipe()
 	if err != nil {
