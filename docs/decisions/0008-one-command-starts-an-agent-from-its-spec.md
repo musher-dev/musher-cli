@@ -41,11 +41,23 @@ nothing of a person who asks the CLI to start one.
 9. **A document's text is data.** The command is a list of arguments and no shell reads it. The text goes in a file, so it
    is in no list of processes. The files of a run are in a folder of their own in the runtime directory, which only this
    user can read, and are removed when the harness ends.
-10. **The terminal is the harness's while it runs.** It gets Ctrl-C itself, and the CLI passes on a request to stop. The CLI
-    says nothing in between.
-11. **Musher is told how the agent is, if it can be.** The command signs the agent in as `agent link` does, and reports
-    beside the harness as `agent report` does. Failing to do so is a warning, and never keeps an agent from starting or stops
-    one. Musher does not receive the spec yet.
+10. **Nobody else can put a file in the place of the briefing.** Every folder from ours down to the run's belongs to this
+    user, is no link, and can be written by nobody else. Those above belong to this user or to root, and one that others
+    can write in is sticky, as `/tmp` is. Anything else refuses the start. A run holds a lock beside its folder, which the
+    system lets go of however the run ends. The next start removes a folder whose lock nobody holds, and follows no link
+    in doing so.
+11. **The terminal is the harness's while it runs.** It gets Ctrl-C itself, and the CLI says nothing in between. SIGTERM,
+    and SIGHUP when the terminal goes away, are passed on once. A harness that has not ended 7 seconds later is killed,
+    which leaves the CLI time for its own end within the 10 seconds a supervisor gives.
+12. **Suspending the harness suspends the CLI.** A harness may stop itself alone, as one does that reads Ctrl-Z as a key.
+    The CLI then stops too, so that the shell gets its terminal back, and one `fg` wakes both.
+13. **The harness is told that it is briefed.** `MUSHER_AGENT_BRIEFED` in its environment holds the agent's slug, so that
+    what the harness runs, such as a hook, can tell. A value that the CLI was itself started with is replaced. Nothing
+    else is added, and no credential.
+14. **Musher is told how the agent is, if it can be.** The command signs the agent in as `agent link` does, before the
+    harness starts, and reports beside it as `agent report` does. It waits for a person only where one can approve, tells
+    them first what Musher will show and to whom, and asks a Musher that does not answer for 15 seconds at most. Failing
+    is a warning, and never keeps an agent from starting or stops one. Musher does not receive the spec yet.
 
 The exit code says how the harness ended:
 
@@ -55,6 +67,8 @@ The exit code says how the harness ended:
 | Ended with another code, which the message names | 6, a program the command ran failed |
 | Was interrupted | 130 |
 | Ended because this command was asked to stop | 0 |
+| Did not end when it was asked to, and was killed | 6 |
+| Was not started: it is not installed, or its briefing could not be kept safe | 4 |
 
 ## Alternatives considered
 
@@ -76,10 +90,18 @@ The exit code says how the harness ended:
   turns that off when it is started with a conversation to resume. It cannot for one that is opened from inside Claude Code.
 - An agent that another starts, such as a subagent, is told only what its harness tells it.
 - A new field of the agent specification fails a test until somebody says what it does here.
-- The first version prints the plan and needs `--dry-run`. It says so, and starts nothing.
+- Where a group can write in the home folder, or a folder above it belongs to a third user, no agent is started until
+  that is changed. The message names the folder.
+- A harness that is killed may leave the terminal without echo. `reset` brings it back.
+- `MUSHER_AGENT_BRIEFED` says that a briefing was given, and proves nothing: whoever starts a program can set it.
 
 ## Enforcement
 
 `internal/policy` `TestPlansArePure` lists all that the two packages may import. `TestSavedPlans` compares the plan of each
 example agent with a saved one, and `TestEveryFieldIsAccountedFor` walks the agent schema. `TestBriefingIsTheSpecifications`
 holds the briefing to the vendored schema. `TestClaudeCodeRefusesToRunUntold` lists the arguments that are refused.
+
+`internal/rundir` tests who may write above a run and that no link is followed. `test/script` runs the real program around
+a harness in a pseudo-terminal: `TestAgentRunInATerminal` for Ctrl-C and a terminal that closes, `TestAgentRunIsSuspended`
+from a shell with job control, and `TestAgentRunIsApproved` for the first run. `TestTheHarnessGetsNoCredential` compares
+the harness's environment with the CLI's.

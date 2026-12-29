@@ -285,6 +285,7 @@ share, and imports nothing of ours:
 | `Retry` | Says how long to wait after a failure. The waits grow, and another kind of failure starts them again |
 | `Sleep` | Waits, and stops waiting when the context ends |
 | `Hide` | On Linux, keeps other processes of the same user from reading this one's environment and memory |
+| `Attend` | Starts one program that has the terminal and stays until it ends. Passes a request to stop on once, kills after a time, and is suspended with it |
 
 The package prints nothing, reads no credential, restarts nothing and chooses no exit code. Those belong to the command.
 
