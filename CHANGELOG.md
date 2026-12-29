@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.18](https://github.com/musher-dev/musher-cli/compare/v0.8.17...v0.8.18) (2026-12-29)
+
+
+### Features
+
+* **cli:** run an agent on Codex with agent run ([#275](https://github.com/musher-dev/musher-cli/issues/275)) ([d38e5c8](https://github.com/musher-dev/musher-cli/commit/d38e5c8a419915cfd065857746a29607fcadaf29))
+* **cli:** run an agent on Codex, and read how it is ([d38e5c8](https://github.com/musher-dev/musher-cli/commit/d38e5c8a419915cfd065857746a29607fcadaf29))
+
 ## [0.8.17](https://github.com/musher-dev/musher-cli/compare/v0.8.16...v0.8.17) (2026-12-29)
 
 
