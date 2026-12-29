@@ -495,7 +495,7 @@ func TestUpdateThroughAProxy(t *testing.T) {
 
 		w.WriteHeader(http.StatusOK)
 
-		client, _, err := http.NewResponseController(w).Hijack()
+		client, early, err := http.NewResponseController(w).Hijack()
 		if err != nil {
 			t.Error(err)
 
@@ -503,7 +503,8 @@ func TestUpdateThroughAProxy(t *testing.T) {
 		}
 		defer client.Close()
 
-		go func() { _, _ = io.Copy(onward, client) }()
+		// The server may have read the client's first bytes already: early has them.
+		go func() { _, _ = io.Copy(onward, early) }()
 
 		_, _ = io.Copy(client, onward)
 	}))
