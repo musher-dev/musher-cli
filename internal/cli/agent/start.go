@@ -2,10 +2,12 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"strconv"
 	"strings"
+	"time"
 
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
@@ -15,8 +17,23 @@ import (
 	"github.com/musher-dev/musher-cli/internal/wording"
 )
 
-// startAgent starts an agent's harness in this terminal and stays until it ends.
-func startAgent(parent context.Context, signIn signedIn, out *output.Writer, flags *runFlags, approve approval) error {
+// starter starts agents. Its parts are what a test replaces.
+type starter struct {
+	signIn  signedIn
+	approve approval
+	// patience is how long an agent waits to start while Musher is asked whom the
+	// sign-in here acts as. A person who approves is waited for by the sign-in itself.
+	patience time.Duration
+	// grace is how long a harness that was told to stop has.
+	grace time.Duration
+}
+
+func newStarter(signIn signedIn, openBrowser bool) *starter {
+	return &starter{signIn: signIn, approve: approveToRun(openBrowser), patience: checkPatience, grace: service.Grace}
+}
+
+// start starts an agent's harness in this terminal and stays until it ends.
+func (s *starter) start(parent context.Context, out *output.Writer, flags *runFlags) error {
 	// Until the harness has the terminal, being told to stop ends this, files and all.
 	ctx, stop := service.Context(parent)
 	defer stop()
@@ -59,11 +76,11 @@ func startAgent(parent context.Context, signIn signedIn, out *output.Writer, fla
 	)
 
 	if !flags.alone {
-		conn, trouble = connect(ctx, signIn, out, plan.agent, approve)
+		conn, trouble = s.connect(ctx, out, plan.agent)
 	}
 
 	if ctx.Err() != nil {
-		return clierrors.New(clierrors.ExitInterrupted, "Interrupted, so "+notStarted)
+		return interrupted()
 	}
 
 	out.Info("%s", plan.line("runs", conn != nil && conn.checked))
@@ -76,7 +93,11 @@ func startAgent(parent context.Context, signIn signedIn, out *output.Writer, fla
 		out.Warning("%s", warning)
 	}
 
-	return attend(parent, out, plan, conn)
+	return s.attend(ctx, out, plan, conn)
+}
+
+func interrupted() error {
+	return clierrors.New(clierrors.ExitInterrupted, "Interrupted, so "+notStarted)
 }
 
 // openRun makes the folder for the files of this run.
@@ -108,24 +129,29 @@ func unwritable(cause error) error {
 	}
 }
 
-// attend gives the terminal to the harness, and says nothing until it ends.
-func attend(ctx context.Context, out *output.Writer, plan *runPlan, conn *connection) error {
-	// Nothing but the harness's own end ends it, or what service.Attend passes on.
-	command := exec.CommandContext(context.WithoutCancel(ctx), plan.Command[0], plan.Command[1:]...) //nolint:gosec // a harness of ours, and arguments that no shell reads
+// attend gives the terminal to the harness, and says nothing until it ends. ctx ends when
+// this command is told to stop. The harness is then not started, and one that runs is
+// left to service.Attend.
+func (s *starter) attend(ctx context.Context, out *output.Writer, plan *runPlan, conn *connection) error {
+	command := exec.CommandContext(ctx, plan.Command[0], plan.Command[1:]...) //nolint:gosec // a harness of ours, and arguments that no shell reads
+	command.Cancel = func() error { return nil }
 	command.Stdin, command.Stdout, command.Stderr = os.Stdin, os.Stdout, os.Stderr
 	command.Env = withEnvironment(os.Environ(), plan.Environment)
 
 	finish := func(*output.Writer) {}
 
-	ending, err := service.Attend(command, service.Grace, func() { finish = conn.start(ctx) })
+	ending, err := service.Attend(command, s.grace, func() { finish = conn.start(context.WithoutCancel(ctx)) })
 
 	finish(out)
 
-	if err != nil {
+	switch {
+	case errors.Is(err, context.Canceled):
+		return interrupted()
+	case err != nil:
 		return clierrors.Wrap(clierrors.ExitExecution, "Could not start "+plan.Harness.Product, err)
+	default:
+		return resultOf(plan.Harness.Product, &ending, s.grace)
 	}
-
-	return resultOf(plan.Harness.Product, &ending)
 }
 
 // withEnvironment is the environment with some variables set, and with no other value of
@@ -148,10 +174,10 @@ func withEnvironment(inherited []string, added map[string]string) []string {
 }
 
 // resultOf is this command's own end after a harness's (docs/decisions/0008).
-func resultOf(product string, ending *service.Ending) error {
+func resultOf(product string, ending *service.Ending, grace time.Duration) error {
 	switch {
 	case ending.Asked && ending.Killed:
-		return clierrors.New(clierrors.ExitExecution, product+" did not stop within "+service.Grace.String()+" and was killed")
+		return clierrors.New(clierrors.ExitExecution, product+" did not stop within "+grace.String()+" and was killed")
 	case ending.Asked || (ending.Code == 0 && ending.Signal == ""):
 		return nil
 	case ending.Interrupted:

@@ -97,7 +97,7 @@ spec would have no effect. It writes nothing and does not use the network.`,
 				return clierrors.UsageFailure("--json is for the plan alone: the terminal is the agent's while it runs", "Add --dry-run")
 			}
 
-			return startAgent(ctx, factory.Service, c.Out, flags, approveToRun(!flags.noBrowser))
+			return newStarter(factory.Service, !flags.noBrowser).start(ctx, c.Out, flags)
 		}
 
 		plan, err := planRun(ctx, flags, dryRunDirectory)

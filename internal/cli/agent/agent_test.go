@@ -38,6 +38,13 @@ func (f *fakeHealthReports) ReportAgentHealth(
 // signed in and waits for a person.
 func besideClaude(t *testing.T) {
 	t.Helper()
+	besideHarness(t, "exit 1")
+}
+
+// besideHarness is besideClaude with what that does when it is started for an agent, in
+// the language of sh.
+func besideHarness(t *testing.T, does string) {
+	t.Helper()
 
 	if runtime.GOOS == "windows" {
 		t.Skip("the fake claude is a shell script")
@@ -49,6 +56,7 @@ case "$1" in
 --version) echo "2.1.354 (Claude Code)" ;;
 auth) echo '{"loggedIn": true, "email": "person@example.com"}' ;;
 agents) echo '[{"status": "waiting", "cwd": "/home/person/secret"}]' ;;
+*) ` + does + ` ;;
 esac
 `
 

@@ -20,11 +20,14 @@ import (
 )
 
 const (
-	// checkPatience is how long an agent waits to start while Musher is asked whom the
-	// sign-in here acts as. A person who approves is waited for by the sign-in itself.
+	// checkPatience is the patience of a starter.
 	checkPatience = 15 * time.Second
 	// endPatience is how long the last report may take to be given up.
 	endPatience = time.Second
+
+	// serverTrouble is the first of the HTTP statuses that say so. No command imports
+	// net/http.
+	serverTrouble = 500
 )
 
 // connection tells Musher how an agent is while its harness runs. A nil one tells it
@@ -44,20 +47,20 @@ type connection struct {
 // that goes wrong keeps the agent from starting. trouble then says what it is, and the
 // connection is nil when it would go wrong again. While Musher cannot be reached the
 // connection goes on trying.
-func connect(ctx context.Context, signIn signedIn, out *output.Writer, spec *project.Agent, approve approval) (conn *connection, trouble string) {
+func (s *starter) connect(ctx context.Context, out *output.Writer, spec *project.Agent) (conn *connection, trouble string) {
 	// What signing in says beside its question would come before the line that says what
 	// is started.
 	hushed := *out
 	hushed.Quiet = true
 
-	conn = &connection{reporter: &agentReporter{signIn: signIn}}
+	conn = &connection{reporter: &agentReporter{signIn: s.signIn}}
 	conn.check = func(ctx context.Context) error {
 		return signInAs(ctx, &hushed, spec, func(context.Context, *output.Writer, *oauth.Agent) (*client.Agent, error) {
 			return nil, clierrors.New(clierrors.ExitAuth, "The agent is not signed in any more")
 		})
 	}
 
-	checking, stop := context.WithTimeout(ctx, checkPatience)
+	checking, stop := context.WithTimeout(ctx, s.patience)
 	defer stop()
 
 	var asked *oauth.Agent
@@ -68,11 +71,11 @@ func connect(ctx context.Context, signIn signedIn, out *output.Writer, spec *pro
 		return &client.Agent{DisplayName: agent.Name}, nil
 	})
 
-	// A person takes longer than checkPatience. Their sign-in has a limit of its own.
+	// A person takes longer than that. Their sign-in has a limit of its own.
 	if err == nil && asked != nil {
 		var acting *client.Agent
 
-		if acting, err = approve(ctx, out, asked); err != nil {
+		if acting, err = s.approve(ctx, out, asked); err != nil {
 			return nil, agenthealth.Describe(err)
 		}
 
@@ -86,9 +89,12 @@ func connect(ctx context.Context, signIn signedIn, out *output.Writer, spec *pro
 		return conn, trouble
 	}
 
+	// Nothing has looked at a key that was given for this run yet. Only an answer of
+	// Musher's says that it is good, and that Musher is there.
 	if err == nil {
-		// A key was given for this run, which nothing has looked at yet.
-		conn.reporter.service, err = signIn(checking)
+		if conn.reporter.service, err = s.signIn(checking); err == nil {
+			_, err = conn.reporter.service.Organization(checking)
+		}
 	}
 
 	switch {
@@ -96,8 +102,11 @@ func connect(ctx context.Context, signIn signedIn, out *output.Writer, spec *pro
 		conn.checked = true
 
 		return conn, ""
-	case isUnreachable(err):
+	case mayPass(err):
 		return conn, "Musher cannot be reached now. musher goes on trying while the agent runs"
+	case clierrors.ExitsWith(err, clierrors.ExitAuth) && conn.reporter.service != nil:
+		return nil, "Musher refuses the API key given for this run. " +
+			"Set MUSHER_API_KEY to the agent's own key, or unset it to sign the agent in"
 	default:
 		return nil, agenthealth.Describe(err)
 	}
@@ -117,9 +126,18 @@ func approveToRun(openBrowser bool) approval {
 	}
 }
 
-func isUnreachable(err error) bool {
-	return clierrors.ExitsWith(err, clierrors.ExitNetwork) || clierrors.ExitsWith(err, clierrors.ExitTimeout) ||
-		errors.Is(err, context.DeadlineExceeded)
+// mayPass reports whether trouble is Musher's or the network's, and may be over at the
+// next try. A refusal stays one until a person has done something.
+func mayPass(err error) bool {
+	for _, code := range []int{clierrors.ExitNetwork, clierrors.ExitTimeout, clierrors.ExitRateLimited} {
+		if clierrors.ExitsWith(err, code) {
+			return true
+		}
+	}
+
+	var answer *client.HTTPStatusError
+
+	return errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &answer) && answer.Status >= serverTrouble)
 }
 
 // start reports beside the harness until the answer is called, which says in one line
