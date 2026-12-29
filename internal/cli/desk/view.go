@@ -1,4 +1,4 @@
-package main
+package desk
 
 import (
 	"fmt"
@@ -10,19 +10,26 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/musher-dev/musher-cli/internal/deskwork"
-	"github.com/musher-dev/musher-cli/internal/output"
+	"github.com/musher-dev/musher-cli/internal/wording"
 )
 
-// What `musher work` shows a person. An item's text can come from an issue that
-// anybody wrote, so none of it reaches the terminal with a control character in
-// it: see oneLine and paragraph.
+// What a person is shown of this machine's worklists, by `musher desk work` with --local
+// and by `musher work`. An item's text can come from an issue that anybody wrote, so none
+// of it reaches the terminal with a control character in it: see wording.OneLine and
+// wording.Paragraph.
 
-const (
-	// clearScreen puts the cursor in the corner and clears what is below it.
-	clearScreen = "\x1b[H\x1b[2J"
+// maxTitleWidth is how much of a title a list shows.
+const maxTitleWidth = 60
 
-	maxTitleWidth = 60
-)
+// NoWorklistYet is what a person is told where no desk has a worklist.
+const NoWorklistYet = "No worklist on this machine yet. An agent makes one when its MCP client starts 'musher mcp serve'."
+
+// noWork is what a person is told of a desk of whose work nothing was asked for.
+const noWork = "No work to show."
+
+// word is a word of the contract, for a person. An item that came from Musher can have
+// one that this program does not know.
+func word(wire string) string { return wording.OneLine(wording.Phrase(wire)) }
 
 // workSection is a heading and the items under it.
 type workSection struct {
@@ -44,16 +51,18 @@ func inPhase(phase deskwork.Phase) func(item *deskwork.Item) bool {
 	return func(item *deskwork.Item) bool { return item.Phase == phase }
 }
 
-func worklistsText(lists []deskwork.Listing, now time.Time) string {
+// WorklistsText is worklists for a person. A desk's counts are of all its work, and
+// isShown says which items follow. Nil is every item.
+func WorklistsText(lists []deskwork.Listing, isShown func(item *deskwork.Item) bool, now time.Time) string {
 	texts := make([]string, len(lists))
 	for i := range lists {
-		texts[i] = worklistText(&lists[i].Worklist, now)
+		texts[i] = worklistText(&lists[i].Worklist, isShown, now)
 	}
 
 	return strings.Join(texts, "\n")
 }
 
-func worklistText(list *deskwork.Worklist, now time.Time) string {
+func worklistText(list *deskwork.Worklist, isShown func(item *deskwork.Item) bool, now time.Time) string {
 	var text strings.Builder
 
 	text.WriteString(list.Desk + ": " + capacity(list) + "\n")
@@ -69,6 +78,9 @@ func worklistText(list *deskwork.Worklist, now time.Time) string {
 
 	for i := range list.Items {
 		item := &list.Items[i]
+		if isShown != nil && !isShown(item) {
+			continue
+		}
 
 		index := slices.IndexFunc(workSections, func(section workSection) bool { return section.holds(item) })
 		sections[index] = append(sections[index], item)
@@ -78,6 +90,12 @@ func worklistText(list *deskwork.Worklist, now time.Time) string {
 		for _, item := range items {
 			rows = append(rows, workRow(item, now))
 		}
+	}
+
+	if len(rows) == 1 {
+		text.WriteString("\n" + noWork + "\n")
+
+		return text.String()
 	}
 
 	lines := align(rows)
@@ -98,7 +116,7 @@ func worklistText(list *deskwork.Worklist, now time.Time) string {
 			line++
 
 			if item.IsOpen() && item.Standing != "" {
-				text.WriteString("    " + oneLine(item.Standing) + "\n")
+				text.WriteString("    " + wording.OneLine(item.Standing) + "\n")
 			}
 		}
 	}
@@ -132,14 +150,14 @@ func capacity(list *deskwork.Worklist) string {
 }
 
 func workRow(item *deskwork.Item, now time.Time) []string {
-	checks := emptyCell
+	checks := wording.EmptyCell
 	if total := len(item.Checks); total > 0 {
 		checks = strconv.Itoa(total-item.OpenChecks()) + "/" + strconv.Itoa(total)
 	}
 
 	return []string{
-		item.Ref, ansi.Truncate(oneLine(item.Title), maxTitleWidth, "…"), orDash(whoWorks(item)), checks,
-		relativeAge(item.AddedAt, now), relativeAge(item.UpdatedAt, now), remark(item),
+		item.Ref, ansi.Truncate(wording.OneLine(item.Title), maxTitleWidth, "…"), wording.OrDash(whoWorks(item)), checks,
+		wording.RelativeAge(item.AddedAt, now), wording.RelativeAge(item.UpdatedAt, now), remark(item),
 	}
 }
 
@@ -148,9 +166,9 @@ func whoWorks(item *deskwork.Item) string {
 		return ""
 	}
 
-	who := oneLine(item.Holder.Name)
+	who := wording.OneLine(item.Holder.Name)
 	if item.Delegate != nil {
-		who += " > " + oneLine(item.Delegate.Name)
+		who += " > " + wording.OneLine(item.Delegate.Name)
 	}
 
 	return who
@@ -160,7 +178,7 @@ func whoWorks(item *deskwork.Item) string {
 // where to answer.
 func remark(item *deskwork.Item) string {
 	if !item.IsOpen() {
-		return phrase(string(item.Outcome))
+		return word(string(item.Outcome))
 	}
 
 	var waits []string
@@ -168,9 +186,9 @@ func remark(item *deskwork.Item) string {
 	for i := range item.Blocks {
 		block := &item.Blocks[i]
 
-		wait := "waits for " + phrase(string(block.Reason)) + ": " + oneLine(block.Note)
+		wait := "waits for " + word(string(block.Reason)) + ": " + wording.OneLine(block.Note)
 		if block.Reason == deskwork.BlockInput {
-			wait += " " + oneLine(block.Link)
+			wait += " " + wording.OneLine(block.Link)
 		}
 
 		waits = append(waits, wait)
@@ -179,17 +197,17 @@ func remark(item *deskwork.Item) string {
 	return strings.Join(waits, "; ")
 }
 
-// recordText is one item whole.
-func recordText(record *deskwork.Record, now time.Time) string {
+// RecordText is one item whole, for a person.
+func RecordText(record *deskwork.Record, now time.Time) string {
 	var text strings.Builder
 
 	item := record.Item
 
-	fmt.Fprintf(&text, "%s  %s\n", item.Ref, oneLine(item.Title))
+	fmt.Fprintf(&text, "%s  %s\n", item.Ref, wording.OneLine(item.Title))
 
-	state := phrase(string(item.Phase))
+	state := word(string(item.Phase))
 	if !item.IsOpen() {
-		state += " as " + phrase(string(item.Outcome))
+		state += " as " + word(string(item.Outcome))
 	}
 
 	state += " at " + record.Desk
@@ -198,7 +216,7 @@ func recordText(record *deskwork.Record, now time.Time) string {
 		state += ", " + who
 	}
 
-	fmt.Fprintf(&text, "%s, added %s ago by %s\n", state, relativeAge(item.AddedAt, now), oneLine(item.AddedBy.Name))
+	fmt.Fprintf(&text, "%s, added %s ago by %s\n", state, wording.RelativeAge(item.AddedAt, now), wording.OneLine(item.AddedBy.Name))
 
 	section := func(title string, lines ...string) {
 		lines = slices.DeleteFunc(lines, func(line string) bool { return line == "" })
@@ -207,14 +225,14 @@ func recordText(record *deskwork.Record, now time.Time) string {
 		}
 	}
 
-	section("Summary", paragraph(item.Summary))
-	section("Now and next", paragraph(item.Standing))
-	section("Result", paragraph(item.Result))
+	section("Summary", wording.Paragraph(item.Summary))
+	section("Now and next", wording.Paragraph(item.Standing))
+	section("Result", wording.Paragraph(item.Result))
 	section("Waits for", blockLines(item.Blocks, now)...)
 	section("Done when", checkLines(item.Checks)...)
 	section("Source", sourceLines(item.Source, now)...)
 	section("Links", linkLines(item.Links)...)
-	section("Notes", paragraph(item.Notes))
+	section("Notes", wording.Paragraph(item.Notes))
 	section("History", historyLines(record.History)...)
 
 	return text.String()
@@ -240,8 +258,8 @@ func blockLines(blocks []deskwork.Block, now time.Time) []string {
 
 	for i := range blocks {
 		block := &blocks[i]
-		lines[i] = strings.Join(strings.Fields(fmt.Sprintf("- %s: %s %s %s (%s)", phrase(string(block.Reason)),
-			oneLine(block.Note), block.Item, oneLine(block.Link), relativeAge(block.Since, now))), " ")
+		lines[i] = strings.Join(strings.Fields(fmt.Sprintf("- %s: %s %s %s (%s)", word(string(block.Reason)),
+			wording.OneLine(block.Note), wording.OneLine(block.Item), wording.OneLine(block.Link), wording.RelativeAge(block.Since, now))), " ")
 	}
 
 	return lines
@@ -253,11 +271,11 @@ func checkLines(checks []deskwork.Check) []string {
 
 	for i := range checks {
 		check := &checks[i]
-		lines[i] = marks[check.State] + " " + oneLine(check.Sentence)
+		lines[i] = marks[check.State] + " " + wording.OneLine(check.Sentence)
 
 		for _, detail := range []string{check.Evidence, check.EvidenceLink, check.Reason} {
 			if detail != "" {
-				lines[i] += "\n      " + oneLine(detail)
+				lines[i] += "\n      " + wording.OneLine(detail)
 			}
 		}
 	}
@@ -270,19 +288,19 @@ func sourceLines(source *deskwork.Source, now time.Time) []string {
 		return nil
 	}
 
-	facts := []string{oneLine(source.System) + " " + oneLine(source.ExternalID)}
+	facts := []string{wording.OneLine(source.System) + " " + wording.OneLine(source.ExternalID)}
 	if source.State != "" {
-		facts = append(facts, phrase(string(source.State))+" there")
+		facts = append(facts, word(string(source.State))+" there")
 	}
 
 	if source.Priority != "" {
-		facts = append(facts, phrase(string(source.Priority))+" priority")
+		facts = append(facts, word(string(source.Priority))+" priority")
 	}
 
 	return []string{
-		oneLine(source.Title),
-		strings.Join(facts, ", ") + ", read " + relativeAge(source.ReadAt, now) + " ago",
-		oneLine(source.Link),
+		wording.OneLine(source.Title),
+		strings.Join(facts, ", ") + ", read " + wording.RelativeAge(source.ReadAt, now) + " ago",
+		wording.OneLine(source.Link),
 	}
 }
 
@@ -290,9 +308,9 @@ func linkLines(links []deskwork.Link) []string {
 	lines := make([]string, len(links))
 
 	for i := range links {
-		lines[i] = "- " + oneLine(links[i].Link)
+		lines[i] = "- " + wording.OneLine(links[i].Link)
 		if links[i].Label != "" {
-			lines[i] = "- " + oneLine(links[i].Label) + ": " + oneLine(links[i].Link)
+			lines[i] = "- " + wording.OneLine(links[i].Label) + ": " + wording.OneLine(links[i].Link)
 		}
 	}
 
@@ -304,7 +322,7 @@ func historyLines(history []deskwork.Operation) []string {
 
 	for i := range history {
 		done := &history[i]
-		rows[i] = []string{done.At.UTC().Format("2006-01-02 15:04:05Z"), done.Action, oneLine(done.Actor.Name)}
+		rows[i] = []string{done.At.UTC().Format("2006-01-02 15:04:05Z"), wording.OneLine(done.Action), wording.OneLine(done.Actor.Name)}
 	}
 
 	return align(rows)
@@ -340,53 +358,4 @@ func align(rows [][]string) []string {
 	}
 
 	return lines
-}
-
-// screen draws a text over the one before it.
-type screen struct {
-	out  *output.Writer
-	size func() (width, height int)
-
-	text          string
-	width, height int
-}
-
-// draw reads the size each time: a person can change it, and then the terminal has
-// moved what was drawn. It writes only when something changed.
-func (s *screen) draw(text string) {
-	width, height := s.size()
-	if text == s.text && width == s.width && height == s.height {
-		return
-	}
-
-	s.text, s.width, s.height = text, width, height
-	s.out.Print("%s%s", clearScreen, fitScreen(text, width, height))
-}
-
-// end leaves the cursor below what was drawn, which has no newline at its end.
-func (s *screen) end() {
-	if s.text != "" {
-		s.out.Print("\n")
-	}
-}
-
-// fitScreen cuts a text to a screen, on which the top, where what matters most
-// is, would otherwise scroll away. No line is left to wrap, and there is no
-// newline at the end: it would scroll a full screen by one.
-func fitScreen(text string, width, height int) string {
-	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
-
-	if len(lines) > height {
-		lines = lines[:height]
-
-		if height > 1 {
-			lines[height-1] = "... and more below. See all of it with 'musher work list'"
-		}
-	}
-
-	for i, line := range lines {
-		lines[i] = ansi.Truncate(line, width, "")
-	}
-
-	return strings.Join(lines, "\n")
 }

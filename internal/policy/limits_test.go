@@ -52,8 +52,8 @@ var timerCalls = []string{"Sleep", "After", "AfterFunc", "NewTimer", "NewTicker"
 // waits are the files that may make a timer, and why. Trying again has one home,
 // internal/backoff, so what is new here is a wait for something else.
 var waits = map[string]string{
-	"cmd/musher/work.go":                   "redraws a list that is watched",
 	"internal/backoff/backoff.go":          "waits before anything is tried again",
+	"internal/cli/desk/watch.go":           "redraws a list that is watched",
 	"internal/cli/machine/update_hooks.go": "how long an update check may hold up the end of a command",
 	"internal/chatbridge/link/link.go":     "gives up a stream that is silent for too long",
 	"internal/client/stream/stream.go":     "the clock of a follower: its waits and its idle limit",

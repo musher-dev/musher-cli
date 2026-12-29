@@ -72,9 +72,9 @@ domain verb is registered with the nouns it works on and the reason. If it has a
 ### For agents
 
 `musher mcp serve` is started by an agent's MCP client, so its stdout is the protocol's and it skips the updater, the
-update notice and `--json`. It is the only way to change a worklist: `musher work` only reads
-([decision 0002](../decisions/0002-agents-change-a-local-worklist-over-mcp.md)). Do not add a command that edits one.
-`musher desk work sync` sends one to Musher, and changes it only by what Musher answers.
+update notice and `--json`. It is the only way to change a worklist: `musher desk work` with `--local` only reads, as
+does `musher work` ([decision 0002](../decisions/0002-agents-change-a-local-worklist-over-mcp.md)). Do not add a command
+that edits one. `musher desk work sync` sends one to Musher, and changes it only by what Musher answers.
 
 `musher agent report` runs beside an agent with nobody watching, so it skips the updater and the update notice too, and
 writes nothing to stdout. `musher agent link` checks the agent's spec, signs the agent in if it is not, and then is the

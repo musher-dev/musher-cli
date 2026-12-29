@@ -3,30 +3,23 @@ package main
 import (
 	"context"
 	"errors"
-	"os"
-	"os/signal"
 	"slices"
 	"time"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	deskcmd "github.com/musher-dev/musher-cli/internal/cli/desk"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/deskwork"
 	"github.com/musher-dev/musher-cli/internal/deskwork/sqlitestore"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/paths"
-	"github.com/musher-dev/musher-cli/internal/terminal"
 )
 
-const (
-	// recentlyClosed is how many closed items a list shows unless --all is given.
-	recentlyClosed = 10
-	watchInterval  = 2 * time.Second
-
-	noWorkYet = "No worklist on this machine yet. An agent makes one when its MCP client starts 'musher mcp serve'."
-)
+// recentlyClosed is how many closed items a list shows unless --all is given.
+const recentlyClosed = 10
 
 func newWorkCmd() *cobra.Command {
 	return withLifecycle(newNounCmd("work", "See the work of the desks on this machine",
@@ -64,7 +57,14 @@ last.`,
 		},
 	}, func(ctx context.Context, c *call) error {
 		if flags.watch {
-			return watchWork(ctx, c.Out, flags)
+			return deskcmd.Watch(ctx, c.Out, "musher work list", func(ctx context.Context) (string, error) {
+				lists, err := readWorklists(ctx, flags)
+				if len(lists) == 0 {
+					return deskcmd.NoWorklistYet + "\n", err
+				}
+
+				return deskcmd.WorklistsText(lists, nil, time.Now()), err
+			})
 		}
 
 		lists, err := readWorklists(ctx, flags)
@@ -155,58 +155,18 @@ func showWorklists(out *output.Writer, lists []deskwork.Listing) error {
 	}
 
 	if len(lists) == 0 {
-		out.Muted("%s", noWorkYet)
+		out.Muted("%s", deskcmd.NoWorklistYet)
 
 		return nil
 	}
 
-	out.Print("%s", worklistsText(lists, time.Now()))
+	out.Print("%s", deskcmd.WorklistsText(lists, nil, time.Now()))
 
 	if page.Meta.HasMore {
 		out.Info("Only the %d latest closed items of a desk are shown. See them all with --all", recentlyClosed)
 	}
 
 	return nil
-}
-
-// watchWork draws the worklists again whenever they look different.
-func watchWork(ctx context.Context, out *output.Writer, flags *workListFlags) error {
-	if out.JSON || !out.Terminal().IsTTY {
-		return usageFailure("--watch draws on a terminal", "Leave it out to list the work once")
-	}
-
-	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
-	defer stop()
-
-	tick := time.NewTicker(watchInterval)
-	defer tick.Stop()
-
-	view := &screen{out: out, size: terminal.Size}
-	defer view.end()
-
-	for {
-		lists, err := readWorklists(ctx, flags)
-
-		switch {
-		case ctx.Err() != nil:
-			return nil // Ctrl-C is how a watch ends
-		case err != nil:
-			return err
-		}
-
-		text := noWorkYet + "\n"
-		if len(lists) > 0 {
-			text = worklistsText(lists, time.Now())
-		}
-
-		view.draw(text)
-
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-tick.C:
-		}
-	}
 }
 
 func newWorkGetCmd() *cobra.Command {
@@ -223,7 +183,7 @@ func newWorkGetCmd() *cobra.Command {
 		},
 		Fetch: func(ctx context.Context, c *call) (*deskwork.Record, error) { return findWork(ctx, desk, c.Name) },
 		Text: func(out *output.Writer, record *deskwork.Record) {
-			out.Print("%s", recordText(record, time.Now()))
+			out.Print("%s", deskcmd.RecordText(record, time.Now()))
 		},
 	})
 }

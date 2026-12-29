@@ -107,7 +107,7 @@ func (k *Kept) Read(ctx context.Context, closed int) (*deskwork.Listing, []KeptI
 
 // Record is an item, found as Item finds it, with what was done to it here. Both are nil
 // when there is none.
-func (k *Kept) Record(ctx context.Context, wanted string) (*KeptItem, []deskwork.Operation, error) {
+func (k *Kept) Record(ctx context.Context, wanted string) (*KeptItem, *deskwork.Record, error) {
 	found, err := k.Item(ctx, wanted)
 	if err != nil || found == nil {
 		return nil, nil, err
@@ -120,7 +120,7 @@ func (k *Kept) Record(ctx context.Context, wanted string) (*KeptItem, []deskwork
 
 	item := k.item(record.Item)
 
-	return &item, record.History, nil
+	return &item, record, nil
 }
 
 // Item finds one by its ref or its id, here or on Musher. It is nil when there is none.

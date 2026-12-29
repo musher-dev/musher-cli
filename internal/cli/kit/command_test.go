@@ -74,6 +74,41 @@ func TestListSaysWhenItIsEmptyOrCutShort(t *testing.T) {
 	}
 }
 
+// TestListCutInTheMiddleHasNoCursor: a hint may not name an empty one.
+func TestListCutInTheMiddleHasNoCursor(t *testing.T) {
+	t.Parallel()
+
+	cut := &client.Page[widget]{Data: []widget{{Name: "one"}}, Meta: client.PageMeta{HasMore: true}}
+
+	_, stderr, err := clitest.Execute(t, NewListCmd(signedOut, widgets(cut)), false)
+	if err != nil || !strings.Contains(stderr, "List them all with --all\n") || strings.Contains(stderr, "--cursor") {
+		t.Errorf("stderr = %q, err = %v", stderr, err)
+	}
+}
+
+func TestListWithATextOfItsOwn(t *testing.T) {
+	t.Parallel()
+
+	for _, written := range []bool{true, false} {
+		spec := widgets(&client.Page[widget]{Data: []widget{{Name: "one"}}})
+		spec.Text = func(_ context.Context, out *output.Writer) (bool, error) {
+			out.Print("in words\n")
+
+			return written, nil
+		}
+
+		stdout, _, err := clitest.Execute(t, NewListCmd(signedOut, spec), false)
+		if err != nil || !strings.HasPrefix(stdout, "in words\n") || strings.Contains(stdout, "NAME") == written {
+			t.Errorf("written = %t: stdout = %q, err = %v", written, stdout, err)
+		}
+
+		stdout, _, err = clitest.Execute(t, NewListCmd(signedOut, spec), true)
+		if err != nil || strings.Contains(stdout, "in words") {
+			t.Errorf("with --json: stdout = %q, err = %v", stdout, err)
+		}
+	}
+}
+
 func TestListJSONIsAnEnvelopeOnOneLine(t *testing.T) {
 	t.Parallel()
 

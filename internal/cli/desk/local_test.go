@@ -86,11 +86,32 @@ func TestLocalReadsAnUnclaimedList(t *testing.T) {
 		14: {"list", "--desk", "support", "--all"},
 		1:  {"list", "--desk", "support", "--phase", "in-progress"},
 		3:  {"list", "--limit", "3"},
-		13: {"list"}, // both desks
+		13: {"list"},                          // both desks
+		12: {"list", "--phase", "unfinished"}, // more than without a phase
+		5:  {"list", "--phase", "unfinished", "--limit", "5"},
+		0:  {"list", "--phase", "done"},
 	} {
 		if got := len(readLocal(t, args...)["data"].([]any)); got != want {
 			t.Errorf("%v: %d records, want %d", args, got, want)
 		}
+	}
+
+	// What was left out of two desks is not all at the end, so no cursor leads there.
+	if meta = readLocal(t, "list")["meta"].(map[string]any); meta["hasMore"] != true || meta["nextCursor"] != nil {
+		t.Errorf("of both desks: %v", meta)
+	}
+
+	stdout, stderr, err := runLocal(t, "list", "--local")
+	if err != nil || !strings.HasPrefix(stdout, "sales: ") || !strings.Contains(stdout, "\n\nsupport: 1 in progress") ||
+		!strings.Contains(stderr, "Only the 10 latest closed items") || strings.Contains(stderr, "--cursor") {
+		t.Errorf("a person reads %q, %q, %v", stdout, stderr, err)
+	}
+
+	// The first line counts all of the list, whatever is shown.
+	stdout, stderr, err = runLocal(t, "list", "--local", "--desk", "support", "--phase", "unfinished", "--limit", "2")
+	if err != nil || !strings.HasPrefix(stdout, "support: 1 in progress") || strings.Contains(stdout, "Busy") ||
+		strings.Count(stdout, "Ended ") != 2 || !strings.Contains(stderr, "first 2 records of work") || !strings.Contains(stderr, "--cursor 0") {
+		t.Errorf("of the ended a person reads %q, %q, %v", stdout, stderr, err)
 	}
 
 	item := readLocal(t, "get", busy.Ref, "--desk", "support")
@@ -98,7 +119,7 @@ func TestLocalReadsAnUnclaimedList(t *testing.T) {
 		t.Errorf("the item is %v", item)
 	}
 
-	_, _, err := runLocal(t, "get", busy.Ref, "--local")
+	_, _, err = runLocal(t, "get", busy.Ref, "--local")
 	clitest.WantExit(t, err, clierrors.ExitConflict, "More than one desk")
 }
 
@@ -133,8 +154,10 @@ func TestLocalReadsAClaimedList(t *testing.T) {
 		t.Errorf("notApplied = %v", missed)
 	}
 
-	stdout, stderr, err := runLocal(t, "get", first.ID, "--local")
-	if err != nil || !strings.Contains(stdout, "First") || !strings.Contains(stderr, "2 changes not sent") {
-		t.Errorf("got %q, %q, %v", stdout, stderr, err)
+	for _, args := range [][]string{{"get", first.ID}, {"list"}} {
+		stdout, stderr, err := runLocal(t, append(args, "--local")...)
+		if err != nil || !strings.Contains(stdout, "First") || !strings.Contains(stderr, "2 changes not sent") {
+			t.Errorf("%v: got %q, %q, %v", args, stdout, stderr, err)
+		}
 	}
 }

@@ -111,8 +111,8 @@ asks `cli/home` whether a bare `musher` opens the interactive UI.
 `internal/cli` knows no command. `cmd/musher` lists the commands under the headings of the help, and gives the list, the
 home screen and the update check to `cli.NewRoot`.
 
-`deployment logs --follow`, `work list --watch` and a deploy that waits are not services. A person waits for them, and
-they have their own rules for Ctrl-C.
+`deployment logs --follow`, `desk work list --local --watch` and a deploy that waits are not services. A person waits for
+them, and they have their own rules for Ctrl-C.
 
 ## Layers
 
@@ -186,7 +186,7 @@ All are under `internal/`.
 | `cli/machine` | `musher doctor`, `update` and `completion`, and looking for a new version beside other commands |
 | `cli/version` | `musher version` |
 | `cli/mcp` | `musher mcp`, and the worklist file it opens at the first call that needs it |
-| `cli/desk` | `musher desk`, and the worklist a desk keeps on the platform |
+| `cli/desk` | `musher desk`, the worklist a desk keeps on the platform, and how one on this machine looks to a person |
 | `cli/signin` | Signing in: in the browser or with a password, as a person or as an agent, and which agent a sign-in acts as |
 | `cli/auth` | `musher auth`, and storing an API key |
 | `cli/agent` | `musher agent report`, `musher agent link` and `musher agent run` |
@@ -240,7 +240,7 @@ flowchart LR
     end
     subgraph signedout [Signed out]
         mcp[MCP server]
-        work[work list, work get]
+        work[work, desk work --local]
     end
     subgraph guest [Isolation guest]
         runner[Runner]
@@ -318,10 +318,12 @@ the rollout going.
 
 ## Known tangles
 
-- **`musher work` is still in `cmd/musher`**, with `shared.go`, which only it uses. Every other noun has a package under
-  `internal/cli`, which may import what the commands share and no other noun.
-- **Two things are called work.** `musher work` is the local worklist, and `musher desk work` is the desk's worklist on
-  the platform. An agent that claims its desk makes the second a copy of the first, and `desk work sync` keeps it up to date.
+- **`musher work` is still in `cmd/musher`**, with `shared.go`, which only it uses. What it shows a person is made in
+  `internal/cli/desk`, for `musher desk work` with `--local`. Every other noun has a package under `internal/cli`, which may
+  import what the commands share and no other noun.
+- **Two things are called work.** `musher work`, and `musher desk work` with `--local`, read the local worklist. Otherwise
+  `musher desk work` is the desk's worklist on the platform. An agent that claims its desk makes the second a copy of the
+  first, and `desk work sync` keeps it up to date.
 - **There are three API clients.** `client` and `chatbridge/relay` are written by hand, and `runner/api` is generated. This
   keeps runner mode and the chat bridge off `/v1`, and is not to be merged. What they do alike is in `internal/transport`, and
   the table below has what the first and the last do differently.

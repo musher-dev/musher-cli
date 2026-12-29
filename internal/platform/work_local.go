@@ -37,6 +37,9 @@ func (i *ListWorkInput) selects(record *WorkRecord) bool {
 	}
 }
 
+// IsEnded reports whether a state of a WorkRecord is one of work that ended.
+func IsEnded(state string) bool { return state == WorkDone || state == WorkUnfinished }
+
 // SelectWork lists the work of a whole worklist that is not read from the platform, as
 // ListWork does. The cursor is the ID of the last piece of work that was listed.
 func SelectWork(items []client.WorkItem, input *ListWorkInput) (*client.Page[WorkRecord], error) {

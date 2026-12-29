@@ -2,7 +2,10 @@ package desk
 
 import (
 	"context"
+	"fmt"
+	"time"
 
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/deskwork"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
@@ -18,7 +21,42 @@ const recentlyClosed = 10
 // listAnswer is a list of work, from wherever it was read.
 type listAnswer interface {
 	records() *client.Page[platform.WorkRecord]
+	// show writes it for a person, or answers false to have it as a table. say then says
+	// where it was read.
+	show(out *output.Writer) bool
 	say(out *output.Writer)
+}
+
+// localList is what to list of this machine's work.
+type localList struct {
+	platform.ListWorkInput
+
+	// onlyRecent leaves out all but the latest closed items of each desk, and no open one.
+	onlyRecent bool
+}
+
+// newLocalList is what the command line asks for. Closed work that is asked for, by its
+// phase or as what comes after a cursor, is listed as long as any list.
+func newLocalList(flags *listFlags, page platform.PageInput) *localList {
+	list := &localList{PageInput: page, Desk: flags.desk, Phase: flags.phase, Untaken: true}
+
+	if page.Limit > 0 && !flags.set.Changed("limit") && page.Cursor == "" && !platform.IsEnded(flags.phase) {
+		list.Limit, list.onlyRecent = 0, true
+	}
+
+	return list
+}
+
+// closed is how many closed items of a desk the list can need, or 0 for all of them.
+func (l *localList) closed() int {
+	switch {
+	case l.onlyRecent:
+		return recentlyClosed
+	case l.Cursor != "", platform.IsEnded(l.Phase):
+		return 0 // which ones it needs is known only after they are read
+	default:
+		return l.Limit
+	}
 }
 
 // localRecord is a record with the rest of what this machine's list has of it. The
@@ -71,7 +109,18 @@ type localWork struct {
 	NotApplied []notApplied `json:"notApplied,omitempty"`
 	Worklists  []localDesk  `json:"worklists"`
 
-	page *client.Page[platform.WorkRecord]
+	asked    *localList
+	page     *client.Page[platform.WorkRecord]
+	listings []deskwork.Listing
+	items    []localItem
+	isListed map[string]bool
+}
+
+// localItem is an item of a worklist of this machine, as Musher answers one.
+type localItem struct {
+	worksync.KeptItem
+
+	desk string
 }
 
 func (l *localWork) records() *client.Page[platform.WorkRecord] { return l.page }
@@ -117,110 +166,126 @@ func localFrom(kept *worksync.Kept) readFrom {
 	return from
 }
 
-// listLocal lists this machine's work. With onlyRecent it leaves out all but the latest
-// closed items of each desk, and lists every open one.
-func listLocal(ctx context.Context, input *platform.ListWorkInput, onlyRecent bool) (*localWork, error) {
-	answer := &localWork{Worklist: readFrom{Source: fromThisMachine}, Worklists: []localDesk{}}
-	answer.Data = []localRecord{}
-	input.Untaken = true
+func (l *localList) read(ctx context.Context) (*localWork, error) {
+	work := &localWork{Worklist: readFrom{Source: fromThisMachine}, Worklists: []localDesk{}, asked: l, isListed: map[string]bool{}}
+	work.Data = []localRecord{}
 
-	if onlyRecent {
-		input.Limit = 0
-	}
-
-	err := withLocal(ctx, input.Desk, func(lists []worksync.Kept) (err error) {
-		var items []client.WorkItem
-
-		known := map[string]*worksync.KeptItem{}
-		deskOf := map[string]string{}
-
+	err := withLocal(ctx, l.Desk, func(lists []worksync.Kept) error {
 		for i := range lists {
-			listing, kept, readErr := lists[i].Read(ctx, 0)
-			if readErr != nil {
-				return readErr //nolint:wrapcheck // it says what failed
+			listing, items, err := lists[i].Read(ctx, l.closed())
+			if err != nil {
+				return err //nolint:wrapcheck // it says what failed
 			}
 
-			answer.add(&lists[i], listing, kept)
-
-			for j := range kept {
-				items = append(items, kept[j].WorkItem)
-				known[kept[j].ID], deskOf[kept[j].ID] = &kept[j], lists[i].Handle
-			}
+			work.add(&lists[i], listing, items)
 		}
 
 		if len(lists) == 1 {
-			answer.Worklist = localFrom(&lists[0])
+			work.Worklist = localFrom(&lists[0])
 		}
 
-		if answer.page, err = platform.SelectWork(items, input); err != nil {
-			return err //nolint:wrapcheck // it says what to change
-		}
-
-		if onlyRecent {
-			keepRecent(answer.page, deskOf)
-		}
-
-		answer.Meta = answer.page.Meta
-
-		for i := range answer.page.Data {
-			record := &answer.page.Data[i]
-			answer.Data = append(answer.Data, localRecordOf(deskOf[record.ID], record, known[record.ID]))
-		}
-
-		return nil
+		return work.choose()
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	return answer, nil
+	return work, nil
 }
 
 func (l *localWork) add(list *worksync.Kept, listing *deskwork.Listing, items []worksync.KeptItem) {
 	closed, from := listing.Count(deskwork.PhaseClosed), localFrom(list)
 
+	l.listings = append(l.listings, *listing)
 	l.Worklists = append(l.Worklists, localDesk{
-		Desk: list.Handle, Limit: listing.Limit, Open: len(items) - closed, Closed: closed,
+		Desk: list.Handle, Limit: listing.Limit, Open: len(items) - closed, Closed: closed + listing.MoreClosed,
 		LastSyncedAt: from.LastSyncedAt, UnsentChanges: from.UnsentChanges,
 	})
 
 	for i := range items {
-		if missed := notAppliedOf(&items[i]); missed != nil {
-			missed.ID, missed.Ref = items[i].ID, items[i].Ref
-			l.NotApplied = append(l.NotApplied, *missed)
-		}
+		l.items = append(l.items, localItem{KeptItem: items[i], desk: list.Handle})
+	}
+
+	// They are named whatever was asked for.
+	for i := range listing.NotApplied {
+		missed := notAppliedOf(listing.NotApplied[i].NotApplied)
+		missed.ID, missed.Ref = listing.NotApplied[i].ID, listing.NotApplied[i].Ref
+		l.NotApplied = append(l.NotApplied, *missed)
 	}
 }
 
-// keepRecent takes the older closed work of each desk off a page. A cursor can lead to it
-// only when it is all at the end, which is so with one desk.
-func keepRecent(page *client.Page[platform.WorkRecord], deskOf map[string]string) {
-	closed, desks := map[string]int{}, map[string]bool{}
-	recent := make([]platform.WorkRecord, 0, len(page.Data))
+// choose takes what was asked for from the items that were read.
+func (l *localWork) choose() (err error) {
+	items, known, left := make([]client.WorkItem, len(l.items)), map[string]*localItem{}, 0
 
-	for i := range page.Data {
-		record := &page.Data[i]
-		desk := deskOf[record.ID]
-		desks[desk] = true
+	for i := range l.items {
+		items[i], known[l.items[i].ID] = l.items[i].WorkItem, &l.items[i]
+	}
 
-		if record.Phase == platform.WorkDone || record.Phase == platform.WorkUnfinished {
-			closed[desk]++
+	for i := range l.listings {
+		left += l.listings[i].MoreClosed
+	}
 
-			if closed[desk] > recentlyClosed {
-				page.Meta.HasMore = true
+	if l.page, err = platform.SelectWork(items, &l.asked.ListWorkInput); err != nil {
+		return err //nolint:wrapcheck // it says what to change
+	}
 
-				continue
-			}
+	if meta := &l.page.Meta; !meta.HasMore && left > 0 && l.asked.Phase == "" {
+		meta.HasMore = true
+
+		// Of several desks, what was left out is not all at the end.
+		if !l.asked.onlyRecent || len(l.listings) == 1 {
+			meta.NextCursor = l.page.Data[len(l.page.Data)-1].ID
 		}
-
-		recent = append(recent, *record)
 	}
 
-	page.Data = recent
+	l.Meta = l.page.Meta
 
-	if page.Meta.HasMore && len(desks) == 1 {
-		page.Meta.NextCursor = recent[len(recent)-1].ID
+	for i := range l.page.Data {
+		record := &l.page.Data[i]
+		l.isListed[record.ID] = true
+		l.Data = append(l.Data, localRecordOf(known[record.ID].desk, record, &known[record.ID].KeptItem))
 	}
+
+	return nil
+}
+
+// text is the list as `--watch` draws it.
+func (l *localList) text(ctx context.Context) (string, error) {
+	work, err := l.read(ctx)
+	if err != nil {
+		return "", err
+	}
+
+	return work.text(), nil
+}
+
+func (l *localWork) text() string {
+	if len(l.listings) == 0 {
+		return NoWorklistYet + "\n"
+	}
+
+	return WorklistsText(l.listings, func(item *deskwork.Item) bool { return l.isListed[item.ID] }, time.Now())
+}
+
+func (l *localWork) show(out *output.Writer) bool {
+	if len(l.listings) == 0 {
+		out.Muted("%s", NoWorklistYet)
+
+		return true
+	}
+
+	fmt.Fprint(out.Out, l.text())
+
+	if l.asked.onlyRecent && l.page.Meta.HasMore {
+		out.Info("Only the %d latest closed items of a desk are shown. See them all with --all", recentlyClosed)
+	} else {
+		kit.SayMore(out, len(l.page.Data), workThings, l.page.Meta)
+	}
+
+	l.say(out)
+
+	return true
 }
 
 // say tells a person how far Musher's copies are behind, where there are any.
@@ -244,15 +309,15 @@ func getLocal(ctx context.Context, desk, work string) (*workItem, error) {
 
 	err := withLocal(ctx, desk, func(lists []worksync.Kept) error {
 		for i := range lists {
-			item, history, err := lists[i].Record(ctx, work)
+			item, record, err := lists[i].Record(ctx, work)
 			if err != nil {
 				return err //nolint:wrapcheck // it says what failed
 			}
 
 			if item != nil {
 				found = append(found, &workItem{
-					WorkItem: &item.WorkItem, HeldBy: item.HeldBy, NotApplied: notAppliedOf(item), Worklist: localFrom(&lists[i]),
-					Desk: lists[i].Handle, AddedByName: item.AddedByName, History: history,
+					WorkItem: &item.WorkItem, HeldBy: item.HeldBy, NotApplied: notAppliedOf(item.NotApplied), Worklist: localFrom(&lists[i]),
+					Desk: record.Desk, AddedByName: item.AddedByName, History: record.History, record: record,
 				})
 			}
 		}
@@ -279,4 +344,15 @@ func getLocal(ctx context.Context, desk, work string) (*workItem, error) {
 	}
 
 	return nil, failure
+}
+
+// renderLocalWork writes an item of this machine to stdout, with all there is of it here.
+func renderLocalWork(out *output.Writer, item *workItem) {
+	fmt.Fprint(out.Out, RecordText(item.record, time.Now()))
+
+	if item.NotApplied != nil {
+		renderText(out, "Not applied on Musher", item.NotApplied.text())
+	}
+
+	item.Worklist.say(out)
 }

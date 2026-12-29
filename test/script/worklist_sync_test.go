@@ -128,6 +128,29 @@ func worklistIsSynced(t *testing.T, _, binary string) {
 		t.Errorf("Musher has %d lines for %d changes", len(lines), calls+2)
 	}
 
+	// The list is still read here when Musher cannot be reached, and says how the two stand.
+	served.Close()
+	agent.ask(t, `{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"add_work","arguments":{"title":"Unsent"}}}`)
+
+	for args, want := range map[string]string{
+		"":       "support was last synced",
+		"--json": `"unsentChanges":1`,
+	} {
+		local := &syncing{Cmd: exec.CommandContext(t.Context(), binary,
+			append([]string{"desk", "work", "list", "--local", "--desk", "support"}, strings.Fields(args)...)...)}
+		local.Stdout, local.Stderr = &local.stdout, &local.stderr
+		local.Env = append(local.Env, server.Env...)
+
+		if err := local.Start(); err != nil {
+			t.Fatal(err)
+		}
+
+		if code, said := local.ends(t), local.stdout.String()+local.stderr.String(); code != 0 ||
+			!strings.Contains(said, "Unsent") || !strings.Contains(said, want) {
+			t.Errorf("list --local %s: exit code %d, %q", args, code, said)
+		}
+	}
+
 	if stderr := agent.end(t); stderr != "" {
 		t.Errorf("the server's stderr = %q", stderr)
 	}
