@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/paths"
@@ -24,7 +23,8 @@ type starter struct {
 	signIn  signedIn
 	approve approval
 	// patience is how long an agent waits to start while Musher is asked whom the
-	// sign-in here acts as. A person who approves is waited for by the sign-in itself.
+	// sign-in here acts as and which desk the agent staffs, together. A person who approves
+	// is waited for by the sign-in itself.
 	patience time.Duration
 	// grace is how long a harness that was told to stop has.
 	grace time.Duration
@@ -66,40 +66,28 @@ func (s *starter) start(parent context.Context, out *output.Writer, flags *runFl
 		}
 	}
 
-	if err := writeFiles(folder, plan); err != nil {
-		return err
+	// The briefing is written only now, because Musher may know the desk that belongs in it.
+	conn, notes, err := s.consult(ctx, out, flags, plan)
+	if err == nil && ctx.Err() == nil {
+		err = writeFiles(folder, plan)
 	}
 
-	if err := checkTold(ctx, plan); err != nil && ctx.Err() == nil {
-		return err
+	if err == nil && ctx.Err() == nil {
+		err = checkTold(ctx, plan)
 	}
 
-	var (
-		conn    *connection
-		trouble string
-	)
-
-	switch {
-	case flags.alone || ctx.Err() != nil:
-	case !client.TakesReportsOf(plan.reader.Kind()):
-		trouble = "Musher takes no reports of an agent on " + plan.Harness.Product + " yet, so it is not told how this one is"
-	default:
-		if conn, trouble = s.connect(ctx, out, plan.agent); conn != nil {
-			conn.harness = plan.reader
-		}
-	}
-
+	// Whatever failed while this was being stopped says nothing.
 	if ctx.Err() != nil {
 		return interrupted()
 	}
 
-	out.Info("%s", plan.line("runs", conn != nil && conn.checked))
-
-	if trouble != "" {
-		out.Warning("%s", trouble)
+	if err != nil {
+		return err
 	}
 
-	for _, warning := range plan.Warnings {
+	out.Info("%s", plan.line("runs", conn.state()))
+
+	for _, warning := range append(notes, plan.Warnings...) {
 		out.Warning("%s", warning)
 	}
 

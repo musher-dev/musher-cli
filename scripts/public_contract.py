@@ -73,6 +73,7 @@ OPERATIONS = [
     "POST /v1/organizations/{}/desks/{}/staffings",
     "POST /v1/organizations/{}/desks/{}/staffings/{}:end",
     "GET /v1/organizations/{}/desk-staffings/mine",
+    "GET /v1/organizations/{}/desks/{}/document",
     "GET /v1/organizations/{}/desks/{}/worklist",
     "POST /v1/organizations/{}/desks/{}/worklist",
     "GET /v1/organizations/{}/desks/{}/worklist/{}",

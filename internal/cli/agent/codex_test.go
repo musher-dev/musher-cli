@@ -99,11 +99,8 @@ func TestAgentRunOnCodex(t *testing.T) {
 	wantCodexAsItWas(t, home)
 
 	// The platform refuses a report of a kind it does not have, so none is sent.
-	clitest.WantAll(t, stderr, "runs on Codex 0.163.0, not connected to Musher", "Musher takes no reports of an agent on Codex yet")
-
-	if fake.Calls() != "" {
-		t.Errorf("it called %q", fake.Calls())
-	}
+	clitest.WantAll(t, stderr, "runs on Codex 0.163.0, signed in to Musher", "Musher takes no reports of an agent on Codex yet")
+	wantReports(t, fake, 0)
 }
 
 func TestAgentRunOnCodexAlone(t *testing.T) {

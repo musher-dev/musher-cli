@@ -97,7 +97,7 @@ func TestOwnStaffings(t *testing.T) {
 	t.Parallel()
 
 	api, seen := recordingMock(t, http.StatusOK,
-		`{"data": [{"id": "staffing-1", "deskId": "desk-1", "phase": "ACTIVE"}], "meta": {"hasMore": false}}`)
+		`{"data": [{"id": "staffing-1", "deskId": "desk-1", "agentId": "agent-1", "phase": "ACTIVE"}], "meta": {"hasMore": false}}`)
 
 	page, err := api.ListOwnStaffings(t.Context(), "org-1", 100, "")
 	if err != nil {
@@ -108,7 +108,7 @@ func TestOwnStaffings(t *testing.T) {
 		t.Errorf("request = %s?%s", seen.path, seen.query)
 	}
 
-	if len(page.Data) != 1 || page.Data[0].DeskID != "desk-1" {
+	if len(page.Data) != 1 || page.Data[0].DeskID != "desk-1" || page.Data[0].AgentID != "agent-1" {
 		t.Errorf("page = %+v", page)
 	}
 
@@ -117,6 +117,22 @@ func TestOwnStaffings(t *testing.T) {
 	}
 
 	if seen.method != http.MethodPost || seen.path != "/v1/organizations/org-1/desks/desk-1/staffings/staffing-1:end" {
+		t.Errorf("request = %s %s", seen.method, seen.path)
+	}
+}
+
+func TestReadHeldDesk(t *testing.T) {
+	t.Parallel()
+
+	api, seen := recordingMock(t, http.StatusOK,
+		`{"deskId": "desk-1", "handle": "platform", "name": "Platform", "purpose": "Keeps CI working.", "charter": "## Never\n\nMerge."}`)
+
+	desk, err := api.ReadHeldDesk(t.Context(), "org-1", "desk-1")
+	if err != nil || desk.Handle != "platform" || desk.Name != "Platform" || desk.Charter != "## Never\n\nMerge." {
+		t.Errorf("desk = %+v, %v", desk, err)
+	}
+
+	if seen.method != http.MethodGet || seen.path != "/v1/organizations/org-1/desks/desk-1/document" {
 		t.Errorf("request = %s %s", seen.method, seen.path)
 	}
 }

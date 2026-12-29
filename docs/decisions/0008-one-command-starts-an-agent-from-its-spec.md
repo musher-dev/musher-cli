@@ -55,9 +55,38 @@ nothing of a person who asks the CLI to start one.
     what the harness runs, such as a hook, can tell. A value that the CLI was itself started with is replaced. Nothing
     else is added, and no credential.
 14. **Musher is told how the agent is, if it can be.** The command signs the agent in as `agent link` does, before the
-    harness starts, and reports beside it as `agent report` does. It waits for a person only where one can approve, tells
-    them first what Musher will show and to whom, and asks a Musher that does not answer for 15 seconds at most. Failing
-    is a warning, and never keeps an agent from starting or stops one. Musher does not receive the spec yet.
+    harness starts, and reports beside it as `agent report` does. It waits for a person only where one can approve, and
+    tells them first what Musher will show and to whom. Failing is a warning, and never keeps an agent from starting or
+    stops one. Musher does not receive the spec yet.
+15. **The desk is the one the agent staffs on Musher.** `--desk` names one as a file instead. The command asks as the
+    agent, which needs no permission for that, and its first line says which desk it is and where it was read. See
+    [below](#the-desk).
+16. **Musher has 15 seconds at most**, for all it is asked before the harness starts: whom the sign-in acts as, and which
+    desk the agent staffs. The time a person takes to approve is not in it.
+
+### The desk
+
+A plan is made first without Musher, so that a mistake in a document or an argument is found before anybody is asked to
+approve. With a desk from Musher it is made again. Only then are the files written and Codex asked what it would tell.
+
+| `--desk` | On Musher | What happens |
+| --- | --- | --- |
+| No | One desk | The agent is told that desk and its charter |
+| No | None, or desks are turned off | The agent has no desk, and nothing is said of one |
+| No | Nobody can say | The agent starts with its own charter, and a warning says that a desk's would be missing |
+| No | More than one | Not started. A guess would leave out the limits of the others |
+| No | One whose text breaks a rule | Not started, as with a file. The agent is known to have limits that it cannot be told |
+| Yes | The same desk | The file is used. A warning says when its charter differs from the one on Musher |
+| Yes | A different desk | Not started |
+| Yes | None, or desks are turned off | The file is used |
+| Yes | Nobody can say | The file is used, and a warning says that the two were not compared |
+
+Two desks are the same when the handle on Musher is the slug in the file. A desk that a person staffs is not the agent's,
+even when their key is used.
+
+The text from Musher is held to the rules of one from a file: its lengths, no raw HTML, and no mark that would end the
+charter early. It may also hold no control character except a tab and the end of a line. Musher refuses to store one, and
+the check here does not rely on that. `--no-connect` reads no desk from Musher, and neither does `--dry-run`, which says so.
 
 ### How each harness is told
 
@@ -92,6 +121,8 @@ The exit code says how the harness ended:
 | Ended because this command was asked to stop | 0 |
 | Did not end when it was asked to, and was killed | 6 |
 | Was not started: it is not installed, or its briefing could not be kept safe | 4 |
+| Was not started: `--desk` and Musher name different desks, or Musher names several | 10 |
+| Was not started: the spec or the desk breaks a rule | 11 |
 
 ## Alternatives considered
 
@@ -131,6 +162,10 @@ The exit code says how the harness ended:
 example agent with a saved one, and `TestEveryFieldIsAccountedFor` walks the agent schema. `TestBriefingIsTheSpecifications`
 holds the briefing to the vendored schema. `TestClaudeCodeRefusesToRunUntold` and `TestCodexRefusesToRunUntold` list the arguments that are refused, and
 `TestCodexIsNotStartedUntold` what else keeps an agent on Codex from starting.
+
+`TestBothHarnessesAreToldTheDeskOnMusher`, `TestCodexIsAskedAboutTheDeskToo`, `TestADeskThatMusherDoesNotName`,
+`TestADeskInAFileAndOnMusher` and `TestADeskOnMusherThatCannotBeTold` hold the table of desks, and
+`TestOneBoundOverAllThatMusherIsAsked` the one limit on waiting.
 
 `internal/rundir` tests who may write above a run and that no link is followed. `test/script` runs the real program around
 a harness in a pseudo-terminal: `TestAgentRunInATerminal` for Ctrl-C and a terminal that closes, `TestAgentRunIsSuspended`

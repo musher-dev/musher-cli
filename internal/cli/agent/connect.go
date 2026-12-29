@@ -49,7 +49,9 @@ type connection struct {
 // that goes wrong keeps the agent from starting. trouble then says what it is, and the
 // connection is nil when it would go wrong again. While Musher cannot be reached the
 // connection goes on trying.
-func (s *starter) connect(ctx context.Context, out *output.Writer, spec *project.Agent) (conn *connection, trouble string) {
+func (s *starter) connect(
+	ctx context.Context, out *output.Writer, spec *project.Agent, asking *allowance,
+) (conn *connection, trouble string) {
 	// What signing in says beside its question would come before the line that says what
 	// is started.
 	hushed := *out
@@ -62,15 +64,25 @@ func (s *starter) connect(ctx context.Context, out *output.Writer, spec *project
 		})
 	}
 
-	checking, stop := context.WithTimeout(ctx, s.patience)
-	defer stop()
-
 	var asked *oauth.Agent
 
-	err := signInAs(checking, &hushed, spec, func(_ context.Context, _ *output.Writer, agent *oauth.Agent) (*client.Agent, error) {
-		asked = agent
+	err := asking.ask(ctx, func(ctx context.Context) error {
+		err := signInAs(ctx, &hushed, spec, func(_ context.Context, _ *output.Writer, agent *oauth.Agent) (*client.Agent, error) {
+			asked = agent
 
-		return &client.Agent{DisplayName: agent.Name}, nil
+			return &client.Agent{DisplayName: agent.Name}, nil
+		})
+		if err != nil || asked != nil {
+			return err
+		}
+
+		// Nothing has looked at a key that was given for this run yet. Only an answer of
+		// Musher's says that it is good, and that Musher is there.
+		if err = conn.reporter.ready(ctx); err == nil {
+			_, err = conn.reporter.service.Organization(ctx)
+		}
+
+		return err //nolint:wrapcheck // the use case says what failed
 	})
 
 	// A person takes longer than that. Their sign-in has a limit of its own.
@@ -91,26 +103,30 @@ func (s *starter) connect(ctx context.Context, out *output.Writer, spec *project
 		return conn, trouble
 	}
 
-	// Nothing has looked at a key that was given for this run yet. Only an answer of
-	// Musher's says that it is good, and that Musher is there.
-	if err == nil {
-		if conn.reporter.service, err = s.signIn(checking); err == nil {
-			_, err = conn.reporter.service.Organization(checking)
-		}
-	}
-
 	switch {
 	case err == nil:
 		conn.checked = true
 
 		return conn, ""
 	case mayPass(err):
-		return conn, "Musher cannot be reached now. musher goes on trying while the agent runs"
+		return conn, "Musher cannot be reached now"
 	case clierrors.ExitsWith(err, clierrors.ExitAuth) && conn.reporter.service != nil:
 		return nil, "Musher refuses the API key given for this run. " +
 			"Set MUSHER_API_KEY to the agent's own key, or unset it to sign the agent in"
 	default:
 		return nil, agenthealth.Describe(err)
+	}
+}
+
+// state says for a person what Musher knows of the agent.
+func (c *connection) state() string {
+	switch {
+	case c == nil || !c.checked:
+		return "not connected to Musher"
+	case !client.TakesReportsOf(c.harness.Kind()):
+		return "signed in to Musher"
+	default:
+		return "connected to Musher"
 	}
 }
 
@@ -145,7 +161,7 @@ func mayPass(err error) bool {
 // start reports beside the harness until the answer is called, which says in one line
 // what Musher does not know. In between all goes to the log.
 func (c *connection) start(ctx context.Context) (finish func(out *output.Writer)) {
-	if c == nil {
+	if c == nil || !client.TakesReportsOf(c.harness.Kind()) {
 		return func(*output.Writer) {}
 	}
 

@@ -209,14 +209,25 @@ type agentReporter struct {
 	service *platform.Service
 }
 
-func (r *agentReporter) send(ctx context.Context, report *client.AgentHealthReport) (*client.AgentHealthReceipt, error) {
-	if r.service == nil {
-		found, err := r.signIn(ctx)
-		if err != nil {
-			return nil, err
-		}
+// ready makes sure that there is a service to call.
+func (r *agentReporter) ready(ctx context.Context) error {
+	if r.service != nil {
+		return nil
+	}
 
-		r.service = found
+	found, err := r.signIn(ctx)
+	if err != nil {
+		return err
+	}
+
+	r.service = found
+
+	return nil
+}
+
+func (r *agentReporter) send(ctx context.Context, report *client.AgentHealthReport) (*client.AgentHealthReceipt, error) {
+	if err := r.ready(ctx); err != nil {
+		return nil, err
 	}
 
 	receipt, err := r.service.ReportAgentHealth(ctx, report)

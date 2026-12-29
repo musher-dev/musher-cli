@@ -112,6 +112,7 @@ func TestTypesMatchThePublicContract(t *testing.T) {
 		"POST /v1/organizations/{}/desks/{}/staffings":           {staffDeskInput{}, Staffing{}},
 		"POST /v1/organizations/{}/desks/{}/staffings/{}:end":    {response: Staffing{}},
 		"GET /v1/organizations/{}/desk-staffings/mine":           {response: Page[Staffing]{}},
+		"GET /v1/organizations/{}/desks/{}/document":             {response: HeldDesk{}},
 		"GET /v1/organizations/{}/desks/{}/worklist":             {response: Page[WorkItem]{}},
 		"POST /v1/organizations/{}/desks/{}/worklist":            {AddWorkItemInput{}, WorkItem{}},
 		"GET /v1/organizations/{}/desks/{}/worklist/{}":          {response: WorkItem{}},
