@@ -174,7 +174,7 @@ func (a *api) call(ctx context.Context, asked *request) (loose.Object, error) {
 	}
 	defer response.Body.Close()
 
-	if refused := refusal(asked, response.StatusCode); refused != nil {
+	if refused := refusal(asked, response); refused != nil {
 		_ = transport.Drain(response.Body) //nolint:errcheck // a connection that broke is made anew
 
 		return nil, refused
@@ -197,8 +197,12 @@ func (a *api) call(ctx context.Context, asked *request) (loose.Object, error) {
 	return answer, nil
 }
 
+// notYetError is a refusal of what may be asked again, because nothing of it was done.
+type notYetError struct{ error }
+
 // refusal is what an answer's status means.
-func refusal(asked *request, status int) error {
+func refusal(asked *request, response *http.Response) error {
+	status := response.StatusCode
 	if status/100 == http.StatusOK/100 {
 		return nil
 	}
@@ -208,7 +212,14 @@ func refusal(asked *request, status int) error {
 		code = wire.NotFound
 	}
 
-	return wire.Refuse(code, fmt.Sprintf("%s %s answered %d", asked.method, asked.path, status))
+	refused := wire.Refuse(code, fmt.Sprintf("%s %s answered %d", asked.method, asked.path, status))
+
+	// Hermes says when to come back only of what it did not do.
+	if status == http.StatusServiceUnavailable && response.Header.Get("Retry-After") != "" {
+		return &notYetError{refused}
+	}
+
+	return refused
 }
 
 // check asks whether Hermes takes requests.

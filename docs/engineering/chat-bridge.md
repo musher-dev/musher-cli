@@ -88,13 +88,21 @@ key, hand it over and drop it before the agent starts.
 - **When the harness stops answering**, the relay hears it within about 10 seconds, and within a minute when the harness
   hangs. Turns that can no longer be followed get an end.
 - **When Hermes starts anew**, it blocks a thread whose run it lost. The next message there first stops what was queued and
-  discards what was lost, so that nothing old runs.
+  discards what was lost, so that nothing old runs. A message that comes while Hermes starts waits for 20 seconds at
+  most. When Hermes died in a run, it can keep the next one in the thread waiting for five minutes, because it holds the
+  thread for the dead run and says nothing of it. The answer comes after that.
+- **A run of Hermes always gets an end.** One that shows no sign of work for 10 minutes is stopped and fails, unless it is
+  queued behind another. When the events of a run break off, the bridge asks what became of it: it sends the end of a run
+  that has ended, and goes on where the events broke off in one that has not. It never sends the message again, because
+  the agent could then act twice.
 - **OpenClaw tells of every session**, also of those in its own pages. The bridge passes on only those that a member
   opened, which `openclaw-threads.json` keeps across a restart.
 - **When the connection to OpenClaw breaks**, the turns that ran get an end, and nothing more is said of them. OpenClaw may
   go on with one: its history has the reply. The bridge asks every 10 seconds whether the gateway still answers.
 - **When OpenClaw starts**, it refuses requests for a while without running them. A command waits for that, for 20 seconds
   at most, because the relay gives it up after 30.
+- **OpenClaw can end a turn without its answer**, when it has saved the answer already. The bridge then takes it from the
+  history. When the history cannot be read, the text is null and not empty.
 
 ## Another harness
 

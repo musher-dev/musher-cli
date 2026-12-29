@@ -194,6 +194,8 @@ func replay(t *testing.T, dir, name string, want *recorded) {
 			return http.StatusOK, row
 		case path == "/v1/runs":
 			return http.StatusOK, lines(t, name, "runs")[0]
+		case request.Method == http.MethodGet:
+			return http.StatusNotFound, "{}"
 		default:
 			close(answered)
 
@@ -244,6 +246,14 @@ func replay(t *testing.T, dir, name string, want *recorded) {
 		return isStatus
 	})
 	f.mu.Unlock()
+
+	// The script never asked what became of a run whose events ended too early.
+	if name == "run-unfinished" {
+		want.Calls = append(want.Calls, map[string]any{
+			"method": http.MethodGet, "url": "http://127.0.0.1:8642/v1/runs/" + turnID, "body": nil,
+			"authorization": "Bearer " + hermesKey, "accept": nil, "idempotencyKey": nil,
+		})
+	}
 
 	f.compare(name, want, asResult(&wire.Outcome{TurnID: turnID}, err))
 }

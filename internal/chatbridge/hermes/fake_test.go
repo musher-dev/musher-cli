@@ -114,6 +114,10 @@ func (f *fake) RoundTrip(request *http.Request) (*http.Response, error) {
 		response, err := bridgetest.Text(text)(request)
 		response.StatusCode = status
 
+		if status == http.StatusServiceUnavailable {
+			response.Header = http.Header{"Retry-After": {"1"}}
+		}
+
 		return response, err
 	}
 }
