@@ -1,9 +1,11 @@
 package project
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/musher-dev/musher-cli/internal/document"
@@ -43,6 +45,69 @@ var charterParts = []struct{ name, heading string }{
 	{"priorities", "Priorities"},
 	{"never", "Never"},
 	{"stopsAndAsks", "Stops and asks"},
+}
+
+// Problem says what keeps a desk that did not come from a file from being told to an
+// agent, or "" when nothing does. A desk of a file is held to the same rules where they are
+// stated. A text from elsewhere may also hold nothing that steers a terminal.
+func (d *Desk) Problem() string {
+	for _, part := range []struct{ what, problem string }{
+		{"handle", slugProblem(d.Slug)},
+		{"name", cmp.Or(textProblem(d.Name, longestDeskName), steerProblem(d.Name))},
+		{"purpose", cmp.Or(textProblem(d.Purpose, longestPurpose), steerProblem(d.Purpose))},
+		{"charter", cmp.Or(htmlProblem(d.Charter), charterProblem(d.Charter), steerProblem(d.Charter))},
+	} {
+		if part.problem != "" {
+			return "its " + part.what + " " + part.problem
+		}
+	}
+
+	return ""
+}
+
+// The rules of a desk's texts. Each answers what is wrong with one, or "".
+
+func slugProblem(slug string) string {
+	if dnsLabel.MatchString(slug) {
+		return ""
+	}
+
+	return "must be a lowercase name of 2 to 63 letters, digits and hyphens"
+}
+
+func textProblem(text string, longest int) string {
+	if strings.TrimSpace(text) != "" && utf8.RuneCountInString(text) <= longest {
+		return ""
+	}
+
+	return fmt.Sprintf("must be a text of 1 to %d characters", longest)
+}
+
+func htmlProblem(text string) string {
+	if markdown.Read([]byte(text)).HTML {
+		return "may not hold raw HTML"
+	}
+
+	return ""
+}
+
+// charterProblem is about a charter that is written out.
+func charterProblem(written string) string {
+	if utf8.RuneCountInString(written) <= longestCharter {
+		return ""
+	}
+
+	return fmt.Sprintf("must fit in %d characters when it is written out", longestCharter)
+}
+
+func steerProblem(text string) string {
+	if strings.ContainsFunc(text, func(char rune) bool {
+		return (unicode.IsControl(char) && char != '\n' && char != '\t') || unicode.Is(unicode.Bidi_Control, char)
+	}) {
+		return "may not hold control characters"
+	}
+
+	return ""
 }
 
 // LoadDesk reads a desk document for what an agent that staffs the desk is told. The
@@ -102,8 +167,8 @@ func (r *deskReader) desk(root place) *Desk {
 	r.fields(spec, "name", "purpose", "reportsTo", "charter", "channels", "kindsOfWork", "accessRequirements")
 
 	slug := metadata.at("slug")
-	if !dnsLabel.MatchString(slug.text()) {
-		r.refuse(document.CodeInvalidValue, slug.pointer, "must be a lowercase name of 2 to 63 letters, digits and hyphens")
+	if problem := slugProblem(slug.text()); problem != "" {
+		r.refuse(document.CodeInvalidValue, slug.pointer, problem)
 	}
 
 	return &Desk{
@@ -132,8 +197,8 @@ func (r *deskReader) fields(object place, known ...string) {
 // text is a text that has to be there.
 func (r *deskReader) text(field place, longest int) string {
 	text := field.text()
-	if length := utf8.RuneCountInString(text); strings.TrimSpace(text) == "" || length > longest {
-		r.refuse(document.CodeInvalidValue, field.pointer, fmt.Sprintf("must be a text of 1 to %d characters", longest))
+	if problem := textProblem(text, longest); problem != "" {
+		r.refuse(document.CodeInvalidValue, field.pointer, problem)
 	}
 
 	return text
@@ -167,8 +232,8 @@ func (r *deskReader) charter(charter place) string {
 			text = r.text(stated, longestCharter)
 		}
 
-		if markdown.Read([]byte(text)).HTML {
-			r.refuse("ERR_RAW_HTML", stated.pointer, "may not hold raw HTML")
+		if problem := htmlProblem(text); problem != "" {
+			r.refuse("ERR_RAW_HTML", stated.pointer, problem)
 		}
 
 		sections = append(sections, "## "+part.heading+"\n\n"+strings.TrimRight(text, " \t\r\n"))
@@ -176,11 +241,13 @@ func (r *deskReader) charter(charter place) string {
 
 	written := strings.Join(sections, "\n\n")
 
-	switch {
-	case len(sections) == 0:
-		r.refuse(document.CodeInvalidValue, charter.pointer, "must hold at least one part")
-	case utf8.RuneCountInString(written) > longestCharter:
-		r.refuse(document.CodeInvalidValue, charter.pointer, fmt.Sprintf("must fit in %d characters when it is written out", longestCharter))
+	problem := charterProblem(written)
+	if len(sections) == 0 {
+		problem = "must hold at least one part"
+	}
+
+	if problem != "" {
+		r.refuse(document.CodeInvalidValue, charter.pointer, problem)
 	}
 
 	return written

@@ -306,7 +306,7 @@
     {
       "path": "musher agent run",
       "short": "Start an agent here from its spec",
-      "long": "Start an agent in this terminal from its spec, an agent.yaml, and stay until it ends.\n\npath is the spec, or a folder that holds one. Without it, the spec is the one of the\nproject here, .musher/agent.yaml.\n\nThe agent runs on a harness that is installed here: Claude Code or Codex. The harness is\ntold who the agent is, its charter, and with --desk the charter of the desk it staffs.\nFor what the agent is responsible for, the desk's charter wins where the two differ. The\nlimits of both apply, and the stricter one holds.\n\nWhat follows -- is passed to the harness as it is, such as its own flags or a first prompt.\n\nMusher is told how the agent is while it runs, as by 'musher agent report'. The first\ntime, a person in your organization approves the agent in the browser, as with 'musher\nagent link'. Musher then shows the agent's name, title and health to the members of the\norganization. It does not receive the spec. When Musher cannot be told, the agent starts\nall the same and runs on. --no-connect leaves Musher out.\n\nOn Codex a conversation that began earlier cannot be resumed, because it would keep the\ninstructions it began with. What Codex saves of your choices in a run, such as to trust\nthis folder, is gone when it ends. Musher takes no reports of an agent on Codex yet.\n\nThe harness keeps its own sign-in, settings and permissions. It has the terminal, so\nCtrl-C is the harness's. Asked to stop with SIGTERM, or when the terminal closes, the\ncommand passes that on, and after 7 seconds it ends the harness. It never starts one\nagain. It exits with 0 when the harness did or when it was asked to stop, with 6 when\nthe harness failed, and with 130 when Ctrl-C ended it.\n\nThe harness has MUSHER_AGENT_BRIEFED in its environment, set to the agent's slug, which\nsays that the agent was told who it is.\n\n--dry-run prints the command, the files it would read, whole, and which fields of the\nspec would have no effect. It writes nothing and does not use the network.",
+      "long": "Start an agent in this terminal from its spec, an agent.yaml, and stay until it ends.\n\npath is the spec, or a folder that holds one. Without it, the spec is the one of the\nproject here, .musher/agent.yaml.\n\nThe agent runs on a harness that is installed here: Claude Code or Codex. The harness is\ntold who the agent is, its charter, and the charter of the desk it staffs. For what the\nagent is responsible for, the desk's charter wins where the two differ. The limits of\nboth apply, and the stricter one holds.\n\nThe desk is the one the agent staffs on Musher, or the one in the file that --desk names.\nWhen these are two different desks, the agent is not started. When Musher does not say\nwithin 15 seconds which desk it is, the command says so, and the agent starts with the\ndesk of the file, or without one.\n\nWhat follows -- is passed to the harness as it is, such as its own flags or a first prompt.\n\nMusher is told how the agent is while it runs, as by 'musher agent report'. The first\ntime, a person in your organization approves the agent in the browser, as with 'musher\nagent link'. Musher then shows the agent's name, title and health to the members of the\norganization. It does not receive the spec. When Musher cannot be told, the agent starts\nall the same and runs on. --no-connect leaves Musher out, and then only --desk names a\ndesk.\n\nOn Codex a conversation that began earlier cannot be resumed, because it would keep the\ninstructions it began with. What Codex saves of your choices in a run, such as to trust\nthis folder, is gone when it ends. Musher takes no reports of an agent on Codex yet.\n\nThe harness keeps its own sign-in, settings and permissions. It has the terminal, so\nCtrl-C is the harness's. Asked to stop with SIGTERM, or when the terminal closes, the\ncommand passes that on, and after 7 seconds it ends the harness. It never starts one\nagain. It exits with 0 when the harness did or when it was asked to stop, with 6 when\nthe harness failed, and with 130 when Ctrl-C ended it.\n\nThe harness has MUSHER_AGENT_BRIEFED in its environment, set to the agent's slug, which\nsays that the agent was told who it is.\n\n--dry-run prints the command, the files it would read, whole, and which fields of the\nspec would have no effect. It writes nothing and does not use the network, so a desk that\nonly Musher knows is not in it.",
       "usage": "musher agent run [path] [flags]",
       "arguments": [
         {
@@ -356,6 +356,8 @@
       "operations": [
         "list_organizations",
         "list_organization_agents",
+        "list_own_desk_staffings",
+        "read_held_desk",
         "report_agent_health"
       ],
       "flags": [
@@ -364,7 +366,7 @@
           "shorthand": "",
           "type": "string",
           "default": "",
-          "usage": "Desk the agent staffs, as a desk.yaml `file`",
+          "usage": "Desk the agent staffs, as a desk.yaml `file` (default: the one it staffs on Musher)",
           "persistent": false,
           "offerings": []
         },
@@ -409,7 +411,7 @@
           "shorthand": "",
           "type": "bool",
           "default": "false",
-          "usage": "Leave Musher out: do not sign in, and do not report how the agent is",
+          "usage": "Leave Musher out: do not sign in, read no desk there, and do not report how the agent is",
           "persistent": false,
           "offerings": []
         }

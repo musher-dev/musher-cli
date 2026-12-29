@@ -65,12 +65,12 @@ func TestAgentRunPrintsItsPlan(t *testing.T) {
 	}
 
 	first, _, _ := strings.Cut(stdout, "\n")
-	if want := "Atlas, Head of Platform from agents/atlas/agent.yaml would run on Claude Code 2.1.354, not connected to Musher"; first != want {
+	if want := "Atlas, Head of Platform from agents/atlas/agent.yaml would run on Claude Code 2.1.354, at the desk Platform from desks/platform/desk.yaml, not connected to Musher"; first != want {
 		t.Errorf("first line = %q, want %q", first, want)
 	}
 
 	for _, want := range []string{
-		"It staffs the desk Platform, from desks/platform/desk.yaml", "--model claude-opus-5-6 -p 'it'\\''s $(x)'", "mode 0400",
+		"--model claude-opus-5-6 -p 'it'\\''s $(x)'", "mode 0400",
 		"  Atlas never deploys.", "  Merge a change to CI.", "the stricter one holds", "spec.access",
 	} {
 		if !strings.Contains(stdout, want) {

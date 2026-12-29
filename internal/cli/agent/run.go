@@ -47,9 +47,14 @@ path is the spec, or a folder that holds one. Without it, the spec is the one of
 project here, .musher/agent.yaml.
 
 The agent runs on a harness that is installed here: Claude Code or Codex. The harness is
-told who the agent is, its charter, and with --desk the charter of the desk it staffs.
-For what the agent is responsible for, the desk's charter wins where the two differ. The
-limits of both apply, and the stricter one holds.
+told who the agent is, its charter, and the charter of the desk it staffs. For what the
+agent is responsible for, the desk's charter wins where the two differ. The limits of
+both apply, and the stricter one holds.
+
+The desk is the one the agent staffs on Musher, or the one in the file that --desk names.
+When these are two different desks, the agent is not started. When Musher does not say
+within 15 seconds which desk it is, the command says so, and the agent starts with the
+desk of the file, or without one.
 
 What follows -- is passed to the harness as it is, such as its own flags or a first prompt.
 
@@ -57,7 +62,8 @@ Musher is told how the agent is while it runs, as by 'musher agent report'. The 
 time, a person in your organization approves the agent in the browser, as with 'musher
 agent link'. Musher then shows the agent's name, title and health to the members of the
 organization. It does not receive the spec. When Musher cannot be told, the agent starts
-all the same and runs on. --no-connect leaves Musher out.
+all the same and runs on. --no-connect leaves Musher out, and then only --desk names a
+desk.
 
 On Codex a conversation that began earlier cannot be resumed, because it would keep the
 instructions it began with. What Codex saves of your choices in a run, such as to trust
@@ -73,7 +79,8 @@ The harness has MUSHER_AGENT_BRIEFED in its environment, set to the agent's slug
 says that the agent was told who it is.
 
 --dry-run prints the command, the files it would read, whole, and which fields of the
-spec would have no effect. It writes nothing and does not use the network.`
+spec would have no effect. It writes nothing and does not use the network, so a desk that
+only Musher knows is not in it.`
 
 func newAgentRunCmd(factory kit.Factory) *cobra.Command {
 	flags := &runFlags{}
@@ -89,14 +96,16 @@ func newAgentRunCmd(factory kit.Factory) *cobra.Command {
   musher agent run agents/atlas --harness claude-code --dry-run --json
   musher agent run agents/atlas --harness codex
   musher agent run agents/atlas -- "Look at what broke CI last night"`,
-		Operations: []string{"list_organizations", "list_organization_agents", "report_agent_health"},
+		Operations: []string{
+			"list_organizations", "list_organization_agents", "list_own_desk_staffings", "read_held_desk", "report_agent_health",
+		},
 		// It signs in itself, as the agent, and runs without.
 		Local: true,
 		Flags: func(set *pflag.FlagSet) {
 			set.StringVar(&flags.harness, "harness", "", "Harness to run the agent on (default: the one its spec names)")
-			set.StringVar(&flags.desk, "desk", "", "Desk the agent staffs, as a desk.yaml `file`")
+			set.StringVar(&flags.desk, "desk", "", "Desk the agent staffs, as a desk.yaml `file` (default: the one it staffs on Musher)")
 			set.BoolVar(&flags.dryRun, "dry-run", false, "Print how the agent would be started, and start nothing")
-			set.BoolVar(&flags.alone, "no-connect", false, "Leave Musher out: do not sign in, and do not report how the agent is")
+			set.BoolVar(&flags.alone, "no-connect", false, "Leave Musher out: do not sign in, read no desk there, and do not report how the agent is")
 			set.BoolVar(&flags.noBrowser, signin.FlagNoBrowser, false, signin.UsageNoBrowser)
 		},
 	}, func(ctx context.Context, c *kit.Call) error {
@@ -111,6 +120,10 @@ func newAgentRunCmd(factory kit.Factory) *cobra.Command {
 		plan, err := planRun(ctx, flags, dryRunDirectory)
 		if err != nil {
 			return err
+		}
+
+		if !flags.alone && flags.desk == "" {
+			plan.Warnings = append(plan.Warnings, "Musher was not asked which desk the agent staffs, so a desk there is not in this plan")
 		}
 
 		if c.Out.JSON {
@@ -157,6 +170,15 @@ type runPlan struct {
 
 	agent  *project.Agent
 	reader agenthealth.Harness
+	// staffs is the desk the agent is told of, or nil, and from is where it was read.
+	staffs *project.Desk
+	from   string
+	// chosen, options and machine are what a plan is made of beside the desk, and problem
+	// is what is wrong with the harness here.
+	chosen  harness.Harness
+	options *harness.Options
+	machine *computer.Computer
+	problem string
 	// settings and home are where the harness reads its briefing, if that is not in the
 	// folder of the run.
 	settings *harness.Settings
@@ -212,34 +234,47 @@ func planRun(ctx context.Context, flags *runFlags, directory func() (string, err
 		return nil, err
 	}
 
-	made.reader = agenthealth.ReaderOf(chosen.Name())
-	version, missing, problem := versionHere(ctx, chosen, made.reader)
+	made.chosen, made.machine, made.reader = chosen, computer.Read("."), agenthealth.ReaderOf(chosen.Name())
+
+	var version string
+
+	version, made.missing, made.problem = versionHere(ctx, chosen, made.reader)
 	made.Harness = usedHarness{Name: chosen.Name(), Product: chosen.Product(), Version: version}
 
 	made.settings = chosen.Settings()
-	options := &harness.Options{Agent: spec.Agent, Directory: folder, Version: version, Arguments: flags.own}
+	made.options = &harness.Options{Agent: spec.Agent, Directory: folder, Version: version, Arguments: flags.own}
 
-	err = readSettings(made.settings, options)
-	if err != nil {
+	if err := readSettings(made.settings, made.options); err != nil {
 		return nil, err
 	}
 
-	made.home = options.Home
+	made.home = made.options.Home
 
-	made.Plan, err = chosen.Plan(briefing.New(spec.Agent, desk, computer.Read(".")), options)
-	if err != nil {
-		return nil, err //nolint:wrapcheck // it says what stands in the way
-	}
-
-	// The plan hands the briefing over, whatever is in it.
-	made.Environment[env.AgentBriefed] = spec.Slug
-	made.missing = missing
-
-	if problem != "" {
-		made.Warnings = append(made.Warnings, problem)
+	if err := made.tell(desk, made.Desk); err != nil {
+		return nil, err
 	}
 
 	return made, nil
+}
+
+// tell makes the plan one that tells the agent of a desk, or of none when it is nil. from
+// says where the desk was read.
+func (p *runPlan) tell(desk *project.Desk, from string) error {
+	plan, err := p.chosen.Plan(briefing.New(p.agent, desk, p.machine), p.options)
+	if err != nil {
+		return err //nolint:wrapcheck // it says what stands in the way
+	}
+
+	// The plan hands the briefing over, whatever is in it.
+	plan.Environment[env.AgentBriefed] = p.agent.Slug
+
+	if p.problem != "" {
+		plan.Warnings = append(plan.Warnings, p.problem)
+	}
+
+	p.Plan, p.staffs, p.from = plan, desk, from
+
+	return nil
 }
 
 // versionHere asks a harness for its version, and says what is wrong with it.

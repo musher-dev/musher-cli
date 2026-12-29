@@ -45,6 +45,13 @@ func newStartPlatform(t *testing.T, does string) *authtest.AgentPlatform {
 func begin(t *testing.T, change func(*starter)) (stderr string, err error) {
 	t.Helper()
 
+	return beginIn(t.Context(), t, change)
+}
+
+// beginIn is begin until parent ends.
+func beginIn(parent context.Context, t *testing.T, change func(*starter)) (stderr string, err error) {
+	t.Helper()
+
 	log, err := os.Create("log")
 	if err != nil {
 		t.Fatal(err)
@@ -60,7 +67,7 @@ func begin(t *testing.T, change func(*starter)) (stderr string, err error) {
 		change(starter)
 	}
 
-	ctx := config.WithContext(out.WithContext(t.Context()), config.LoadWithOverrides(config.Overrides{}))
+	ctx := config.WithContext(out.WithContext(parent), config.LoadWithOverrides(config.Overrides{}))
 	err = starter.start(observability.WithLogger(ctx, slog.New(slog.NewTextHandler(log, nil))), out, &runFlags{})
 
 	return said.String(), err

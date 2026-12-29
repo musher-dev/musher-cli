@@ -83,8 +83,9 @@ same reporter ([decision 0003](../decisions/0003-the-cli-reports-how-an-agent-is
 `musher agent run` is for a person at a terminal. It starts the harness that the agent's spec names, once, and gives it
 the terminal until it ends. `--dry-run` prints how it would, and starts nothing
 ([decision 0008](../decisions/0008-one-command-starts-an-agent-from-its-spec.md)). What follows `--` is the harness's
-own, and is no argument of the command. It reports beside the harness as `agent link` does, and says nothing meanwhile,
-so its warnings come before the harness starts and after it ends.
+own, and is no argument of the command. It reads the desk that the agent staffs from Musher first. It reports beside the
+harness as `agent link` does, and says nothing meanwhile, so its warnings come before the harness starts and after it
+ends.
 
 ### Banned words
 

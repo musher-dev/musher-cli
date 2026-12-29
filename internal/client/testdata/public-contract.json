@@ -5446,6 +5446,72 @@
     ],
     "type": "object"
    },
+   "DeskDocumentResponse": {
+    "properties": {
+     "accessRequirements": {
+      "items": {
+       "$ref": "#/components/schemas/AccessRequirementResponse"
+      },
+      "type": "array"
+     },
+     "channels": {
+      "items": {
+       "$ref": "#/components/schemas/DeskChannelResponse"
+      },
+      "type": "array"
+     },
+     "charter": {
+      "type": "string"
+     },
+     "deskId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "handle": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "purpose": {
+      "type": "string"
+     },
+     "reportsTo": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "revision": {
+      "type": "integer"
+     },
+     "staffingId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "trust": {
+      "$ref": "#/components/schemas/StaffingTrust"
+     }
+    },
+    "required": [
+     "accessRequirements",
+     "channels",
+     "charter",
+     "deskId",
+     "handle",
+     "name",
+     "purpose",
+     "reportsTo",
+     "revision",
+     "staffingId",
+     "trust"
+    ],
+    "type": "object"
+   },
    "DeskHolderResponse": {
     "properties": {
      "id": {
@@ -14258,6 +14324,23 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/DeskResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/desks/{}/document": {
+   "get": {
+    "operationId": "read_held_desk",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeskDocumentResponse"
         }
        }
       }

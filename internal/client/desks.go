@@ -9,6 +9,7 @@ import (
 const (
 	routeOrgDesks      = "/v1/organizations/{org}/desks"
 	routeDesk          = "/v1/organizations/{org}/desks/{desk}"
+	routeHeldDesk      = "/v1/organizations/{org}/desks/{desk}/document"
 	routeDeskStaffings = "/v1/organizations/{org}/desks/{desk}/staffings"
 	routeStaffingEnd   = "/v1/organizations/{org}/desks/{desk}/staffings/{id}:end"
 	routeOwnStaffings  = "/v1/organizations/{org}/desk-staffings/mine"
@@ -82,13 +83,25 @@ type AccessRequirement struct {
 
 // Staffing binds whoever does a desk's work to that desk, until it is ended.
 type Staffing struct {
-	ID        string  `json:"id"`
-	DeskID    string  `json:"deskId"`
+	ID     string `json:"id"`
+	DeskID string `json:"deskId"`
+	// AgentID is the agent that staffs it, or "" when a member does.
+	AgentID   string  `json:"agentId,omitempty"`
 	Phase     string  `json:"phase"`
 	Trust     string  `json:"trust"`
 	StaffedAt APITime `json:"staffedAt"`
 	// DoneThrough is what the work is done through, as whoever staffs it said.
 	DoneThrough string `json:"doneThrough,omitempty"`
+}
+
+// HeldDesk is a desk that the caller staffs, written out for them.
+type HeldDesk struct {
+	DeskID  string `json:"deskId"`
+	Handle  string `json:"handle"`
+	Name    string `json:"name"`
+	Purpose string `json:"purpose"`
+	// Charter is one Markdown text, or "" for a desk that states none.
+	Charter string `json:"charter"`
 }
 
 // staffDeskInput staffs a desk. It names no agent, which makes the caller the
@@ -118,6 +131,18 @@ func (c *Client) GetDesk(ctx context.Context, orgID, deskID string) (*Desk, erro
 		method: http.MethodGet,
 		path:   []string{"v1", "organizations", orgID, "desks", deskID},
 		op:     routeDesk,
+	})
+
+	return desk, err
+}
+
+// ReadHeldDesk reads a desk that the caller staffs. It needs no permission, and any other
+// desk is not found.
+func (c *Client) ReadHeldDesk(ctx context.Context, orgID, deskID string) (*HeldDesk, error) {
+	desk, _, err := do[HeldDesk](ctx, c, request{
+		method: http.MethodGet,
+		path:   []string{"v1", "organizations", orgID, "desks", deskID, "document"},
+		op:     routeHeldDesk,
 	})
 
 	return desk, err

@@ -132,3 +132,38 @@ func TestLoadDeskRefuses(t *testing.T) {
 		t.Errorf("a file that is not there: %+v, %v", desk, err)
 	}
 }
+
+// TestProblemOfADesk is about a desk that Musher sent. What a file is refused for, it is
+// refused for too.
+func TestProblemOfADesk(t *testing.T) {
+	t.Parallel()
+
+	for name, given := range map[string]struct {
+		change func(*project.Desk)
+		want   string
+	}{
+		"nothing":             {func(*project.Desk) {}, ""},
+		"no charter":          {func(desk *project.Desk) { desk.Charter = "" }, ""},
+		"tabs and lines":      {func(desk *project.Desk) { desk.Charter = "## Never\n\n\t- Lie. \U0001F469\u200D\U0001F527" }, ""},
+		"another handle":      {func(desk *project.Desk) { desk.Slug = "Support" }, "its handle must be a lowercase name"},
+		"a long name":         {func(desk *project.Desk) { desk.Name = strings.Repeat("a", 201) }, "its name must be a text of 1 to 200"},
+		"no purpose":          {func(desk *project.Desk) { desk.Purpose = "" }, "its purpose must be a text of 1 to 280"},
+		"HTML":                {func(desk *project.Desk) { desk.Charter = "<b>All</b>" }, "its charter may not hold raw HTML"},
+		"too long":            {func(desk *project.Desk) { desk.Charter = strings.Repeat("a", 20001) }, "its charter must fit in 20000"},
+		"an escape":           {func(desk *project.Desk) { desk.Charter = "a\x1b[2Jb" }, "its charter may not hold control characters"},
+		"a one-byte escape":   {func(desk *project.Desk) { desk.Purpose = "a\u009b2Jb" }, "its purpose may not hold control characters"},
+		"a line written over": {func(desk *project.Desk) { desk.Charter = "Never\rAlways" }, "its charter may not hold control characters"},
+		"a text turned round": {func(desk *project.Desk) { desk.Name = "a\u202eb" }, "its name may not hold control characters"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			desk := &project.Desk{Slug: "support", Name: "Support", Purpose: "Answers customers.", Charter: "## Never\n\nLie."}
+			given.change(desk)
+
+			if got := desk.Problem(); !strings.HasPrefix(got, given.want) || (given.want == "") != (got == "") {
+				t.Errorf("problem = %q, want %q", got, given.want)
+			}
+		})
+	}
+}

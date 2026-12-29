@@ -18,6 +18,7 @@ type DeskAPI interface {
 	StaffDesk(ctx context.Context, orgID, deskID, doneThrough string) (*client.Staffing, error)
 	ListOwnStaffings(ctx context.Context, orgID string, limit int, cursor string) (*client.Page[client.Staffing], error)
 	EndStaffing(ctx context.Context, orgID, deskID, staffingID string) (*client.Staffing, error)
+	ReadHeldDesk(ctx context.Context, orgID, deskID string) (*client.HeldDesk, error)
 	ListWorkItems(ctx context.Context, orgID, deskID, phase string, limit int, cursor string) (*client.Page[client.WorkItem], error)
 	GetWorkItem(ctx context.Context, orgID, deskID, ref string) (*client.WorkItem, error)
 	AddWorkItem(ctx context.Context, orgID, deskID, key string, input client.AddWorkItemInput) (*client.WorkItem, error)
@@ -250,6 +251,52 @@ func (s *Service) ownStaffing(ctx context.Context, place deskPlace) (*client.Sta
 	}
 
 	return nil, noStaffing(place.wanted, nil)
+}
+
+// AgentsDesks reads the desks that the agent signed in here staffs, each written out for
+// it. There are none for a person's credential, whose desks are not an agent's, nor where
+// desks are turned off.
+func (s *Service) AgentsDesks(ctx context.Context) ([]client.HeldDesk, error) {
+	const unread = "Could not read which desk the agent staffs on Musher"
+
+	organization, err := s.Organization(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	mine := client.Pages(ctx, 0, "",
+		func(ctx context.Context, limit int, cursor string) (*client.Page[client.Staffing], error) {
+			return s.api.ListOwnStaffings(ctx, organization.ID, limit, cursor)
+		})
+
+	var desks []client.HeldDesk
+
+	for page, err := range mine {
+		if IsNotFound(err) {
+			return nil, nil
+		}
+
+		if err != nil {
+			return nil, Failure(unread, err)
+		}
+
+		for index := range page.Data {
+			if page.Data[index].AgentID == "" {
+				continue
+			}
+
+			// One that is not found was read a moment ago, so this is trouble and not the
+			// absence of a desk.
+			desk, err := s.api.ReadHeldDesk(ctx, organization.ID, page.Data[index].DeskID)
+			if err != nil {
+				return nil, Failure(unread, err)
+			}
+
+			desks = append(desks, *desk)
+		}
+	}
+
+	return desks, nil
 }
 
 // LeaveDesk ends the caller's staffing of a desk.

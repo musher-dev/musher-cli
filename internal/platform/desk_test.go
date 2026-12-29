@@ -19,9 +19,12 @@ type fakeDesks struct {
 	desks map[string]*client.Page[client.DeskSummary]
 	mine  map[string]*client.Page[client.Staffing]
 	desk  *client.Desk
+	held  *client.HeldDesk
 	// err fails every route but the lists of desks and of staffings, and staffErr
 	// only the staffing itself.
 	err, staffErr error
+	// mineErr fails the list of staffings.
+	mineErr error
 
 	asked []string
 }
@@ -60,7 +63,13 @@ func (f *fakeDesks) ListOwnStaffings(_ context.Context, _ string, _ int, cursor 
 		return page, nil
 	}
 
-	return &client.Page[client.Staffing]{}, nil
+	return &client.Page[client.Staffing]{}, f.mineErr
+}
+
+func (f *fakeDesks) ReadHeldDesk(_ context.Context, _, deskID string) (*client.HeldDesk, error) {
+	f.asked = append(f.asked, "read "+deskID)
+
+	return f.held, f.err
 }
 
 func (f *fakeDesks) EndStaffing(_ context.Context, _, deskID, staffingID string) (*client.Staffing, error) {
@@ -229,4 +238,33 @@ func TestLeaveDesk(t *testing.T) {
 
 	_, err := desksOf(&fakeDesks{}).LeaveDesk(t.Context(), testDeskID)
 	wantMessage(t, err, clierrors.ExitNotFound, "You do not staff the desk")
+}
+
+// TestAgentsDesks reads every page, and only the desks that an agent staffs.
+func TestAgentsDesks(t *testing.T) {
+	t.Parallel()
+
+	mine := secondPageStaffing()
+	mine["two"].Data[0].AgentID = "agent-1"
+
+	api := &fakeDesks{mine: mine, held: &client.HeldDesk{Handle: "support"}}
+
+	desks, err := desksOf(api).AgentsDesks(t.Context())
+	if err != nil || len(desks) != 1 || desks[0].Handle != "support" || strings.Join(api.asked, " ") != "read "+testDeskID {
+		t.Errorf("got %+v, %v, asked %q", desks, err, api.asked)
+	}
+
+	// Where desks are off there are none, and one that cannot be read is trouble.
+	if desks, err = desksOf(&fakeDesks{mineErr: notFound()}).AgentsDesks(t.Context()); err != nil || desks != nil {
+		t.Errorf("with desks turned off: %+v, %v", desks, err)
+	}
+
+	for name, api := range map[string]*fakeDesks{
+		"the staffings": {mineErr: &client.HTTPStatusError{Status: 403}},
+		"the desk":      {mine: mine, err: notFound()},
+	} {
+		if _, err := desksOf(api).AgentsDesks(t.Context()); err == nil || !strings.Contains(err.Error(), "Could not read which desk the agent staffs") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
 }

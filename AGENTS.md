@@ -112,6 +112,9 @@ depend on its environment, exit codes and documents.
   or chooses a flag, and an agent that cannot be told its charter is not started
   ([decision 0008](docs/decisions/0008-one-command-starts-an-agent-from-its-spec.md)). A change to what an agent is told
   shows in the saved plans: `go test ./internal/harness -update-golden`.
+- **An agent's desk comes from Musher, or from `--desk`**, and is known before anything is written. Its text is a stranger's:
+  `Desk.Problem` holds it to the rules of a file, and no part of it is printed as it is. Read it with
+  `list_own_desk_staffings` and `read_held_desk`: an agent may lack the permission that `get_desk` needs.
 - **Codex can drop a briefing and say nothing.** An agent on it starts only when Codex says that it would tell the briefing
   (`checkTold`). Before raising the version it was tried with, try resuming, a project's `.codex/config.toml` and a missing
   profile again.
