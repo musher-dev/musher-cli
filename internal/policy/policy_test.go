@@ -511,7 +511,7 @@ func TestAgentHealthReachesNothingElse(t *testing.T) {
 func TestAgentReportersCallOneOperation(t *testing.T) {
 	calls := map[string][]string{
 		"agent.go": {"ReportAgentHealth"}, "connect.go": {"Organization"}, "desk.go": {"AgentsDesks"}, "link.go": nil, "plan.go": nil, "run.go": nil, "settings.go": nil,
-		"start.go": nil,
+		"spec.go": {"SendAgentSpec"}, "start.go": nil,
 	}
 	seen := 0
 

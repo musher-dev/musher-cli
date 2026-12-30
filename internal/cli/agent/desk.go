@@ -21,14 +21,21 @@ const onMusher = "Musher"
 // asked shares the one, and the time a person takes to approve is not in it.
 type allowance struct{ left time.Duration }
 
-func (a *allowance) ask(ctx context.Context, what func(ctx context.Context) error) error {
+func (a *allowance) ask(ctx context.Context, what func(ctx context.Context) error) (err error) {
+	a.give(ctx, func(ctx context.Context) { err = what(ctx) })
+
+	return err
+}
+
+// give is ask for what says itself how it went.
+func (a *allowance) give(ctx context.Context, what func(ctx context.Context)) {
 	ctx, stop := context.WithTimeout(ctx, a.left)
 	defer stop()
 
 	began := time.Now()
 	defer func() { a.left -= time.Since(began) }()
 
-	return what(ctx)
+	what(ctx)
 }
 
 // consult asks Musher what has to be known before the agent is told anything: whether the

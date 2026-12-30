@@ -106,6 +106,8 @@ depend on its environment, exit codes and documents.
 
 - **The reporter reads and never acts**, and sends only versions, times, counts and fixed words
   ([decision 0003](docs/decisions/0003-the-cli-reports-how-an-agent-is-and-never-acts-on-it.md)).
+- **`agent link` and `agent run` send the agent's spec**, whole, and only as the agent. Say so before the first time, and
+  never print what Musher answers about it: the file may hold a secret (decision 0003, "The spec").
 - **Supervisors depend on it.** Do not change exit codes 2, 14 and 16, how many lines it says on stderr, that it ends
   within 10 seconds of SIGTERM, or that `--help` works for `agent report` and `agent link`. `desk work sync` keeps the same.
 - **`agent run` plans first.** `internal/briefing` and `internal/harness` stay pure, a document's text never reaches a shell

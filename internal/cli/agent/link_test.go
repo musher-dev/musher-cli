@@ -102,8 +102,12 @@ func TestAFirstLinkSignsTheAgentIn(t *testing.T) {
 		t.Errorf("asked for %q, %q", name, title)
 	}
 
+	if slug := fake.Link().Get("agent_slug"); slug != "balto" {
+		t.Errorf("asked for the slug %q", slug)
+	}
+
 	for _, said := range []string{
-		"Read .musher/agent.yaml: Balto, Looks after the platform", "Musher does not receive the spec yet", "Signed in as the agent Balto",
+		"Read .musher/agent.yaml: Balto, Looks after the platform", "Musher keeps a copy of the whole file", "Signed in as the agent Balto",
 	} {
 		if strings.Count(stderr, said) != 1 {
 			t.Errorf("stderr = %q, want %q in it once", stderr, said)

@@ -44,6 +44,7 @@ func Parse(file string, raw []byte) (*Document, []Diagnostic) {
 		return nil, reader.found
 	}
 
+	reader.doc.text = string(raw)
 	reader.src = newSource(raw)
 
 	if root := reader.compose(); root != nil {

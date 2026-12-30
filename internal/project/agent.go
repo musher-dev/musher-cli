@@ -4,11 +4,16 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"github.com/musher-dev/musher-cli/internal/document"
 )
 
 // Agent is what an agent document says of the agent. A text the document leaves out is
 // "".
 type Agent struct {
+	// Document is what all of this was read from.
+	Document *document.Document
+
 	Slug        string
 	DisplayName string
 	// Title is "" for an agent with no job title.
@@ -73,7 +78,10 @@ func LoadAgent(name string) (*Agent, *Report, error) {
 		return nil, nil, &PathError{Path: name, Reason: "is not an agent document: its kind is " + report.Documents[0].Kind}
 	}
 
-	return agentIn(rootOf(source)), report, nil
+	agent := agentIn(rootOf(source))
+	agent.Document = source
+
+	return agent, report, nil
 }
 
 // agentIn reads a valid agent document.

@@ -86,7 +86,7 @@ agent/conditions.d in Musher's runtime directory.`,
 			return err
 		}
 
-		return reportAgent(ctx, factory.Service, c.Out, flags, reader)
+		return reportAgent(ctx, factory.Service, c.Out, flags, reader, nil)
 	}), besideAgent)
 }
 
@@ -128,8 +128,10 @@ func reportedOn(flags *reportFlags, stated string) (agenthealth.Harness, error) 
 	return agenthealth.ReaderOf(known[0].Name()), nil
 }
 
+// reportAgent reports until it is stopped. A spec, which only `agent link` has, is sent
+// before the first report.
 func reportAgent(
-	ctx context.Context, signIn signedIn, out *output.Writer, flags *reportFlags, reader agenthealth.Harness,
+	ctx context.Context, signIn signedIn, out *output.Writer, flags *reportFlags, reader agenthealth.Harness, spec *specToSend,
 ) error {
 	ctx, stop := service.Context(ctx)
 	defer stop()
@@ -142,9 +144,16 @@ func reportAgent(
 	}
 
 	reporter := &agentReporter{signIn: signIn}
+	send := reporter.send
+
+	if spec != nil && !flags.dryRun {
+		spec.first(withoutRequestLogs(ctx), reporter, out, flags.once)
+
+		send = spec.after(reporter, say)
+	}
 
 	if !flags.once && !flags.dryRun {
-		return agenthealth.Run(withoutRequestLogs(ctx), monitor, reporter.send, say) //nolint:wrapcheck // the use case says what failed
+		return agenthealth.Run(withoutRequestLogs(ctx), monitor, send, say) //nolint:wrapcheck // the use case says what failed
 	}
 
 	report := monitor.Read(ctx)

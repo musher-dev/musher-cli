@@ -107,6 +107,8 @@ func TestTypesMatchThePublicContract(t *testing.T) {
 		"GET /v1/organizations/{}/registry-credentials":          {response: Page[RegistryCredential]{}},
 		"GET /v1/organizations/{}/agents":                        {response: Page[Agent]{}},
 		"PUT /v1/organizations/{}/agents/mine/health-report":     {AgentHealthReport{}, AgentHealthReceipt{}},
+		"PUT /v1/organizations/{}/agents/mine/spec":              {sendAgentSpecInput{}, AgentSpecSent{}},
+		"GET /v1/organizations/{}/agents/{}/spec/revisions":      {response: Page[AgentSpecRevision]{}},
 		"GET /v1/organizations/{}/desks":                         {response: Page[DeskSummary]{}},
 		"GET /v1/organizations/{}/desks/{}":                      {response: Desk{}},
 		"POST /v1/organizations/{}/desks/{}/staffings":           {staffDeskInput{}, Staffing{}},

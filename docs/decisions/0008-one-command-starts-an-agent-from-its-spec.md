@@ -57,12 +57,13 @@ nothing of a person who asks the CLI to start one.
 14. **Musher is told how the agent is, if it can be.** The command signs the agent in as `agent link` does, before the
     harness starts, and reports beside it as `agent report` does. It waits for a person only where one can approve, and
     tells them first what Musher will show and to whom. Failing is a warning, and never keeps an agent from starting or
-    stops one. Musher does not receive the spec yet.
+    stops one. Musher is then sent the spec, [as decision 0003 says](0003-the-cli-reports-how-an-agent-is-and-never-acts-on-it.md#the-spec),
+    after the line that says what is started.
 15. **The desk is the one the agent staffs on Musher.** `--desk` names one as a file instead. The command asks as the
     agent, which needs no permission for that, and its first line says which desk it is and where it was read. See
     [below](#the-desk).
-16. **Musher has 15 seconds at most**, for all it is asked before the harness starts: whom the sign-in acts as, and which
-    desk the agent staffs. The time a person takes to approve is not in it.
+16. **Musher has 15 seconds at most**, for all it is asked before the harness starts: whom the sign-in acts as, which desk
+    the agent staffs, and to keep the spec. The time a person takes to approve is not in it.
 
 ### The desk
 
@@ -165,7 +166,7 @@ holds the briefing to the vendored schema. `TestClaudeCodeRefusesToRunUntold` an
 
 `TestBothHarnessesAreToldTheDeskOnMusher`, `TestCodexIsAskedAboutTheDeskToo`, `TestADeskThatMusherDoesNotName`,
 `TestADeskInAFileAndOnMusher` and `TestADeskOnMusherThatCannotBeTold` hold the table of desks, and
-`TestOneBoundOverAllThatMusherIsAsked` the one limit on waiting.
+`TestOneBoundOverAllThatMusherIsAsked` and `TestNoAnswerAboutTheSpecKeepsAnAgent` the one limit on waiting.
 
 `internal/rundir` tests who may write above a run and that no link is followed. `test/script` runs the real program around
 a harness in a pseudo-terminal: `TestAgentRunInATerminal` for Ctrl-C and a terminal that closes, `TestAgentRunIsSuspended`

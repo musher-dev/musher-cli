@@ -45,6 +45,7 @@ const (
 	parameterError    = "error"
 	parameterAgent    = "agent_name"
 	parameterTitle    = "agent_title"
+	parameterSlug     = "agent_slug"
 )
 
 var (
@@ -88,6 +89,9 @@ type Agent struct {
 	Name string
 	// Title is what the agent does, or "".
 	Title string
+	// Slug is the metadata.slug of the agent's spec, by which it is known again whatever
+	// it is called, or "". A server that does not know the parameter goes by the name.
+	Slug string
 }
 
 // discovered is what the API and its authorization server say about signing in.
@@ -241,6 +245,10 @@ func (a *attempt) link(redirect string) string {
 
 		if a.agent.Title != "" {
 			query.Set(parameterTitle, a.agent.Title)
+		}
+
+		if a.agent.Slug != "" {
+			query.Set(parameterSlug, a.agent.Slug)
 		}
 	}
 

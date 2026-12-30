@@ -18,14 +18,14 @@ stderr 'nobody can approve it without an interactive terminal'
 # a dry run signs in nowhere, and only its report is on stdout
 exec $MUSHER_BIN --no-color --no-input agent link --dry-run balto
 stdout '^{'
-stderr 'Musher does not receive the spec yet'
+stderr 'Musher keeps a copy of the whole file'
 
 # whom a spec asks to act as is accepted, and no line says that it took effect
 exec $MUSHER_BIN --no-color --no-input agent link --dry-run agents/rover
 stdout '^{'
 ! stdout 'ITSELF'
 stderr 'Read agents/rover/agent.yaml: Rover, Release engineer'
-stderr 'Musher does not receive the spec yet'
+stderr 'Musher keeps a copy of the whole file'
 ! stderr '(actsAs|ITSELF)'
 [full] exec $MUSHER_BIN --no-color validate agents/rover/agent.yaml
 [full] stderr 'Found nothing wrong in 1 document'
