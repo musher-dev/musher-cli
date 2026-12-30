@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -66,6 +67,66 @@ func TestProcessesRace(t *testing.T) {
 	}
 
 	raceCheck(t, store, service, shared)
+}
+
+// TestAWaitingStoreGetsATurn has one store write again and again, and another beside it
+// that wants to write now and then. How many changes the first makes meanwhile says how
+// fair the wait is, on a slow machine too.
+func TestAWaitingStoreGetsATurn(t *testing.T) {
+	t.Parallel()
+
+	const (
+		turns = 5
+		most  = 50
+	)
+
+	path := filepath.Join(t.TempDir(), "worklists.db")
+	busy, waiting := openStore(t, path), openStore(t, path)
+
+	var changes atomic.Int64
+
+	ctx, cancel := context.WithCancel(t.Context())
+	writing, ended := make(chan struct{}), make(chan struct{})
+
+	go func() {
+		defer close(ended)
+
+		for ctx.Err() == nil {
+			err := busy.Write(ctx, desk, func(deskwork.Writer) error {
+				if changes.Add(1) == 1 {
+					close(writing)
+				}
+
+				time.Sleep(20 * time.Millisecond) // a slow disk
+
+				return nil
+			})
+			if err != nil && ctx.Err() == nil {
+				t.Error(err)
+
+				return
+			}
+		}
+	}()
+
+	defer func() {
+		cancel()
+		<-ended
+	}()
+
+	<-writing
+
+	for range turns {
+		before := changes.Load()
+
+		if err := waiting.Write(t.Context(), desk, func(deskwork.Writer) error { return nil }); err != nil {
+			t.Fatal(err)
+		}
+
+		if passed := changes.Load() - before; passed > most {
+			t.Fatalf("%d changes went first", passed)
+		}
+	}
 }
 
 func raceSetUp(t *testing.T, service *deskwork.Service) (shared string) {

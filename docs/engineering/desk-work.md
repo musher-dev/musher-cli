@@ -178,6 +178,8 @@ network share.
 
 - Any number of sessions can use it at once. Each change takes the write lock before it reads, so none is lost. A
   session that is killed halfway leaves nothing half done.
+- A session that waits for the lock gets a turn, also beside others that keep writing. After 15 seconds without one it
+  gives up, and nothing is changed.
 - Nothing is deleted. Every change is a line in a log that is only added to, with who made it and when.
 - Different versions of `musher` can use one file, until Musher has agreed to the claim of one of its desks. Writing that
   answer down raises the file from version 2 to 3, which a `musher` older than 0.8.11 refuses, naming both versions. There is no
