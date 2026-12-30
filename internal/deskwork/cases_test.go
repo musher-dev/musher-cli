@@ -17,8 +17,8 @@ import (
 	"github.com/musher-dev/musher-cli/internal/testutil"
 )
 
-// The worklist cases and schema are the specification's, read from the desk
-// release that contracts/vendor/specifications/vendored.json pins.
+// The worklist cases and schema are the specification's, read from the
+// pack that contracts/vendor/specifications/vendored.json pins.
 const (
 	casesFile  = "conformance/behavior.json"
 	schemaFile = "interfaces/desk-work.schema.json"
@@ -74,27 +74,12 @@ func TestSpecificationCases(t *testing.T) {
 	}
 }
 
-// deskRelease is the vendored release of the desk specification.
-func deskRelease(t *testing.T) *testutil.SpecRelease {
-	t.Helper()
-
-	for _, release := range testutil.LoadSpecReleases(t) {
-		if release.Family() == "desk" {
-			return release
-		}
-	}
-
-	t.Fatal("no desk release is vendored")
-
-	return nil
-}
-
 func readCases(t *testing.T) []behaviorCase {
 	t.Helper()
 
 	var cases []behaviorCase
 
-	deskRelease(t).Decode(t, casesFile, &cases)
+	testutil.LoadSpecification(t, "desk").Decode(t, casesFile, &cases)
 
 	if len(cases) == 0 {
 		t.Fatal("no cases")
@@ -277,7 +262,7 @@ func worklistSchema(t *testing.T) *jsonschema.Schema {
 
 	var document any
 
-	deskRelease(t).Decode(t, schemaFile, &document)
+	testutil.LoadSpecification(t, "desk").Decode(t, schemaFile, &document)
 
 	compiler := jsonschema.NewCompiler()
 	compiler.AssertFormat()

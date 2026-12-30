@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://specifications.musher.dev/project/v2.3.0/project.schema.json",
+  "$id": "https://specifications.musher.dev/releases/v2.20.0/project/project.schema.json",
   "title": "Musher Project Document",
   "description": "A project config, .musher/config.yaml: the file that marks a directory as a Musher project and states the project's slug. It holds no deployment setting, no local state and no secret, and its presence grants no trust.",
   "$comment": "Structural validation only. Where the file sits and which component documents the image keys name are semantic rules, because each reads the item around the document. See spec.md §6.",

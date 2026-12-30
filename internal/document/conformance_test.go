@@ -10,11 +10,8 @@ import (
 	"github.com/musher-dev/musher-cli/internal/testutil"
 )
 
-// coreFamily is the release with a parser corpus and no schema.
-const coreFamily = "core"
-
 // conformanceCase is a case of a family's corpus, in the format of
-// docs/conformance.md in the specifications repository.
+// conformance.md in the specifications pack.
 type conformanceCase struct {
 	ID       string         `json:"id"`
 	Phase    document.Phase `json:"phase"`
@@ -34,9 +31,9 @@ type expectedDiagnostic struct {
 	Severity document.Severity `json:"severity"`
 }
 
-// loadCases reads a release's corpus through its index, which is what decides
+// loadCases reads a specification's corpus through its index, which is what decides
 // that a case exists.
-func loadCases(t *testing.T, rel *testutil.SpecRelease) []*conformanceCase {
+func loadCases(t *testing.T, spec *testutil.Specification) []*conformanceCase {
 	t.Helper()
 
 	var index struct {
@@ -44,31 +41,31 @@ func loadCases(t *testing.T, rel *testutil.SpecRelease) []*conformanceCase {
 		Cases  []*conformanceCase `json:"cases"`
 	}
 
-	rel.Decode(t, "conformance/cases.json", &index)
+	spec.Decode(t, "conformance/cases.json", &index)
 
-	if index.Family != rel.Family() || len(index.Cases) == 0 {
-		t.Fatalf("%s indexes %d cases of %q", rel.Tag, len(index.Cases), index.Family)
+	if index.Family != spec.Name || len(index.Cases) == 0 {
+		t.Fatalf("%s indexes %d cases of %q", spec.Name, len(index.Cases), index.Family)
 	}
 
 	for _, tc := range index.Cases {
 		directory := "conformance/" + tc.Path
 
-		rel.Decode(t, directory+"/metadata.json", tc)
+		spec.Decode(t, directory+"/metadata.json", tc)
 
 		file := directory + "/case.yaml"
 		if tc.Document != "" {
 			file = directory + "/tree/" + tc.Document
 		}
 
-		source, ok := rel.Files[file]
+		source, ok := spec.Files[file]
 		if !ok {
-			t.Fatalf("%s holds no %s", rel.Archive.Path, file)
+			t.Fatalf("%s holds no %s", spec.Name, file)
 		}
 
 		tc.source = source
 
 		if tc.Expected == "fail" {
-			rel.Decode(t, directory+"/diagnostics.json", &tc.want)
+			spec.Decode(t, directory+"/diagnostics.json", &tc.want)
 		}
 	}
 
@@ -80,7 +77,7 @@ func check(t *testing.T, family string, tc *conformanceCase) []document.Diagnost
 	t.Helper()
 
 	doc, diagnostics := document.Parse(tc.ID, tc.source)
-	if doc == nil || family == coreFamily {
+	if doc == nil || family == testutil.CoreSpecification {
 		return diagnostics
 	}
 
@@ -93,27 +90,26 @@ func check(t *testing.T, family string, tc *conformanceCase) []document.Diagnost
 }
 
 // TestConformance runs every document case of core's corpus and of each family
-// this package has a schema for. A desk release has none: the CLI reads the
-// worklist cases it holds, not desk documents. A parser
-// or structural case must be accepted, or refused in its phase with each
+// this package has a schema for. A parser or structural case must be accepted, or refused in its phase with each
 // diagnostic it declares. A case of a later phase must reach that phase: this
 // package decides nothing else about it.
 func TestConformance(t *testing.T) {
 	t.Parallel()
 
-	for _, rel := range testutil.LoadSpecReleases(t) {
-		if rel.Schema == nil && rel.Family() != coreFamily {
-			continue
-		}
+	names := []string{testutil.CoreSpecification}
+	for _, family := range document.Families() {
+		names = append(names, string(family))
+	}
 
-		t.Run(rel.Family(), func(t *testing.T) {
+	for _, name := range names {
+		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			for _, tc := range loadCases(t, rel) {
+			for _, tc := range loadCases(t, testutil.LoadSpecification(t, name)) {
 				t.Run(tc.ID, func(t *testing.T) {
 					t.Parallel()
 
-					got := check(t, rel.Family(), tc)
+					got := check(t, name, tc)
 					ours := tc.Phase == document.PhaseParser || tc.Phase == document.PhaseStructural
 
 					if !ours || tc.Expected != "fail" {
@@ -171,10 +167,6 @@ func render(t *testing.T, diagnostics []document.Diagnostic) string {
 func TestCodesAreRegistered(t *testing.T) {
 	t.Parallel()
 
-	releases := testutil.LoadSpecReleases(t)
-
-	core := releases[slices.IndexFunc(releases, func(r *testutil.SpecRelease) bool { return r.Family() == coreFamily })]
-
 	var registry struct {
 		Diagnostics []struct {
 			Code   document.Code    `json:"code"`
@@ -182,7 +174,7 @@ func TestCodesAreRegistered(t *testing.T) {
 		} `json:"diagnostics"`
 	}
 
-	core.Decode(t, "registry/diagnostics.json", &registry)
+	testutil.LoadSpecification(t, testutil.CoreSpecification).Decode(t, "registry/diagnostics.json", &registry)
 
 	phases := map[document.Code][]document.Phase{}
 	for _, entry := range registry.Diagnostics {

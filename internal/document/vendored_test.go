@@ -4,134 +4,91 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/musher-dev/musher-cli/internal/document"
 	"github.com/musher-dev/musher-cli/internal/testutil"
 )
 
-func digest(data []byte) string {
-	sum := sha256.Sum256(data)
-
-	return hex.EncodeToString(sum[:])
-}
-
-// TestVendoredReleasesMatchTheirPins proves offline that each archive is the
-// pinned release's asset, byte for byte, that it is the release it is pinned
-// as, and that the schema in the binary is the one it holds.
-func TestVendoredReleasesMatchTheirPins(t *testing.T) {
+// TestPackMatchesItsPin proves offline that the archive is the pinned release's
+// asset, byte for byte, and that it is the release it is pinned as, here and in
+// .repo/dependencies.toml.
+func TestPackMatchesItsPin(t *testing.T) {
 	t.Parallel()
 
-	for _, rel := range testutil.LoadSpecReleases(t) {
-		t.Run(rel.Family(), func(t *testing.T) {
-			t.Parallel()
+	pack := testutil.LoadSpecPack(t)
 
-			if got := digest(rel.Bytes); got != rel.Archive.SHA256 {
-				t.Errorf("%s has sha256 %s, the pin says %s", rel.Archive.Path, got, rel.Archive.SHA256)
-			}
+	sum := sha256.Sum256(pack.Bytes)
+	if got := hex.EncodeToString(sum[:]); got != pack.Archive.SHA256 {
+		t.Errorf("%s has sha256 %s, the pin says %s", pack.Archive.Path, got, pack.Archive.SHA256)
+	}
 
-			var record struct {
-				Version string `json:"version"`
-				Tag     string `json:"tag"`
-				Commit  string `json:"commit"`
-			}
+	var record struct {
+		Version string `json:"version"`
+		Tag     string `json:"tag"`
+		Commit  string `json:"commit"`
+	}
 
-			rel.Decode(t, "release.json", &record)
+	if err := json.Unmarshal(pack.Files["release.json"], &record); err != nil {
+		t.Fatal(err)
+	}
 
-			if record.Version != rel.Version || record.Tag != rel.Tag || record.Commit != rel.Commit {
-				t.Errorf("%s is %+v, the pin says %s %s", rel.Archive.Path, record, rel.Tag, rel.Commit)
-			}
+	if record.Version != pack.Version || record.Tag != pack.Tag || record.Commit != pack.Commit {
+		t.Errorf("%s is %+v, the pin says %s %s", pack.Archive.Path, record, pack.Tag, pack.Commit)
+	}
 
-			if rel.Schema == nil {
-				return
-			}
+	declared, err := os.ReadFile(filepath.Join("..", "..", ".repo", "dependencies.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
 
-			schema, err := os.ReadFile(filepath.Join("schemas", filepath.Base(rel.Schema.Path)))
-			if err != nil {
-				t.Fatal(err)
-			}
+	entry := "repository = \"specifications\"\noutput = \"pack\"\nversion = \"" + pack.Version + "\"\n"
+	if !strings.Contains(string(declared), entry) {
+		t.Errorf(".repo/dependencies.toml does not declare the pack at %s", pack.Version)
+	}
 
-			if got := digest(schema); got != rel.Schema.SHA256 {
-				t.Errorf("%s has sha256 %s, the pin says %s", rel.Schema.Path, got, rel.Schema.SHA256)
-			}
+	archives, err := filepath.Glob(filepath.Join(testutil.SpecVendorDir(), "*.tar.gz"))
+	if err != nil {
+		t.Fatal(err)
+	}
 
-			if !bytes.Equal(schema, rel.Files[rel.Family()+".schema.json"]) {
-				t.Errorf("%s is not the schema in %s", rel.Schema.Path, rel.Archive.Path)
-			}
-		})
+	if len(archives) != 1 {
+		t.Errorf("%v are vendored, and one pack is pinned", archives)
 	}
 }
 
-// TestVendoredReleasesAgree holds every family to the releases it was built on,
-// so that one cannot move without the others it names.
-func TestVendoredReleasesAgree(t *testing.T) {
+// TestSchemasAreThePacks holds each schema in the binary to the pack, and the
+// schemas there are to the families this package checks.
+func TestSchemasAreThePacks(t *testing.T) {
 	t.Parallel()
 
-	releases := testutil.LoadSpecReleases(t)
-	pinned := map[string]string{}
+	var want []string
 
-	for _, rel := range releases {
-		pinned[rel.Family()] = rel.Version
-	}
+	for _, family := range document.Families() {
+		name := string(family) + ".schema.json"
+		want = append(want, filepath.Join("schemas", name))
 
-	for _, rel := range releases {
-		var specification struct {
-			Requires map[string]string `json:"requires"`
-		}
-
-		rel.Decode(t, "specification.json", &specification)
-
-		for family, version := range specification.Requires {
-			if pinned[family] != version {
-				t.Errorf("%s is built on %s %s, and %q is vendored", rel.Tag, family, version, pinned[family])
-			}
-		}
-	}
-}
-
-// TestNothingIsVendoredWithoutAPin catches an archive or schema left behind by
-// an update, and a family with a schema but no corpus to prove it.
-func TestNothingIsVendoredWithoutAPin(t *testing.T) {
-	t.Parallel()
-
-	var archives, schemas, families []string
-
-	for _, rel := range testutil.LoadSpecReleases(t) {
-		archives = append(archives, filepath.Join(testutil.SpecVendorDir(), rel.Archive.Path))
-
-		if rel.Schema != nil {
-			schemas = append(schemas, filepath.Join("schemas", filepath.Base(rel.Schema.Path)))
-			families = append(families, rel.Family())
-		}
-	}
-
-	for pattern, want := range map[string][]string{
-		filepath.Join(testutil.SpecVendorDir(), "*.tar.gz"): archives,
-		filepath.Join("schemas", "*.*"):                     schemas,
-	} {
-		got, err := filepath.Glob(pattern)
+		schema, err := os.ReadFile(filepath.Join("schemas", name))
 		if err != nil {
 			t.Fatal(err)
 		}
 
-		slices.Sort(want)
-
-		if !slices.Equal(got, want) {
-			t.Errorf("%s holds %v, vendored.json pins %v", pattern, got, want)
+		if !bytes.Equal(schema, testutil.LoadSpecification(t, string(family)).Files[name]) {
+			t.Errorf("%s is not the pack's; copy it from there", name)
 		}
 	}
 
-	slices.Sort(families)
-
-	var known []string
-	for _, family := range document.Families() {
-		known = append(known, string(family))
+	got, err := filepath.Glob(filepath.Join("schemas", "*.*"))
+	if err != nil {
+		t.Fatal(err)
 	}
 
-	if !slices.Equal(known, families) {
-		t.Errorf("the package checks %v, vendored.json pins schemas for %v", known, families)
+	if !slices.Equal(got, want) {
+		t.Errorf("schemas/ holds %v, and the package checks %v", got, want)
 	}
 }

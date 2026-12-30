@@ -10,8 +10,8 @@ import (
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
-// protocolFiles is the protocol registry of the vendored component release
-// (component v2 §6.4), one file for each protocol.
+// protocolFiles is the protocol registry of the vendored component
+// specification (component v2 §6.4), one file for each protocol.
 //
 //go:embed protocols/*.json
 var protocolFiles embed.FS

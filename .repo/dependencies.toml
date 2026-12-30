@@ -16,45 +16,8 @@ version = "56.13.1"
 interfaces = ["runner-http", "chat-bridge"]
 description = "The runner surface (/runner/v1) runner mode calls with the run attempt token: internal/runner/api is generated from openapi/runner.json (task generate:runner-client). And what crosses between the chat bridge and Musher's relay: internal/chatbridge/wire has the types, and its tests hold every event and command to the schemas."
 
-# The specification families are built on one another and move together.
 [[dependencies]]
 repository = "specifications"
-output = "core-release"
-version = "2.17.0"
-description = "The core specification: the YAML profile internal/document parses by, the diagnostics registry its codes come from, and the parser conformance corpus."
-
-[[dependencies]]
-repository = "specifications"
-output = "component-release"
-version = "2.10.0"
-description = "The component document format: its schema, embedded in the binary, and its conformance corpus."
-
-[[dependencies]]
-repository = "specifications"
-output = "blueprint-release"
-version = "2.11.0"
-description = "The blueprint document format: its schema, embedded in the binary, and its conformance corpus."
-
-[[dependencies]]
-repository = "specifications"
-output = "listing-release"
-version = "2.6.0"
-description = "The listing document format: its schema, embedded in the binary, and its conformance corpus."
-
-[[dependencies]]
-repository = "specifications"
-output = "agent-release"
-version = "2.5.0"
-description = "The agent document format: its schema, embedded in the binary, and its conformance corpus."
-
-[[dependencies]]
-repository = "specifications"
-output = "desk-release"
-version = "2.7.0"
-description = "The desk specification: the worklist schema and cases internal/deskwork is tested against."
-
-[[dependencies]]
-repository = "specifications"
-output = "project-release"
-version = "2.3.0"
-description = "The project config format: its schema, embedded in the binary, and its conformance corpus."
+output = "pack"
+version = "2.20.0"
+description = "Core and every family of the specifications: the YAML profile internal/document parses by, the schemas embedded in the binary, the registries its codes and rules come from, the worklist and briefing schemas, and the conformance corpora the tests run."

@@ -91,7 +91,7 @@ depend on its environment, exit codes and documents.
 [docs/engineering/desk-work.md](docs/engineering/desk-work.md) is the reference.
 
 - **Every rule is in `deskwork.Service`.** Tools and commands call it and add none. It passes the specification's cases in the
-  vendored desk release: change the specification first, then move the pin.
+  vendored specifications pack: change the specification first, then move the pin.
 - **People read and agents write.** Never add a command that edits a worklist.
 - **No network and no sign-in**, not even through another package. `musher desk work sync` is a program of its own
   ([decision 0006](docs/decisions/0006-the-worklist-is-local-first-and-a-separate-program-syncs-it.md)).
