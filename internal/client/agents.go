@@ -137,7 +137,10 @@ const (
 // acts as. An API that does not know agents that sign themselves in sends neither
 // it nor the connections.
 type Agent struct {
-	ID          string            `json:"id"`
+	ID string `json:"id"`
+	// Slug is the metadata.slug of the agent's spec, which never changes, or "" for an
+	// agent that has none yet.
+	Slug        string            `json:"slug,omitempty"`
 	DisplayName string            `json:"displayName"`
 	Title       string            `json:"title"`
 	IsCaller    bool              `json:"isCaller"`

@@ -40,6 +40,13 @@ type connection struct {
 	checked bool
 	check   func(ctx context.Context) error
 
+	// acting is the agent, without an ID where Musher did not say which one it is.
+	acting *client.Agent
+	// asking is what is left of the time that Musher may be asked before the agent starts.
+	asking *allowance
+	// approved says that a person has just let the agent in, and was told what is sent.
+	approved bool
+
 	mu      sync.Mutex
 	trouble error
 	since   time.Time
@@ -57,17 +64,19 @@ func (s *starter) connect(
 	hushed := *out
 	hushed.Quiet = true
 
-	conn = &connection{reporter: &agentReporter{signIn: s.signIn}}
+	conn = &connection{reporter: &agentReporter{signIn: s.signIn}, asking: asking}
 	conn.check = func(ctx context.Context) error {
-		return signInAs(ctx, &hushed, spec, func(context.Context, *output.Writer, *oauth.Agent) (*client.Agent, error) {
+		_, err := signInAs(ctx, &hushed, spec, func(context.Context, *output.Writer, *oauth.Agent) (*client.Agent, error) {
 			return nil, clierrors.New(clierrors.ExitAuth, "The agent is not signed in any more")
 		})
+
+		return err
 	}
 
 	var asked *oauth.Agent
 
 	err := asking.ask(ctx, func(ctx context.Context) error {
-		err := signInAs(ctx, &hushed, spec, func(_ context.Context, _ *output.Writer, agent *oauth.Agent) (*client.Agent, error) {
+		acting, err := signInAs(ctx, &hushed, spec, func(_ context.Context, _ *output.Writer, agent *oauth.Agent) (*client.Agent, error) {
 			asked = agent
 
 			return &client.Agent{DisplayName: agent.Name}, nil
@@ -75,6 +84,8 @@ func (s *starter) connect(
 		if err != nil || asked != nil {
 			return err
 		}
+
+		conn.acting = acting
 
 		// Nothing has looked at a key that was given for this run yet. Only an answer of
 		// Musher's says that it is good, and that Musher is there.
@@ -93,12 +104,12 @@ func (s *starter) connect(
 			return nil, agenthealth.Describe(err)
 		}
 
-		if acting.DisplayName != asked.Name {
+		if !isAgent(acting, spec) {
 			trouble = "The agent was approved as " + wording.Printable(acting.DisplayName) +
 				". Make that the displayName in its spec, or it is not connected the next time"
 		}
 
-		conn.checked = true
+		conn.checked, conn.acting, conn.approved = true, acting, true
 
 		return conn, trouble
 	}
@@ -136,7 +147,8 @@ func approveToRun(openBrowser bool) approval {
 
 	return func(ctx context.Context, out *output.Writer, asked *oauth.Agent) (*client.Agent, error) {
 		if prompt.New(out).CanPrompt() {
-			out.ForPerson().Info("Musher will show the agent's name, title and health to the members of your organization. " +
+			out.ForPerson().Info("Musher will show the agent's name, title and health to the members of your organization, " +
+				"and keeps a copy of its whole spec file for them to read, where that is turned on. " +
 				"To leave Musher out, press Ctrl-C and add --no-connect")
 		}
 

@@ -8,7 +8,7 @@ deciders: ["@justinmerrell"]
 # 0003 — The CLI reports how an agent is, and never acts on it
 
 [0008](0008-one-command-starts-an-agent-from-its-spec.md) adds a command that starts an agent. This record stays true of
-`agent report` and `agent link`.
+`agent report` and `agent link`. [Below](#the-spec) is what the two commands that know an agent's spec send of it.
 
 ## Context
 
@@ -44,8 +44,32 @@ people can let it run there. Anthropic's terms also bar other programs from hand
 8. **It is signed in as the agent**, with whatever the CLI is signed in with, and does not look for updates of itself.
 9. **`musher agent link` keeps to all of this.** It reads the agent's spec, `.musher/agent.yaml`, signs the agent in when
    nobody is signed in, and then is the same reporter. It starts, stops and changes nothing of the agent's, writes
-   nothing into its folder, and replaces nobody's sign-in. Musher does not receive the spec yet: of
-   it, only the agent's name and title are sent, to ask for the approval.
+   nothing into its folder, and replaces nobody's sign-in. It sends the agent's name, title and slug to ask for the
+   approval, and then the spec. Point 3 is about reports, and stays true of them. `agent report` has no spec, and sends
+   none.
+
+### The spec
+
+`agent link` and `agent run` send the agent's spec, so that people can read on Musher what an agent runs with and what it ran
+with before. Both follow these rules:
+
+- **The whole file, byte for byte**, as it was when it passed the check here. A changed copy would not be what the agent
+  runs with, and its digest would not be the file's.
+- **A person is told before the first time.** `agent link` says it on every start, and `agent run` once for each agent on
+  a machine. Musher shows the text to members of the organization, and a spec may hold what nobody meant to show.
+- **Only as the agent.** Before a key that was given for this run sends the file, it sends an empty document. Musher
+  refuses that to an agent as not valid and to anybody else as forbidden. A person's key so sends nothing of the file.
+- **Only when Musher does not have it.** The digest of the newest text there is compared first. An agent's own key may not
+  read that, so it sends the file each time, and Musher keeps nothing twice.
+- **The file is the original.** Nothing is read back, and what Musher keeps changes neither the agent nor what it may do.
+- **No answer about it ends anything.** Reports go on and the agent starts. What passes by itself is tried again after a
+  later report by `agent link`, at least a minute on, which speaks of it only if it lasts, or by the next `agent run`.
+  Nothing is said where the platform answers 404, which it does where an organization has this turned off.
+- **No answer is repeated.** Somebody may have typed a secret into the file, so the words are the CLI's own. Of the
+  problems that Musher finds, only the codes and their places in the file are shown.
+
+An agent is the one the spec is about when its slug is the same, whatever it is called now, or, as before Musher knew slugs,
+when its name is. If the names agree and the slugs do not, Musher refuses the spec and the reports go on.
 
 ### What another program can add
 
@@ -80,6 +104,10 @@ this shape. Where a file and the CLI, or two files, speak of one type, the `FALS
 - **Reading Claude Code's own files.** They say more, such as when a usage limit ends. They also hold credentials and
   conversations, and their shape is nobody's promise.
 - **Hooks in Claude Code that report.** They change the agent's configuration, and a session that is stuck runs none.
+- **Remembering here which text was sent.** Another machine may have sent another one since. Musher knows.
+- **Leaving out parts of the spec**, such as its comments. It would not be the file any more, and would look safer than it
+  is.
+- **Ending `agent link` when Musher refuses the spec.** An agent that runs well would stop being reported because of a file.
 - **A field for a message.** It would help a person most, and it is where a prompt or a path would leak.
 
 ## Consequences
@@ -99,6 +127,9 @@ this shape. Where a file and the CLI, or two files, speak of one type, the `FALS
 ## Enforcement
 
 `internal/policy` `TestAgentHealthReachesNothingElse` and depguard's `agent_health_isolation` keep `internal/agenthealth`
-from the worklist, the platform's other operations, credentials and Claude Code's files. `TestAgentReportCallsOneOperation`
-holds the command to one operation. `TestReportHoldsNothingPersonal` builds a report from outputs full of what must not
+from the worklist, the platform's other operations, credentials and Claude Code's files. `TestAgentReportersCallOneOperation`
+lists what each file of the commands may call. `TestReportHoldsNothingPersonal` builds a report from outputs full of what must not
 leave the machine. `TestRunKeepsOnThroughEveryError` holds the loop to its one end.
+
+`TestSendAgentSpec` holds the order of what is asked before a spec is sent, `TestAPersonsKeySendsNothingOfTheSpec` a
+person's key to nothing, and `TestWhyASpecIsNotTaken` every refusal to words of the CLI's own.

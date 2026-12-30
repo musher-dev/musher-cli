@@ -77,14 +77,14 @@ does `musher work` ([decision 0002](../decisions/0002-agents-change-a-local-work
 that edits one. `musher desk work sync` sends one to Musher, and changes it only by what Musher answers.
 
 `musher agent report` runs beside an agent with nobody watching, so it skips the updater and the update notice too, and
-writes nothing to stdout. `musher agent link` checks the agent's spec, signs the agent in if it is not, and then is the
-same reporter ([decision 0003](../decisions/0003-the-cli-reports-how-an-agent-is-and-never-acts-on-it.md)).
+writes nothing to stdout. `musher agent link` checks the agent's spec, signs the agent in if it is not, sends the spec, and
+then is the same reporter ([decision 0003](../decisions/0003-the-cli-reports-how-an-agent-is-and-never-acts-on-it.md)).
 
 `musher agent run` is for a person at a terminal. It starts the harness that the agent's spec names, once, and gives it
 the terminal until it ends. `--dry-run` prints how it would, and starts nothing
 ([decision 0008](../decisions/0008-one-command-starts-an-agent-from-its-spec.md)). What follows `--` is the harness's
 own, and is no argument of the command. It reads the desk that the agent staffs from Musher first. It reports beside the
-harness as `agent link` does, and says nothing meanwhile, so its warnings come before the harness starts and after it
+harness as `agent link` does, sends the spec before the harness starts, and says nothing meanwhile, so its warnings come before the harness starts and after it
 ends.
 
 ### Banned words

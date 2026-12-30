@@ -405,6 +405,16 @@
        }
       ]
      },
+     "slug": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "sponsorUserId": {
       "anyOf": [
        {
@@ -431,8 +441,96 @@
      "phase",
      "reporting",
      "runsOnHostedAgentId",
+     "slug",
      "sponsorUserId",
      "title"
+    ],
+    "type": "object"
+   },
+   "AgentSpecRevisionListResponse": {
+    "properties": {
+     "data": {
+      "items": {
+       "$ref": "#/components/schemas/AgentSpecRevisionSummaryResponse"
+      },
+      "type": "array"
+     },
+     "meta": {
+      "$ref": "#/components/schemas/PaginationMeta"
+     }
+    },
+    "required": [
+     "data",
+     "meta"
+    ],
+    "type": "object"
+   },
+   "AgentSpecRevisionSummaryResponse": {
+    "properties": {
+     "receivedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "revision": {
+      "type": "integer"
+     },
+     "sha256": {
+      "type": "string"
+     },
+     "sizeBytes": {
+      "type": "integer"
+     },
+     "specificationRelease": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "receivedAt",
+     "revision",
+     "sha256",
+     "sizeBytes",
+     "specificationRelease"
+    ],
+    "type": "object"
+   },
+   "AgentSpecSentResponse": {
+    "properties": {
+     "agentId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "isNew": {
+      "type": "boolean"
+     },
+     "receivedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "revision": {
+      "type": "integer"
+     },
+     "sha256": {
+      "type": "string"
+     },
+     "sizeBytes": {
+      "type": "integer"
+     },
+     "slug": {
+      "type": "string"
+     },
+     "specificationRelease": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "agentId",
+     "isNew",
+     "receivedAt",
+     "revision",
+     "sha256",
+     "sizeBytes",
+     "slug",
+     "specificationRelease"
     ],
     "type": "object"
    },
@@ -8698,6 +8796,16 @@
     ],
     "type": "object"
    },
+   "SendAgentSpecRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "document": {}
+    },
+    "required": [
+     "document"
+    ],
+    "type": "object"
+   },
    "SentAction": {
     "enum": [
      "add",
@@ -13292,6 +13400,20 @@
         }
        ]
       }
+     },
+     {
+      "in": "query",
+      "name": "slug",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
      }
     ],
     "responses": {
@@ -13326,6 +13448,71 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/AgentHealthReportedResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/agents/mine/spec": {
+   "put": {
+    "operationId": "send_agent_spec",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SendAgentSpecRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentSpecSentResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/agents/{}/spec/revisions": {
+   "get": {
+    "operationId": "list_agent_spec_revisions",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "cursor",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentSpecRevisionListResponse"
         }
        }
       }
@@ -15619,7 +15806,7 @@
    }
   }
  },
- "sha256": "b563f1f3ec4e78cc1919e89e74a706663c5e51f244ff6820940c2a32ae165e66",
+ "sha256": "83f6da091680b5ee371baa8ff60eeec1960ff72b29a49c8e70f06a140ec7d5df",
  "source": "platform-api/contracts/openapi/public.json",
- "version": "56.2.0"
+ "version": "56.5.0"
 }

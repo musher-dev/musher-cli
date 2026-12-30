@@ -25,6 +25,8 @@ type SignInPlatform struct {
 	Answers map[string]string
 	// Statuses replace 200, by path.
 	Statuses map[string]int
+	// Serves answers a path in place of both, one request at a time.
+	Serves map[string]http.HandlerFunc
 
 	// Declines makes the person say no to a sign-in.
 	Declines bool
@@ -40,7 +42,7 @@ type SignInPlatform struct {
 func NewSignInPlatform(t *testing.T) *SignInPlatform {
 	t.Helper()
 
-	fake := &SignInPlatform{Statuses: map[string]int{}}
+	fake := &SignInPlatform{Statuses: map[string]int{}, Serves: map[string]http.HandlerFunc{}}
 	fake.Server = httptest.NewServer(fake)
 	t.Cleanup(fake.Close)
 
@@ -94,6 +96,12 @@ func (p *SignInPlatform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
+
+	if serve := p.Serves[r.URL.Path]; serve != nil {
+		serve(w, r)
+
+		return
+	}
 
 	answer, known := p.Answers[r.URL.Path]
 	status := p.Statuses[r.URL.Path]

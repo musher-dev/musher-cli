@@ -337,7 +337,7 @@ func TestAnAgentIsNamedOnlyToAServerThatTakesIt(t *testing.T) {
 		fake.server["musher_agent_name_parameter_supported"] = takes
 
 		attempt := signIn(fake)
-		attempt.Agent = &oauth.Agent{Name: "Balto & co", Title: "Looks after the platform"}
+		attempt.Agent = &oauth.Agent{Name: "Balto & co", Title: "Looks after the platform", Slug: "balto"}
 
 		var browser sync.WaitGroup
 
@@ -351,7 +351,8 @@ func TestAnAgentIsNamedOnlyToAServerThatTakesIt(t *testing.T) {
 
 		browser.Wait()
 
-		if takes && (err != nil || fake.link.Get("agent_name") != "Balto & co" || fake.link.Get("agent_title") != "Looks after the platform") {
+		if takes && (err != nil || fake.link.Get("agent_name") != "Balto & co" || fake.link.Get("agent_title") != "Looks after the platform" ||
+			fake.link.Get("agent_slug") != "balto") {
 			t.Errorf("Run = %v, with the link %v", err, fake.link)
 		}
 

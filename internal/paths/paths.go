@@ -191,6 +191,17 @@ func AgentReporterFile() (string, error) {
 	return filepath.Join(root, "agent", "reporter-id"), nil
 }
 
+// AgentSpecsToldDir returns the directory that keeps of which agents a person on this
+// machine was told that their spec is sent to Musher.
+func AgentSpecsToldDir() (string, error) {
+	root, err := stateRoot()
+	if err != nil {
+		return "", err
+	}
+
+	return filepath.Join(root, "agent", "specs-told"), nil
+}
+
 // AgentConditionsDir returns the directory where other programs of the same user
 // leave what they know about the agent, for the health reporter to pass on.
 func AgentConditionsDir() (string, error) {

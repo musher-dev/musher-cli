@@ -4,15 +4,15 @@
   "source": {
     "repository": "platform-api",
     "path": "platform-api/contracts/openapi/public.json",
-    "release": "56.2.0",
-    "commit": "ae7f002144665ec54ca4a19fce1ed11d823b1571",
-    "sha256": "b563f1f3ec4e78cc1919e89e74a706663c5e51f244ff6820940c2a32ae165e66"
+    "release": "56.5.0",
+    "commit": "7a437196f6f5ce49e2c6df748ad5f4d4bbe03cb1",
+    "sha256": "83f6da091680b5ee371baa8ff60eeec1960ff72b29a49c8e70f06a140ec7d5df"
   },
   "counts": {
-    "mapped": 115,
-    "planned": 398,
+    "mapped": 117,
+    "planned": 400,
     "excluded": 84,
-    "total": 597
+    "total": 601
   },
   "operations": [
     {"id": "accept_invitation", "method": "POST", "path": "/v1/invitations:accept", "status": "excluded", "reason": "Consent is given on a page in the browser, never in the CLI."},
@@ -169,6 +169,8 @@
     {"id": "get_agent", "method": "GET", "path": "/v1/organizations/{organization_id}/agents/{agent_id}", "status": "planned", "group": "agent"},
     {"id": "get_agent_access_report", "method": "GET", "path": "/v1/organizations/{organization_id}/agents/{agent_id}/access-report", "status": "planned", "group": "agent"},
     {"id": "get_agent_health_report", "method": "GET", "path": "/v1/organizations/{organization_id}/agents/{agent_id}/health-report", "status": "planned", "group": "agent"},
+    {"id": "get_agent_spec", "method": "GET", "path": "/v1/organizations/{organization_id}/agents/{agent_id}/spec", "status": "planned", "group": "agent"},
+    {"id": "get_agent_spec_revision", "method": "GET", "path": "/v1/organizations/{organization_id}/agents/{agent_id}/spec/revisions/{revision}", "status": "planned", "group": "agent"},
     {"id": "get_agent_staffing", "method": "GET", "path": "/v1/organizations/{organization_id}/desks/staffed-by/{agent_id}", "status": "planned", "group": "organization"},
     {"id": "get_ai_model", "method": "GET", "path": "/v1/ai-models/{author}/{model}", "status": "planned", "group": "model"},
     {"id": "get_ai_model_by_id", "method": "GET", "path": "/v1/ai-models/{ai_model_id}", "status": "planned", "group": "model"},
@@ -302,6 +304,7 @@
     {"id": "list_agent_key_pairs", "method": "GET", "path": "/v1/organizations/{organization_id}/hosted-agents/{agent_id}/key-pairs", "status": "planned", "group": "agent"},
     {"id": "list_agent_keys", "method": "GET", "path": "/v1/organizations/{organization_id}/agents/{agent_id}/keys", "status": "excluded", "reason": "Agent keys are managed in the Console only."},
     {"id": "list_agent_service_tokens", "method": "GET", "path": "/v1/organizations/{organization_id}/hosted-agents/{agent_id}/service-tokens", "status": "planned", "group": "agent"},
+    {"id": "list_agent_spec_revisions", "method": "GET", "path": "/v1/organizations/{organization_id}/agents/{agent_id}/spec/revisions", "status": "mapped", "command": "agent link"},
     {"id": "list_ai_models", "method": "GET", "path": "/v1/ai-models", "status": "planned", "group": "model"},
     {"id": "list_api_keys", "method": "GET", "path": "/v1/organizations/{organization_id}/api-keys", "status": "planned", "command": "api-key list"},
     {"id": "list_assigned_tasks", "method": "GET", "path": "/v1/assigned-tasks", "status": "planned", "group": "assistant"},
@@ -539,6 +542,7 @@
     {"id": "rotate_vendor_credential", "method": "POST", "path": "/v1/organizations/{organization_id}/vendor-accounts/{account_id}/credentials:rotate", "status": "planned", "group": "connection"},
     {"id": "search_catalog_listings", "method": "GET", "path": "/v1/catalog/listings:search", "status": "mapped", "command": "listing list"},
     {"id": "search_codebase_files", "method": "GET", "path": "/v1/organizations/{organization_id}/codebases/{codebase_id}/files:search", "status": "planned", "group": "codebase"},
+    {"id": "send_agent_spec", "method": "PUT", "path": "/v1/organizations/{organization_id}/agents/mine/spec", "status": "mapped", "command": "agent link"},
     {"id": "send_hosted_agent_chat_message", "method": "POST", "path": "/v1/organizations/{organization_id}/hosted-agents/{agent_id}/chat/threads/{thread_id}/messages", "status": "planned", "group": "agent"},
     {"id": "set_active_organization", "method": "POST", "path": "/v1/sessions/current:setActiveOrganization", "status": "excluded", "reason": "The CLI picks the organization per command, not in the session."},
     {"id": "set_agent_always_on", "method": "PUT", "path": "/v1/organizations/{organization_id}/agents/{agent_id}/always-on", "status": "planned", "group": "agent"},

@@ -46,15 +46,23 @@ there while it runs. Run it beside the agent. In order, it:
      your organization approves it in the browser. In a container or over SSH the
      browser cannot come back to this machine: --no-browser prints a link whose page
      shows a code to paste here;
-  3. reports how the agent is until stopped with Ctrl-C or SIGTERM, as 'musher
+  3. sends the spec, if Musher does not have this text of it yet;
+  4. reports how the agent is until stopped with Ctrl-C or SIGTERM, as 'musher
      agent report' does and with its exit codes.
 
-Musher does not receive the spec yet. Only the agent's name and title are sent, to
-ask for the approval, and then its reports. The spec's actsAs changes nothing here:
-it is a request, Musher decides whom the agent acts as, and the sign-in is always as
-itself.
+What leaves this machine is the agent's name, title and slug, to ask for the approval,
+the spec, and the reports. The spec is sent whole, byte for byte with its comments, so
+keep secrets out of it. Musher keeps each text it was sent, and members of your
+organization who may see its agents can read them. The file here stays the original,
+and what Musher keeps changes nothing about the agent. Where an organization does not
+have this turned on, the spec stays here. When Musher does not take the spec, the
+command says why and reports all the same.
+
+The spec's actsAs changes nothing here: it is a request, Musher decides whom the agent
+acts as, and the sign-in is always as itself.
 
 With MUSHER_API_KEY set to the agent's own key, it uses that and opens no browser.
+With the key of a person it sends nothing of the spec.
 It never replaces the sign-in of a person or of another agent: set MUSHER_PROFILE
 to keep this agent's sign-in apart.
 
@@ -64,7 +72,7 @@ Like the report, it starts, stops and changes nothing of the agent's.`,
   musher agent link --no-browser
   MUSHER_PROFILE=balto musher agent link
   musher agent link --once`,
-		Operations: []string{"list_organizations", "list_organization_agents", "report_agent_health"},
+		Operations: []string{"list_organizations", "list_organization_agents", "list_agent_spec_revisions", "send_agent_spec", "report_agent_health"},
 		// It signs in itself, as the agent.
 		Local: true,
 		Flags: func(set *pflag.FlagSet) {
@@ -92,15 +100,17 @@ func linkAgent(ctx context.Context, signIn signedIn, c *kit.Call, flags *reportF
 
 	c.Out.Success("Read %s: %s", wording.Printable(spec.File), who(spec.Agent))
 
-	c.Out.Info("Musher does not receive the spec yet, only how the agent is")
+	c.Out.Info("Musher keeps a copy of the whole file for the members of the organization, where that is turned on")
+
+	var acting *client.Agent
 
 	if !flags.dryRun {
-		if err := signInAs(ctx, c.Out, spec.Agent, approve); err != nil {
+		if acting, err = signInAs(ctx, c.Out, spec.Agent, approve); err != nil {
 			return err
 		}
 	}
 
-	return reportAgent(ctx, signIn, c.Out, flags, reader)
+	return reportAgent(ctx, signIn, c.Out, flags, reader, newSpecToSend(spec.Agent, spec.File, acting))
 }
 
 // agentSpec is an agent's document, and the file it came from, with slashes.
@@ -177,8 +187,9 @@ func agentSpecFile(command, path string) (string, error) {
 
 // signInAs makes sure that reports go out as the agent. It uses the credential that
 // is there and asks for an approval only when there is none: whoever else is signed
-// in here stays signed in.
-func signInAs(ctx context.Context, out *output.Writer, spec *project.Agent, approve approval) error {
+// in here stays signed in. It answers the agent, which has no ID when only Musher can
+// say whose the credential is: a key that was given for this run.
+func signInAs(ctx context.Context, out *output.Writer, spec *project.Agent, approve approval) (*client.Agent, error) {
 	cfg := config.FromContext(ctx)
 
 	// Whoever gives a key for this run has chosen who it acts as.
@@ -186,43 +197,50 @@ func signInAs(ctx context.Context, out *output.Writer, spec *project.Agent, appr
 	if found && !given.IsSession && !session.IsStoredAPIKey(given.Source) {
 		out.Info("Using the API key given for this run")
 
-		return nil
+		return &client.Agent{}, nil
 	}
 
 	_, api, err := session.NewAPIClientFromContext(ctx)
 	if clierrors.ExitsWith(err, clierrors.ExitAuth) {
 		if _, stored := auth.GetSession(cfg.APIURL(), cfg.ActiveProfileName()); stored {
-			return signInEnded(err, spec)
+			return nil, signInEnded(err, spec)
 		}
 
 		return askToSignIn(ctx, out, spec, approve)
 	}
 
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	acting, err := signin.ActingAgent(ctx, api, "Could not check whom the sign-in stored here acts as")
 
 	switch {
 	case clierrors.ExitsWith(err, clierrors.ExitAuth):
-		return signInEnded(err, spec)
+		return nil, signInEnded(err, spec)
 	case err != nil:
-		return err //nolint:wrapcheck // it says what failed
+		return nil, err //nolint:wrapcheck // it says what failed
 	case acting == nil:
-		return notThisAgent("a person", spec, "To link the agent beside it, ")
-	case acting.DisplayName != spec.DisplayName:
-		return notThisAgent("the agent "+wording.Printable(acting.DisplayName), spec,
+		return nil, notThisAgent("a person", spec, "To link the agent beside it, ")
+	case !isAgent(acting, spec):
+		return nil, notThisAgent("the agent "+wording.Printable(acting.DisplayName), spec,
 			"If they are the same agent, make displayName in the spec agree. If not, ")
 	}
 
 	out.Success("Signed in already as the agent %s", wording.Printable(acting.DisplayName))
 
-	return nil
+	return acting, nil
+}
+
+// isAgent reports whether an agent on Musher is the one a spec is about. The slug says so
+// whatever the agent is called now. The name alone still does, as it did before Musher
+// knew slugs: when the two have different ones, Musher says that of the spec.
+func isAgent(acting *client.Agent, spec *project.Agent) bool {
+	return acting.DisplayName == spec.DisplayName || (acting.Slug != "" && acting.Slug == spec.Slug)
 }
 
 // askToSignIn signs the agent in with a person's approval.
-func askToSignIn(ctx context.Context, out *output.Writer, spec *project.Agent, approve approval) error {
+func askToSignIn(ctx context.Context, out *output.Writer, spec *project.Agent, approve approval) (*client.Agent, error) {
 	// A spec may hold a line break or an invisible character, which a sign-in may not.
 	for _, stated := range []struct {
 		field, value string
@@ -232,7 +250,7 @@ func askToSignIn(ctx context.Context, out *output.Writer, spec *project.Agent, a
 			continue
 		}
 
-		return &clierrors.CLIError{
+		return nil, &clierrors.CLIError{
 			Message: fmt.Sprintf("The agent cannot sign in with the %s in its spec: it must be one line of 1 to %d characters",
 				stated.field, stated.limit),
 			Hint: "Shorten it, and leave out line breaks and invisible characters",
@@ -240,17 +258,17 @@ func askToSignIn(ctx context.Context, out *output.Writer, spec *project.Agent, a
 		}
 	}
 
-	acting, err := approve(ctx, out, &oauth.Agent{Name: spec.DisplayName, Title: spec.Title})
+	acting, err := approve(ctx, out, &oauth.Agent{Name: spec.DisplayName, Title: spec.Title, Slug: spec.Slug})
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	if acting.DisplayName != spec.DisplayName {
+	if !isAgent(acting, spec) {
 		out.Warning("The agent was approved as %s. Make that the displayName in its spec, or the next link refuses the sign-in as another agent's",
 			wording.Printable(acting.DisplayName))
 	}
 
-	return nil
+	return acting, nil
 }
 
 // approveInBrowser is the sign-in of `musher auth login --agent`. Where nobody can

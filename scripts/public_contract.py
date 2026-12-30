@@ -68,6 +68,8 @@ OPERATIONS = [
     "DELETE /v1/organizations/{}/registry-credentials/{}",
     "GET /v1/organizations/{}/agents",
     "PUT /v1/organizations/{}/agents/mine/health-report",
+    "PUT /v1/organizations/{}/agents/mine/spec",
+    "GET /v1/organizations/{}/agents/{}/spec/revisions",
     "GET /v1/organizations/{}/desks",
     "GET /v1/organizations/{}/desks/{}",
     "POST /v1/organizations/{}/desks/{}/staffings",

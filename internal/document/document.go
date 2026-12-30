@@ -17,6 +17,7 @@ import (
 // Document is a document that passed the parser phase.
 type Document struct {
 	file string
+	text string
 	root *node
 }
 
@@ -34,6 +35,11 @@ type node struct {
 // File is the name the document was parsed under.
 func (d *Document) File() string {
 	return d.file
+}
+
+// Text is the document as its author wrote it, byte for byte.
+func (d *Document) Text() string {
+	return d.text
 }
 
 // Value is the document as JSON values: nil, bool, int64, float64, string,

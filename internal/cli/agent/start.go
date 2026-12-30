@@ -91,6 +91,8 @@ func (s *starter) start(parent context.Context, out *output.Writer, flags *runFl
 		out.Warning("%s", warning)
 	}
 
+	conn.sendSpec(ctx, out, plan)
+
 	return s.attend(ctx, out, plan, conn)
 }
 

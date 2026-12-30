@@ -61,9 +61,14 @@ What follows -- is passed to the harness as it is, such as its own flags or a fi
 Musher is told how the agent is while it runs, as by 'musher agent report'. The first
 time, a person in your organization approves the agent in the browser, as with 'musher
 agent link'. Musher then shows the agent's name, title and health to the members of the
-organization. It does not receive the spec. When Musher cannot be told, the agent starts
-all the same and runs on. --no-connect leaves Musher out, and then only --desk names a
-desk.
+organization. When Musher cannot be told, the agent starts all the same and runs on.
+--no-connect leaves Musher out, and then only --desk names a desk.
+
+Musher is also sent the spec, whole and byte for byte with its comments, when it does not
+have this text of it yet, so keep secrets out of it. It keeps each text it was sent, and
+members of your organization who may see its agents can read them. The file here stays the
+original. The spec stays here with --no-connect, with the key of a person, and where the
+organization does not have this turned on. The desk's file is never sent.
 
 On Codex a conversation that began earlier cannot be resumed, because it would keep the
 instructions it began with. What Codex saves of your choices in a run, such as to trust
@@ -97,7 +102,8 @@ func newAgentRunCmd(factory kit.Factory) *cobra.Command {
   musher agent run agents/atlas --harness codex
   musher agent run agents/atlas -- "Look at what broke CI last night"`,
 		Operations: []string{
-			"list_organizations", "list_organization_agents", "list_own_desk_staffings", "read_held_desk", "report_agent_health",
+			"list_organizations", "list_organization_agents", "list_own_desk_staffings", "read_held_desk",
+			"list_agent_spec_revisions", "send_agent_spec", "report_agent_health",
 		},
 		// It signs in itself, as the agent, and runs without.
 		Local: true,
@@ -105,7 +111,7 @@ func newAgentRunCmd(factory kit.Factory) *cobra.Command {
 			set.StringVar(&flags.harness, "harness", "", "Harness to run the agent on (default: the one its spec names)")
 			set.StringVar(&flags.desk, "desk", "", "Desk the agent staffs, as a desk.yaml `file` (default: the one it staffs on Musher)")
 			set.BoolVar(&flags.dryRun, "dry-run", false, "Print how the agent would be started, and start nothing")
-			set.BoolVar(&flags.alone, "no-connect", false, "Leave Musher out: do not sign in, read no desk there, and do not report how the agent is")
+			set.BoolVar(&flags.alone, "no-connect", false, "Leave Musher out: do not sign in, read no desk there, send no spec, and do not report how the agent is")
 			set.BoolVar(&flags.noBrowser, signin.FlagNoBrowser, false, signin.UsageNoBrowser)
 		},
 	}, func(ctx context.Context, c *kit.Call) error {
