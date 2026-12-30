@@ -3,9 +3,12 @@ package update
 import (
 	"errors"
 	"os"
+	"os/user"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/musher-dev/musher-cli/internal/paths"
 )
 
 // installed makes a copy of musher in a directory of its own, keeps musher's
@@ -148,6 +151,74 @@ func TestSudoRemovesTheReceipt(t *testing.T) {
 
 	if entries, err := os.ReadDir(os.Getenv("MUSHER_DATA_HOME")); err != nil || len(entries) != 0 {
 		t.Errorf("the data directory has %v, %v, want nothing", entries, err)
+	}
+}
+
+// TestSudoWithAnotherHome is `sudo musher update --version` where sudo makes the home folder
+// root's: the receipt is in that of the person who ran it.
+func TestSudoWithAnotherHome(t *testing.T) {
+	binary := installed(t)
+	home := t.TempDir()
+	receipt := paths.InstallReceiptFileOf(home)
+
+	original := homeOf
+
+	t.Cleanup(func() { homeOf = original })
+
+	homeOf = func(name string) (string, error) {
+		if name != "somebody" {
+			return "", errors.New("no such user")
+		}
+
+		return home, nil
+	}
+
+	if err := os.MkdirAll(filepath.Dir(receipt), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, test := range []struct {
+		sudoUser, named string
+		isGone          bool
+	}{
+		{sudoUser: "", named: binary},
+		{sudoUser: "a stranger", named: binary},
+		{sudoUser: "somebody", named: binary + "-other"},
+		{sudoUser: "somebody", named: binary, isGone: true},
+	} {
+		if err := os.WriteFile(receipt, []byte(test.named+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		t.Setenv("SUDO_USER", test.sudoUser)
+
+		if err := RemoveReceipt(binary); err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := os.Stat(receipt); errors.Is(err, os.ErrNotExist) != test.isGone {
+			t.Errorf("sudo of %q, and a receipt of %s: %v", test.sudoUser, test.named, err)
+		}
+
+		// Only a file less: nothing there is root's now.
+		if entries, err := os.ReadDir(filepath.Dir(receipt)); err != nil || test.isGone && len(entries) != 0 {
+			t.Errorf("the folder has %v, %v", entries, err)
+		}
+	}
+}
+
+func TestHomeOf(t *testing.T) {
+	me, err := user.Current()
+	if err != nil {
+		t.Skip(err)
+	}
+
+	if home, err := homeOf(me.Username); err != nil || home != me.HomeDir {
+		t.Errorf("homeOf() = %q, %v, want %q", home, err, me.HomeDir)
+	}
+
+	if home, err := homeOf("nobody-has-this-name"); err == nil {
+		t.Errorf("a stranger has the home %q", home)
 	}
 }
 

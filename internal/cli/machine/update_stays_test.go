@@ -1,10 +1,12 @@
 package machine
 
 import (
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -120,6 +122,109 @@ func TestAChosenVersionStays(t *testing.T) {
 
 	if requests := hub.requests(); len(requests) != asked {
 		t.Errorf("it asked for %q after it was installed by name", requests[asked:])
+	}
+}
+
+// TestTheLatestChosenByName is a version that was the latest already: there is nothing to
+// install when the copy is to update itself again.
+func TestTheLatestChosenByName(t *testing.T) {
+	t.Parallel()
+
+	hub := newGitHub(t)
+	hub.publishItself(t, "1.2.3")
+
+	musher := install(t, hub, "1.0.0")
+	musher.byInstaller(t)
+
+	if got := musher.run(t, "update", "--version", "1.2.3"); got.code != 0 {
+		t.Fatal(got.String())
+	}
+
+	musher.becomes("1.2.3")
+
+	// Neither of these is a person who asks for the latest.
+	for _, flag := range []string{"--json", "--background"} {
+		if got := musher.run(t, "update", flag); got.code != 0 || musher.receipt(t) != "" {
+			t.Errorf("%s made it update itself again:\n%s", flag, got.String())
+		}
+	}
+
+	got := musher.run(t, "update")
+	if got.code != 0 || !strings.Contains(got.stderr, "Already up to date (v1.2.3)") {
+		t.Error(got.String())
+	}
+
+	if receipt := musher.receipt(t); receipt == "" {
+		t.Error("it still does not update itself")
+	}
+
+	// And it says so where it cannot.
+	musher = install(t, hub, "1.2.3")
+	musher.write(t, filepath.Dir(musher.receiptPath()), "in the way")
+
+	if got := musher.run(t, "update"); got.code != 0 || !strings.Contains(got.stderr, "musher will not update itself") {
+		t.Error(got.String())
+	}
+}
+
+// TestAVersionChosenDuringAnUpdate has a background update in the middle of its download when
+// somebody installs a version by name.
+func TestAVersionChosenDuringAnUpdate(t *testing.T) {
+	t.Parallel()
+
+	hub := newGitHub(t)
+	hub.publish(t, "1.2.3")
+	latest := hub.publish(t, "1.3.0")
+
+	downloading, goOn := make(chan struct{}), make(chan struct{})
+
+	for _, asset := range latest.Assets {
+		if asset.Name != archiveName("1.3.0") {
+			continue
+		}
+
+		id := strconv.FormatInt(asset.ID, 10)
+		hub.instead[filesHost+"/"+id] = func(w http.ResponseWriter, _ *http.Request) {
+			close(downloading)
+			<-goOn
+
+			_, _ = w.Write(hub.files[id])
+		}
+	}
+
+	musher := install(t, hub, "1.0.0")
+	musher.byInstaller(t)
+
+	ended := make(chan ran, 1)
+
+	go func() {
+		defer close(ended)
+
+		ended <- musher.run(t, "update", "--quiet", "--background")
+	}()
+
+	select {
+	case <-downloading:
+	case early := <-ended:
+		t.Fatalf("it downloaded nothing:\n%s", early.String())
+	}
+
+	chosen := musher.run(t, "update", "--version", "1.2.3")
+
+	close(goOn)
+
+	background := <-ended
+
+	if chosen.code != 0 || chosen.installed != newProgram+" 1.2.3" {
+		t.Error(chosen.String())
+	}
+
+	if background.code != 0 || background.installed != newProgram+" 1.2.3" || background.stdout+background.stderr != "" {
+		t.Errorf("the update in the background:\n%s", background.String())
+	}
+
+	if receipt := musher.receipt(t); receipt != "" {
+		t.Errorf("the receipt names %s again", receipt)
 	}
 }
 

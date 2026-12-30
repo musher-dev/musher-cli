@@ -100,50 +100,55 @@ func (u *Updater) CheckLatest(ctx context.Context, currentVersion string) (*Info
 	return info, nil
 }
 
-// Apply downloads and installs the given release, replacing the installed binary.
-func (u *Updater) Apply(ctx context.Context, install InstallContext, release *Release) error {
+// Apply downloads a release and puts its program in place of the installed one. That and
+// the receipt change in one step, so that a copy never moves off the version somebody chose
+// while this was downloading. A ReceiptError is all that can go wrong once the program is
+// replaced.
+func (u *Updater) Apply(ctx context.Context, install InstallContext, release *Release, wanted Wanted) error {
 	if !install.ExecPathKnown {
 		return repoerrors.Errorf("find executable path: %w", install.unknown)
 	}
 
-	if err := u.replace(ctx, release, install.ExecPath); err != nil {
+	program, err := u.download(ctx, release, filepath.Base(install.ExecPath))
+	if err != nil {
 		return repoerrors.Errorf("apply update: %w", err)
 	}
 
-	return nil
+	return alone(ctx, wanted, func() error {
+		if wanted == InBackground && !HasReceipt(install.ExecPath) {
+			return ErrNotWanted
+		}
+
+		if err := update.Apply(bytes.NewReader(program), update.Options{TargetPath: install.ExecPath}); err != nil {
+			return repoerrors.Errorf("apply update: replace %s: %w", install.ExecPath, err)
+		}
+
+		return wanted.receipt(install.ExecPath)
+	})
 }
 
-// replace puts the program of a release in place of the one at execPath. Nothing there
-// changes before the archive is found to be the one that was published.
-func (u *Updater) replace(ctx context.Context, release *Release, execPath string) error {
+// download reads the program of a release, and holds the archive to be the one that was
+// published.
+func (u *Updater) download(ctx context.Context, release *Release, programName string) ([]byte, error) {
 	if release == nil {
-		return errors.New("no release to install")
+		return nil, errors.New("no release to install")
 	}
 
 	archive, err := u.gitHub.file(ctx, release.archiveID, maxArchive)
 	if err != nil {
-		return repoerrors.Errorf("failed to read asset %q: %w", release.AssetName, err)
+		return nil, repoerrors.Errorf("failed to read asset %q: %w", release.AssetName, err)
 	}
 
 	checksums, err := u.gitHub.file(ctx, release.checksumsID, maxChecksums)
 	if err != nil {
-		return repoerrors.Errorf("failed reading validation data %q: %w", checksumsName, err)
+		return nil, repoerrors.Errorf("failed reading validation data %q: %w", checksumsName, err)
 	}
 
 	if err = verify(release.AssetName, archive, checksums); err != nil {
-		return repoerrors.Errorf("failed validating asset content %q: %w", release.AssetName, err)
+		return nil, repoerrors.Errorf("failed validating asset content %q: %w", release.AssetName, err)
 	}
 
-	program, err := unpack(release.AssetName, archive, filepath.Base(execPath), maxUnpacked)
-	if err != nil {
-		return err
-	}
-
-	if err := update.Apply(bytes.NewReader(program), update.Options{TargetPath: execPath}); err != nil {
-		return repoerrors.Errorf("replace %s: %w", execPath, err)
-	}
-
-	return nil
+	return unpack(release.AssetName, archive, programName, maxUnpacked)
 }
 
 // FindVersion looks up a specific version, given with or without the "v" of its
@@ -166,16 +171,12 @@ func (u *Updater) FindVersion(ctx context.Context, version string) (*Release, er
 	return release, nil
 }
 
-// ApplyVersion downloads and installs a specific version.
+// ApplyVersion downloads and installs a specific version, which then stays.
 func (u *Updater) ApplyVersion(ctx context.Context, install InstallContext, version string) (*Release, error) {
 	release, err := u.FindVersion(ctx, version)
 	if err != nil {
 		return nil, err
 	}
 
-	if err := u.Apply(ctx, install, release); err != nil {
-		return nil, err
-	}
-
-	return release, nil
+	return release, u.Apply(ctx, install, release, ThisVersion)
 }
