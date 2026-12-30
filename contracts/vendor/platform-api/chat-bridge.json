@@ -1,10 +1,10 @@
 {
-  "description": "The platform-api contract files the chat bridge is held to, copied byte for byte. It is a record of its own, beside vendored.json, because each API this program calls pins its own release (internal/policy/apis_test.go). internal/chatbridge/wire/contract_test.go holds this record and what the bridge sends to the files. To move it: copy the files from the new tag, and update version, tag, commit and sha256, and .repo/dependencies.toml.",
+  "description": "The platform-api contract files the chat bridge is held to, copied byte for byte. It is a record of its own, beside vendored.json, because each API this program calls is held to a file of its own (internal/policy/apis_test.go). Both records name the same release. internal/chatbridge/wire/contract_test.go holds this record and what the bridge sends to the files. To move it: copy the files from the new tag, and update version, tag, commit and sha256, here and in vendored.json, and .repo/dependencies.toml.",
   "repository": "platform-api",
   "output": "contracts",
-  "version": "53.4.1",
-  "tag": "v53.4.1",
-  "commit": "96933b7117f1ef590161c421f9e3b7ed6fbc6f36",
+  "version": "56.13.1",
+  "tag": "v56.13.1",
+  "commit": "308a37989b7f7b6ac55342da20ba7718b39ed5a6",
   "interfaces": [
     {
       "id": "chat-bridge",

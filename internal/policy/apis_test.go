@@ -233,6 +233,42 @@ func TestEachAPIPinsAContract(t *testing.T) {
 	}
 }
 
+// TestPlatformAPICopiesAreOfOneRelease holds the two records of files copied from
+// platform-api to one release, the one .repo/dependencies.toml declares. Apart, a copy
+// falls behind unseen.
+func TestPlatformAPICopiesAreOfOneRelease(t *testing.T) {
+	t.Parallel()
+
+	declared, err := safeio.ReadFile(filepath.Join(repoRoot(t), ".repo", "dependencies.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	entries := regexp.MustCompile(`(?m)^repository = "platform-api"\noutput = "contracts"\nversion = "([^"]+)"$`).
+		FindAllStringSubmatch(string(declared), -1)
+	if len(entries) != 1 {
+		t.Fatalf(".repo/dependencies.toml declares platform-api's contracts %d times, want once", len(entries))
+	}
+
+	for _, name := range []string{"runner", "chat-bridge"} {
+		file := apis[name].contract
+
+		content, err := safeio.ReadFile(filepath.Join(repoRoot(t), file))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var record struct{ Version, Tag string }
+		if err := json.Unmarshal(content, &record); err != nil {
+			t.Fatal(err)
+		}
+
+		if want := entries[0][1]; record.Version != want || record.Tag != "v"+want {
+			t.Errorf("%s is of %s (%s), and .repo/dependencies.toml declares %s", file, record.Version, record.Tag, want)
+		}
+	}
+}
+
 func TestAPITableRefuses(t *testing.T) {
 	t.Parallel()
 
