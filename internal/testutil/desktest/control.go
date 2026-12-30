@@ -83,6 +83,14 @@ func (p *Platform) ClaimAs(holder string) {
 	p.desk.claimed("0195f2a0-0000-7000-8000-0000000000e1", holder)
 }
 
+// HasWriter reports whether somebody keeps the worklist.
+func (p *Platform) HasWriter() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	return p.desk.current() != nil
+}
+
 // Item is an item by its ref, or nil.
 func (p *Platform) Item(ref string) Object {
 	p.mu.Lock()

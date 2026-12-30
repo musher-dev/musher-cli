@@ -39,8 +39,10 @@ now has rules for a host that keeps a copy of an agent's list (§13.5, DESK-LIST
    it must not depend on the receiver to drop it. The local log keeps everything.
 9. **Position in the log says what was sent**, by sequence and operation id, and never a clock. The sequence counts all
    desks of the file, so gaps within one desk are normal.
-10. **The file changes its version when a desk is first connected to Musher, and not before.** Opening, reading and changing
-    work leave it at version 2, and a new file is made as version 2.
+10. **The file changes its version when Musher's answer to the first claim is written down, and not before.** Opening, reading
+    and changing work leave it at version 2, and a new file is made as version 2. The list's id has to be on disk before the claim is
+    sent, or one whose answer was lost could not be made again. So it is a line of the log, which version 2 has and an older
+    program passes over.
 
 ## Alternatives considered
 
@@ -49,13 +51,17 @@ now has rules for a host that keeps a copy of an agent's list (§13.5, DESK-LIST
 - **Merge both versions of an item, field by field.** Two half-edits make a text that nobody wrote.
 - **Migrate when the file is opened, as before.** Looking at the list with a new `musher` would stop an agent whose older
   server is running, for a sync that nobody asked for.
+- **Raise the file before the claim, as 0.8.11 to 0.8.22 did.** A claim that Musher refused had then shut out older programs for
+  nothing.
+- **Ask Musher something else first, that it would refuse in the same way.** There is no such question, and the answer could
+  change before the claim.
 - **Open work here again that Musher still has open.** The agent had finished it, and would find its own result gone.
 - **A second file for what a sync knows.** A crash between the two would leave them in disagreement. In one file, an answer and
   what it changes are one transaction.
 
 ## Consequences
 
-- **Only connecting a desk needs every `musher` on the machine to be new.** It raises the file to version 3, and an older
+- **Only claiming a desk needs every `musher` on the machine to be new.** Musher's agreement raises the file to version 3, and an older
   program refuses that: `musher work list` says to update, and each call to an older `mcp serve`, one that is already running
   included, answers `UNAVAILABLE` with both version numbers. No work is lost. There is no way back, so the sync command has to say
   this before the first claim.
@@ -72,6 +78,6 @@ now has rules for a host that keeps a copy of an agent's list (§13.5, DESK-LIST
 `TestWorklistReachesNoNetwork` keeps the network out of the worklist and its server. `TestImportIsNeverSent`,
 `TestFirstClaimLeavesClosedWorkHere`, `TestClosedHereAndOpenOnMusher` and `TestHistoryLeavesOutTheTextsOfAnEdit` hold what is sent.
 `TestClosedOnMusherIsFrozenUntilReopened` holds the freeze, and `TestAnswersWithoutAMarkStayAsTheyWere` the tools' answers.
-`TestFileStaysReadableToOlderVersions` and `TestConnectingKeepsTheWork` hold when the file changes, with one that version 0.8.9
-wrote. `TestFailedConnectLeavesTheVersion` and `TestFailedSettleLeavesNothing` break it halfway, and
+`TestFileStaysReadableToOlderVersions`, `TestRefusedClaimLeavesTheFile` and `TestConnectingKeepsTheWork` hold when the file
+changes, with one that version 0.8.9 wrote. `TestClaimStoppedAtAnyStep` stops a claim at each request and makes it again. `TestFailedConnectLeavesTheVersion` and `TestFailedSettleLeavesNothing` break it halfway, and
 `TestWorklistIsReadWhileItIsServed` reads it while the server changes it.

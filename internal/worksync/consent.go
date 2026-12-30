@@ -57,9 +57,10 @@ func (s *Syncer) whatHappens(ctx context.Context, known *deskwork.Copy, replaced
 
 	told = append(told, "From then on nobody can change the worklist on Musher directly, not even with 'musher desk work take' or 'end'")
 
-	if known.ListID == "" {
-		told = append(told, "Every musher on this machine that uses the worklists has to be this version or a later one. "+
-			"An older one refuses the file from now on, and that cannot be undone")
+	if known.Writer == 0 {
+		told = append(told, "When Musher has agreed, and not before, the file of the worklists on this machine gets a new version. "+
+			"An older musher refuses it from then on, and that cannot be undone. "+
+			"So every musher on this machine that uses the worklists has to be this version or a later one")
 	}
 
 	return strings.Join(told, ".\n") + ".", nil

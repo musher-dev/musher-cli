@@ -95,13 +95,13 @@ func schemaOf(t *testing.T, store *Store) []string {
 	return texts(t, store, "SELECT sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY name")
 }
 
-// rowsOf is all that a file with copies holds.
+// rowsOf is all that a file holds.
 func rowsOf(t *testing.T, store *Store) []string {
 	t.Helper()
 
 	var rows []string
 
-	for _, table := range []string{"worklists", "items", "operations", "copies", "item_copies"} {
+	for _, table := range texts(t, store, "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite%' ORDER BY name") {
 		columns := texts(t, store, "SELECT name FROM pragma_table_info('"+table+"')")
 		rows = append(rows, texts(t, store, "SELECT json_array("+strings.Join(columns, ", ")+") FROM "+table+" ORDER BY 1")...)
 	}
@@ -122,7 +122,7 @@ func checkOldWork(t *testing.T, service *deskwork.Service) {
 		refs = append(refs, list.Items[i].Ref)
 	}
 
-	if got := strings.Join(refs, " "); got != "w-9m2q w-7k3f w-2b6c" || list.Limit != 3 || list.NotApplied != nil {
+	if got := strings.Join(refs, " "); got != "w-9m2q w-7k3f w-2b6c" || list.Limit != 3 || len(list.NotApplied) != 0 {
 		t.Errorf("the list is %s with limit %d and %v not applied", got, list.Limit, list.NotApplied)
 	}
 
@@ -142,7 +142,7 @@ func checkOldWork(t *testing.T, service *deskwork.Service) {
 	}
 }
 
-// TestFileStaysReadableToOlderVersions holds everything but connecting to the
+// TestFileStaysReadableToOlderVersions holds everything but the answer to a claim to the
 // version that musher 0.8.9 works with, for an old file and for a new one.
 func TestFileStaysReadableToOlderVersions(t *testing.T) {
 	t.Parallel()
@@ -183,6 +183,11 @@ func TestFileStaysReadableToOlderVersions(t *testing.T) {
 				t.Errorf("a list that was never connected has an answer: %v", err)
 			}
 
+			// What a claim needs before it is sent, and is left with when it is refused.
+			if _, err = service.Connect(t.Context(), desk, address); err != nil {
+				t.Fatal(err)
+			}
+
 			if version := versionOf(t, store); version != known089 {
 				t.Errorf("the file has version %d", version)
 			}
@@ -207,20 +212,24 @@ func TestConnectingKeepsTheWork(t *testing.T) {
 	other := deskwork.New(openStore(t, path), deskwork.Mint{})
 	checkOldWork(t, other)
 
-	if _, err := service.Connect(t.Context(), desk, address); err != nil {
+	known, err := service.Connect(t.Context(), desk, address)
+	if err != nil {
 		t.Fatal(err)
-	}
-
-	if version := versionOf(t, store); version <= known089 {
-		t.Errorf("musher 0.8.9 would go on with a connected file of version %d", version)
 	}
 
 	checkOldWork(t, service)
 	checkOldWork(t, other)
 
-	if err := service.Settle(t.Context(), desk, &deskwork.Answer{Writer: 1}); err != nil {
+	if err = service.Settle(t.Context(), desk, &deskwork.Answer{ListID: known.ListID, Writer: 1}); err != nil {
 		t.Fatal(err)
 	}
+
+	if version := versionOf(t, store); version <= known089 {
+		t.Errorf("musher 0.8.9 would go on with a claimed file of version %d", version)
+	}
+
+	checkOldWork(t, service)
+	checkOldWork(t, other)
 
 	// The old work can be sent: what is open, and nothing of what was closed.
 	outgoing, err := other.Unsent(t.Context(), desk)
@@ -328,12 +337,13 @@ func TestFailedSettleLeavesNothing(t *testing.T) {
 		return "0195f2a0-0000-7000-8000-" + strconv.Itoa(200000000000-left), nil
 	}})
 
-	if _, err := service.Connect(t.Context(), desk, address); err != nil {
+	connected, err := service.Connect(t.Context(), desk, address)
+	if err != nil {
 		t.Fatal(err)
 	}
 
 	at := time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC)
-	answer := &deskwork.Answer{Writer: 1, Cursor: "c"}
+	answer := &deskwork.Answer{ListID: connected.ListID, Writer: 1, Cursor: "c"}
 
 	for i := range 3 {
 		answer.Changes = append(answer.Changes, deskwork.Item{
@@ -351,12 +361,12 @@ func TestFailedSettleLeavesNothing(t *testing.T) {
 			t.Fatalf("Settle() = %v", err)
 		}
 
-		if after := rowsOf(t, store); !slices.Equal(after, before) {
+		if after := rowsOf(t, store); !slices.Equal(after, before) || versionOf(t, store) != known089 {
 			t.Errorf("breaking after %d changes left\n%s", broken, strings.Join(after, "\n"))
 		}
 	}
 
-	left = -1
+	left = -100 // ids that nothing has yet
 
 	if err := service.Settle(t.Context(), desk, answer); err != nil || len(rowsOf(t, store)) <= len(before) {
 		t.Errorf("Settle() = %v in the end", err)

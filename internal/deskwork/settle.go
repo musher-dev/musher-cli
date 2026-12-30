@@ -5,55 +5,11 @@ import (
 	"time"
 )
 
-// Connect says which desk on Musher a worklist is kept for, and mints the list's
-// ID the first time. Nothing may be sent before Settle has the answer to a claim.
-//
-// The first connection makes the file one that an older musher refuses. Whoever
-// calls this has to say so first.
-func (s *Service) Connect(ctx context.Context, desk string, address Address) (*Copy, error) {
-	if err := firstError(
-		CheckDesk(desk),
-		checkLine("Musher's address", address.API, maxLink, true),
-		checkLine("The organization's id", address.Organization, maxName, true),
-		checkLine("The desk's id", address.Desk, maxName, true),
-	); err != nil {
-		return nil, err
-	}
-
-	var known *Copy
-
-	err := s.store.Write(ctx, desk, func(writer Writer) (err error) {
-		known, err = writer.Copy(ctx)
-
-		switch {
-		case err != nil:
-			return err //nolint:wrapcheck // the store says what failed
-		case known != nil && known.Address != address:
-			// What is known of one copy says nothing about another.
-			return refuse(CodeConflict, "Use the desk it was first connected to",
-				"The worklist of %s is connected to another desk on Musher", desk)
-		case known != nil:
-			return nil
-		}
-
-		id, err := s.mint.ID()
-		if err != nil {
-			return err
-		}
-
-		known = &Copy{Address: address, ListID: id}
-
-		return writer.SaveCopy(ctx, known)
-	})
-	if err != nil {
-		return nil, err //nolint:wrapcheck // the store says what failed
-	}
-
-	return known, nil
-}
-
 // Answer is what Musher said to a claim or to a send.
 type Answer struct {
+	// ListID is the list that was claimed, as Connect gave it. Only the answer to a
+	// claim needs it.
+	ListID string
 	// Writer is the list's number.
 	Writer int
 	// Applied is the last line Musher applied from this list, or nil.
@@ -83,6 +39,9 @@ type ItemAnswer struct {
 
 // Settle writes down an answer of Musher's, all of it or nothing, so that a
 // process that ends halfway sends the same again.
+//
+// The first answer makes the file one that an older musher refuses. Whoever claims
+// has to say so first.
 //
 // The agent's version of an open item stays, and what Musher has closed is
 // frozen here too, until an agent reopens it.
@@ -134,21 +93,13 @@ type settling struct {
 }
 
 func (c *settling) settleList(ctx context.Context, answer *Answer) error {
-	known, err := c.Copy(ctx)
+	known, err := c.claimed(ctx, answer)
 	if err != nil {
 		return err
 	}
 
-	if known == nil || answer.Writer < 1 {
-		return refuse(CodeConflict, "Connect it, and claim it on Musher", "This worklist is not connected to a desk on Musher")
-	}
-
 	if c.isFirst = known.Writer == 0; c.isFirst {
 		if known.First, err = c.LastLine(ctx); err != nil {
-			return err
-		}
-
-		if err := c.KeepClosedHere(ctx); err != nil {
 			return err
 		}
 	}
@@ -173,7 +124,36 @@ func (c *settling) settleList(ctx context.Context, answer *Answer) error {
 		return err
 	}
 
+	if c.isFirst {
+		if err := c.KeepClosedHere(ctx); err != nil {
+			return err
+		}
+	}
+
 	return c.load(ctx)
+}
+
+// claimed is the list an answer is for.
+func (c *settling) claimed(ctx context.Context, answer *Answer) (*Copy, error) {
+	known, err := c.Copy(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if known == nil && answer.ListID != "" {
+		if known, err = connection(ctx, c, func(line *Copy) bool { return line.ListID == answer.ListID }); err != nil {
+			return nil, err
+		}
+	}
+
+	switch {
+	case known == nil || answer.Writer < 1:
+		return nil, refuse(CodeConflict, "Connect it, and claim it on Musher", "This worklist is not connected to a desk on Musher")
+	case answer.ListID != "" && answer.ListID != known.ListID:
+		return nil, refuse(CodeConflict, "Run one sync at a time", "Another sync has claimed this worklist meanwhile, at another desk or as another list")
+	default:
+		return known, nil
+	}
 }
 
 func (c *settling) load(ctx context.Context) error {

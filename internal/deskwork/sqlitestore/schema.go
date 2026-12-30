@@ -8,8 +8,8 @@ import (
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
-// unconnected is the version a file has until a desk of it is connected to Musher.
-// Opening one never goes further, because an older musher on the same machine
+// unconnected is the version a file has until Musher has agreed to the claim of a desk
+// of it. Neither opening one nor asking for a claim goes further, because an older musher on the same machine
 // would refuse the file from then on, and may be serving an agent.
 const unconnected = 2
 

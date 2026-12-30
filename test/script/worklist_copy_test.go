@@ -40,11 +40,12 @@ func worklistIsReadWhileServed(t *testing.T, _, binary string) {
 
 	service := deskwork.New(store, deskwork.Mint{})
 
-	if _, err = service.Connect(t.Context(), "support", deskwork.Address{API: "https://api.example", Organization: "o", Desk: "d"}); err != nil {
+	known, err := service.Connect(t.Context(), "support", deskwork.Address{API: "https://api.example", Organization: "o", Desk: "d"})
+	if err != nil {
 		t.Fatal(err)
 	}
 
-	if err = service.Settle(t.Context(), "support", &deskwork.Answer{Writer: 1}); err != nil {
+	if err = service.Settle(t.Context(), "support", &deskwork.Answer{ListID: known.ListID, Writer: 1}); err != nil {
 		t.Fatal(err)
 	}
 
