@@ -39,9 +39,11 @@ func newAgentLinkCmd(factory kit.Factory) *cobra.Command {
 there while it runs. Run it beside the agent. In order, it:
 
 ` + buildinfo.ByEdition(`  1. checks the agent's spec, .musher/agent.yaml, as 'musher validate' does. A path
-     names another file, or a folder that holds one;`,
+     names another file, or a folder that holds one.`,
 			`  1. checks the agent's spec, .musher/agent.yaml. A path names another file, or a
-     folder that holds one;`) + `
+     folder that holds one.`) + `
+     A spec in .musher needs a config.yaml beside it that states the same
+     metadata.slug, or the command ends with 11;
   2. signs the agent in as itself, if this machine has no sign-in yet. A person in
      your organization approves it in the browser. In a container or over SSH the
      browser cannot come back to this machine: --no-browser prints a link whose page
@@ -54,9 +56,11 @@ What leaves this machine is the agent's name, title and slug, to ask for the app
 the spec, and the reports. The spec is sent whole, byte for byte with its comments, so
 keep secrets out of it. Musher keeps each text it was sent, and members of your
 organization who may see its agents can read them. The file here stays the original,
-and what Musher keeps changes nothing about the agent. Where an organization does not
-have this turned on, the spec stays here. When Musher does not take the spec, the
-command says why and reports all the same.
+and what Musher keeps changes nothing about the agent. Once a person moved the spec into
+Musher, it keeps nothing of the file any more. The command says so and reports all the
+same, and the spec in Musher can be downloaded from the agent's page. Where an
+organization does not have this turned on, the spec stays here. When Musher does not
+take the spec, the command says why and reports all the same.
 
 The spec's actsAs changes nothing here: it is a request, Musher decides whom the agent
 acts as, and the sign-in is always as itself.

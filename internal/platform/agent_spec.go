@@ -16,6 +16,10 @@ type AgentSpecAPI interface {
 	ListAgentSpecRevisions(ctx context.Context, orgID, agentID string, limit int, cursor string) (*client.Page[client.AgentSpecRevision], error)
 }
 
+// ErrSpecKeptInMusher is that a person moved the spec into Musher, which takes no file for it
+// any more. Nothing is wrong with the agent.
+var ErrSpecKeptInMusher = errors.New("the spec is kept in Musher")
+
 // AgentSpec is the spec that an agent runs with.
 type AgentSpec struct {
 	// Text is the file, byte for byte, and SHA256 its digest in lowercase hex.
@@ -40,7 +44,8 @@ type AgentSpec struct {
 // different reasons.
 //
 // An error says what is wrong in words of this program only. What Musher answers is about
-// a document that may hold a secret, so none of it is repeated.
+// a document that may hold a secret, so none of it is repeated. ErrSpecKeptInMusher is no
+// trouble, and no later try changes it.
 func (s *Service) SendAgentSpec(ctx context.Context, spec *AgentSpec) (*client.AgentSpecSent, error) {
 	organization, err := s.Organization(ctx)
 	if err != nil {
@@ -98,6 +103,7 @@ func (s *Service) wantsAgentSpec(ctx context.Context, organizationID string, spe
 const (
 	statusUnauthorized = 401
 	statusForbidden    = 403
+	statusConflict     = 409
 	statusTooLarge     = 413
 	statusInvalid      = 422
 	statusTooMany      = 429
@@ -143,6 +149,9 @@ func specNotTaken(err error, spec *AgentSpec) error {
 	}
 
 	slug := client.ProblemOf(err).Slug()
+	if statusErr.Status == statusConflict && slug == client.SlugManagementLocked {
+		return ErrSpecKeptInMusher
+	}
 
 	switch status := statusErr.Status; {
 	case slug == client.SlugAgentSlugMismatch:

@@ -29,6 +29,10 @@ const specPause = time.Minute
 // specToSend is the spec of an agent, on its way to Musher.
 type specToSend struct {
 	spec *platform.AgentSpec
+	// file is the spec as a person is told of it.
+	file string
+	// isElsewhere says that Musher keeps the spec by itself, and takes no file for it.
+	isElsewhere bool
 
 	// waiting says that a later try may do better, but none before notBefore.
 	waiting   bool
@@ -57,11 +61,12 @@ func newSpecToSend(agent *project.Agent, file string, acting *client.Agent) *spe
 		spec.AgentID = acting.ID
 	}
 
-	return &specToSend{spec: spec}
+	return &specToSend{spec: spec, file: wording.Printable(file)}
 }
 
 // send sends the spec if Musher does not have it. It answers a line for the person: that it
-// was sent, or why not. Neither is there when nothing had to be sent.
+// was sent, or that Musher keeps another one now, or why not. Neither is there when nothing
+// had to be sent.
 func (s *specToSend) send(ctx context.Context, reporter *agentReporter) (news string, trouble *clierrors.CLIError) {
 	s.waiting = false
 
@@ -77,6 +82,11 @@ func (s *specToSend) send(ctx context.Context, reporter *agentReporter) (news st
 		return "", nil
 	case err == nil:
 		return "Sent the spec, revision " + strconv.Itoa(sent.Revision), nil
+	case errors.Is(err, platform.ErrSpecKeptInMusher):
+		s.isElsewhere = true
+
+		return "This agent's spec is kept in Musher now, so Musher kept nothing of " + s.file + ". " +
+			"The agent here still runs with that file. To get the spec in Musher, download it from the agent's page", nil
 	// Somebody may have signed in again by the next report.
 	case mayPass(err) || clierrors.ExitsWith(err, clierrors.ExitAuth):
 		s.waiting = true
@@ -131,6 +141,8 @@ func (s *specToSend) tell(ctx context.Context, out *output.Writer, news string, 
 		out.Warning("%s", whyNot(trouble)+next)
 	case trouble != nil:
 		out.Warning("%s", whyNot(trouble))
+	case s.isElsewhere:
+		out.Info("%s", news)
 	case news != "":
 		out.Success("%s", news)
 	}

@@ -167,6 +167,32 @@ func TestAPersonsKeySendsNoSpec(t *testing.T) {
 	}
 }
 
+// TestASpecThatMusherKeeps: only that very conflict says so, whichever document meets it.
+func TestASpecThatMusherKeeps(t *testing.T) {
+	t.Parallel()
+
+	locked := repeats(http.StatusConflict, "management-locked", "")
+
+	for name, test := range map[string]struct {
+		api  *fakeSpecs
+		want bool
+	}{
+		"the file":           {&fakeSpecs{text: locked}, true},
+		"the empty document": {&fakeSpecs{unread: refusal(http.StatusForbidden, "forbidden", nil), empty: locked}, true},
+		"another conflict":   {&fakeSpecs{text: repeats(http.StatusConflict, "resource-conflict", "")}, false},
+		"another status":     {&fakeSpecs{text: repeats(http.StatusForbidden, "management-locked", "")}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := platform.New(test.api, platform.Scope{}).SendAgentSpec(t.Context(), &platform.AgentSpec{Text: "the text", AgentID: "agent-1"})
+			if err == nil || errors.Is(err, platform.ErrSpecKeptInMusher) != test.want {
+				t.Errorf("got %v", err)
+			}
+		})
+	}
+}
+
 // TestWhyASpecIsNotTaken is about the words for each answer, none of which are Musher's.
 func TestWhyASpecIsNotTaken(t *testing.T) {
 	t.Parallel()

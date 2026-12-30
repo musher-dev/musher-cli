@@ -300,6 +300,21 @@ func TestValidatePaths(t *testing.T) {
 	}
 }
 
+// TestAFolderWithADeskSaysWhatTheFileDoes, for a folder that holds nothing else to check.
+func TestAFolderWithADeskSaysWhatTheFileDoes(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	write(t, filepath.Join(root, "desk.yaml"), "specVersion: v2\nkind: DESK\n")
+
+	_, ofFile := project.Validate(filepath.Join(root, "desk.yaml"))
+	_, ofFolder := project.Validate(root)
+
+	if ofFile == nil || ofFolder == nil || ofFolder.Error() != ofFile.Error() || !strings.Contains(ofFile.Error(), "a desk is not supported yet") {
+		t.Errorf("the folder: %v, the file: %v", ofFolder, ofFile)
+	}
+}
+
 // TestMessagesHoldNoValues puts a marker in values of a document that rules
 // refuse, and looks for it in what is reported.
 func TestMessagesHoldNoValues(t *testing.T) {
