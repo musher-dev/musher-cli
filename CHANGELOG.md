@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.24](https://github.com/musher-dev/musher-cli/compare/v0.8.23...v0.8.24) (2026-12-30)
+
+
+### Features
+
+* **cli:** go on when an agent's spec is kept in Musher ([#292](https://github.com/musher-dev/musher-cli/issues/292)) ([1e106e5](https://github.com/musher-dev/musher-cli/commit/1e106e53da2f0d6b52035faa82c3070cfa4471a2)), refs [#291](https://github.com/musher-dev/musher-cli/issues/291)
+
 ## [0.8.23](https://github.com/musher-dev/musher-cli/compare/v0.8.22...v0.8.23) (2026-12-30)
 
 
