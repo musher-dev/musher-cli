@@ -10,6 +10,10 @@ deciders: ["@justinmerrell"]
 Superseded in part by [0006](0006-the-worklist-is-local-first-and-a-separate-program-syncs-it.md): `musher mcp serve` still
 reaches no network, but a worklist may leave the machine when an agent claims its desk on Musher.
 
+Amended on 2026-12-30: `musher work list` and `musher work get` are gone. `musher desk work list --local` and
+`musher desk work get <ref> --local` replace them, and only read, as point 2 says. The platform has worklists now, so one
+noun is enough for both. The old names exit 64 and say what to type.
+
 ## Context
 
 Agents that staff a desk need one place that says what to do next, who does it and when it is done. What they had were

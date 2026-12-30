@@ -72,9 +72,9 @@ domain verb is registered with the nouns it works on and the reason. If it has a
 ### For agents
 
 `musher mcp serve` is started by an agent's MCP client, so its stdout is the protocol's and it skips the updater, the
-update notice and `--json`. It is the only way to change a worklist: `musher desk work` with `--local` only reads, as
-does `musher work` ([decision 0002](../decisions/0002-agents-change-a-local-worklist-over-mcp.md)). Do not add a command
-that edits one. `musher desk work sync` sends one to Musher, and changes it only by what Musher answers.
+update notice and `--json`. It is the only way to change a worklist: `musher desk work` with `--local` only
+reads ([decision 0002](../decisions/0002-agents-change-a-local-worklist-over-mcp.md)). Do not add a command that edits one.
+`musher desk work sync` sends one to Musher, and changes it only by what Musher answers.
 
 `musher agent report` runs beside an agent with nobody watching, so it skips the updater and the update notice too, and
 writes nothing to stdout. `musher agent link` checks the agent's spec, signs the agent in if it is not, sends the spec, and
@@ -98,8 +98,9 @@ nothing while the harness runs, so its warnings come before the harness starts a
 
 ### One name each
 
-A command has no alias. When a command is renamed, the old name goes at once, with no deprecated copy. Add it to
-`MovedCommands` in `internal/cli/meta/arguments.go`, so that it fails and says what to type now:
+A command has no alias. When a command is renamed, or another one replaces it, the old name goes at once, with no deprecated
+copy. Add it to `MovedCommands` in `internal/cli/meta/arguments.go`, with the argument and flags that the new one needs, so
+that it fails and says what to type now:
 
 ```console
 $ musher list
@@ -237,7 +238,7 @@ This adds `musher deployment restart [name]`.
    The result is what `--json` prints, so its fields carry JSON names. A route it calls joins the resource's interface
    there.
 4. **Write the command** in its noun's package, `internal/cli/<noun>`, with a constructor from `internal/cli/kit`, and add
-   it to its noun's command. Only `work` has no package yet, and is in `cmd/musher`:
+   it to its noun's command:
 
    ```go
    func newDeploymentRestartCmd(factory kit.Factory) *cobra.Command {

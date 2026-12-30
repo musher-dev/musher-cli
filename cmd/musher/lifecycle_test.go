@@ -35,9 +35,6 @@ func TestCommandPolicyLifecycle(t *testing.T) {
 
 		"agent link": reporter,
 		"agent run":  {NoUpdates: true, HandsOver: true},
-		"work":       quiet,
-		"work list":  quiet,
-		"work get":   quiet,
 		"validate":   quiet,
 		"update":     {NoUpdates: true, RootOK: true},
 		"completion": quiet,

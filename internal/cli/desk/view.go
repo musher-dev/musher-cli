@@ -13,16 +13,15 @@ import (
 	"github.com/musher-dev/musher-cli/internal/wording"
 )
 
-// What a person is shown of this machine's worklists, by `musher desk work` with --local
-// and by `musher work`. An item's text can come from an issue that anybody wrote, so none
-// of it reaches the terminal with a control character in it: see wording.OneLine and
-// wording.Paragraph.
+// What a person is shown of this machine's worklists, by `musher desk work` with --local.
+// An item's text can come from an issue that anybody wrote, so none of it reaches the
+// terminal with a control character in it: see wording.OneLine and wording.Paragraph.
 
 // maxTitleWidth is how much of a title a list shows.
 const maxTitleWidth = 60
 
-// NoWorklistYet is what a person is told where no desk has a worklist.
-const NoWorklistYet = "No worklist on this machine yet. An agent makes one when its MCP client starts 'musher mcp serve'."
+// noWorklistYet is what a person is told where no desk has a worklist.
+const noWorklistYet = "No worklist on this machine yet. An agent makes one when its MCP client starts 'musher mcp serve'."
 
 // noWork is what a person is told of a desk of whose work nothing was asked for.
 const noWork = "No work to show."
@@ -51,9 +50,9 @@ func inPhase(phase deskwork.Phase) func(item *deskwork.Item) bool {
 	return func(item *deskwork.Item) bool { return item.Phase == phase }
 }
 
-// WorklistsText is worklists for a person. A desk's counts are of all its work, and
+// worklistsText is worklists for a person. A desk's counts are of all its work, and
 // isShown says which items follow. Nil is every item.
-func WorklistsText(lists []deskwork.Listing, isShown func(item *deskwork.Item) bool, now time.Time) string {
+func worklistsText(lists []deskwork.Listing, isShown func(item *deskwork.Item) bool, now time.Time) string {
 	texts := make([]string, len(lists))
 	for i := range lists {
 		texts[i] = worklistText(&lists[i].Worklist, isShown, now)
@@ -197,8 +196,8 @@ func remark(item *deskwork.Item) string {
 	return strings.Join(waits, "; ")
 }
 
-// RecordText is one item whole, for a person.
-func RecordText(record *deskwork.Record, now time.Time) string {
+// recordText is one item whole, for a person.
+func recordText(record *deskwork.Record, now time.Time) string {
 	var text strings.Builder
 
 	item := record.Item

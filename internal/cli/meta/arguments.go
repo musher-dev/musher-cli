@@ -2,6 +2,7 @@ package meta
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -52,18 +53,42 @@ func CountArgs(cmd *cobra.Command, args []string, least, most int) error {
 	)
 }
 
-// MovedCommands names the new form of commands that were renamed. They are not
-// aliases: the old name fails, and says what to type.
+// MovedCommands names the new form of commands that were renamed or replaced, with the
+// argument and the flags that it needs to do the same. They are not aliases: the old name
+// fails, and says what to type.
 var MovedCommands = map[string]string{
 	"musher list":                  "musher deployment list",
 	"musher ls":                    "musher deployment list",
 	"musher config profile active": "musher config profile get",
+	"musher work":                  "musher desk work list --local",
+	"musher work list":             "musher desk work list --local",
+	"musher work get":              "musher desk work get <ref> --local",
 }
 
-// hasCommand reports whether the program has a command, written with its `musher`. An
-// edition can lack what a renamed command is called now.
-func hasCommand(root *cobra.Command, path string) bool {
-	_, rest, err := root.Find(strings.Fields(path)[1:])
+// movedTo is the new form of the command that a group was given as args, or "" when it
+// never had one. What follows an old command can be its argument, so the longest name of
+// one is meant.
+func movedTo(group *cobra.Command, args []string) string {
+	for end := len(args); end > 0; end-- {
+		moved, ok := MovedCommands[group.CommandPath()+" "+strings.Join(args[:end], " ")]
+		if ok && hasCommand(group.Root(), moved) {
+			return moved
+		}
+	}
+
+	return ""
+}
+
+// hasCommand reports whether the program has the command of a line, written with its
+// `musher`. An edition can lack what a renamed command is called now.
+func hasCommand(root *cobra.Command, line string) bool {
+	names := strings.Fields(line)[1:]
+
+	if end := slices.IndexFunc(names, func(word string) bool { return strings.ContainsAny(word[:1], "<-") }); end >= 0 {
+		names = names[:end]
+	}
+
+	_, rest, err := root.Find(names)
 
 	return err == nil && len(rest) == 0
 }
@@ -76,7 +101,7 @@ func GroupArgs(cmd *cobra.Command, args []string) error {
 	}
 
 	hint := fmt.Sprintf("Run '%s --help' for its commands", cmd.CommandPath())
-	if moved, ok := MovedCommands[cmd.CommandPath()+" "+args[0]]; ok && hasCommand(cmd.Root(), moved) {
+	if moved := movedTo(cmd, args); moved != "" {
 		hint = fmt.Sprintf("Use '%s'", moved)
 	}
 

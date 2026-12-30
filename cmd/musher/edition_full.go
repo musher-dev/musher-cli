@@ -46,7 +46,7 @@ func newProgram() *cli.Program {
 			}},
 			{ID: groupOrganization, Title: "Organization:", Commands: []*cobra.Command{desk.New(factory)}},
 			{ID: groupMachine, Title: "This machine:", Commands: []*cobra.Command{
-				newWorkCmd(), auth.New(factory), configcmd.New(factory), machine.NewDoctor(factory, project.EngineChecks()...),
+				auth.New(factory), configcmd.New(factory), machine.NewDoctor(factory, project.EngineChecks()...),
 				machine.NewUpdate(), versioncmd.New(factory), machine.NewCompletion(),
 			}},
 			{ID: groupAgents, Title: "For agents:", Commands: []*cobra.Command{mcp.New()}},

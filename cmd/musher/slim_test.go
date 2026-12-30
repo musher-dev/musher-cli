@@ -173,8 +173,7 @@ func TestSlimNamesOnlyWhatItHas(t *testing.T) {
 
 	for _, pkg := range testutil.LinkedPackages(t, "slim") {
 		dir, ours := strings.CutPrefix(pkg.ImportPath, modulePath)
-		// This package is the lists, and `musher work`, which nothing here reaches.
-		if !ours || dir == "cmd/musher" {
+		if !ours {
 			continue
 		}
 

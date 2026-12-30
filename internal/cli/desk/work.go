@@ -170,7 +170,7 @@ will be different once it is done.`,
 		},
 		Text: func(ctx context.Context, out *output.Writer) (bool, error) {
 			if flags.watch {
-				return true, Watch(ctx, out, "musher desk work list --local", here.text)
+				return true, watchLocal(ctx, out, here.text)
 			}
 
 			return found.show(out), nil

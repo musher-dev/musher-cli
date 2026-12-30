@@ -839,9 +839,60 @@ func TestMovedCommandsNameTheirNewForm(t *testing.T) {
 			})
 		}
 
-		if _, _, err := newRootCmd().Find(strings.Fields(replacement)[1:]); err != nil {
-			t.Errorf("%q: %v", replacement, err)
-		}
+		wantRuns(t, replacement)
+	}
+}
+
+// wantRuns checks that a command line names a command that runs, and gives it only the
+// arguments and flags that it takes.
+func wantRuns(t *testing.T, line string) {
+	t.Helper()
+
+	cmd, rest, err := newRootCmd().Find(strings.Fields(line)[1:])
+	if err == nil {
+		err = cmd.ParseFlags(rest)
+	}
+
+	if err == nil {
+		err = cmd.ValidateArgs(cmd.Flags().Args())
+	}
+
+	if err != nil || cmd.HasSubCommands() {
+		t.Errorf("%q does not run: %v", line, err)
+	}
+}
+
+// TestRemovedWorkNamesDeskWork types `musher work` as people did, with its arguments and
+// its flags. Both editions have what replaced it.
+func TestRemovedWorkNamesDeskWork(t *testing.T) {
+	const list, get = "Use 'musher desk work list --local'", "Use 'musher desk work get <ref> --local'"
+
+	for line, want := range map[string]string{
+		"work":                                   list,
+		"work list":                              list,
+		"work list --desk support --watch --all": list,
+		"--json work list":                       list,
+		"work --desk support list":               list,
+		"work get":                               get,
+		"work get w-7k3f":                        get,
+		"work get w-7k3f --desk support":         get,
+		"work get --desk support w-7k3f --json":  get,
+		"work take w-7k3f":                       list, // it never had one
+	} {
+		t.Run(line, func(t *testing.T) {
+			t.Setenv("MUSHER_HOME", t.TempDir())
+
+			full, message := runForExitCode(t, strings.Fields(line))
+			slim, stdout, stderr := runSlim(t, strings.Fields(line)...)
+
+			if full != clierrors.ExitUsage || slim != clierrors.ExitUsage || stdout != "" {
+				t.Errorf("exit %d and %d, stdout %q; want %d and nothing", full, slim, stdout, clierrors.ExitUsage)
+			}
+
+			for _, said := range []string{message, stderr} {
+				wantAll(t, said, "Unknown command 'work' for 'musher'", want)
+			}
+		})
 	}
 }
 

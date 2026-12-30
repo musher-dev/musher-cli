@@ -26,10 +26,12 @@ func TestServeEndsWithItsClient(t *testing.T) {
 		t.Errorf("printed %q and %q", protocol.String(), printed.String())
 	}
 
-	stdout, _, err := runWork(t, false, "list")
-	if err != nil {
+	root = newRootCmdWithOutput(out)
+	root.SetArgs([]string{"desk", "work", "list", "--local"})
+
+	if err := root.Execute(); err != nil {
 		t.Fatal(err)
 	}
 
-	wantAll(t, stdout, "support:", "of at most 3")
+	wantAll(t, printed.String(), "support:", "of at most 3")
 }

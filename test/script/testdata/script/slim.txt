@@ -9,7 +9,7 @@ stdout '^  agent +'
 stdout '^  hosted-agent +'
 stdout '^  auth +'
 stdout '^  version +'
-! stdout '^  (deploy|build|init|config|doctor|update|work|completion|runner) '
+! stdout '^  (deploy|build|init|config|doctor|update|completion|runner) '
 ! stdout '--no-tui'
 
 # a script that says --no-tui works with both editions

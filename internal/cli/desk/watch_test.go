@@ -22,11 +22,11 @@ func TestFitScreen(t *testing.T) {
 
 	list := sampleWork()
 	list.Items[0].Blocks[0].Note = strings.Repeat("価格 ", 60)
-	text := WorklistsText([]deskwork.Listing{{Desk: list.Desk, Items: list.Items}}, nil, workNow)
+	text := worklistsText([]deskwork.Listing{{Desk: list.Desk, Items: list.Items}}, nil, workNow)
 
 	for _, size := range [][2]int{{200, 50}, {80, 24}, {80, 8}, {40, 6}, {10, 2}, {1, 1}} {
 		width, height := size[0], size[1]
-		lines := strings.Split(fitScreen(text, "musher work list", width, height), "\n")
+		lines := strings.Split(fitScreen(text, "musher desk work list --local", width, height), "\n")
 
 		if len(lines) > height {
 			t.Errorf("%dx%d: %d lines", width, height, len(lines))

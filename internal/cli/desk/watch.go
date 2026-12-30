@@ -30,9 +30,9 @@ func needTerminal(out *output.Writer) error {
 	return nil
 }
 
-// Watch reads a text again and again, and draws it whenever it looks different, until
-// Ctrl-C. command prints all of a text that is longer than the screen.
-func Watch(ctx context.Context, out *output.Writer, command string, read func(ctx context.Context) (string, error)) error {
+// watchLocal reads this machine's list again and again, and draws it whenever it looks
+// different, until Ctrl-C.
+func watchLocal(ctx context.Context, out *output.Writer, read func(ctx context.Context) (string, error)) error {
 	if err := needTerminal(out); err != nil {
 		return err
 	}
@@ -43,7 +43,7 @@ func Watch(ctx context.Context, out *output.Writer, command string, read func(ct
 	tick := time.NewTicker(watchInterval)
 	defer tick.Stop()
 
-	view := &screen{out: out, size: terminal.Size, command: command}
+	view := &screen{out: out, size: terminal.Size, command: "musher desk work list --local"}
 	defer view.end()
 
 	return view.follow(ctx, tick.C, read)

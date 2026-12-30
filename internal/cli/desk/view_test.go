@@ -67,8 +67,8 @@ func TestWorkViews(t *testing.T) {
 	list := sampleWork()
 
 	for name, got := range map[string]string{
-		"list": WorklistsText([]deskwork.Listing{{Desk: list.Desk, Limit: list.Limit, Items: list.Items}, {Desk: "empty"}}, nil, workNow),
-		"get": RecordText(&deskwork.Record{Desk: "support", Item: &list.Items[1], History: []deskwork.Operation{
+		"list": worklistsText([]deskwork.Listing{{Desk: list.Desk, Limit: list.Limit, Items: list.Items}, {Desk: "empty"}}, nil, workNow),
+		"get": recordText(&deskwork.Record{Desk: "support", Item: &list.Items[1], History: []deskwork.Operation{
 			{Action: "add", Actor: deskwork.Actor{Name: "github"}, At: workNow.Add(-50 * time.Hour)},
 			{Action: "take", Actor: deskwork.Actor{Name: "d2"}, At: workNow.Add(-20 * time.Hour)},
 		}}, workNow),
@@ -112,12 +112,12 @@ func TestCountsAreOfTheWholeList(t *testing.T) {
 	lists := []deskwork.Listing{{Desk: list.Desk, Limit: list.Limit, Items: list.Items}}
 	counts := "support: 1 in progress of at most 2, 2 ready, 1 in the backlog, 1 blocked\n"
 
-	some := WorklistsText(lists, func(item *deskwork.Item) bool { return item.Phase == deskwork.PhaseBacklog }, workNow)
+	some := worklistsText(lists, func(item *deskwork.Item) bool { return item.Phase == deskwork.PhaseBacklog }, workNow)
 	if !strings.HasPrefix(some, counts) || !strings.Contains(some, "w-2b6c") || strings.Contains(some, "w-7k3f") || strings.Contains(some, "Ready") {
 		t.Errorf("of the backlog alone: %q", some)
 	}
 
-	if none := WorklistsText(lists, func(*deskwork.Item) bool { return false }, workNow); none != counts+"\n"+noWork+"\n" {
+	if none := worklistsText(lists, func(*deskwork.Item) bool { return false }, workNow); none != counts+"\n"+noWork+"\n" {
 		t.Errorf("of nothing: %q", none)
 	}
 }
@@ -143,8 +143,8 @@ func TestNoTextSteersTheTerminal(t *testing.T) {
 		record := &deskwork.Record{Desk: "support", Item: item, History: []deskwork.Operation{{Action: evil, Actor: deskwork.Actor{Name: evil}, At: at}}}
 
 		for name, text := range map[string]string{
-			"list": WorklistsText([]deskwork.Listing{{Desk: "support", Items: []deskwork.Item{*item}}}, nil, workNow),
-			"get":  RecordText(record, workNow),
+			"list": worklistsText([]deskwork.Listing{{Desk: "support", Items: []deskwork.Item{*item}}}, nil, workNow),
+			"get":  recordText(record, workNow),
 			"mark": (&notApplied{Reason: evil, Detail: evil}).text(),
 		} {
 			if !strings.Contains(text, "evil") {
