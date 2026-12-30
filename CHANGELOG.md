@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.9.0](https://github.com/musher-dev/musher-cli/compare/v0.8.24...v0.9.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **cli:** `musher work` is gone, with no alias. Use `musher desk work list --local` for `musher work list`, and `musher desk work get <ref> --local` for `musher work get <ref>`. The flags are the same. With --json, a list has one record for each item in `data`, which names its `desk`, and no longer one entry for each desk with its `items`. An item is the whole answer of `get`, and no longer under `item`.
+
+### Features
+
+* **cli:** remove musher work, which desk work replaces ([#299](https://github.com/musher-dev/musher-cli/issues/299)) ([becb085](https://github.com/musher-dev/musher-cli/commit/becb0852e8052ac8d0a25ede734aaea224189ba3)), refs [#270](https://github.com/musher-dev/musher-cli/issues/270)
+
+
+### Bug Fixes
+
+* **cli:** give every session that waits for the worklist a turn ([#301](https://github.com/musher-dev/musher-cli/issues/301)) ([4f7d852](https://github.com/musher-dev/musher-cli/commit/4f7d8522785adfd4e0958b2781deaac62a037147)), refs [#180](https://github.com/musher-dev/musher-cli/issues/180) [#262](https://github.com/musher-dev/musher-cli/issues/262)
+
 ## [0.8.24](https://github.com/musher-dev/musher-cli/compare/v0.8.23...v0.8.24) (2026-12-30)
 
 
