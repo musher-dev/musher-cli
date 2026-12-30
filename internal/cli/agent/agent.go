@@ -61,11 +61,14 @@ func newAgentReportCmd(factory kit.Factory) *cobra.Command {
 stopped with Ctrl-C or SIGTERM. Run it beside the agent, signed in as the agent:
 put the agent's own key in MUSHER_API_KEY.
 
-A report says whether the agent's harness, such as Claude Code, is there, signed
+A report says whether the agent's harness, Claude Code or Codex, is there, signed
 in, and working, waiting for a person or idle, and whether the machine has disk
 and memory left. It holds only versions, times, counts and fixed words. It never
 holds a prompt, code, a path, a machine name, an address or a secret. --dry-run
 prints one and sends nothing.
+
+Codex says neither whether it works, waits or is idle, nor when its sign-in ends.
+In the report of an agent on Codex the first is unknown, and the second is null.
 
 It only reads. It starts, stops and changes nothing of the agent's, and when
 Musher cannot be reached it goes on trying. It ends by itself only when a reporter

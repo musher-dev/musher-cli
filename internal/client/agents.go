@@ -57,7 +57,9 @@ const (
 // TakesReportsOf reports whether the platform takes a report from an agent on a kind of
 // harness. It refuses the whole report for a kind it does not have. contract_test.go holds
 // this to the released API, so a kind joins here with the contract that has it.
-func TakesReportsOf(kind string) bool { return kind == HarnessClaudeCode }
+func TakesReportsOf(kind string) bool {
+	return kind == HarnessClaudeCode || kind == HarnessCodex
+}
 
 // AgentHealthReport is how an agent that runs elsewhere is, as the CLI beside it
 // last read it. A time that is not known is null.

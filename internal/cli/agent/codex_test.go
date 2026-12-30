@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	"github.com/musher-dev/musher-cli/internal/client"
@@ -15,7 +16,8 @@ import (
 )
 
 // scriptedCodex answers what musher asks as Codex 0.163.0 does. It reads its profile, the
-// second argument, to say what it would tell the agent. $CODEX_SAYS is said instead.
+// second argument, to say what it would tell the agent. $CODEX_SAYS is said instead. An agent
+// ends once there is a file $CODEX_WAITS_FOR.
 const scriptedCodex = `#!/bin/sh
 case "$1 $2" in
 "--version ") echo "codex-cli 0.163.0"; exit ;;
@@ -30,6 +32,7 @@ if [ "$last" = prompt-input ]; then
 	printf '"}]}]'
 	exit
 fi
+[ -z "$CODEX_WAITS_FOR" ] || until [ -f "$CODEX_WAITS_FOR" ]; do sleep 0.05; done
 printf '%s\n' "$@" > arguments; env > environment; cat "$profile" > briefing
 # As Codex does when a person makes a choice.
 cp "$profile" "$CODEX_HOME/new"; chmod 600 "$CODEX_HOME/new"; echo 'model = "x"' >> "$CODEX_HOME/new"; mv -f "$CODEX_HOME/new" "$profile"
@@ -64,6 +67,7 @@ func besideCodex(t *testing.T) (fake *authtest.AgentPlatform, home string) {
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+"/usr/bin"+string(os.PathListSeparator)+"/bin")
 	t.Setenv("CODEX_HOME", home)
 	t.Setenv("CODEX_SAYS", "")
+	t.Setenv("CODEX_WAITS_FOR", "")
 
 	return fake, home
 }
@@ -87,6 +91,7 @@ func wantCodexAsItWas(t *testing.T, home string) {
 func TestAgentRunOnCodex(t *testing.T) {
 	fake, home := besideCodex(t)
 	fake.SignIn(t)
+	endsOnceReported(t, fake)
 
 	stdout, stderr, err := run(t, fake, "agent", "run", "--", "exec", "a prompt; $(x)")
 	if err != nil || stdout != "" {
@@ -98,9 +103,31 @@ func TestAgentRunOnCodex(t *testing.T) {
 	wantFile(t, "environment", "\nMUSHER_AGENT_BRIEFED=balto\n")
 	wantCodexAsItWas(t, home)
 
-	// The platform refuses a report of a kind it does not have, so none is sent.
-	clitest.WantAll(t, stderr, "runs on Codex 0.163.0, signed in to Musher", "Musher takes no reports of an agent on Codex yet")
-	wantReports(t, fake, 0)
+	if !strings.HasSuffix(stderr, "runs on Codex 0.163.0, connected to Musher\n") || strings.Count(stderr, "\n") != 1 {
+		t.Errorf("it said %q", stderr)
+	}
+
+	wantReports(t, fake, 1)
+}
+
+// endsOnceReported lets an agent on Codex run until Musher was told how it is.
+func endsOnceReported(t *testing.T, fake *authtest.AgentPlatform) {
+	t.Helper()
+
+	reported := filepath.Join(t.TempDir(), "reported")
+	t.Setenv("CODEX_WAITS_FOR", reported)
+
+	go func() {
+		for !strings.Contains(fake.Calls(), healthPath) {
+			if t.Context().Err() != nil {
+				return
+			}
+
+			time.Sleep(10 * time.Millisecond)
+		}
+
+		_ = os.WriteFile(reported, nil, 0o600)
+	}()
 }
 
 func TestAgentRunOnCodexAlone(t *testing.T) {
@@ -210,39 +237,67 @@ func TestCodexKeepsThePersonsOwnInstructions(t *testing.T) {
 	clitest.WantAll(t, stdout, filepath.Join(".codex", "musher-dry-run.config.toml"), "Checked before the agent starts", "debug prompt-input")
 }
 
+// TestReportOfAnAgentOnCodex: with no Claude Code on the machine it is the harness that is
+// reported on. What Codex does not say is unknown in the report, and is no guess.
 func TestReportOfAnAgentOnCodex(t *testing.T) {
 	besideCodex(t)
 
-	api := &fakeHealthReports{}
+	for _, args := range [][]string{{"--harness", "codex"}, nil} {
+		api := &fakeHealthReports{}
 
-	stdout, _, err := runAgainst(t, api, "agent", "report", "--harness", "codex", "--dry-run")
+		if _, _, err := runAgainst(t, api, append([]string{"agent", "report", "--once"}, args...)...); err != nil {
+			t.Fatal(err)
+		}
 
-	var report client.AgentHealthReport
-	if err != nil || json.Unmarshal([]byte(stdout), &report) != nil || report.Harness.Kind != "CODEX" || *report.Harness.Version != "0.163.0" {
-		t.Errorf("got %q, %v", stdout, err)
+		if len(api.reports) != 1 {
+			t.Fatalf("%v: it sent %d reports", args, len(api.reports))
+		}
+
+		sent := api.reports[0]
+		if sent.Harness.Kind != client.HarnessCodex || *sent.Harness.Version != "0.163.0" || !sent.Harness.SignInExpiresAt.IsZero() {
+			t.Errorf("%v: harness = %+v", args, sent.Harness)
+		}
+
+		if want := (client.AgentWorking{State: client.AgentUnknown}); sent.Working != want {
+			t.Errorf("%v: working = %+v", args, sent.Working)
+		}
+
+		for _, condition := range sent.Conditions[:2] {
+			if condition.Status != client.ConditionTrue {
+				t.Errorf("%v: %+v", args, condition)
+			}
+		}
 	}
 
-	for _, args := range [][]string{{"agent", "report", "--harness", "codex"}, {"agent", "link", "--harness", "codex"}} {
-		_, _, err = runAgainst(t, api, args...)
-		clitest.WantExit(t, err, clierrors.ExitUsage, "Musher takes no reports of an agent on Codex yet")
-	}
-
-	_, _, err = runAgainst(t, api, "agent", "report", "--harness", "gemini", "--dry-run")
+	_, _, err := runAgainst(t, &fakeHealthReports{}, "agent", "report", "--harness", "gemini", "--dry-run")
 	clitest.WantExit(t, err, clierrors.ExitUsage, "cannot run an agent on gemini")
-
-	if len(api.reports) != 0 {
-		t.Errorf("it sent %+v", api.reports)
-	}
 }
 
-// Until Musher takes reports of Codex, what is reported without --harness stays as it was.
-func TestReportStaysOfClaudeCode(t *testing.T) {
+func TestLinkAnAgentOnCodex(t *testing.T) {
 	fake, _ := besideCodex(t)
+	fake.SignIn(t)
 
-	for _, args := range [][]string{{"agent", "report", "--dry-run"}, {"agent", "link", "--dry-run"}} {
-		stdout, _, err := run(t, fake, args...)
-		if err != nil || !strings.Contains(stdout, `"kind":"CLAUDE_CODE"`) || !strings.Contains(stdout, "NotInstalled") {
-			t.Errorf("%v: got %q, %v", args, stdout, err)
+	if _, stderr, err := run(t, fake, "agent", "link", "--once"); err != nil || !strings.Contains(stderr, "Musher took the report") {
+		t.Errorf("got %q, %v", stderr, err)
+	}
+
+	wantReports(t, fake, 1)
+}
+
+// TestWhichHarnessIsReportedOn is about a machine that has both.
+func TestWhichHarnessIsReportedOn(t *testing.T) {
+	fake, _ := besideCodex(t)
+	codexOnly := os.Getenv("PATH")
+
+	besideClaude(t)
+	t.Setenv("PATH", filepath.SplitList(os.Getenv("PATH"))[0]+string(os.PathListSeparator)+codexOnly)
+
+	for command, want := range map[string]string{"report": client.HarnessClaudeCode, "link": client.HarnessCodex} {
+		stdout, _, err := run(t, fake, "agent", command, "--dry-run")
+
+		var report client.AgentHealthReport
+		if err != nil || json.Unmarshal([]byte(stdout), &report) != nil || report.Harness.Kind != want {
+			t.Errorf("agent %s: got %q, %v, want a report of %s", command, stdout, err, want)
 		}
 	}
 }
