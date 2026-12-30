@@ -29,7 +29,9 @@ func runs(t *testing.T, musher *desktest.Platform) *running {
 
 	go func() { here.ended <- here.sync.Run(ctx) }()
 
-	synctest.Wait()
+	// For the first round. It changes the file more than once, and leaves it to others for
+	// a moment in between.
+	here.wait(time.Second)
 
 	return here
 }

@@ -5,7 +5,8 @@
 // takes SQLite's write lock before it reads (BEGIN IMMEDIATE), so what it read is
 // still true when it writes. A process that is killed halfway leaves a journal,
 // and the next one to open the file rolls it back. The default rollback journal
-// is used and not WAL, which keeps a second file that has to be shared memory.
+// is used and not WAL, which keeps a second file that has to be shared memory. Store.begin
+// says how a process waits for the lock.
 package sqlitestore
 
 import (
@@ -22,8 +23,10 @@ import (
 	"time"
 
 	// The driver, in pure Go: the CLI is built without cgo.
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 
+	"github.com/musher-dev/musher-cli/internal/backoff"
 	"github.com/musher-dev/musher-cli/internal/deskwork"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/safeio"
@@ -36,12 +39,23 @@ const (
 	// patience is how long a transaction waits for others to finish. A change
 	// takes milliseconds, so only a machine in trouble gets near it.
 	patience = 15 * time.Second
+
+	// pause is how long it waits on average from one try to the next, and is at most
+	// half as long again.
+	pause = 5 * time.Millisecond
+
+	// turn is how long a store that has written leaves the file to others before it
+	// writes again. It is longer than any pause, so whoever waits has a try in it.
+	turn = 2 * pause
 )
 
 // Store implements deskwork.Store.
 type Store struct {
 	path string
 	db   *sql.DB
+
+	// wrote is when the last change here was over. Only who has the connection may use it.
+	wrote time.Time
 }
 
 var _ deskwork.Store = (*Store)(nil)
@@ -103,11 +117,16 @@ func dataSource(path string) string {
 	uri := url.URL{Scheme: "file", Path: location, RawQuery: strings.Join([]string{
 		"mode=rw",
 		"_txlock=immediate",
-		"_pragma=busy_timeout(" + strconv.FormatInt(patience.Milliseconds(), 10) + ")",
+		"_pragma=" + wait(patience),
 		"_pragma=foreign_keys(1)",
 	}, "&")}
 
 	return uri.String()
+}
+
+// wait is the pragma for how long SQLite itself waits for a lock.
+func wait(most time.Duration) string {
+	return "busy_timeout(" + strconv.FormatInt(most.Milliseconds(), 10) + ")"
 }
 
 // prepare makes the directory and an empty file with their modes, before SQLite
@@ -157,20 +176,15 @@ func (s *Store) migrate(ctx context.Context) error {
 	// Looking first keeps readers from queueing for the write lock.
 	version := 0
 
-	if err := s.transact(ctx, true, func(tx *sql.Tx) (err error) {
-		version, err = s.checkVersion(ctx, tx)
+	if err := s.transact(ctx, true, func(_ *sql.Tx, found int) error {
+		version = found
 
-		return err
+		return nil
 	}); err != nil || version >= unconnected {
 		return err
 	}
 
-	return s.transact(ctx, false, func(tx *sql.Tx) error {
-		done, err := s.checkVersion(ctx, tx) // another process may have been first
-		if err != nil {
-			return err
-		}
-
+	return s.transact(ctx, false, func(tx *sql.Tx, done int) error { // another process may have been first
 		return raise(ctx, tx, done, unconnected)
 	})
 }
@@ -195,15 +209,26 @@ func raise(ctx context.Context, tx *sql.Tx, from, target int) error {
 	return nil
 }
 
-// transact runs work in a transaction. One that only reads does not take the
-// write lock.
-func (s *Store) transact(ctx context.Context, readOnly bool, work func(tx *sql.Tx) error) error {
-	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: readOnly})
+// transact runs work in a transaction, and tells it the file's version. One that only
+// reads does not take the write lock.
+func (s *Store) transact(ctx context.Context, readOnly bool, work func(tx *sql.Tx, version int) error) error {
+	// There is one, so nothing else here uses the file until this is over.
+	conn, err := s.db.Conn(ctx)
 	if err != nil {
 		return repoerrors.Errorf("open the worklist: %w", err)
 	}
+	defer conn.Close() //nolint:errcheck // it goes back to the pool
 
-	if err := work(tx); err != nil {
+	tx, version, err := s.begin(ctx, conn, readOnly)
+	if err != nil {
+		return err
+	}
+
+	if !readOnly {
+		defer func() { s.wrote = time.Now() }()
+	}
+
+	if err := work(tx, version); err != nil {
 		_ = tx.Rollback() //nolint:errcheck // work's error says what is wrong
 
 		return err
@@ -216,15 +241,79 @@ func (s *Store) transact(ctx context.Context, readOnly bool, work func(tx *sql.T
 	return nil
 }
 
+// begin starts a transaction as soon as no other process is in its way.
+//
+// SQLite could wait for that itself, but not fairly. After a quarter of a second it looks
+// only every 100 ms, while one that came later looks after 1 ms, and one that has just
+// written takes the lock again before anybody looks. Beside processes that kept writing, one
+// could wait until its patience ran out. Here all look equally often, however long they
+// have waited, and one that has just written lets them look first.
+func (s *Store) begin(ctx context.Context, conn *sql.Conn, readOnly bool) (tx *sql.Tx, version int, err error) {
+	if _, err = conn.ExecContext(ctx, "PRAGMA "+wait(0)); err != nil {
+		return nil, 0, repoerrors.Errorf("open the worklist: %w", err)
+	}
+
+	var rest time.Duration
+	if !readOnly {
+		rest = turn - time.Since(s.wrote)
+	}
+
+	for until := time.Now().Add(patience); ; {
+		if err = backoff.Sleep(ctx, rest); err != nil {
+			return nil, 0, repoerrors.Errorf("open the worklist: %w", err)
+		}
+
+		tx, version, err = s.try(ctx, conn, readOnly)
+		if !isBusy(err) || time.Now().After(until) {
+			return tx, version, err
+		}
+
+		// Chance keeps it from always looking just when the same other one is writing.
+		rest = time.Duration(float64(pause) * (0.5 + backoff.Random()))
+	}
+}
+
+// try is begin, once.
+func (s *Store) try(ctx context.Context, conn *sql.Conn, readOnly bool) (tx *sql.Tx, version int, err error) {
+	tx, err = conn.BeginTx(ctx, &sql.TxOptions{ReadOnly: readOnly})
+	if err != nil {
+		return nil, 0, repoerrors.Errorf("open the worklist: %w", err)
+	}
+
+	// One that only reads takes its lock here, with the first thing it reads.
+	version, err = s.checkVersion(ctx, tx)
+
+	// The commit waits for those who still read. Nobody can start to meanwhile, so there
+	// SQLite's own wait is fair. It cannot be tried again: one that fails is rolled back.
+	if err == nil {
+		if _, err = tx.ExecContext(ctx, "PRAGMA "+wait(patience)); err != nil {
+			err = repoerrors.Errorf("open the worklist: %w", err)
+		}
+	}
+
+	if err != nil {
+		_ = tx.Rollback() //nolint:errcheck // err says what is wrong
+
+		return nil, 0, err
+	}
+
+	return tx, version, nil
+}
+
+// isBusy reports whether another process has the lock that was asked for.
+func isBusy(err error) bool {
+	const primary = 0xff // the rest of the code says more precisely why
+
+	var failed *sqlite.Error
+
+	return errors.As(err, &failed) && failed.Code()&primary == sqlite3.SQLITE_BUSY
+}
+
 // Desks implements deskwork.Store.
 func (s *Store) Desks(ctx context.Context) ([]string, error) {
 	var desks []string
 
-	err := s.transact(ctx, true, func(tx *sql.Tx) error {
-		if _, err := s.checkVersion(ctx, tx); err != nil {
-			return err
-		}
-
+	err := s.transact(ctx, true, func(tx *sql.Tx, _ int) error {
 		rows, err := tx.QueryContext(ctx, "SELECT desk FROM worklists ORDER BY desk")
 		if err != nil {
 			return repoerrors.Errorf("list the worklists: %w", err)
@@ -244,24 +333,14 @@ func (s *Store) Desks(ctx context.Context) ([]string, error) {
 
 // Read implements deskwork.Store.
 func (s *Store) Read(ctx context.Context, desk string, view func(deskwork.Reader) error) error {
-	return s.transact(ctx, true, func(tx *sql.Tx) error {
-		version, err := s.checkVersion(ctx, tx)
-		if err != nil {
-			return err
-		}
-
+	return s.transact(ctx, true, func(tx *sql.Tx, version int) error {
 		return view(&worklist{tx: tx, desk: desk, version: version})
 	})
 }
 
 // Write implements deskwork.Store.
 func (s *Store) Write(ctx context.Context, desk string, change func(deskwork.Writer) error) error {
-	return s.transact(ctx, false, func(tx *sql.Tx) error {
-		version, err := s.checkVersion(ctx, tx)
-		if err != nil {
-			return err
-		}
-
+	return s.transact(ctx, false, func(tx *sql.Tx, version int) error {
 		if _, err := tx.ExecContext(ctx, "INSERT INTO worklists (desk) VALUES (?) ON CONFLICT DO NOTHING", desk); err != nil {
 			return repoerrors.Errorf("open the worklist: %w", err)
 		}

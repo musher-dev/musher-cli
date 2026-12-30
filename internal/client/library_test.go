@@ -60,7 +60,7 @@ func newWireServer(t *testing.T, status int, response string) (*client.Client, *
 	}))
 	t.Cleanup(server.Close)
 
-	return client.New(server.URL, "mush_test"), wire
+	return client.NewWithHTTPClient(server.URL, "mush_test", ownHTTPClient()), wire
 }
 
 func (w *wireServer) last(t *testing.T) exchange {

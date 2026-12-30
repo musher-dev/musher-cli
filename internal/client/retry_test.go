@@ -58,7 +58,7 @@ func (s *sleepRecorder) recorded() []time.Duration {
 // whose sleeps are recorded rather than performed.
 func retryClient(baseURL string, attempts int) (*client.Client, *sleepRecorder) {
 	rec := &sleepRecorder{}
-	created := client.New(baseURL, "key")
+	created := client.NewWithHTTPClient(baseURL, "key", ownHTTPClient())
 
 	client.SetRetryHooks(created, backoff.Policy{
 		Tries: attempts,
@@ -637,7 +637,7 @@ func TestRetryStopsWhenDelayExceedsDeadline(t *testing.T) {
 	defer srv.Close()
 
 	rec := &sleepRecorder{}
-	created := client.New(srv.URL, "key")
+	created := client.NewWithHTTPClient(srv.URL, "key", ownHTTPClient())
 
 	// A 5m backoff cannot fit in a 1m budget: sleeping would guarantee a
 	// timeout, so the client must fail immediately instead.
@@ -683,7 +683,7 @@ func TestRetryAbortsOnContextCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 
 	rec := &sleepRecorder{err: context.Canceled}
-	created := client.New(srv.URL, "key")
+	created := client.NewWithHTTPClient(srv.URL, "key", ownHTTPClient())
 
 	client.SetRetryHooks(created, backoff.Policy{
 		Tries: 4,
