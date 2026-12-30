@@ -1,10 +1,10 @@
 {
-  "description": "The platform-api contract files this repository builds against, copied byte for byte. The runner client in internal/runner/api is generated from openapi/runner.json (task generate:runner-client), and internal/runner/contract_test.go holds both this record and the client to the file. The copy is taken from the release tag and pinned here by digest; it is also the openapi/runner.json of that release's contracts bundle. To move it: copy the file from the new tag, update version, tag, commit and sha256, then regenerate.",
+  "description": "The platform-api contract files this repository builds against, copied byte for byte. The runner client in internal/runner/api is generated from openapi/runner.json (task generate:runner-client), and internal/runner/contract_test.go holds both this record and the client to the file. The copy is taken from the release tag and pinned here by digest; it is also the openapi/runner.json of that release's contracts bundle. To move it: copy the file from the new tag, update version, tag, commit and sha256, here and in chat-bridge.json, and .repo/dependencies.toml, then regenerate.",
   "repository": "platform-api",
   "output": "contracts",
-  "version": "51.0.1",
-  "tag": "v51.0.1",
-  "commit": "252b640da9a9016b5e027a896a234c9aadedf5d1",
+  "version": "56.13.1",
+  "tag": "v56.13.1",
+  "commit": "308a37989b7f7b6ac55342da20ba7718b39ed5a6",
   "interfaces": [
     {
       "id": "runner-http",
