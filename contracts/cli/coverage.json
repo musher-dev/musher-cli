@@ -4,15 +4,15 @@
   "source": {
     "repository": "platform-api",
     "path": "platform-api/contracts/openapi/public.json",
-    "release": "56.6.0",
-    "commit": "07a79b60b4d1d837d9b6c9cd7d349b2fb8b02ca6",
-    "sha256": "8365d5f9f46bfcb6b187b45f04d11bcc259823cf126167c74123ffe341edd3f7"
+    "release": "56.8.0",
+    "commit": "1f494ff6c75a61154784e16873fc9f0de4ef7b3f",
+    "sha256": "b4bdcb66faae908e5403c2465fb4ebfe16dd8b891ce71a2c4d57bf15acb78560"
   },
   "counts": {
     "mapped": 117,
-    "planned": 400,
+    "planned": 403,
     "excluded": 84,
-    "total": 601
+    "total": 604
   },
   "operations": [
     {"id": "accept_invitation", "method": "POST", "path": "/v1/invitations:accept", "status": "excluded", "reason": "Consent is given on a page in the browser, never in the CLI."},
@@ -156,6 +156,8 @@
     {"id": "detach_volume", "method": "POST", "path": "/v1/volumes/{volume_id}:detach", "status": "planned", "group": "configure"},
     {"id": "disable_inference_gateway", "method": "POST", "path": "/v1/inference-gateways/{gateway_id}:disable", "status": "planned", "group": "model"},
     {"id": "disable_vendor_account", "method": "DELETE", "path": "/v1/organizations/{organization_id}/vendor-accounts/{account_id}", "status": "planned", "group": "connection"},
+    {"id": "download_agent_spec", "method": "GET", "path": "/v1/organizations/{organization_id}/agents/{agent_id}/spec/document", "status": "planned", "group": "agent"},
+    {"id": "download_agent_spec_revision", "method": "GET", "path": "/v1/organizations/{organization_id}/agents/{agent_id}/spec/revisions/{revision}/document", "status": "planned", "group": "agent"},
     {"id": "drop_work_item_check", "method": "POST", "path": "/v1/organizations/{organization_id}/desks/{desk_id}/worklist/{ref}/checks/{check_id}:drop", "status": "planned", "group": "organization"},
     {"id": "edit_codebase_file", "method": "POST", "path": "/v1/organizations/{organization_id}/codebases/{codebase_id}/files:edit", "status": "planned", "group": "codebase"},
     {"id": "edit_deployment_parameters", "method": "POST", "path": "/v1/deployments/{deployment_id}:editParameters", "status": "mapped", "command": "deployment update"},
@@ -580,6 +582,7 @@
     {"id": "take_next_work_item", "method": "POST", "path": "/v1/organizations/{organization_id}/desks/{desk_id}/worklist:takeNext", "status": "planned", "group": "organization"},
     {"id": "take_waitlist_place", "method": "POST", "path": "/v1/waitlist-places", "status": "excluded", "reason": "Serves the start page of the website, before a person has an account."},
     {"id": "take_work_item", "method": "POST", "path": "/v1/organizations/{organization_id}/desks/{desk_id}/worklist/{ref}:take", "status": "mapped", "command": "desk work take"},
+    {"id": "transfer_agent_spec_management", "method": "POST", "path": "/v1/organizations/{organization_id}/agents/{agent_id}/spec:transferManagement", "status": "planned", "group": "agent"},
     {"id": "transfer_blueprint_management", "method": "POST", "path": "/v1/blueprints/{blueprint_id}:transferManagement", "status": "planned", "group": "discover"},
     {"id": "transfer_component_management", "method": "POST", "path": "/v1/components/{component_id}:transferManagement", "status": "planned", "group": "discover"},
     {"id": "unblock_work_item", "method": "DELETE", "path": "/v1/organizations/{organization_id}/desks/{desk_id}/worklist/{ref}/blocks/{block_id}", "status": "planned", "group": "organization"},

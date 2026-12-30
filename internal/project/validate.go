@@ -89,6 +89,9 @@ var kinds = map[string]document.Family{
 // for.
 const unsupportedKind = "DESK"
 
+// deskFile is the name of a desk's document.
+const deskFile = "desk.yaml"
+
 // Validate checks the documents each path names: every document of a project or
 // an item for a directory, or of all those below it when it is neither, and one
 // document for a file. The error is a [PathError] or an [IncompleteError] when a
@@ -173,6 +176,12 @@ func (r *Report) addTree(directory string) error {
 	}
 
 	if !found {
+		if desk := filepath.Join(directory, deskFile); isDesk(desk) {
+			_, err := r.addFile(desk)
+
+			return err
+		}
+
 		return &PathError{
 			Path:   directory,
 			Reason: "holds no " + Directory + " directory, blueprint.yaml, listing.yaml or agent.yaml, and neither does any directory below it",
@@ -180,6 +189,17 @@ func (r *Report) addTree(directory string) error {
 	}
 
 	return nil
+}
+
+// isDesk says whether a file is a desk, which a folder is told of in the words of the file.
+func isDesk(name string) bool {
+	if !exists(name) {
+		return false
+	}
+
+	source, _ := parseFile(name, name)
+
+	return source != nil && lookup(source.Value(), "kind") == unsupportedKind
 }
 
 func (r *Report) addItem(opened *item) error {

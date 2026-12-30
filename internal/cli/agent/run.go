@@ -44,7 +44,8 @@ type runFlags struct {
 const runLong = `Start an agent in this terminal from its spec, an agent.yaml, and stay until it ends.
 
 path is the spec, or a folder that holds one. Without it, the spec is the one of the
-project here, .musher/agent.yaml.
+project here, .musher/agent.yaml. A spec in .musher needs a config.yaml beside it that
+states the same metadata.slug, or the command ends with 11.
 
 The agent runs on a harness that is installed here: Claude Code or Codex. The harness is
 told who the agent is, its charter, and the charter of the desk it staffs. For what the
@@ -67,9 +68,12 @@ that as unknown. When Musher cannot be told, the agent starts all the same and r
 
 Musher is also sent the spec, whole and byte for byte with its comments, when it does not
 have this text of it yet, so keep secrets out of it. It keeps each text it was sent, and
-members of your organization who may see its agents can read them. The file here stays the
-original. The spec stays here with --no-connect, with the key of a person, and where the
-organization does not have this turned on. The desk's file is never sent.
+members of your organization who may see its agents can read them. The file here stays
+the original, until a person moves the spec into Musher. From then on Musher keeps
+nothing of the file, the command says so, and the agent here still runs with it: to get
+the spec in Musher, download it from the agent's page. The spec stays here with
+--no-connect, with the key of a person, and where the organization does not have this
+turned on. The desk's file is never sent.
 
 On Codex a conversation that began earlier cannot be resumed, because it would keep the
 instructions it began with. What Codex saves of your choices in a run, such as to trust

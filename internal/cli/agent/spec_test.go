@@ -230,6 +230,84 @@ func TestNoAnswerAboutTheSpecEndsALink(t *testing.T) {
 	}
 }
 
+// TestASpecKeptInMusherStopsNothing: both commands say it once, and go on as if the file had
+// been taken.
+func TestASpecKeptInMusherStopsNothing(t *testing.T) {
+	const kept = "This agent's spec is kept in Musher now, so Musher kept nothing of .musher/agent.yaml. The agent here still runs with that file"
+
+	locked := func(office *specOffice) {
+		office.refuses.status = http.StatusConflict
+		office.refuses.body = `{"type": "https://api.musher.dev/errors/management-locked", "status": 409, "detail": "canary", "managedBy": "MUSHER"}`
+	}
+
+	for name, key := range map[string]string{"signed in": "", "with a key": "mush_the-agents-own"} {
+		t.Run(name, func(t *testing.T) {
+			fake := newStartPlatform(t, keepsWhatItGot)
+			t.Setenv("MUSHER_API_KEY", key)
+
+			if key == "" {
+				fake.SignIn(t)
+			}
+
+			locked(takesSpecs(fake))
+
+			for _, format := range []string{"", "--json"} {
+				stdout, stderr, err := run(t, fake, append([]string{"agent", "link", "--once"}, strings.Fields(format)...)...)
+				if err != nil || stdout != "" || strings.Contains(stderr, kept) != (format == "") || strings.Contains(stderr, "canary") {
+					t.Errorf("link %s: %q, %q, %v", format, stdout, stderr, err)
+				}
+			}
+
+			wantReports(t, fake, 2)
+
+			stderr, err := begin(t, nil)
+			if err != nil || strings.Count(stderr, kept) != 1 || strings.Contains(stderr, "did not take") || strings.Contains(stderr, "canary") {
+				t.Errorf("run: %q, %v", stderr, err)
+			}
+
+			wantConnected(t, stderr, connected)
+			wantFile(t, "briefing", "Balto never deploys.")
+		})
+	}
+}
+
+// TestAKeptSpecIsNotSentAgain in the same run, however many reports follow.
+func TestAKeptSpecIsNotSentAgain(t *testing.T) {
+	fake := newLinkPlatform(t, baltoSpec)
+	office := takesSpecs(fake)
+	office.refuses.status = http.StatusConflict
+	office.refuses.body = `{"type": "https://api.musher.dev/errors/management-locked", "status": 409}`
+
+	t.Setenv("MUSHER_API_KEY", "mush_the-agents-own")
+
+	spec, err := readAgentSpec("musher agent link", "", "nothing was sent")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	out, _, said := clitest.Writer(false, false)
+	ctx := config.WithContext(out.WithContext(t.Context()), config.LoadWithOverrides(config.Overrides{}))
+	reporter := &agentReporter{signIn: kit.SignedIn}
+	sending := newSpecToSend(spec.Agent, spec.File, nil)
+
+	sending.first(ctx, reporter, out, false)
+
+	got := len(office.got)
+	send := sending.after(reporter, func(line string) { t.Errorf("it said %q", line) })
+
+	for range 3 {
+		if _, err := send(ctx, &client.AgentHealthReport{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if len(office.got) != got || strings.Count(said.String(), "is kept in Musher now") != 1 {
+		t.Errorf("it sent %d more, and said %q", len(office.got)-got, said)
+	}
+
+	wantReports(t, fake, 3)
+}
+
 // TestASpecThatWaitsGoesOutAfterAReport is a link that meets trouble, and says
 // so once, when it lasts.
 func TestASpecThatWaitsGoesOutAfterAReport(t *testing.T) {

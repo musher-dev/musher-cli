@@ -61,7 +61,12 @@ with before. Both follow these rules:
   refuses that to an agent as not valid and to anybody else as forbidden. A person's key so sends nothing of the file.
 - **Only when Musher does not have it.** The digest of the newest text there is compared first. An agent's own key may not
   read that, so it sends the file each time, and Musher keeps nothing twice.
-- **The file is the original.** Nothing is read back, and what Musher keeps changes neither the agent nor what it may do.
+- **The file is the original**, until a person moves the spec into Musher. Nothing is read back, and what Musher keeps changes
+  neither the agent nor what it may do.
+- **A spec that is kept in Musher is not trouble.** Musher then answers the file with 409 `management-locked`, and keeps nothing
+  of it. The command says so once, and that the agent here still runs with its file. It does not try again in that run, and
+  reports as always. Any other 409 is said as a problem. Musher checks the text before it looks who keeps the spec, so
+  an empty document does not tell, and the file is sent before the answer is known.
 - **No answer about it ends anything.** Reports go on and the agent starts. What passes by itself is tried again after a
   later report by `agent link`, at least a minute on, which speaks of it only if it lasts, or by the next `agent run`.
   Nothing is said where the platform answers 404, which it does where an organization has this turned off.

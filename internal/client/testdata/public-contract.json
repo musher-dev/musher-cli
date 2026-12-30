@@ -15807,7 +15807,7 @@
    }
   }
  },
- "sha256": "8365d5f9f46bfcb6b187b45f04d11bcc259823cf126167c74123ffe341edd3f7",
+ "sha256": "b4bdcb66faae908e5403c2465fb4ebfe16dd8b891ce71a2c4d57bf15acb78560",
  "source": "platform-api/contracts/openapi/public.json",
- "version": "56.6.0"
+ "version": "56.8.0"
 }
