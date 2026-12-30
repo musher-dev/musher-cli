@@ -112,7 +112,8 @@ depend on its environment, exit codes and documents.
   within 10 seconds of SIGTERM, or that `--help` works for `agent report` and `agent link`. `desk work sync` keeps the same.
 - **`agent run` plans first.** `internal/briefing` and `internal/harness` stay pure, a document's text never reaches a shell
   or chooses a flag, and an agent that cannot be told its charter is not started
-  ([decision 0008](docs/decisions/0008-one-command-starts-an-agent-from-its-spec.md)). A change to what an agent is told
+  ([decision 0008](docs/decisions/0008-one-command-starts-an-agent-from-its-spec.md), and
+  [how it is built](docs/engineering/agent-run.md)). A change to what an agent is told
   shows in the saved plans: `go test ./internal/harness -update-golden`.
 - **An agent's desk comes from Musher, or from `--desk`**, and is known before anything is written. Its text is a stranger's:
   `Desk.Problem` holds it to the rules of a file, and no part of it is printed as it is. Read it with

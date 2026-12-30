@@ -1,7 +1,7 @@
 ---
 title: One command starts an agent from its spec
 date: 2026-12-29
-status: proposed
+status: accepted
 deciders: ["@justinmerrell"]
 ---
 
