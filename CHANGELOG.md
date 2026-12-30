@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.1](https://github.com/musher-dev/musher-cli/compare/v0.9.0...v0.9.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **validate:** check documents by the specifications pack 2.20.0 ([#304](https://github.com/musher-dev/musher-cli/issues/304)) ([dca5e7d](https://github.com/musher-dev/musher-cli/commit/dca5e7d56dcb4ff22ddfb00a3c20db60fc10bf68))
+
 ## [0.9.0](https://github.com/musher-dev/musher-cli/compare/v0.8.24...v0.9.0) (2026-12-30)
 
 
