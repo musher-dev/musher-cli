@@ -326,8 +326,15 @@ func TestADeadHermesEndsItsTurnsAtOnce(t *testing.T) {
 		f.send("t", "a")
 		time.Sleep(1500 * time.Millisecond)
 
+		// The turn and the watch learn of it from one refused request, each in a goroutine of
+		// its own, so either may tell the relay first.
+		got := f.kinds()
+		if len(got) == 4 && got[2] == "harness-unavailable" {
+			got[2], got[3] = got[3], got[2]
+		}
+
 		want := []string{"connected", "TurnStarted", "new-1: the run's event stream ended before the run did", "harness-unavailable"}
-		if got := f.kinds(); !slices.Equal(got, want) {
+		if !slices.Equal(got, want) {
 			t.Errorf("sent %q, want %q", got, want)
 		}
 
