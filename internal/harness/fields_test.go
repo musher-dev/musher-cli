@@ -58,16 +58,10 @@ func fieldsOf(t *testing.T, root, at *node, path string) []string {
 func TestEveryFieldIsAccountedFor(t *testing.T) {
 	t.Parallel()
 
-	var fields []string
+	root := &node{}
+	testutil.LoadSpecification(t, "agent").Decode(t, "agent.schema.json", root)
 
-	for _, release := range testutil.LoadSpecReleases(t) {
-		if release.Family() == "agent" {
-			root := &node{}
-			release.Decode(t, "agent.schema.json", root)
-			fields = fieldsOf(t, root, root, "")
-		}
-	}
-
+	fields := fieldsOf(t, root, root, "")
 	if len(fields) == 0 {
 		t.Fatal("the agent schema has no fields")
 	}

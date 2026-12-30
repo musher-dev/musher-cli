@@ -211,6 +211,5 @@ is running answers `UNAVAILABLE` to each call once Musher has agreed, until it i
 ## Change the rules
 
 Every rule is in `internal/deskwork`, and the tools and commands only call it. The package has to pass the
-specification's cases, which its tests read from the desk release in `contracts/vendor/specifications`. To move to a newer
-specification, replace that archive and its pin in `vendored.json`, with the releases it was built on, and the version in
-`.repo/dependencies.toml`.
+specification's cases, which its tests read from the specifications pack in `contracts/vendor/specifications`. Its
+`vendored.json` says how to move to a newer pack.

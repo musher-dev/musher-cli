@@ -28,32 +28,22 @@ func schema(t *testing.T) *jsonschema.Schema {
 
 	const name = "interfaces/agent-briefing.schema.json"
 
-	for _, release := range testutil.LoadSpecReleases(t) {
-		if release.Family() != "agent" {
-			continue
-		}
-
-		document, err := jsonschema.UnmarshalJSON(bytes.NewReader(release.Files[name]))
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		compiler := jsonschema.NewCompiler()
-		if err = compiler.AddResource(name, document); err != nil {
-			t.Fatal(err)
-		}
-
-		compiled, err := compiler.Compile(name)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		return compiled
+	document, err := jsonschema.UnmarshalJSON(bytes.NewReader(testutil.LoadSpecification(t, "agent").Files[name]))
+	if err != nil {
+		t.Fatal(err)
 	}
 
-	t.Fatal("no agent release is vendored")
+	compiler := jsonschema.NewCompiler()
+	if err = compiler.AddResource(name, document); err != nil {
+		t.Fatal(err)
+	}
 
-	return nil
+	compiled, err := compiler.Compile(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return compiled
 }
 
 func valid(t *testing.T, schema *jsonschema.Schema, brief *briefing.Briefing) {
@@ -216,51 +206,45 @@ func TestDocumentsAreData(t *testing.T) {
 	}
 }
 
-// The examples of the specification's own release are agents too.
+// The specification's own examples are agents too.
 func TestBriefsTheSpecificationsExamples(t *testing.T) {
 	t.Parallel()
 
 	compiled := schema(t)
 	seen := 0
 
-	for _, release := range testutil.LoadSpecReleases(t) {
-		if release.Family() != "agent" {
+	for name, example := range testutil.LoadSpecification(t, "agent").Files {
+		if !strings.HasPrefix(name, "examples/") {
 			continue
 		}
 
-		for name := range release.Files {
-			if !strings.HasPrefix(name, "examples/") {
-				continue
-			}
+		seen++
 
-			seen++
+		// An item's folder has the name that its document states.
+		_, after, _ := strings.Cut(string(example), "slug: ")
+		slug, _, _ := strings.Cut(after, "\n")
 
-			// An item's folder has the name that its document states.
-			_, after, _ := strings.Cut(string(release.Files[name]), "slug: ")
-			slug, _, _ := strings.Cut(after, "\n")
-
-			file := filepath.Join(t.TempDir(), slug, project.AgentFile)
-			if err := safeio.MkdirAll(filepath.Dir(file), 0o700); err != nil {
-				t.Fatal(err)
-			}
-
-			// The release has no pictures.
-			text := regexp.MustCompile(`(?m)^ *avatar:.*$`).ReplaceAll(release.Files[name], nil)
-
-			if err := safeio.WriteFile(file, text, 0o600); err != nil {
-				t.Fatal(err)
-			}
-
-			agent, report, err := project.LoadAgent(file)
-			if err != nil || agent == nil {
-				t.Fatalf("%s: %v, %+v", name, err, report)
-			}
-
-			valid(t, compiled, briefing.New(agent, nil, nil))
+		file := filepath.Join(t.TempDir(), slug, project.AgentFile)
+		if err := safeio.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+			t.Fatal(err)
 		}
+
+		// The pack has no pictures.
+		text := regexp.MustCompile(`(?m)^ *avatar:.*$`).ReplaceAll(example, nil)
+
+		if err := safeio.WriteFile(file, text, 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		agent, report, err := project.LoadAgent(file)
+		if err != nil || agent == nil {
+			t.Fatalf("%s: %v, %+v", name, err, report)
+		}
+
+		valid(t, compiled, briefing.New(agent, nil, nil))
 	}
 
 	if seen == 0 {
-		t.Error("the release has no example of an agent")
+		t.Error("the specification has no example of an agent")
 	}
 }

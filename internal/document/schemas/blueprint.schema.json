@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://specifications.musher.dev/blueprint/v2.11.0/blueprint.schema.json",
+  "$id": "https://specifications.musher.dev/releases/v2.20.0/blueprint/blueprint.schema.json",
   "title": "Musher Blueprint Document",
   "description": "A blueprint: a graph of nodes, each deploying one component, with the compute, storage, exposure and bindings that node gives it, and the deployment parameters the graph takes from outside the documents.",
   "$comment": "Structural and type validation only: document references, slug and directory agreement, admission and resolution are later validation phases. See spec.md §6.",

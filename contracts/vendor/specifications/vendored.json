@@ -1,101 +1,12 @@
 {
-  "description": "The musher-dev/specifications releases this repository builds against. Each archive here is the release's own asset, byte for byte, with the digest its SHA256SUMS states: it holds the family's schema, registries and conformance corpus, which internal/document's tests read straight from it. Each schema is the same release's asset, kept in internal/document/schemas because Go leaves a path under vendor/ out of the module `go install` downloads, so the binary could not embed it from here. internal/document/vendored_test.go holds both to this record. To move a family: download its assets with `gh release download <family>/v<version> -R musher-dev/specifications`, check them against SHA256SUMS, replace the archive and the schema, and update its entry here and its version in .repo/dependencies.toml. The families are built on one another, so they move together.",
+  "description": "The musher-dev/specifications release this repository builds against. The archive is the release's own asset, byte for byte, with the digest its SHA256SUMS states. At its root are the release's own record (release.json), core/ and families/<family>/, each with its specification, registries and conformance corpus, and a schema for each family. The tests read them straight from it. The schemas the program checks documents with are copies in internal/document/schemas, because Go leaves a path under vendor/ out of the module `go install` downloads, so the binary could not embed them from here. internal/document/vendored_test.go holds the archive to this record, and each copy to the archive. To move it: download the assets with `gh release download v<version> -R musher-dev/specifications`, check them against SHA256SUMS and with `gh attestation verify`, replace the archive and the copies of the schemas and of the connection protocols (internal/project/protocols), and update this record and the version in .repo/dependencies.toml.",
   "repository": "specifications",
-  "releases": [
-    {
-      "output": "core-release",
-      "version": "2.17.0",
-      "tag": "core/v2.17.0",
-      "commit": "22b05adadbb9d5129377a1a98f83095e2d628926",
-      "archive": {
-        "path": "core-v2.17.0.tar.gz",
-        "sha256": "f44c37c6b33e619ea07ab2a7fd86067e0ebffbceb292b9fc3f324d04965f9bf6"
-      }
-    },
-    {
-      "output": "component-release",
-      "version": "2.10.0",
-      "tag": "component/v2.10.0",
-      "commit": "22b05adadbb9d5129377a1a98f83095e2d628926",
-      "archive": {
-        "path": "component-v2.10.0.tar.gz",
-        "sha256": "ca7fffa8eb9f9035d9a35b36ac69b97b5bad99fd24870dfa7d940191360e1f1f"
-      },
-      "schema": {
-        "path": "internal/document/schemas/component.schema.json",
-        "source": "component.schema.json",
-        "sha256": "1adccfea7afb369f5017fcdd66b90747f3e30d312621af303c3237f6f519c46d"
-      }
-    },
-    {
-      "output": "blueprint-release",
-      "version": "2.11.0",
-      "tag": "blueprint/v2.11.0",
-      "commit": "22b05adadbb9d5129377a1a98f83095e2d628926",
-      "archive": {
-        "path": "blueprint-v2.11.0.tar.gz",
-        "sha256": "722ff0ec21076fc8004d5ee01f934b2dbf46921552e1ab84b3cc9ce5ea8472f6"
-      },
-      "schema": {
-        "path": "internal/document/schemas/blueprint.schema.json",
-        "source": "blueprint.schema.json",
-        "sha256": "ac9fe53b53169e1a3a59f802baf6aed7c49db8aa7265d83492c387af86313225"
-      }
-    },
-    {
-      "output": "listing-release",
-      "version": "2.6.0",
-      "tag": "listing/v2.6.0",
-      "commit": "22b05adadbb9d5129377a1a98f83095e2d628926",
-      "archive": {
-        "path": "listing-v2.6.0.tar.gz",
-        "sha256": "c5d2effc7c909ca9c224fcb078aa333d9fd9e2a2098e98446511be9f7ca69c49"
-      },
-      "schema": {
-        "path": "internal/document/schemas/listing.schema.json",
-        "source": "listing.schema.json",
-        "sha256": "14dac5cfcf1f92d76845976ed177fc116a288e016fceb1002df5f93777f63fb7"
-      }
-    },
-    {
-      "output": "agent-release",
-      "version": "2.5.0",
-      "tag": "agent/v2.5.0",
-      "commit": "22b05adadbb9d5129377a1a98f83095e2d628926",
-      "archive": {
-        "path": "agent-v2.5.0.tar.gz",
-        "sha256": "2ac5e8b6bfcfa1f7fcb362dcf3148ac0f7c1756c7791a52ef479d3cebd2ab245"
-      },
-      "schema": {
-        "path": "internal/document/schemas/agent.schema.json",
-        "source": "agent.schema.json",
-        "sha256": "c85a14445db2bf9dc57e09b2ee0eef9b37724af068547c26bf6b596429c2b97e"
-      }
-    },
-    {
-      "output": "desk-release",
-      "version": "2.7.0",
-      "tag": "desk/v2.7.0",
-      "commit": "22b05adadbb9d5129377a1a98f83095e2d628926",
-      "archive": {
-        "path": "desk-v2.7.0.tar.gz",
-        "sha256": "8f32c370be49af219e2730ab1c0770e0b2ec8251115619f65097528d88c3a28e"
-      }
-    },
-    {
-      "output": "project-release",
-      "version": "2.3.0",
-      "tag": "project/v2.3.0",
-      "commit": "22b05adadbb9d5129377a1a98f83095e2d628926",
-      "archive": {
-        "path": "project-v2.3.0.tar.gz",
-        "sha256": "6d28a633ecb55f6f9b36e2e3064aca04d2a5b7b1bd8ddbc211a52c048587c98a"
-      },
-      "schema": {
-        "path": "internal/document/schemas/project.schema.json",
-        "source": "project.schema.json",
-        "sha256": "ae620fab818f30fd441569f9750c9b6212e52464e4c9d2e60193b9687c25ce89"
-      }
-    }
-  ]
+  "output": "pack",
+  "version": "2.20.0",
+  "tag": "v2.20.0",
+  "commit": "2f81ce693ae26702e9035f08d6f0e9b134052196",
+  "archive": {
+    "path": "specifications-pack-v2.20.0.tar.gz",
+    "sha256": "67068873cba4755d057d1b10f0d5033ea993d5bbd08356acf4dcba610866a3b3"
+  }
 }

@@ -101,19 +101,15 @@ func TestStructuralDiagnosticsPointAtTheMistake(t *testing.T) {
 func TestUnknownFieldNamesTheRelease(t *testing.T) {
 	t.Parallel()
 
+	version := testutil.LoadSpecPack(t).Version
+
 	for _, family := range document.Families() {
 		diagnostics, err := parse(t, "nope: 1\n").ValidateStructure(family)
 		if err != nil {
 			t.Fatal(err)
 		}
 
-		var release string
-
-		for _, rel := range testutil.LoadSpecReleases(t) {
-			if rel.Family() == string(family) {
-				release = string(family) + " v" + rel.Version
-			}
-		}
+		release := "the " + string(family) + " format in specifications v" + version
 
 		if text := render(t, diagnostics); !strings.Contains(text, release+" does not define it") {
 			t.Errorf("no diagnostic names %s:\n%s", release, text)

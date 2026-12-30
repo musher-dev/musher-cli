@@ -28,9 +28,8 @@ const (
 )
 
 // schemas holds each family's schema, compiled on first use. To add a family,
-// put its release's schema in schemas/ and its archive in
-// contracts/vendor/specifications/, pin both in vendored.json there, and add
-// its name here: the tests then run its conformance corpus.
+// copy its schema from the pack in contracts/vendor/specifications/ to schemas/
+// and add its name here: the tests then run its conformance corpus.
 var schemas = map[Family]func() (*familySchema, error){
 	Component: schemaOf(Component),
 	Blueprint: schemaOf(Blueprint),
@@ -57,7 +56,8 @@ func Families() []Family {
 type familySchema struct {
 	*jsonschema.Schema
 
-	// release names the schema's release, such as "component v2.7.1".
+	// release names the schema's release, such as "the component format in
+	// specifications v2.20.0".
 	release string
 	source  map[string]any
 }
@@ -145,10 +145,11 @@ func compileSchema(family Family) (*familySchema, error) {
 }
 
 // releaseOf reads the release from a schema's $id, which is
-// https://specifications.musher.dev/<family>/v<version>/<family>.schema.json.
+// https://specifications.musher.dev/releases/v<version>/<family>/<family>.schema.json.
+// The version is that of all the specifications, not the family's own.
 func releaseOf(family Family, location string) string {
-	_, path, _ := strings.Cut(location, "/"+string(family)+"/")
+	_, path, _ := strings.Cut(location, "/releases/")
 	version, _, _ := strings.Cut(path, "/")
 
-	return string(family) + " " + version
+	return "the " + string(family) + " format in specifications " + version
 }

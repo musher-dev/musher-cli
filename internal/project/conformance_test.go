@@ -17,7 +17,7 @@ import (
 )
 
 // conformanceCase is a case of a family's corpus, in the format of
-// docs/conformance.md in the specifications repository.
+// conformance.md in the specifications pack.
 type conformanceCase struct {
 	ID           string         `json:"id"`
 	Phase        document.Phase `json:"phase"`
@@ -38,7 +38,7 @@ type finding struct {
 }
 
 // extract writes a case's files somewhere writable and returns its document.
-func extract(t *testing.T, rel *testutil.SpecRelease, tc *conformanceCase) string {
+func extract(t *testing.T, spec *testutil.Specification, tc *conformanceCase) string {
 	t.Helper()
 
 	root := t.TempDir()
@@ -50,7 +50,7 @@ func extract(t *testing.T, rel *testutil.SpecRelease, tc *conformanceCase) strin
 		name = tc.Document
 	}
 
-	for file, data := range rel.Files {
+	for file, data := range spec.Files {
 		inside, found := strings.CutPrefix(file, from+"/")
 		if !found {
 			continue
@@ -137,11 +137,11 @@ func (r *reported) add(result *project.Result) {
 	}
 }
 
-// TestConformance runs every semantic and admission case of every vendored
-// corpus, and every case with files around its document, through Validate. It
-// must report exactly the conditions the case declares, except that nothing here
-// decides the admission phase. The cases, with those of [semanticCases], must
-// also make every rule report every one of its codes.
+// TestConformance runs every semantic and admission case of the corpus of each
+// family the CLI checks, and every case with files around its document, through
+// Validate. It must report exactly the conditions the case declares, except that
+// nothing here decides the admission phase. The cases, with those of
+// [semanticCases], must also make every rule report every one of its codes.
 //
 //nolint:tparallel // the groups run one after the other, and what they report is read after them
 func TestConformance(t *testing.T) {
@@ -151,10 +151,10 @@ func TestConformance(t *testing.T) {
 
 	// The cases run in parallel, and are done when this returns.
 	t.Run("corpora", func(t *testing.T) {
-		for _, rel := range testutil.LoadSpecReleases(t) {
-			if rel.Schema != nil {
-				t.Run(rel.Family(), func(t *testing.T) { runCorpus(t, rel, seen) })
-			}
+		for _, family := range document.Families() {
+			t.Run(string(family), func(t *testing.T) {
+				runCorpus(t, testutil.LoadSpecification(t, string(family)), seen)
+			})
 		}
 	})
 
@@ -181,17 +181,17 @@ func TestConformance(t *testing.T) {
 	}
 }
 
-func runCorpus(t *testing.T, rel *testutil.SpecRelease, seen *reported) {
+func runCorpus(t *testing.T, spec *testutil.Specification, seen *reported) {
 	t.Helper()
 
 	var index struct {
 		Cases []*conformanceCase `json:"cases"`
 	}
 
-	rel.Decode(t, "conformance/cases.json", &index)
+	spec.Decode(t, "conformance/cases.json", &index)
 
 	for _, tc := range index.Cases {
-		rel.Decode(t, path.Join("conformance", tc.Path, "metadata.json"), tc)
+		spec.Decode(t, path.Join("conformance", tc.Path, "metadata.json"), tc)
 
 		// internal/document runs these, told the family. Here only the kind
 		// would say it, and some of these cases are about a wrong one.
@@ -204,10 +204,10 @@ func runCorpus(t *testing.T, rel *testutil.SpecRelease, seen *reported) {
 
 			var want []finding
 			if tc.Expected == "fail" {
-				rel.Decode(t, path.Join("conformance", tc.Path, "diagnostics.json"), &want)
+				spec.Decode(t, path.Join("conformance", tc.Path, "diagnostics.json"), &want)
 			}
 
-			got := validateOne(t, extract(t, rel, tc))
+			got := validateOne(t, extract(t, spec, tc))
 			seen.add(got)
 			expect(t, tc, got, want)
 		})
@@ -260,20 +260,27 @@ func expect(t *testing.T, tc *conformanceCase, got *project.Result, want []findi
 	}
 }
 
-// TestEveryRuleIsRegistered holds each rule to a requirement of a family.
+// TestEveryRuleIsRegistered holds each rule to a requirement of a
+// specification.
 func TestEveryRuleIsRegistered(t *testing.T) {
 	t.Parallel()
 
 	registered := map[project.Rule]bool{}
 
-	for _, rel := range testutil.LoadSpecReleases(t) {
+	for file, data := range testutil.LoadSpecPack(t).Files {
+		if path.Base(file) != "requirements.json" {
+			continue
+		}
+
 		var registry struct {
 			Requirements []struct {
 				ID project.Rule `json:"id"`
 			} `json:"requirements"`
 		}
 
-		rel.Decode(t, "registry/requirements.json", &registry)
+		if err := json.Unmarshal(data, &registry); err != nil {
+			t.Fatalf("%s: %v", file, err)
+		}
 
 		for _, requirement := range registry.Requirements {
 			registered[requirement.ID] = true
@@ -282,46 +289,40 @@ func TestEveryRuleIsRegistered(t *testing.T) {
 
 	for _, rule := range project.Rules() {
 		if !registered[rule] {
-			t.Errorf("no family registers %s", rule)
+			t.Errorf("no specification registers %s", rule)
 		}
 	}
 }
 
 // TestProtocolsAreTheVendoredOnes holds the embedded connection protocols to the
-// component release they come from.
+// pack they come from.
 func TestProtocolsAreTheVendoredOnes(t *testing.T) {
 	t.Parallel()
 
-	for _, rel := range testutil.LoadSpecReleases(t) {
-		if rel.Family() != "component" {
+	vendored := 0
+
+	for name, want := range testutil.LoadSpecification(t, "component").Files {
+		if path.Dir(name) != "protocols" || path.Base(name) == "categories.json" {
 			continue
 		}
 
-		vendored := 0
+		vendored++
 
-		for name, want := range rel.Files {
-			if path.Dir(name) != "protocols" || path.Base(name) == "categories.json" {
-				continue
-			}
-
-			vendored++
-
-			got, err := project.ProtocolFiles.ReadFile(name)
-			if err != nil {
-				t.Errorf("%s is not embedded; copy it from the release", name)
-			} else if !bytes.Equal(got, want) {
-				t.Errorf("%s is not the release's; copy it from there", name)
-			}
-		}
-
-		embedded, err := project.ProtocolFiles.ReadDir("protocols")
+		got, err := project.ProtocolFiles.ReadFile(name)
 		if err != nil {
-			t.Fatal(err)
+			t.Errorf("%s is not embedded; copy it from the pack", name)
+		} else if !bytes.Equal(got, want) {
+			t.Errorf("%s is not the pack's; copy it from there", name)
 		}
+	}
 
-		if vendored == 0 || len(embedded) != vendored {
-			t.Errorf("%d protocols are embedded, and the release has %d", len(embedded), vendored)
-		}
+	embedded, err := project.ProtocolFiles.ReadDir("protocols")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if vendored == 0 || len(embedded) != vendored {
+		t.Errorf("%d protocols are embedded, and the pack has %d", len(embedded), vendored)
 	}
 }
 

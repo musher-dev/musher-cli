@@ -17,78 +17,63 @@ import (
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
-// SpecVendorDir is where the specification releases are vendored.
+// SpecVendorDir is where the specifications pack is vendored.
 func SpecVendorDir() string {
 	_, file, _, _ := runtime.Caller(0) //nolint:dogsled // only the file is wanted
 
 	return filepath.Join(filepath.Dir(file), "..", "..", "contracts", "vendor", "specifications")
 }
 
-// PinnedFile is a vendored file and the digest its release publishes for it.
-type PinnedFile struct {
-	Path   string `json:"path"`
-	SHA256 string `json:"sha256"`
-}
-
-// PinnedRelease is one release in vendored.json.
-type PinnedRelease struct {
-	Version string      `json:"version"`
-	Tag     string      `json:"tag"`
-	Commit  string      `json:"commit"`
-	Archive PinnedFile  `json:"archive"`
-	Schema  *PinnedFile `json:"schema"`
-}
-
-// Family is the specification family the release is of: core, or one with a
-// schema.
-func (r *PinnedRelease) Family() string {
-	family, _, _ := strings.Cut(r.Tag, "/")
-
-	return family
-}
-
-// SpecRelease is a vendored release with its archive read into memory.
-type SpecRelease struct {
-	PinnedRelease
+// SpecPack is the vendored release of musher-dev/specifications: what
+// vendored.json says of it, and its archive read into memory.
+type SpecPack struct {
+	Version string `json:"version"`
+	Tag     string `json:"tag"`
+	Commit  string `json:"commit"`
+	Archive struct {
+		Path   string `json:"path"`
+		SHA256 string `json:"sha256"`
+	} `json:"archive"`
 
 	// Bytes is the archive as vendored.
-	Bytes []byte
-	// Files are the archive's files by their path under its one directory.
+	Bytes []byte `json:"-"`
+	// Files are the archive's files by their path in it.
+	Files map[string][]byte `json:"-"`
+}
+
+// CoreSpecification is the specification that every family applies. It has a
+// corpus for the parser and no schema.
+const CoreSpecification = "core"
+
+// Specification is core or one family, as the pack holds it.
+type Specification struct {
+	Name string
+	// Files are its files by their path in its own directory.
 	Files map[string][]byte
 }
 
-// specReleases reads every vendored release once, in the order pinned.
-var specReleases = sync.OnceValues(func() ([]*SpecRelease, error) {
+var specPack = sync.OnceValues(func() (*SpecPack, error) {
 	raw, err := os.ReadFile(filepath.Join(SpecVendorDir(), "vendored.json"))
 	if err != nil {
-		return nil, clierrors.Errorf("read the pins: %w", err)
+		return nil, clierrors.Errorf("read the pin: %w", err)
 	}
 
-	var pin struct {
-		Releases []PinnedRelease `json:"releases"`
+	pack := &SpecPack{}
+	if err = json.Unmarshal(raw, pack); err != nil {
+		return nil, clierrors.Errorf("parse the pin: %w", err)
 	}
 
-	if err = json.Unmarshal(raw, &pin); err != nil {
-		return nil, clierrors.Errorf("parse the pins: %w", err)
+	pack.Bytes, err = os.ReadFile(filepath.Join(SpecVendorDir(), pack.Archive.Path))
+	if err != nil {
+		return nil, clierrors.Errorf("read the archive: %w", err)
 	}
 
-	releases := make([]*SpecRelease, len(pin.Releases))
-
-	for i := range pin.Releases {
-		releases[i] = &SpecRelease{PinnedRelease: pin.Releases[i]}
-
-		releases[i].Bytes, err = os.ReadFile(filepath.Join(SpecVendorDir(), pin.Releases[i].Archive.Path))
-		if err != nil {
-			return nil, clierrors.Errorf("read an archive: %w", err)
-		}
-
-		releases[i].Files, err = readArchive(releases[i].Bytes)
-		if err != nil {
-			return nil, clierrors.Errorf("extract %s: %w", pin.Releases[i].Archive.Path, err)
-		}
+	pack.Files, err = readArchive(pack.Bytes)
+	if err != nil {
+		return nil, clierrors.Errorf("extract %s: %w", pack.Archive.Path, err)
 	}
 
-	return releases, nil
+	return pack, nil
 })
 
 func readArchive(archive []byte) (map[string][]byte, error) {
@@ -119,37 +104,56 @@ func readArchive(archive []byte) (map[string][]byte, error) {
 			return nil, clierrors.Errorf("read %s: %w", header.Name, err)
 		}
 
-		_, path, _ := strings.Cut(header.Name, "/")
-		files[path] = data
+		files[header.Name] = data
 	}
 }
 
-// LoadSpecReleases reads every vendored release of musher-dev/specifications.
-func LoadSpecReleases(t *testing.T) []*SpecRelease {
+// LoadSpecPack reads the vendored specifications pack.
+func LoadSpecPack(t *testing.T) *SpecPack {
 	t.Helper()
 
-	releases, err := specReleases()
+	pack, err := specPack()
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if len(releases) == 0 {
-		t.Fatal("vendored.json pins nothing")
-	}
-
-	return releases
+	return pack
 }
 
-// Decode parses one of the archive's JSON files.
-func (r *SpecRelease) Decode(t *testing.T, path string, into any) {
+// LoadSpecification reads core or one family from the vendored pack.
+func LoadSpecification(t *testing.T, name string) *Specification {
 	t.Helper()
 
-	data, ok := r.Files[path]
+	directory := "families/" + name + "/"
+	if name == CoreSpecification {
+		directory = "core/"
+	}
+
+	spec := &Specification{Name: name, Files: map[string][]byte{}}
+
+	for file, data := range LoadSpecPack(t).Files {
+		if inside, found := strings.CutPrefix(file, directory); found {
+			spec.Files[inside] = data
+		}
+	}
+
+	if len(spec.Files) == 0 {
+		t.Fatalf("the pack holds no %s", name)
+	}
+
+	return spec
+}
+
+// Decode parses one of the specification's JSON files.
+func (s *Specification) Decode(t *testing.T, path string, into any) {
+	t.Helper()
+
+	data, ok := s.Files[path]
 	if !ok {
-		t.Fatalf("%s holds no %s", r.Archive.Path, path)
+		t.Fatalf("%s holds no %s", s.Name, path)
 	}
 
 	if err := json.Unmarshal(data, into); err != nil {
-		t.Fatalf("%s in %s: %v", path, r.Archive.Path, err)
+		t.Fatalf("%s of %s: %v", path, s.Name, err)
 	}
 }
