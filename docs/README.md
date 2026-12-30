@@ -11,6 +11,7 @@ These pages are for people who work on the CLI. How to use it is on [docs.musher
 | [Runner mode](engineering/runner-mode.md) | You change `musher runner`, or what the host agent reads from it |
 | [Internal commands](engineering/internal-commands.md) | You need a flag of a hidden command. Generated from the code |
 | [Desk work](engineering/desk-work.md) | You change the local worklist, or set an agent up with it |
+| [Starting an agent](engineering/agent-run.md) | You change `musher agent run`, add a harness, or set a machine up to start agents |
 | [The chat bridge](engineering/chat-bridge.md) | You change how members chat with a hosted agent, or make an image that starts the bridge |
 | [Decisions](decisions/README.md) | You want to know why something is the way it is |
 

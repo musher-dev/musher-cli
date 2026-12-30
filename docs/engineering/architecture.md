@@ -48,7 +48,7 @@ flowchart LR
 | Client | Builds, deploys and looks after apps, as commands or as the interactive UI | [Command conventions](command-conventions.md) |
 | Worklist | Keeps a desk's work in a file on this machine. Agents change it over MCP, and people read it | [Desk work](desk-work.md) |
 | Reporter | Tells Musher how an agent on this machine is | [Decision 0003](../decisions/0003-the-cli-reports-how-an-agent-is-and-never-acts-on-it.md) |
-| Launcher | Works out how an agent is started from its spec and the desk it staffs, starts it, and tells Musher how it is | [Decision 0008](../decisions/0008-one-command-starts-an-agent-from-its-spec.md) |
+| Launcher | Works out how an agent is started from its spec and the desk it staffs, starts it, and tells Musher how it is | [Starting an agent](agent-run.md) |
 | Chat bridge | Lets members chat with an agent that Musher hosts, from beside it | [The chat bridge](chat-bridge.md) |
 | Runner | Fetches and builds source inside an isolation guest | [Runner mode](runner-mode.md), [its commands](internal-commands.md) |
 
