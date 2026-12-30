@@ -23,6 +23,7 @@ func NewUpdate() *cobra.Command {
 	var (
 		targetVersion string
 		force         bool
+		background    bool
 	)
 
 	cmd := &cobra.Command{
@@ -50,18 +51,20 @@ Set MUSHER_UPDATE_DISABLED=1 to turn off update checks as well.`,
 		Annotations: meta.Calls(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := output.FromContext(cmd.Context())
-			return runUpdate(cmd, out, targetVersion, force)
+			return runUpdate(cmd, out, targetVersion, force, background)
 		},
 	}
 
 	cmd.Flags().StringVar(&targetVersion, "version", "", "Install a specific version (e.g. 1.2.3)")
 	cmd.Flags().BoolVarP(&force, "force", "f", false, "Force update even if already up to date")
+	cmd.Flags().BoolVar(&background, update.BackgroundFlag, false, "Update only a copy that updates itself")
+	_ = cmd.Flags().MarkHidden(update.BackgroundFlag) //nolint:errcheck // MarkHidden cannot fail for registered flags
 
 	// It is asked for by hand, and with sudo where musher belongs to root.
 	return meta.WithLifecycle(cmd, meta.Lifecycle{NoUpdates: true, RootOK: true})
 }
 
-func runUpdate(cmd *cobra.Command, out *output.Writer, targetVersion string, force bool) error {
+func runUpdate(cmd *cobra.Command, out *output.Writer, targetVersion string, force, background bool) error {
 	ctx := cmd.Context()
 
 	if out.JSON && (update.IsDisabled() || (buildinfo.Version == buildinfo.Dev && targetVersion == "")) {
@@ -86,6 +89,11 @@ func runUpdate(cmd *cobra.Command, out *output.Writer, targetVersion string, for
 	// Once, because the program cannot find itself after it is replaced.
 	install := update.CurrentInstallContext()
 
+	// Somebody may have chosen a version since this was started.
+	if background && !update.HasReceipt(install.ExecPath) {
+		return nil
+	}
+
 	updater, err := initUpdater(install)
 	if err != nil {
 		return err
@@ -97,7 +105,12 @@ func runUpdate(cmd *cobra.Command, out *output.Writer, targetVersion string, for
 		return updateToVersion(ctx, out, updater, install, targetVersion)
 	}
 
-	return updateToLatest(ctx, out, updater, install, currentVersion, force)
+	wanted := update.TheLatest
+	if background {
+		wanted = update.InBackground
+	}
+
+	return updateToLatest(ctx, out, updater, install, currentVersion, force, wanted)
 }
 
 func initUpdater(install update.InstallContext) (*update.Updater, error) {
@@ -114,7 +127,10 @@ func initUpdater(install update.InstallContext) (*update.Updater, error) {
 	return updater, nil
 }
 
-func updateToLatest(ctx context.Context, out *output.Writer, updater *update.Updater, install update.InstallContext, currentVersion string, force bool) error {
+func updateToLatest(
+	ctx context.Context, out *output.Writer, updater *update.Updater, install update.InstallContext, currentVersion string,
+	force bool, wanted update.Wanted,
+) error {
 	var spin *output.Spinner
 	if !out.JSON {
 		spin = out.Spinner("Checking for updates")
@@ -138,6 +154,12 @@ func updateToLatest(ctx context.Context, out *output.Writer, updater *update.Upd
 		spin.StopWithSuccess(fmt.Sprintf("Already up to date (v%s)", currentVersion))
 		saveCheckState(install.Source, currentVersion, info.LatestVersion, info.ReleaseURL)
 
+		// It may have been installed by name, and asking for the latest ends that. One that
+		// needs sudo does not update itself anyway.
+		if wanted == update.TheLatest && install.ExecPathKnown && !install.NeedsElevation {
+			warnAboutReceipt(out, update.WriteReceipt(install.ExecPath))
+		}
+
 		return nil
 	}
 
@@ -154,7 +176,14 @@ func updateToLatest(ctx context.Context, out *output.Writer, updater *update.Upd
 		spin.StopWithSuccess("Reinstalling v" + info.LatestVersion)
 	}
 
-	return applyUpdate(ctx, out, updater, install, info, currentVersion)
+	return applyUpdate(ctx, out, updater, install, info, currentVersion, wanted)
+}
+
+// warnAboutReceipt says that a copy cannot update itself, if that is so.
+func warnAboutReceipt(out *output.Writer, err error) {
+	if err != nil {
+		out.Warning("musher will not update itself, and only says when there is an update: %v", err)
+	}
 }
 
 func wrapCheckLatestError(err error) error {
@@ -166,7 +195,10 @@ func wrapCheckLatestError(err error) error {
 	return cliErr
 }
 
-func applyUpdate(ctx context.Context, out *output.Writer, updater *update.Updater, install update.InstallContext, info *update.Info, currentVersion string) error {
+func applyUpdate(
+	ctx context.Context, out *output.Writer, updater *update.Updater, install update.InstallContext, info *update.Info,
+	currentVersion string, wanted update.Wanted,
+) error {
 	reexeced, err := ensureUpdateWritable(install)
 	if err != nil {
 		return err
@@ -179,7 +211,16 @@ func applyUpdate(ctx context.Context, out *output.Writer, updater *update.Update
 	spin := out.Spinner("Downloading v" + info.LatestVersion)
 	spin.Start()
 
-	if err := updater.Apply(ctx, install, info.Release); err != nil {
+	err = updater.Apply(ctx, install, info.Release, wanted)
+
+	var receipt *update.ReceiptError
+
+	switch {
+	case errors.Is(err, update.ErrNotWanted):
+		spin.Stop()
+
+		return nil
+	case err != nil && !errors.As(err, &receipt):
 		spin.Stop()
 
 		return clierrors.Wrap(clierrors.ExitGeneral, "Update failed", err).
@@ -188,8 +229,8 @@ func applyUpdate(ctx context.Context, out *output.Writer, updater *update.Update
 
 	spin.StopWithSuccess("Updated to v" + info.LatestVersion)
 
-	if err := update.WriteReceipt(install.ExecPath); err != nil {
-		out.Warning("musher will not update itself, and only says when there is an update: %v", err)
+	if receipt != nil {
+		warnAboutReceipt(out, receipt)
 	}
 
 	if info.ReleaseURL != "" {
@@ -218,23 +259,20 @@ func updateToVersion(ctx context.Context, out *output.Writer, updater *update.Up
 	}
 
 	release, err := updater.ApplyVersion(ctx, install, version)
-	if err != nil {
-		if spin != nil {
-			spin.Stop()
-		}
-
-		return wrapVersionError(version, err)
+	if err != nil && spin != nil {
+		spin.Stop()
 	}
 
-	// Somebody chose this version, so it stays until they run "musher update". A script that
-	// asked for it has to learn that it may not.
-	if err := update.RemoveReceipt(install.ExecPath); err != nil {
-		if spin != nil {
-			spin.Stop()
-		}
+	var receipt *update.ReceiptError
 
+	switch {
+	case errors.As(err, &receipt):
+		// Somebody chose this version, so it stays until they run "musher update". A script that
+		// asked for it has to learn that it may not.
 		return clierrors.Wrap(clierrors.ExitGeneral, "Installed v"+release.Version()+", but musher may still update itself to a later version", err).
 			WithHint("Run 'musher config set update.auto_apply false' to keep this version")
+	case err != nil:
+		return wrapVersionError(version, err)
 	}
 
 	if out.JSON {

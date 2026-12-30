@@ -6,8 +6,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -190,7 +188,7 @@ func TestApplyNeedsThePath(t *testing.T) {
 	gone := errors.New("gone")
 	updater := newUpdaterFrom(newGitHub(releases{}, ""), "linux", "amd64")
 
-	if err := updater.Apply(t.Context(), InstallContext{unknown: gone}, &Release{}); !errors.Is(err, gone) {
+	if err := updater.Apply(t.Context(), InstallContext{unknown: gone}, &Release{}, TheLatest); !errors.Is(err, gone) {
 		t.Errorf("Apply = %v, want why the path is not known", err)
 	}
 }
@@ -261,7 +259,7 @@ func TestEachDownloadHasALimit(t *testing.T) {
 
 		release, err := updater.FindVersion(t.Context(), "1.2.3")
 		if err == nil {
-			err = updater.replace(t.Context(), release, filepath.Join(t.TempDir(), "musher"))
+			_, err = updater.download(t.Context(), release, "musher")
 		}
 
 		if err == nil || !strings.Contains(err.Error(), "larger than "+strconv.FormatInt(limit, 10)) || asked != index+1 {
@@ -304,10 +302,10 @@ func TestReadAtMostTellsABrokenAnswer(t *testing.T) {
 	}
 }
 
-func TestReplaceWithNoRelease(t *testing.T) {
+func TestDownloadOfNoRelease(t *testing.T) {
 	t.Parallel()
 
-	if err := newUpdaterFrom(newGitHub(releases{}, ""), "linux", "amd64").replace(t.Context(), nil, os.DevNull); err == nil {
-		t.Error("nothing was installed without an error")
+	if _, err := newUpdaterFrom(newGitHub(releases{}, ""), "linux", "amd64").download(t.Context(), nil, "musher"); err == nil {
+		t.Error("nothing was downloaded without an error")
 	}
 }

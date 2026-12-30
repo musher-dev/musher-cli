@@ -9,7 +9,6 @@ import (
 	"errors"
 	"io"
 	"os"
-	"path/filepath"
 	"testing"
 )
 
@@ -35,8 +34,6 @@ func archiveOf(t *testing.T, binary string) []byte {
 // checksum under its own name. One of the slim archive, or a slim archive served in
 // its place, leaves the program as it is.
 func TestUpdateRefusesAnotherAssetsChecksum(t *testing.T) {
-	t.Parallel()
-
 	const fullName, slimName = "musher_1.2.3_linux_amd64.tar.gz", "musher_1.2.3_linux_amd64_slim.tar.gz"
 
 	full, slim := archiveOf(t, "the full program"), archiveOf(t, "the slim program")
@@ -57,8 +54,6 @@ func TestUpdateRefusesAnotherAssetsChecksum(t *testing.T) {
 		"the slim archive in its place": {slim, line(slim, slimName) + line(full, fullName), errChecksum},
 	} {
 		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
 			updater := newUpdaterFrom(newGitHub(releases{
 				tag:     "v1.2.3",
 				assets:  []string{slimName, fullName, "checksums.txt"},
@@ -70,14 +65,14 @@ func TestUpdateRefusesAnotherAssetsChecksum(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			program := filepath.Join(t.TempDir(), "musher")
+			program := installed(t)
 			if err = os.WriteFile(program, []byte("the old program"), 0o600); err != nil {
 				t.Fatal(err)
 			}
 
-			// Apply does this for the running program, which here is the test.
-			if err = updater.replace(t.Context(), release, program); !errors.Is(err, test.want) {
-				t.Errorf("replace = %v, want %v", err, test.want)
+			install := InstallContext{ExecPath: program, ExecPathKnown: true}
+			if err = updater.Apply(t.Context(), install, release, ThisVersion); !errors.Is(err, test.want) {
+				t.Errorf("Apply = %v, want %v", err, test.want)
 			}
 
 			want := "the old program"

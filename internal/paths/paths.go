@@ -14,7 +14,13 @@ import (
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
-const appName = "musher"
+const (
+	appName     = "musher"
+	receiptName = "install-receipt"
+)
+
+// dataFallbackDir is where data goes under a home folder.
+var dataFallbackDir = filepath.Join(".local", "share")
 
 // resolveRoot implements the 3-tier resolution order:
 //  1. MUSHER_<TYPE>_HOME — used as-is (must be absolute)
@@ -67,7 +73,7 @@ func dataRoot() (string, error) {
 		return "", errors.New("no OS data directory function")
 	}
 
-	return resolveRoot(env.DataHome, "data", "XDG_DATA_HOME", noOSDefault, filepath.Join(".local", "share"))
+	return resolveRoot(env.DataHome, "data", "XDG_DATA_HOME", noOSDefault, dataFallbackDir)
 }
 
 func stateRoot() (string, error) {
@@ -177,7 +183,13 @@ func InstallReceiptFile() (string, error) {
 		return "", err
 	}
 
-	return filepath.Join(root, "install-receipt"), nil
+	return filepath.Join(root, receiptName), nil
+}
+
+// InstallReceiptFileOf returns the same file of somebody else, who has the home folder and
+// set none of the variables that move it.
+func InstallReceiptFileOf(home string) string {
+	return filepath.Join(home, dataFallbackDir, appName, receiptName)
 }
 
 // AgentReporterFile returns the file that keeps the random id this machine's agent

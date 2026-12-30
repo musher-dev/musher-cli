@@ -3,6 +3,7 @@ package update
 import (
 	"errors"
 	"os"
+	"os/user"
 	"path/filepath"
 	"strings"
 
@@ -20,12 +21,14 @@ import (
 
 // HasReceipt reports whether the receipt names the binary at execPath.
 func HasReceipt(execPath string) bool {
-	if strings.TrimSpace(execPath) == "" {
-		return false
-	}
-
 	path, err := paths.InstallReceiptFile()
-	if err != nil {
+
+	return err == nil && names(path, execPath)
+}
+
+// names reports whether the receipt in a file names the binary at execPath.
+func names(path, execPath string) bool {
+	if strings.TrimSpace(execPath) == "" {
 		return false
 	}
 
@@ -69,23 +72,59 @@ func WriteReceipt(execPath string) error {
 	return nil
 }
 
-// RemoveReceipt keeps the copy at execPath at the version it has. It leaves nothing of root's
-// behind, so sudo may do it too.
+// RemoveReceipt keeps the copy at execPath at the version it has.
+//
+// Under sudo the home folder can be root's, and the receipt that of the person who ran sudo.
+// So theirs goes too. Removing a file leaves nothing of root's behind, which writing one there
+// would.
 func RemoveReceipt(execPath string) error {
-	if !HasReceipt(execPath) {
-		return nil
-	}
-
 	path, err := paths.InstallReceiptFile()
 	if err != nil {
 		return repoerrors.Errorf("resolve install receipt path: %w", err)
 	}
 
-	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return repoerrors.Errorf("remove install receipt: %w", err)
+	files := []string{path}
+	if home := homeBehindSudo(); home != "" {
+		files = append(files, paths.InstallReceiptFileOf(home))
+	}
+
+	for _, file := range files {
+		if !names(file, execPath) {
+			continue
+		}
+
+		if err := os.Remove(file); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return repoerrors.Errorf("remove install receipt: %w", err)
+		}
 	}
 
 	return nil
+}
+
+// homeOf finds the home folder of a user of this machine.
+var homeOf = func(name string) (string, error) {
+	person, err := user.Lookup(name)
+	if err != nil {
+		return "", repoerrors.Errorf("look up a user: %w", err)
+	}
+
+	return person.HomeDir, nil
+}
+
+// homeBehindSudo is the home folder of whoever ran sudo, or empty without sudo or when the
+// system does not say.
+func homeBehindSudo() string {
+	name := env.Get(env.SudoUser)
+	if name == "" {
+		return ""
+	}
+
+	home, err := homeOf(name)
+	if err != nil {
+		return ""
+	}
+
+	return home
 }
 
 func resolved(path string) string {

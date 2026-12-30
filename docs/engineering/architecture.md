@@ -216,7 +216,7 @@ All are under `internal/`.
 | `oauth`, `auth` | Signing in with a browser, and keeping credentials |
 | `session` | The credential and API client a command signs in with, and renewing a sign-in that expired |
 | `config` | Settings, profiles and what overrides them |
-| `update` | Self-update from GitHub Releases: choosing a release, reading it over HTTPS and holding it to its checksum. A library only puts the new program in place of the running one |
+| `update` | Self-update from GitHub Releases: choosing a release, reading it over HTTPS and holding it to its checksum. A library only puts the new program in place of the running one. That and the receipt, which says whether the copy updates itself, change under one lock |
 | `output`, `prompt`, `tui`, `doctor` | Printing, asking, the interactive UI and the diagnostic checks |
 | `service` | What every long-running command needs, below |
 | `backoff` | How long to wait before something that failed is tried again: every policy, and its numbers |

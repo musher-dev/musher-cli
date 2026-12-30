@@ -41,7 +41,7 @@ func TestRunUpdateDevBuild(t *testing.T) {
 	cmd.SilenceErrors = true
 	cmd.SilenceUsage = true
 
-	err := runUpdate(cmd, out, "", false)
+	err := runUpdate(cmd, out, "", false, false)
 	// Should not error for dev build
 	if err != nil {
 		t.Logf("runUpdate dev build: %v", err)
