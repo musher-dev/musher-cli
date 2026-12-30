@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.8.23](https://github.com/musher-dev/musher-cli/compare/v0.8.22...v0.8.23) (2026-12-30)
+
+
+### Features
+
+* **cli:** send health reports of agents on Codex ([#289](https://github.com/musher-dev/musher-cli/issues/289)) ([737c31c](https://github.com/musher-dev/musher-cli/commit/737c31c7b7b22a8693e938f5e529637a21181432)), refs [#195](https://github.com/musher-dev/musher-cli/issues/195)
+
+
+### Bug Fixes
+
+* **cli:** change the worklist file only once Musher agreed ([#287](https://github.com/musher-dev/musher-cli/issues/287)) ([b673f00](https://github.com/musher-dev/musher-cli/commit/b673f00a0c6e0a39314d1e8d5e2c227e0114f179)), refs [#281](https://github.com/musher-dev/musher-cli/issues/281)
+* **update:** close three gaps around a chosen version ([#288](https://github.com/musher-dev/musher-cli/issues/288)) ([a774971](https://github.com/musher-dev/musher-cli/commit/a7749710e7f74b159382affc968ea9c996bccf94)), refs [#283](https://github.com/musher-dev/musher-cli/issues/283)
+
 ## [0.8.22](https://github.com/musher-dev/musher-cli/compare/v0.8.21...v0.8.22) (2026-12-30)
 
 
