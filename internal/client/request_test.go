@@ -18,10 +18,16 @@ import (
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 )
 
+// ownHTTPClient shares no connection with another test. client.New would: its requests go
+// through http.DefaultTransport, whose idle connections each httptest.Server.Close closes. A
+// connection whose answer has no body counts as idle a moment before the caller has the
+// answer, so another test that ends just then breaks the request.
+func ownHTTPClient() *http.Client { return &http.Client{Transport: &http.Transport{}} }
+
 // noRetryClient returns a client that never retries and never sleeps, so tests
 // that are not about retries stay instant.
 func noRetryClient(baseURL, apiKey string) *client.Client {
-	created := client.New(baseURL, apiKey)
+	created := client.NewWithHTTPClient(baseURL, apiKey, ownHTTPClient())
 	client.SetRetryHooks(created, backoff.Policy{Tries: 1}, func(context.Context, time.Duration) error {
 		return nil
 	})
