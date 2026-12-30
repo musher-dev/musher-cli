@@ -40,9 +40,13 @@ func TestChangeThatMusherDidNotApplyIsShown(t *testing.T) {
 	}
 
 	address := deskwork.Address{API: "https://api.example", Organization: "o", Desk: "d"}
-	if _, err := service.Connect(t.Context(), desk, address); err != nil {
+
+	known, err := service.Connect(t.Context(), desk, address)
+	if err != nil {
 		t.Fatal(err)
 	}
+
+	answer.ListID = known.ListID
 
 	if err := service.Settle(t.Context(), desk, answer); err != nil {
 		t.Fatal(err)

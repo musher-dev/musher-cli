@@ -81,8 +81,7 @@ func (c *copyTest) connect() *deskwork.Copy {
 // claim connects the list, and settles the answer to its first claim.
 func (c *copyTest) claim(changes ...deskwork.Item) {
 	c.Helper()
-	c.connect()
-	c.settle(&deskwork.Answer{Writer: 1, Changes: changes})
+	c.settle(&deskwork.Answer{ListID: c.connect().ListID, Writer: 1, Changes: changes})
 }
 
 func (c *copyTest) settle(answer *deskwork.Answer) {
@@ -203,12 +202,30 @@ func TestConnectMintsOneList(t *testing.T) {
 	elsewhere := address
 	elsewhere.Organization = "org-2"
 
-	if _, err := test.service.Connect(t.Context(), copied, elsewhere); deskwork.CodeOf(err) != deskwork.CodeConflict {
-		t.Errorf("Connect() to another desk = %v", err)
+	// Nobody has agreed to a claim yet, so another desk can still be asked.
+	other, err := test.service.Connect(t.Context(), copied, elsewhere)
+	if err != nil || other.ListID == first.ListID {
+		t.Errorf("Connect() to another desk = %+v, %v", other, err)
+	}
+
+	if again := test.connect(); again.ListID != first.ListID {
+		t.Errorf("the first desk has the list %q now, not %q", again.ListID, first.ListID)
 	}
 
 	if _, err := test.service.Unsent(t.Context(), copied); deskwork.CodeOf(err) != deskwork.CodeConflict {
 		t.Errorf("Unsent() before a claim = %v", err)
+	}
+
+	test.claim()
+
+	if _, err := test.service.Connect(t.Context(), copied, elsewhere); deskwork.CodeOf(err) != deskwork.CodeConflict {
+		t.Errorf("Connect() to another desk after a claim = %v", err)
+	}
+
+	// As a second sync does that was claiming at the other desk meanwhile.
+	late := &deskwork.Answer{ListID: other.ListID, Writer: 1}
+	if err := test.service.Settle(t.Context(), copied, late); deskwork.CodeOf(err) != deskwork.CodeConflict {
+		t.Errorf("Settle() of another desk's claim = %v", err)
 	}
 }
 
@@ -244,14 +261,14 @@ func TestUnsentStartsAfterWhatWasApplied(t *testing.T) {
 	one := test.do(&deskwork.Add{Title: "One"}).Ref
 	test.claim()
 
-	// Another desk of the file takes places in the same count.
+	// The list's own name and another desk of the file take places in the same count.
 	if _, err := test.service.Apply(t.Context(), "sales", keeper, &deskwork.Add{Title: "Theirs"}); err != nil {
 		t.Fatal(err)
 	}
 
 	two := test.do(&deskwork.Add{Title: "Two"}).Ref
 
-	if lines := test.unsent().Lines; len(lines) != 2 || lines[1].Sequence != lines[0].Sequence+2 {
+	if lines := test.unsent().Lines; len(lines) != 2 || lines[1].Sequence != lines[0].Sequence+3 {
 		t.Errorf("the lines are %+v", lines)
 	}
 

@@ -17,9 +17,9 @@ var host = Actor{Name: "Musher", Role: RoleHost}
 // Address names one desk of one Musher. A handle is unique only in an
 // organization.
 type Address struct {
-	API          string
-	Organization string
-	Desk         string
+	API          string `json:"api"`
+	Organization string `json:"organization"`
+	Desk         string `json:"desk"`
 }
 
 // Mark names one line of the log.
@@ -105,8 +105,8 @@ type Line struct {
 
 // CopyReader reads what is known of Musher's copy of one desk's worklist.
 type CopyReader interface {
-	// Copy is nil when the worklist was never connected to a desk on Musher. Then
-	// there are no ItemCopies to ask for, and nothing is Unsent.
+	// Copy is nil until Musher's first answer was settled. Until then there are no
+	// ItemCopies to ask for, and nothing is Unsent.
 	Copy(ctx context.Context) (*Copy, error)
 	ItemCopies(ctx context.Context) ([]ItemCopy, error)
 	ItemByID(ctx context.Context, id string) (item *Item, found bool, err error)
@@ -121,6 +121,7 @@ type CopyReader interface {
 
 // CopyWriter changes what is known of Musher's copy of one desk's worklist.
 type CopyWriter interface {
+	// SaveCopy makes the file one that an older musher refuses.
 	SaveCopy(ctx context.Context, known *Copy) error
 	SaveItemCopy(ctx context.Context, known *ItemCopy) error
 	// KeepClosedHere marks every item that is closed now with StaysHere.
@@ -132,7 +133,7 @@ type CopyWriter interface {
 
 // CopyState is how a worklist and Musher's copy of it stand to each other.
 type CopyState struct {
-	// Copy is nil when the worklist was never connected to a desk on Musher.
+	// Copy is nil until Musher's first answer was settled.
 	Copy *Copy
 	// Unsent counts the lines Musher lacks. It is 0 before the first claim, which
 	// decides what is sent at all.

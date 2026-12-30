@@ -200,7 +200,8 @@ func TestFirstClaimSendsWhatIsOpen(t *testing.T) {
 	}
 
 	if told := here.told[0]; !strings.Contains(told, "2 open items") || !strings.Contains(told, "Not sent: 1 item closed here") ||
-		!strings.Contains(told, "nobody can change the worklist on Musher directly") || !strings.Contains(told, "cannot be undone") {
+		!strings.Contains(told, "nobody can change the worklist on Musher directly") ||
+		!strings.Contains(told, "When Musher has agreed, and not before, the file") || !strings.Contains(told, "cannot be undone") {
 		t.Errorf("it told %q", told)
 	}
 

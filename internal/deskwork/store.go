@@ -30,7 +30,8 @@ type Reader interface {
 	Closed(ctx context.Context, limit int) (items []Item, more int, err error)
 	// Limit is how many items the desk means to have in progress, or 0.
 	Limit(ctx context.Context) (int, error)
-	// History lists what was done to an item, the oldest first.
+	// History lists what was done to an item, the oldest first. Without a ref it is
+	// what was done to the list itself.
 	History(ctx context.Context, ref string) ([]Operation, error)
 }
 

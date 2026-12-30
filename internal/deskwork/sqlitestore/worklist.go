@@ -121,9 +121,9 @@ func (w *worklist) SetLimit(ctx context.Context, limit int) error {
 func (w *worklist) History(ctx context.Context, ref string) ([]deskwork.Operation, error) {
 	rows, err := w.tx.QueryContext(ctx,
 		`SELECT id, action, arguments, actor_name, actor_role, at, generation
-		FROM operations WHERE desk = ? AND ref = ? ORDER BY seq`, w.desk, ref)
+		FROM operations WHERE desk = ? AND ref IS ? ORDER BY seq`, w.desk, optional(ref))
 	if err != nil {
-		return nil, repoerrors.Errorf("read an item's history: %w", err)
+		return nil, repoerrors.Errorf("read the log: %w", err)
 	}
 
 	return collect(rows, func(rows *sql.Rows) (deskwork.Operation, error) {

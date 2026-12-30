@@ -32,6 +32,12 @@ func (s *Syncer) start(ctx context.Context, outcome *Outcome) error {
 
 	known := state.Copy
 	if known == nil {
+		if known, err = s.list.Connection(ctx, place.Handle, place.Address); err != nil {
+			return localFailure(err)
+		}
+	}
+
+	if known == nil {
 		known = &deskwork.Copy{}
 	}
 
@@ -105,7 +111,9 @@ func (s *Syncer) claimKept(ctx context.Context, known *deskwork.Copy, writer *cl
 
 // claim asks for a number, and takes in what is on Musher before anything is sent.
 // All of it is one change of the list, so that a claim that was not written down to
-// the end is made again.
+// the end is made again, by the ID that Connect noted before. That change also makes
+// the file one that an older musher refuses. Nothing before it does, because Musher
+// can still refuse.
 func (s *Syncer) claim(ctx context.Context, takeOverFrom int, outcome *Outcome) error {
 	known, err := s.list.Connect(ctx, s.place.Handle, s.place.Address)
 	if err != nil {
@@ -139,7 +147,9 @@ func (s *Syncer) claim(ctx context.Context, takeOverFrom int, outcome *Outcome) 
 	}
 
 	items, skipped := s.people.items(append(changes, theirs...))
-	answer := &deskwork.Answer{Writer: claim.Number, Applied: markOf(claim.After), Cursor: claim.ChangesCursor, Changes: items}
+	answer := &deskwork.Answer{
+		ListID: known.ListID, Writer: claim.Number, Applied: markOf(claim.After), Cursor: claim.ChangesCursor, Changes: items,
+	}
 
 	if known.Writer != 0 {
 		late, more, lateErr := s.late(ctx, claim)

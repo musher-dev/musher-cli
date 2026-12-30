@@ -136,6 +136,11 @@ needs no sign-in, and does not notice whether a sync runs.
 the work closed here earlier it gets only what it still shows as open, by id or by source, and closes that too. Nobody can change
 the worklist on Musher directly any more: `musher desk work take` and `end` then say who keeps it.
 
+The file changes only when Musher has agreed, and then for good: an older `musher` refuses it from then on
+([The file](#the-file)). A claim that Musher refuses, as with 14 while claims are turned off for the organization, leaves the file
+as it was. When the answer to a claim was lost, the next sync makes the same claim again, without asking, and gets the same
+number.
+
 **One list keeps a desk's worklist.** A sync never replaces another one by itself. When it does so with `--take-over`, the other
 one stops at its next request, and keeps its work.
 
@@ -174,9 +179,10 @@ network share.
 - Any number of sessions can use it at once. Each change takes the write lock before it reads, so none is lost. A
   session that is killed halfway leaves nothing half done.
 - Nothing is deleted. Every change is a line in a log that is only added to, with who made it and when.
-- Different versions of `musher` can use one file, until one of its desks is connected to Musher. That raises the file from
-  version 2 to 3, which an older `musher` refuses, naming both versions. There is no way back. Only `musher desk work sync`
-  connects a desk. Opening, reading and changing work never does.
+- Different versions of `musher` can use one file, until Musher has agreed to the claim of one of its desks. Writing that
+  answer down raises the file from version 2 to 3, which a `musher` older than 0.8.11 refuses, naming both versions. There is no
+  way back. Only `musher desk work sync` claims a desk. Opening, reading and changing work never raises the file, and neither does
+  a claim that was refused or whose answer was lost. In 0.8.11 to 0.8.22 it did.
 
 ## What a sync uses
 
@@ -184,8 +190,8 @@ network share.
 
 | Part | Does |
 | --- | --- |
-| `Service.Connect` | Says which desk on Musher the list is kept for, and mints the list's id. The first time, it raises the file to version 3 |
-| `Service.Settle` | Writes down an answer of Musher's in one transaction: the list's number, the last line applied, what became of each item, and items as Musher has them |
+| `Service.Connect` | Before a claim: says which desk on Musher the list is to be kept for, and mints the list's id. The first time, both become a line of the log, with the role `HOST` and the action `connect`, which an older `musher` passes over |
+| `Service.Settle` | Writes down an answer of Musher's in one transaction: the list's number, the last line applied, what became of each item, and items as Musher has them. The first answer also raises the file to version 3 |
 | `Service.Unsent` | Reads in one transaction the lines Musher lacks, the items they touched as they are now, the order and the limit |
 
 - **An imported item is a line of the log with the role `HOST`** and the action `import`. It is never sent. Lines of the
@@ -199,8 +205,8 @@ network share.
   `notApplied`, until a later change of the item is applied. The item here stays as the agent left it, unless it is closed on
   Musher, and goes with its next change.
 
-`musher desk work sync` says before it calls `Connect` that every `musher` on the machine must be new enough. A server of an older one that
-is running answers `UNAVAILABLE` to each call from then on, until it is updated and started again.
+`musher desk work sync` says before the first claim that every `musher` on the machine must be new enough. A server of an older one that
+is running answers `UNAVAILABLE` to each call once Musher has agreed, until it is updated and started again.
 
 ## Change the rules
 
