@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.22](https://github.com/musher-dev/musher-cli/compare/v0.8.21...v0.8.22) (2026-12-30)
+
+
+### Features
+
+* **cli:** send an agent's spec to Musher ([#285](https://github.com/musher-dev/musher-cli/issues/285)) ([0e7a84f](https://github.com/musher-dev/musher-cli/commit/0e7a84f4e3c4c355b4ae5e83f472c04391da83ad)), refs [#194](https://github.com/musher-dev/musher-cli/issues/194)
+
 ## [0.8.21](https://github.com/musher-dev/musher-cli/compare/v0.8.20...v0.8.21) (2026-12-29)
 
 
