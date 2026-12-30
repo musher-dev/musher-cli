@@ -19,7 +19,7 @@ var slimLacks = []string{
 	"deployment", "status", "logs", "replica",
 	"environment", "variable", "custom-domain", "endpoint", "volume", "shared-volume", "registry-credential",
 	"listing", "blueprint", "component",
-	"work", "config", "doctor", "update", "completion",
+	"config", "doctor", "update", "completion",
 	"runner",
 }
 

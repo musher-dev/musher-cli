@@ -262,15 +262,15 @@ func (l *localList) text(ctx context.Context) (string, error) {
 
 func (l *localWork) text() string {
 	if len(l.listings) == 0 {
-		return NoWorklistYet + "\n"
+		return noWorklistYet + "\n"
 	}
 
-	return WorklistsText(l.listings, func(item *deskwork.Item) bool { return l.isListed[item.ID] }, time.Now())
+	return worklistsText(l.listings, func(item *deskwork.Item) bool { return l.isListed[item.ID] }, time.Now())
 }
 
 func (l *localWork) show(out *output.Writer) bool {
 	if len(l.listings) == 0 {
-		out.Muted("%s", NoWorklistYet)
+		out.Muted("%s", noWorklistYet)
 
 		return true
 	}
@@ -348,7 +348,7 @@ func getLocal(ctx context.Context, desk, work string) (*workItem, error) {
 
 // renderLocalWork writes an item of this machine to stdout, with all there is of it here.
 func renderLocalWork(out *output.Writer, item *workItem) {
-	fmt.Fprint(out.Out, RecordText(item.record, time.Now()))
+	fmt.Fprint(out.Out, recordText(item.record, time.Now()))
 
 	if item.NotApplied != nil {
 		renderText(out, "Not applied on Musher", item.NotApplied.text())

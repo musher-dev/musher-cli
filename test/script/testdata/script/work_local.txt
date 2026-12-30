@@ -1,5 +1,8 @@
 # This machine's worklist is read signed out and offline, and looking makes nothing.
 
+exec $MUSHER_BIN --no-color --no-input desk work list --local
+! stdout .
+stderr 'No worklist on this machine yet'
 exec $MUSHER_BIN --no-color --json desk work list --local
 stdout '^{"data":\[\],"meta":{"hasMore":false},"worklist":{"source":"THIS_MACHINE"},"worklists":\[\]}$'
 ! exec $MUSHER_BIN --json desk work list --local --desk support
@@ -9,8 +12,12 @@ stderr '"exitCode":14'
 stderr '"exitCode":14'
 ! exists $MUSHER_DATA_HOME/work
 
+# Serving with nobody at the other end makes the list and ends.
 stdin empty
 exec $MUSHER_BIN mcp serve --desk support --role coordinator --name d2 --limit 3
+! stdout .
+! stderr .
+exists $MUSHER_DATA_HOME/work/worklists.db
 exec $MUSHER_BIN --json desk work list --local --desk support
 stdout '"worklists":\[{"desk":"support","limit":3,"open":0,"closed":0}\]'
 ! stderr .
@@ -38,6 +45,19 @@ stderr '"exitCode":64'
 
 # without --local a desk has to be named
 ! exec $MUSHER_BIN --json desk work list
+stderr '"exitCode":64'
+
+# People read a worklist and agents change it.
+! exec $MUSHER_BIN --no-color --no-input desk work add
+stderr 'Unknown command ''add'''
+
+# The names it had before are gone, and say what to type.
+! exec $MUSHER_BIN --no-color work list --desk support
+! stdout .
+stderr 'Use ''musher desk work list --local'''
+! exec $MUSHER_BIN --no-color work get w-7k3f
+stderr 'Use ''musher desk work get <ref> --local'''
+! exec $MUSHER_BIN --json work
 stderr '"exitCode":64'
 
 -- empty --

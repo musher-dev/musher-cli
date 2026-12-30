@@ -43,8 +43,6 @@ it always was, and `itemSummary` is what will be different. In `get` those are `
 names them. `meta.hasMore` says that something was left out. There is a `meta.nextCursor` when it is all at the end, which it
 is not when ten closed items are listed of each of several desks. Name one with `--desk`, or use `--all`.
 
-`musher work list` and `musher work get` show a person the same. They will go, so use them for nothing new.
-
 ## Give an agent the worklist
 
 Put `musher mcp serve` in the agent's MCP configuration. In Claude Code:

@@ -451,14 +451,15 @@ tasks:
         done
       # Commands that must NOT come back. The bundle registry was removed from
       # the platform (ADR 0062); reintroducing these would ship dead endpoints.
-      # `list` and `ls` became `deployment list` (decision 0001).
+      # `list` and `ls` became `deployment list` (decision 0001), and `work` became
+      # `desk work` with --local (decision 0002).
       #
       # Invoked WITHOUT --help on purpose: cobra services --help before it
       # validates the command name, so `musher bundle --help` exits 0 even when
       # no such command exists. Bare `musher bundle` is what actually reports
       # the unknown command.
       - |
-        for removed in bundle hub cache search load run history list ls; do
+        for removed in bundle hub cache search load run history list ls work; do
           if ./{{.CONTRACTS_BIN}} "$removed" > /dev/null 2>&1; then
             echo "FAIL: removed command '$removed' is routable again"
             exit 1

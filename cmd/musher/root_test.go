@@ -65,7 +65,6 @@ func TestRootCmdRegistersAllTopLevelCommands(t *testing.T) {
 
 	want := map[string]bool{
 		"init":       false,
-		"work":       false,
 		"mcp":        false,
 		"build":      false,
 		"deploy":     false,

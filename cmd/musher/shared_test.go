@@ -7,6 +7,5 @@ import (
 // What the tests of every command use, under the names it has here.
 var (
 	testWriter = clitest.Writer
-	wantExit   = clitest.WantExit
 	wantAll    = clitest.WantAll
 )

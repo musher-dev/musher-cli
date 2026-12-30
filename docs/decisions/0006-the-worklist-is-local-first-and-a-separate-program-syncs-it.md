@@ -62,9 +62,9 @@ now has rules for a host that keeps a copy of an agent's list (§13.5, DESK-LIST
 ## Consequences
 
 - **Only claiming a desk needs every `musher` on the machine to be new.** Musher's agreement raises the file to version 3, and an older
-  program refuses that: `musher work list` says to update, and each call to an older `mcp serve`, one that is already running
-  included, answers `UNAVAILABLE` with both version numbers. No work is lost. There is no way back, so the sync command has to say
-  this before the first claim.
+  program refuses that: its `musher work list`, which newer versions do not have, says to update, and each call to an older
+  `mcp serve`, one that is already running included, answers `UNAVAILABLE` with both version numbers. No work is lost. There is
+  no way back, so the sync command has to say this before the first claim.
 - The older program has to refuse, though the change only adds tables. It would record changes without knowing that an item
   is frozen or has another name on Musher.
 - A machine that never syncs can go on with several versions, such as one an image pins and one a person updates.

@@ -97,7 +97,7 @@ none. A command takes the lifecycle of the nearest parent that declares one, and
 | `agent run` | | | Yes | | The terminal is the agent's, and it `HandsOver` |
 | `hosted-agent chat-bridge run` | Yes | Yes | Yes | | It has a key of its own, and the binary is in use |
 | `runner` | | Yes | Yes | | It reads only the guest's environment |
-| `work`, `validate` | | | Yes | | It is local work |
+| `validate` | | | Yes | | It is local work |
 | `desk work list --local`, `desk work get --local` | | Yes | Yes | | It reads one file. Without the flag they are ordinary |
 | `completion` | | | Yes | | A shell runs it |
 | `update` | | | Yes | Yes | It is the update |
@@ -242,7 +242,7 @@ flowchart LR
     end
     subgraph signedout [Signed out]
         mcp[MCP server]
-        work[work, desk work --local]
+        work[desk work --local]
     end
     subgraph guest [Isolation guest]
         runner[Runner]
@@ -320,12 +320,8 @@ the rollout going.
 
 ## Known tangles
 
-- **`musher work` is still in `cmd/musher`**, with `shared.go`, which only it uses. What it shows a person is made in
-  `internal/cli/desk`, for `musher desk work` with `--local`. Every other noun has a package under `internal/cli`, which may
-  import what the commands share and no other noun.
-- **Two things are called work.** `musher work`, and `musher desk work` with `--local`, read the local worklist. Otherwise
-  `musher desk work` is the desk's worklist on the platform. An agent that claims its desk makes the second a copy of the
-  first, and `desk work sync` keeps it up to date.
+- **`musher desk work` reads two lists.** With `--local` it is the worklist on this machine. Otherwise it is the desk's worklist
+  on the platform. An agent that claims its desk makes the second a copy of the first, and `desk work sync` keeps it up to date.
 - **There are three API clients.** `client` and `chatbridge/relay` are written by hand, and `runner/api` is generated. This
   keeps runner mode and the chat bridge off `/v1`, and is not to be merged. What they do alike is in `internal/transport`, and
   the table below has what the first and the last do differently.
