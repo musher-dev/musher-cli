@@ -61,7 +61,8 @@ What follows -- is passed to the harness as it is, such as its own flags or a fi
 Musher is told how the agent is while it runs, as by 'musher agent report'. The first
 time, a person in your organization approves the agent in the browser, as with 'musher
 agent link'. Musher then shows the agent's name, title and health to the members of the
-organization. When Musher cannot be told, the agent starts all the same and runs on.
+organization. Codex does not say whether an agent works or waits, so there Musher shows
+that as unknown. When Musher cannot be told, the agent starts all the same and runs on.
 --no-connect leaves Musher out, and then only --desk names a desk.
 
 Musher is also sent the spec, whole and byte for byte with its comments, when it does not
@@ -72,7 +73,7 @@ organization does not have this turned on. The desk's file is never sent.
 
 On Codex a conversation that began earlier cannot be resumed, because it would keep the
 instructions it began with. What Codex saves of your choices in a run, such as to trust
-this folder, is gone when it ends. Musher takes no reports of an agent on Codex yet.
+this folder, is gone when it ends.
 
 The harness keeps its own sign-in, settings and permissions. It has the terminal, so
 Ctrl-C is the harness's. Asked to stop with SIGTERM, or when the terminal closes, the

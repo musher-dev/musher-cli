@@ -80,17 +80,16 @@ func wantNotStarted(t *testing.T) {
 // is whose.
 func TestBothHarnessesAreToldTheDeskOnMusher(t *testing.T) {
 	for product, given := range map[string]struct {
-		beside  func(t *testing.T) *authtest.AgentPlatform
-		line    string
-		reports bool
+		beside func(t *testing.T) *authtest.AgentPlatform
+		line   string
 	}{
 		"Claude Code": {
 			func(t *testing.T) *authtest.AgentPlatform { t.Helper(); return newStartPlatform(t, keepsWhatItGot) },
-			"runs on Claude Code 2.1.354" + atPlatform + ", connected to Musher\n", true,
+			"runs on Claude Code 2.1.354" + atPlatform + ", connected to Musher\n",
 		},
 		"Codex": {
 			func(t *testing.T) *authtest.AgentPlatform { t.Helper(); fake, _ := besideCodex(t); return fake },
-			"runs on Codex 0.163.0" + atPlatform + ", signed in to Musher\n", false,
+			"runs on Codex 0.163.0" + atPlatform + ", connected to Musher\n",
 		},
 	} {
 		t.Run(product, func(t *testing.T) {
@@ -111,14 +110,6 @@ func TestBothHarnessesAreToldTheDeskOnMusher(t *testing.T) {
 				"<agent-charter>\nBalto never deploys.\n</agent-charter>", "<desk-charter>\n"+deskCharter+"\n</desk-charter>")
 			if strings.Count(told, deskCharter) != 1 {
 				t.Errorf("it was told %q", told)
-			}
-
-			if strings.Contains(stderr, "takes no reports") == given.reports {
-				t.Errorf("stderr = %q", stderr)
-			}
-
-			if !given.reports {
-				wantReports(t, fake, 0)
 			}
 
 			wantNoRuns(t)

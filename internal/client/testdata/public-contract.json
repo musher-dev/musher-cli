@@ -8542,7 +8542,8 @@
    },
    "ReportedHarnessKind": {
     "enum": [
-     "CLAUDE_CODE"
+     "CLAUDE_CODE",
+     "CODEX"
     ],
     "type": "string"
    },
@@ -15806,7 +15807,7 @@
    }
   }
  },
- "sha256": "83f6da091680b5ee371baa8ff60eeec1960ff72b29a49c8e70f06a140ec7d5df",
+ "sha256": "8365d5f9f46bfcb6b187b45f04d11bcc259823cf126167c74123ffe341edd3f7",
  "source": "platform-api/contracts/openapi/public.json",
- "version": "56.5.0"
+ "version": "56.6.0"
 }

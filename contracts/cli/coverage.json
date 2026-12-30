@@ -4,9 +4,9 @@
   "source": {
     "repository": "platform-api",
     "path": "platform-api/contracts/openapi/public.json",
-    "release": "56.5.0",
-    "commit": "7a437196f6f5ce49e2c6df748ad5f4d4bbe03cb1",
-    "sha256": "83f6da091680b5ee371baa8ff60eeec1960ff72b29a49c8e70f06a140ec7d5df"
+    "release": "56.6.0",
+    "commit": "07a79b60b4d1d837d9b6c9cd7d349b2fb8b02ca6",
+    "sha256": "8365d5f9f46bfcb6b187b45f04d11bcc259823cf126167c74123ffe341edd3f7"
   },
   "counts": {
     "mapped": 117,
