@@ -603,6 +603,92 @@ func TestALoneFileOfThePersonsIsKept(t *testing.T) {
 	}
 }
 
+// TestABriefingThatCannotBeRemovedKeepsItsLock: without the lock it would be taken for a
+// person's, and refused for good.
+func TestABriefingThatCannotBeRemovedKeepsItsLock(t *testing.T) {
+	t.Parallel()
+
+	root, workspace := newRoot(t), newRoot(t)
+	path := occupiedIn(workspace)
+
+	dir := open(t, root, root)
+	if err := dir.Occupy(path, "You are Atlas.", 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// Nothing removes a folder that is not empty.
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.MkdirAll(filepath.Join(path, "x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	dir.Close()
+
+	if _, err := rundir.Vacate(path); err == nil {
+		t.Error("it was said to be removed")
+	}
+
+	if !exists(t, filepath.Join(filepath.Dir(path), ".lock")) {
+		t.Fatal("the lock is gone")
+	}
+
+	if err := os.Remove(filepath.Join(path, "x")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := open(t, root, root).Occupy(path, "You are Forge.", 0o400); err != nil {
+		t.Errorf("the next run was refused: %v", err)
+	}
+}
+
+func TestOnlyADeadRunsPlaceIsVacated(t *testing.T) {
+	t.Parallel()
+
+	root, workspace := newRoot(t), newRoot(t)
+	path := occupiedIn(workspace)
+
+	if removed, err := rundir.Vacate(path); removed || err != nil {
+		t.Errorf("nothing was there: %v, %v", removed, err)
+	}
+
+	dir := open(t, root, root)
+	if err := dir.Occupy(path, "You are Atlas.", 0o400); err != nil {
+		t.Fatal(err)
+	}
+
+	if removed, err := rundir.Vacate(path); removed || err == nil {
+		t.Errorf("a living run has it: %v, %v", removed, err)
+	}
+
+	if content, err := os.ReadFile(path); err != nil || string(content) != "You are Atlas." {
+		t.Errorf("it holds %q, %v", content, err)
+	}
+
+	dir.Close()
+
+	// What a dead run leaves: the file, and a lock that nobody holds.
+	if err := os.Mkdir(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, name := range []string{path, filepath.Join(filepath.Dir(path), ".lock")} {
+		if err := os.WriteFile(name, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if removed, err := rundir.Vacate(path); !removed || err != nil {
+		t.Errorf("a dead run's is still there: %v, %v", removed, err)
+	}
+
+	if left := here(t, workspace); len(left) != 0 {
+		t.Errorf("left behind: %v", left)
+	}
+}
+
 func TestNoLinkIsOccupied(t *testing.T) {
 	t.Parallel()
 

@@ -409,6 +409,32 @@ func openClawOff(said *OpenClawAnswers, codex bool, limits openClawLimits) (stri
 	}
 }
 
+// OpenClawBriefings are where a run on OpenClaw may have left a briefing: in the workspace of
+// any of the agents it lists. Its settings may still name that file.
+func OpenClawBriefings(agents []byte) ([]string, error) {
+	var listed []openClawListed
+
+	if err := json.Unmarshal(agents, &listed); err != nil {
+		return nil, clierrors.Errorf("read the agents of OpenClaw: %w", err)
+	}
+
+	places := make([]string, 0, len(listed))
+
+	for _, agent := range listed {
+		if !filepath.IsAbs(agent.Workspace) {
+			return nil, clierrors.Errorf("OpenClaw did not say where its agent's workspace is")
+		}
+
+		places = append(places, filepath.Join(agent.Workspace, filepath.FromSlash(openClawBriefing)))
+	}
+
+	if len(places) == 0 {
+		return nil, clierrors.Errorf("OpenClaw listed no agents")
+	}
+
+	return places, nil
+}
+
 // runsCodex reports whether OpenClaw's Codex plugin is on. Its settings do not say so: a
 // plugin that is installed is on without a word of it in them.
 func runsCodex(plugins []byte) (bool, error) {

@@ -4,13 +4,16 @@ import (
 	"bytes"
 	"context"
 	"os"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/musher-dev/musher-cli/internal/agenthealth"
 	"github.com/musher-dev/musher-cli/internal/env"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/harness"
 	"github.com/musher-dev/musher-cli/internal/output"
+	"github.com/musher-dev/musher-cli/internal/rundir"
 	"github.com/musher-dev/musher-cli/internal/safeio"
 	"github.com/musher-dev/musher-cli/internal/service"
 	"github.com/musher-dev/musher-cli/internal/wording"
@@ -34,29 +37,36 @@ func (f *runFlags) check() error {
 	}
 }
 
-// hasNoSpec reports whether there is no file at the path, or nothing in it. Whatever else
-// is wrong with a spec is an error, as without the flag.
-func (f *runFlags) hasNoSpec() (bool, error) {
+// lacksSpec says that there is no file at the path, or nothing in it, or answers "".
+// Whatever else is wrong with a spec is an error, as without the flag.
+func (f *runFlags) lacksSpec() (string, error) {
 	if !f.allowNoSpec {
-		return false, nil
+		return "", nil
 	}
 
 	// A folder is looked into as always.
 	if info, err := os.Stat(f.path); err == nil && info.IsDir() {
-		return false, nil
+		return "", nil
 	}
 
 	content, exists, err := safeio.ReadFileIfExists(f.path)
 	if err != nil {
-		return false, clierrors.Wrap(clierrors.ExitConfig, "Could not read "+wording.Printable(f.path)+", so "+notStarted, err)
+		return "", clierrors.Wrap(clierrors.ExitConfig, "Could not read "+wording.Printable(f.path)+", so "+notStarted, err)
 	}
 
-	return !exists || len(bytes.TrimSpace(content)) == 0, nil
+	switch {
+	case !exists:
+		return wording.Printable(f.path) + " is not there", nil
+	case len(bytes.TrimSpace(content)) == 0:
+		return wording.Printable(f.path) + " is empty", nil
+	default:
+		return "", nil
+	}
 }
 
-// planWithoutSpec is how a harness is started that is told nothing of an agent. No setting,
-// file or argument is added.
-func planWithoutSpec(ctx context.Context, flags *runFlags) (*runPlan, error) {
+// planWithoutSpec is how a harness is started that is told nothing of an agent, because of
+// what lacks says. No setting, file or argument is added.
+func planWithoutSpec(ctx context.Context, flags *runFlags, lacks string) (*runPlan, error) {
 	chosen, err := harness.Choose(flags.harness, "")
 	if err != nil {
 		return nil, err //nolint:wrapcheck // it says what to choose from
@@ -75,35 +85,117 @@ func planWithoutSpec(ctx context.Context, flags *runFlags) (*runPlan, error) {
 		plan.Warnings = append(plan.Warnings, problem)
 	}
 
-	return &runPlan{
+	plan.Warnings = append(plan.Warnings, flags.longStop()...)
+
+	made := &runPlan{
 		Harness: usedHarness{Name: chosen.Name(), Product: chosen.Product(), Version: version},
-		Plan:    plan, chosen: chosen, missing: missing,
-	}, nil
+		Plan:    plan, chosen: chosen, missing: missing, lacks: lacks,
+	}
+
+	if _, isOpenClaw := chosen.(harness.OpenClaw); isOpenClaw && !missing {
+		if made.left, err = briefingsLeft(ctx); err != nil {
+			made.unsure = true
+
+			plan.Warnings = append(plan.Warnings, "OpenClaw did not say where its agents work, so a charter that an earlier run left there may still be told")
+		}
+	}
+
+	return made, nil
+}
+
+// briefingsLeft are the briefings that runs left in the workspaces of OpenClaw's agents. A
+// run that was killed leaves one, and the owner's settings may still name it.
+func briefingsLeft(ctx context.Context) ([]string, error) {
+	ctx, stop := context.WithTimeout(ctx, openClawPatience)
+	defer stop()
+
+	agents, err := askOpenClaw(ctx, "agents", "list", "--json")
+	if err != nil {
+		return nil, err
+	}
+
+	places, err := harness.OpenClawBriefings(agents)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // the caller only says that it is not known
+	}
+
+	return slices.DeleteFunc(places, func(place string) bool {
+		_, statErr := os.Lstat(place)
+
+		return os.IsNotExist(statErr)
+	}), nil
+}
+
+// clearBriefings removes what earlier runs left. Where it cannot, the harness would be told
+// a charter that nobody gave it, so it is not started.
+func (p *runPlan) clearBriefings() error {
+	for _, left := range p.left {
+		removed, err := rundir.Vacate(left)
+		if err != nil {
+			return &clierrors.CLIError{
+				Message: "No spec was given, and " + wording.Printable(left) + " could still tell the agent a charter, so " + notStarted,
+				Hint:    "Stop the run that has it, or remove the file when it is not needed",
+				Cause:   err,
+				Code:    clierrors.ExitConfig,
+			}
+		}
+
+		if removed {
+			p.Warnings = append(p.Warnings, "An earlier run was cut off and left its charter in "+wording.Printable(left)+". It was removed first")
+		}
+	}
+
+	return nil
+}
+
+// longStop warns of a time to stop that what supervises this may not give.
+func (f *runFlags) longStop() []string {
+	const usual = 30 * time.Second
+
+	if f.stopTimeout <= usual {
+		return nil
+	}
+
+	return []string{"--stop-timeout is " + f.stopTimeout.String() + ". A container is often killed 30 seconds after it was told to stop, " +
+		"and then nothing cleans up after the agent. Keep it below what the supervisor gives"}
 }
 
 // lineWithoutSpec says what is started without a spec, and that it is.
 func (p *runPlan) lineWithoutSpec(runs string) string {
-	return "No spec was given, so " + strings.TrimSpace(p.Harness.Product+" "+p.Harness.Version) + " " + runs +
-		" as it is, and is told no charter"
+	line := "No spec was given (" + p.lacks + "), so " + strings.TrimSpace(p.Harness.Product+" "+p.Harness.Version) + " " + runs + " as it is"
+
+	switch _, isOpenClaw := p.chosen.(harness.OpenClaw); {
+	case p.unsure:
+		return line
+	case isOpenClaw:
+		// It saves what a conversation was told at first, and tells that one again.
+		return line + ", and new conversations are told no charter"
+	default:
+		return line + ", and is told no charter"
+	}
 }
 
 // startWithoutSpec starts the harness, stays until it ends, and leaves Musher out: nothing
 // says which agent it would be.
-func (s *starter) startWithoutSpec(parent context.Context, out *output.Writer, flags *runFlags) error {
+func (s *starter) startWithoutSpec(parent context.Context, out *output.Writer, flags *runFlags, lacks string) error {
 	ctx, stop := service.Context(parent)
 	defer stop()
 
-	plan, err := planWithoutSpec(ctx, flags)
-	if err != nil {
-		return err
-	}
-
+	plan, err := planWithoutSpec(ctx, flags, lacks)
 	if ctx.Err() != nil {
 		return interrupted()
 	}
 
+	if err != nil {
+		return err
+	}
+
 	if plan.missing {
 		return notInstalled(plan.chosen)
+	}
+
+	if err := plan.clearBriefings(); err != nil {
+		return err
 	}
 
 	out.Info("%s", plan.lineWithoutSpec("runs"))
@@ -124,6 +216,10 @@ func printPlanWithoutSpec(out *output.Writer, plan *runPlan) error {
 
 	for _, warning := range plan.Warnings {
 		out.Warning("%s", warning)
+	}
+
+	for _, left := range plan.left {
+		out.Warning("An earlier run left its charter in %s. It would be removed first", wording.Printable(left))
 	}
 
 	out.Print("\nCommand:\n  %s\n\n", asTyped(plan.Command))

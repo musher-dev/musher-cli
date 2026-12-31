@@ -151,6 +151,7 @@ musher agent run <file> --allow-no-spec --harness openclaw --keep-settings --no-
   | `agents.defaults.bootstrapMaxChars` | `60000` |
   | `agents.defaults.bootstrapTotalMaxChars` | `1000000` |
 
+- **The launcher or template must also stop when one of these writes fails**, or the agent runs without its charter.
 - **Its owner can switch the charter off, until the next start.** Whoever can change the settings can remove these, and the
   next conversation then goes without. The template puts them back at every start. A setting of the agent itself, in
   `agents.entries`, wins over the defaults and is not put back.
@@ -163,7 +164,15 @@ musher agent run <file> --allow-no-spec --harness openclaw --keep-settings --no-
 - **The spec is a file that Musher hands over.** The command does not fetch it, so an agent starts while Musher is away, and
   a restart does not bring in a newer spec.
 - **An agent may have none.** With `--allow-no-spec` a file that is empty or not there starts the harness as it starts by
-  itself, and the first line in the log says so. A spec that is there and wrong starts nothing.
+  itself, and the first line in the log says so, with the path. A spec that is there and wrong starts nothing.
+- **The launcher must stop the container when it cannot write the spec's file.** A write that fails can leave 0 bytes, and an
+  empty file means "no spec": the agent would start without its charter. Write to another name, check that, and rename it.
+- **A charter goes with its spec, for new conversations.** A killed run leaves its briefing on the volume, and the owner's
+  settings still name it. A start without a spec removes it first and says so. It starts nothing when another run has that
+  file or no run made it. When OpenClaw does not list its agents, it starts, and says that a charter may still be told.
+  OpenClaw 2026.12.24 saves the first text of a conversation, so one that began with the charter keeps it. Start a new one.
+- **Keep `--stop-timeout` below the container's own limit**, which is 30 seconds for a hosted agent. The command warns above
+  that. A container that is killed first leaves the briefing behind.
 - **Nobody is there to approve a sign-in**, so `--no-connect` leaves Musher out.
 - **It does not run the chat connection.** The image's launcher does, beside this command, because only that keeps the key
   of the chat from the agent.

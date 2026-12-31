@@ -95,7 +95,8 @@ reports of an agent on OpenClaw yet.
 
 The harness keeps its own sign-in, settings and permissions. It has the terminal, so
 Ctrl-C is the harness's. Asked to stop with SIGTERM, or when the terminal closes, the
-command passes that on, and after 7 seconds, or --stop-timeout, it ends the harness. It
+command passes that on, and after 7 seconds, or --stop-timeout, it ends the harness. Keep
+that below the time that a container has to stop. It
 never starts one again. It exits with 0 when the harness did or when it was asked to
 stop, with 6 when the harness failed, and with 130 when Ctrl-C ended it.
 
@@ -111,8 +112,10 @@ same, and the first line and a warning say that it is not told its charter.
 
 In a container, --allow-no-spec starts the harness also when no spec was given, which is
 so when the file at path is empty or not there. The harness then starts as it would by
-itself. It is told no charter, the command says so, and Musher is left out. It needs path
-and --harness. A spec that is there and wrong still starts nothing.
+itself. It is told no charter, the command says so and names the path, and Musher is left
+out. A charter that a killed run left for OpenClaw is removed first, and the command says
+that too. A conversation on OpenClaw that began with a charter may keep it. The flag needs
+path and --harness. A spec that is there and wrong still starts nothing.
 
 --dry-run prints the command, the files it would read, whole, and which fields of the
 spec would have no effect. It writes nothing and does not use the network, so a desk that
@@ -163,7 +166,7 @@ func (f *runFlags) run(ctx context.Context, c *kit.Call, signIn signedIn) error 
 		return err
 	}
 
-	noSpec, err := f.hasNoSpec()
+	lacks, err := f.lacksSpec()
 	if err != nil {
 		return err
 	}
@@ -176,15 +179,15 @@ func (f *runFlags) run(ctx context.Context, c *kit.Call, signIn signedIn) error 
 		starter := newStarter(signIn, !f.noBrowser)
 		starter.grace = f.stopTimeout
 
-		if noSpec {
-			return starter.startWithoutSpec(ctx, c.Out, f)
+		if lacks != "" {
+			return starter.startWithoutSpec(ctx, c.Out, f, lacks)
 		}
 
 		return starter.start(ctx, c.Out, f)
 	}
 
-	if noSpec {
-		plan, planErr := planWithoutSpec(ctx, f)
+	if lacks != "" {
+		plan, planErr := planWithoutSpec(ctx, f, lacks)
 		if planErr != nil {
 			return planErr
 		}
@@ -249,12 +252,20 @@ type runPlan struct {
 	options *harness.Options
 	machine *computer.Computer
 	problem string
+	// notes are warnings that have nothing to do with what the agent is told.
+	notes []string
 	// settings and home are where the harness reads its briefing, if that is not in the
 	// folder of the run.
 	settings *harness.Settings
 	home     string
 	// keepsSettings says that the harness's own settings decide what the agent is told.
 	keepsSettings bool
+	// lacks says why there is no spec, left are the briefings that earlier runs left where
+	// the harness could still find them, and unsure says that nobody knows. A plan without a
+	// spec alone has them.
+	lacks  string
+	left   []string
+	unsure bool
 	// missing says that the harness is not on this machine.
 	missing bool
 }
@@ -313,6 +324,7 @@ func planRun(ctx context.Context, flags *runFlags, directory func() (string, err
 	version, made.missing, made.problem = versionHere(ctx, chosen, made.reader)
 	made.Harness = usedHarness{Name: chosen.Name(), Product: chosen.Product(), Version: version}
 
+	made.notes = flags.longStop()
 	made.settings = chosen.Settings()
 	made.options = &harness.Options{Agent: spec.Agent, Directory: folder, Version: version, Arguments: flags.own}
 
@@ -363,6 +375,8 @@ func (p *runPlan) tell(desk *project.Desk, from string) error {
 	if p.problem != "" {
 		plan.Warnings = append(plan.Warnings, p.problem)
 	}
+
+	plan.Warnings = append(plan.Warnings, p.notes...)
 
 	p.Plan, p.staffs, p.from = plan, desk, from
 

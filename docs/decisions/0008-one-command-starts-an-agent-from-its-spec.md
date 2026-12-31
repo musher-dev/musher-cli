@@ -69,7 +69,9 @@ nothing of a person who asks the CLI to start one.
 17. **A harness may be started without a spec, only when asked.** An image starts every hosted agent in one way, and some
     have no spec. With `--allow-no-spec` a file that is empty or not there starts the harness as it starts by itself:
     nothing is added, Musher is left out, and the first line says that it is told no charter. Point 6 stays for a spec
-    that is there. Without the flag a missing spec starts nothing, so a wrong path cannot lose a charter unseen.
+    that is there. A briefing that a killed run left for OpenClaw is removed first, by the same rules as a run
+    takes it over, so that the line is true. It speaks of new conversations there, because OpenClaw saves what an older one was told.
+    Without the flag a missing spec starts nothing, so a wrong path cannot lose a charter unseen.
 18. **OpenClaw may run on its own settings alone, only when asked.** A run's own settings cannot be changed while it runs, and
     the owner of a hosted agent could then no longer choose its model or add a server in its Control UI. With
     `--keep-settings` those settings have to name the briefing, and the run adds only its file. Whoever may change them can
@@ -214,7 +216,8 @@ example agent with a saved one, and `TestEveryFieldIsAccountedFor` walks the age
 holds the briefing to the vendored schema. `TestClaudeCodeRefusesToRunUntold` and `TestCodexRefusesToRunUntold` list the arguments that are refused, and
 `TestCodexIsNotStartedUntold` what else keeps an agent on Codex from starting. `TestOpenClawRefusesToRunUntold`, `TestOpenClawIsToldAllOfALongCharter`
 and `TestOpenClawIsNotStartedUntold` do the same for OpenClaw. `TestAgentRunWithoutASpec`, `TestASpecThatIsThereCounts` and
-`TestNoSpecIsOnlyTakenWhenAsked` hold point 17. `TestOpenClawOnItsOwnSettings`, `TestOpenClawThatItsOwnerKeepsUntold` and
+`TestNoSpecIsOnlyTakenWhenAsked` hold point 17, with `TestACharterEndsWithItsSpec`, which kills a run and starts again,
+`TestAnEarlierCharterIsNotTold` and `TestNoCharterIsOnlySaidWhenItIsSo`. `TestOpenClawOnItsOwnSettings`, `TestOpenClawThatItsOwnerKeepsUntold` and
 `TestOpenClawSaysWhatItsOwnSettingsDo` hold point 18.
 
 `TestBothHarnessesAreToldTheDeskOnMusher`, `TestCodexIsAskedAboutTheDeskToo`, `TestADeskThatMusherDoesNotName`,

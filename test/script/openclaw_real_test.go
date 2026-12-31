@@ -150,14 +150,91 @@ func TestRealOpenClaw(t *testing.T) {
 	}
 }
 
+// TestRealOpenClawAfterItsSpecIsGone is a hosted agent whose owner's settings name the
+// briefing. It is killed, its spec is taken away, and it starts again. A new chat is told
+// nothing of the charter. OpenClaw 2026.12.24 saved it with the chat from before, which keeps
+// it, so that is logged and not checked.
+func TestRealOpenClawAfterItsSpecIsGone(t *testing.T) {
+	bin := os.Getenv(realOpenClaw)
+	if bin == "" {
+		t.Skip(realOpenClaw + " names no folder with an openclaw program")
+	}
+
+	binary, err := builds[full]()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	model := &prompts{}
+
+	server := httptest.NewServer(model)
+	defer server.Close()
+
+	here := newMachine(t, "OPENCLAW_STATE_DIR=", "OPENCLAW_CONFIG_PATH=", "OPENCLAW_PROFILE=")
+	here.env = append(here.env, "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	port := freePort(t)
+	settings := `{gateway: {mode: "local", port: ` + port + `, auth: {mode: "token", token: "x"}},
+  models: {providers: {stub: {baseUrl: "` + server.URL + `/v1", apiKey: "x", api: "openai-completions",
+    models: [{id: "model", name: "Stub", contextWindow: 200000, maxTokens: 4000}]}}},
+  hooks: {internal: {enabled: true, entries: {"bootstrap-extra-files": {enabled: true, paths: [".musher-agent/AGENTS.md"]}}}},
+  agents: {defaults: {model: {primary: "stub/model"}, contextInjection: "always", bootstrapMaxChars: 60000, bootstrapTotalMaxChars: 1000000}}}`
+
+	state := filepath.Join(here.home, ".openclaw")
+	if err := os.Mkdir(state, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(state, "openclaw.json"), []byte(settings), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// told says how often the prompt of a message has the charter.
+	told := func(chat, message string) int {
+		ask := here.command(t, filepath.Join(bin, "openclaw"), "agent", "--agent", "main", "--session-id", chat, "--message", message, "--json")
+		if said, err := ask.CombinedOutput(); err != nil {
+			t.Fatalf("%s: %v: %s", message, err, said)
+		}
+
+		sent := model.with(message)
+		if len(sent) == 0 {
+			t.Fatalf("%s reached no model", message)
+		}
+
+		return strings.Count(unescaped(t, sent[0]), "Atlas never deploys.")
+	}
+
+	hosted := []string{"--allow-no-spec", "--keep-settings"}
+
+	stop := startOpenClaw(t, here, binary, port, hosted...)
+	if told("kept", "hello-with-a-spec") == 0 {
+		t.Fatal("it was not told its charter, so this shows nothing")
+	}
+
+	stop(syscall.SIGKILL)
+
+	if err := os.Truncate(filepath.Join(here.home, "atlas", "agent.yaml"), 0); err != nil {
+		t.Fatal(err)
+	}
+
+	stop = startOpenClaw(t, here, binary, port, hosted...)
+
+	if times := told("new", "hello-new"); times != 0 {
+		t.Errorf("a new chat has the charter %d times", times)
+	}
+
+	t.Logf("the chat from before has the charter %d times", told("kept", "hello-again"))
+	stop(syscall.SIGTERM)
+}
+
 // startOpenClaw starts the agent and waits until the gateway answers. The end it returns
 // reaches the gateway too, which a signal to musher alone would not when it kills.
-func startOpenClaw(t *testing.T, here *machine, binary, port string) (stop func(syscall.Signal)) {
+func startOpenClaw(t *testing.T, here *machine, binary, port string, more ...string) (stop func(syscall.Signal)) {
 	t.Helper()
 
 	var said output
 
-	running := here.command(t, binary, "agent", "run", "atlas", "--harness", "openclaw", "--no-connect")
+	running := here.command(t, binary, append([]string{"agent", "run", "atlas/agent.yaml", "--harness", "openclaw", "--no-connect"}, more...)...)
 	running.Stdout, running.Stderr = said.file(t), nil
 	running.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 

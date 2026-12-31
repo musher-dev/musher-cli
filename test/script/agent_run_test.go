@@ -232,7 +232,7 @@ func agentRuns(t *testing.T, _, binary string) {
 
 		_ = running.Wait()
 
-		want := "No spec was given, so Claude Code 2.1.354 runs as it is, and is told no charter\n" +
+		want := "No spec was given (none.yaml is not there), so Claude Code 2.1.354 runs as it is, and is told no charter\n" +
 			"✗ Claude Code did not stop within 1s and was killed\n"
 		if got := strings.TrimPrefix(stderr.read(t), "ℹ "); got != want || running.ProcessState.ExitCode() != 6 {
 			t.Errorf("exit code %d, stderr = %q, want %q", running.ProcessState.ExitCode(), got, want)
