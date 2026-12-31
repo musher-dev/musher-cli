@@ -17,10 +17,12 @@ const healthReportJSON = `{"reporter":{"reporterId":"3f0f7b1e-6f0a-4c55-9a35-0a8
 	`"harness":{"kind":"CLAUDE_CODE","version":"2.1.354","signInExpiresAt":null},` +
 	`"working":{"state":"WAITING","since":"2026-12-26T14:05:00Z","conversationsWorking":0,"conversationsWaiting":1,"conversationsIdle":0},` +
 	`"conditions":[{"type":"MACHINE_HEALTHY","status":"FALSE","reason":"DiskLow","since":"2026-12-26T14:05:00Z","resetsAt":null}],` +
+	`"computer":{"vcpus":1.5,"cpuUsedPercent":null,"memoryTotalBytes":2147483648,"memoryUsedBytes":0,"diskTotalBytes":null,"diskUsedBytes":null},` +
 	`"observedAt":"2026-12-26T14:06:00Z"}`
 
 func healthReport() *client.AgentHealthReport {
 	version, reason := "2.1.354", client.ReasonDiskLow
+	vcpus, memory, used := 1.5, int64(2<<30), int64(0)
 	at := func(minute int) client.APITime {
 		return client.APITime{Time: time.Date(2026, 12, 26, 14, minute, 0, 0, time.UTC)}
 	}
@@ -35,6 +37,7 @@ func healthReport() *client.AgentHealthReport {
 		Conditions: []client.AgentCondition{
 			{Type: client.MachineHealthy, Status: client.ConditionFalse, Reason: &reason, Since: at(5)},
 		},
+		Computer:   &client.AgentComputer{VCPUs: &vcpus, MemoryTotalBytes: &memory, MemoryUsedBytes: &used},
 		ObservedAt: at(6),
 	}
 }

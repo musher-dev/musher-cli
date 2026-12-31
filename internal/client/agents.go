@@ -70,7 +70,27 @@ type AgentHealthReport struct {
 	Harness    AgentHarness     `json:"harness"`
 	Working    AgentWorking     `json:"working"`
 	Conditions []AgentCondition `json:"conditions"`
-	ObservedAt APITime          `json:"observedAt"`
+	// Computer is null when nothing was read of it.
+	Computer   *AgentComputer `json:"computer"`
+	ObservedAt APITime        `json:"observedAt"`
+}
+
+// The most of each that the platform takes. It refuses the whole report for a figure
+// above, and for more in use than there is.
+const (
+	AgentMostVCPUs = 4096
+	AgentMostBytes = 1 << 50
+)
+
+// AgentComputer is how much the agent has of its computer, and uses. What was not read
+// is null.
+type AgentComputer struct {
+	VCPUs            *float64 `json:"vcpus"`
+	CPUUsedPercent   *float64 `json:"cpuUsedPercent"`
+	MemoryTotalBytes *int64   `json:"memoryTotalBytes"`
+	MemoryUsedBytes  *int64   `json:"memoryUsedBytes"`
+	DiskTotalBytes   *int64   `json:"diskTotalBytes"`
+	DiskUsedBytes    *int64   `json:"diskUsedBytes"`
 }
 
 // AgentReporter is the running copy of this CLI that reports.

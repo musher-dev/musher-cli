@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/musher-dev/musher-cli/internal/client"
+	"github.com/musher-dev/musher-cli/internal/computer"
 )
 
 // standingLasts is how long the harness's version and sign-in are used before they
@@ -59,6 +60,7 @@ type Monitor struct {
 	reporter      client.AgentReporter
 	harness       Harness
 	machine       func() Reading
+	usage         func() computer.Usage
 	conditionsDir string
 
 	standing       Standing
@@ -77,6 +79,7 @@ func NewMonitor(options *Options) *Monitor {
 		},
 		harness:       options.Harness,
 		machine:       newMachine(placesInUse()).read,
+		usage:         computer.NewMeter(".").Read,
 		conditionsDir: options.ConditionsDir,
 		changes:       changes{},
 	}
@@ -108,6 +111,7 @@ func (m *Monitor) Read(ctx context.Context) *client.AgentHealthReport {
 		},
 		Working:    m.working(conversations, now),
 		Conditions: mergeConditions(own, readContributions(m.conditionsDir, now)),
+		Computer:   computerOf(ctx, m.usage()),
 		ObservedAt: wireTime(now),
 	}
 

@@ -21,7 +21,10 @@ func readUnder(root, work string) *Computer {
 		found.DevContainer = exists(filepath.Join(root, "var", "devcontainer", ".patchEtcEnvironmentMarker"))
 	}
 
-	found.VCPUs, found.MemoryMiB = limits(root, runtime.NumCPU())
+	if limit, known := limitsUnder(root, runtime.NumCPU()); known {
+		found.VCPUs, found.MemoryMiB = limit.vcpus, limit.memory/mebibyte
+	}
+
 	found.DiskGiB = diskSize(work) / gibibyte
 
 	return found
@@ -37,29 +40,42 @@ func readText(root, name string) string {
 }
 
 // limits are the processors and the memory that a program here may use: what the
-// machine has, or less where a control group here or above says so. Without control
-// groups of version 2 no limit can be read, and then neither is known.
-func limits(root string, processors int) (vcpus float64, mebibytes uint64) {
+// machine has, or less where a control group here or above says so.
+type limits struct {
+	vcpus  float64
+	memory uint64 // in bytes, 0 when it is not known
+	// The folders of the groups that set them, "" where the machine does.
+	processorGroup, memoryGroup string
+}
+
+// limitsUnder reads the limits. Without control groups of version 2 none can be read,
+// and then what a program may use is not known.
+func limitsUnder(root string, processors int) (found limits, known bool) {
 	const groups = "sys/fs/cgroup"
 
 	if !exists(filepath.Join(root, groups, "cgroup.controllers")) {
-		return 0, 0
+		return limits{}, false
 	}
 
-	vcpus, bytes := float64(processors), totalMemory(readText(root, "proc/meminfo"))
+	machine, _ := fieldOf(readText(root, "proc/meminfo"), "MemTotal:")
+	found = limits{vcpus: float64(processors), memory: machine * kibibyte}
 
-	for _, group := range groupsAbove(readText(root, "proc/self/cgroup")) {
-		quota, period, _ := strings.Cut(strings.TrimSpace(readText(root, filepath.Join(groups, group, "cpu.max"))), " ")
+	for _, name := range groupsAbove(readText(root, "proc/self/cgroup")) {
+		group := filepath.Join(groups, name)
+
+		quota, period, _ := strings.Cut(strings.TrimSpace(readText(root, filepath.Join(group, "cpu.max"))), " ")
 		if allowed, each := positive(quota), positive(period); allowed > 0 && each > 0 {
-			vcpus = min(vcpus, float64(allowed)/float64(each))
+			if vcpus := float64(allowed) / float64(each); vcpus < found.vcpus {
+				found.vcpus, found.processorGroup = vcpus, group
+			}
 		}
 
-		if most := positive(strings.TrimSpace(readText(root, filepath.Join(groups, group, "memory.max")))); most > 0 && bytes > 0 {
-			bytes = min(bytes, most)
+		if most := positive(strings.TrimSpace(readText(root, filepath.Join(group, "memory.max")))); most > 0 && most < found.memory {
+			found.memory, found.memoryGroup = most, group
 		}
 	}
 
-	return vcpus, bytes / mebibyte
+	return found, true
 }
 
 // groupsAbove are a process's own control group and each one above it.
@@ -81,15 +97,17 @@ func groupsAbove(membership string) []string {
 	return groups
 }
 
-// totalMemory reads /proc/meminfo, in bytes.
-func totalMemory(info string) uint64 {
-	for line := range strings.Lines(info) {
-		if fields := strings.Fields(line); len(fields) > 1 && fields[0] == "MemTotal:" {
-			return positive(fields[1]) * 1024
+// fieldOf is the number after a name in one of the kernel's lists of them.
+func fieldOf(list, name string) (number uint64, found bool) {
+	for line := range strings.Lines(list) {
+		if fields := strings.Fields(line); len(fields) > 1 && fields[0] == name {
+			number, err := strconv.ParseUint(fields[1], 10, 63)
+
+			return number, err == nil
 		}
 	}
 
-	return 0
+	return 0, false
 }
 
 // positive is a whole number, or 0 for "max" and for anything else.

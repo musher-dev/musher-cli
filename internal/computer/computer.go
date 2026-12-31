@@ -1,5 +1,6 @@
-// Package computer reads what is known of the machine that musher runs on, for the
-// briefing of an agent started here (agent v2 §10.2).
+// Package computer reads what is known of the machine that musher runs on: what it is,
+// for the briefing of an agent started here (agent v2 §10.2), and how much of it is in
+// use, for the health report.
 //
 // Every fact is observed. One that cannot be read, or that would be a guess, is left
 // out. Nothing here uses the network or starts a program.
@@ -56,6 +57,7 @@ const (
 )
 
 const (
+	kibibyte = 1 << 10
 	mebibyte = 1 << 20
 	gibibyte = 1 << 30
 
