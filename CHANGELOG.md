@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.3](https://github.com/musher-dev/musher-cli/compare/v0.9.2...v0.9.3) (2026-12-31)
+
+
+### Features
+
+* **agent:** tell an agent its position or its expertise ([4b62d5e](https://github.com/musher-dev/musher-cli/commit/4b62d5e084904d72c414a0d262e3abe33583a5d4))
+* **harness:** tell an agent its position or its expertise ([#309](https://github.com/musher-dev/musher-cli/issues/309)) ([4b62d5e](https://github.com/musher-dev/musher-cli/commit/4b62d5e084904d72c414a0d262e3abe33583a5d4))
+
 ## [0.9.2](https://github.com/musher-dev/musher-cli/compare/v0.9.1...v0.9.2) (2026-12-31)
 
 
