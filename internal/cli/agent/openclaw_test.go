@@ -16,7 +16,7 @@ import (
 // once are an error, as they can be for a new OpenClaw. The files $OPENCLAW_HAS_* are said
 // instead of an answer. A gateway keeps what it was given.
 const scriptedOpenClaw = `#!/bin/sh
-home="$HOME/.openclaw"
+home="$OPENCLAW_STATE_DIR"
 case "$*" in
 "--version") echo "OpenClaw 2026.12.24 (f9a7b8a)"; exit ;;
 esac
@@ -78,7 +78,8 @@ func besideOpenClaw(t *testing.T, settings string) (fake *authtest.AgentPlatform
 	}
 
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+"/usr/bin"+string(os.PathListSeparator)+"/bin")
-	t.Setenv("HOME", person)
+	// Not HOME: the keychain of a Mac waits for one that is not in another home.
+	t.Setenv("OPENCLAW_STATE_DIR", home)
 
 	for _, name := range []string{"OPENCLAW_CONFIG_PATH", "OPENCLAW_INCLUDE_ROOTS", "OPENCLAW_HAS_AGENTS", "OPENCLAW_HAS_CODEX", "OPENCLAW_HAS_HOOK"} {
 		t.Setenv(name, "")
