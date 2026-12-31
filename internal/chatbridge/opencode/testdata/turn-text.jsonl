@@ -1,0 +1,13 @@
+{"type": "session.inbox.enqueued", "created": 1798676828380, "data": {"inboxID": "msg_2c97e4e43001qMWmd0ewgY3wcy", "sessionID": "ses_d3681b6c1ffeaKVpog7xDcbNyw", "item": {"type": "user", "payload": {"text": "Say hi."}, "delivery": "steer"}}}
+{"type": "session.execution.started", "created": 1798676828388, "data": {"sessionID": "ses_d3681b6c1ffeaKVpog7xDcbNyw"}}
+{"type": "session.inbox.delivered", "created": 1798676828411, "data": {"sessionID": "ses_d3681b6c1ffeaKVpog7xDcbNyw", "inboxID": "msg_2c97e4e43001qMWmd0ewgY3wcy"}}
+{"type": "session.step.started", "created": 1798676828485, "data": {"sessionID": "ses_d3681b6c1ffeaKVpog7xDcbNyw", "agent": "build", "model": {"id": "stub", "providerID": "llm"}, "assistantMessageID": "msg_2c97e5110001sMUgg2wrtdyteK", "started": 1798676828439}}
+{"type": "session.step.first-token", "created": 1798676828489, "data": {"sessionID": "ses_d3681b6c1ffeaKVpog7xDcbNyw", "assistantMessageID": "msg_2c97e5110001sMUgg2wrtdyteK"}}
+{"type": "session.text.started", "created": 1798676828491, "data": {"sessionID": "ses_d3681b6c1ffeaKVpog7xDcbNyw", "assistantMessageID": "msg_2c97e5110001sMUgg2wrtdyteK", "ordinal": 0}}
+{"type": "session.text.delta", "created": 1798676828493, "data": {"sessionID": "ses_d3681b6c1ffeaKVpog7xDcbNyw", "assistantMessageID": "msg_2c97e5110001sMUgg2wrtdyteK", "ordinal": 0, "delta": "Hello fr"}}
+{"type": "session.text.delta", "created": 1798676828594, "data": {"sessionID": "ses_d3681b6c1ffeaKVpog7xDcbNyw", "assistantMessageID": "msg_2c97e5110001sMUgg2wrtdyteK", "ordinal": 0, "delta": "om the stub model. You s"}}
+{"type": "session.text.delta", "created": 1798676828695, "data": {"sessionID": "ses_d3681b6c1ffeaKVpog7xDcbNyw", "assistantMessageID": "msg_2c97e5110001sMUgg2wrtdyteK", "ordinal": 0, "delta": "aid: Say hi."}}
+{"type": "session.text.ended", "created": 1798676828729, "data": {"sessionID": "ses_d3681b6c1ffeaKVpog7xDcbNyw", "assistantMessageID": "msg_2c97e5110001sMUgg2wrtdyteK", "ordinal": 0, "text": "Hello from the stub model. You said: Say hi."}}
+{"type": "session.step.streamed", "created": 1798676828731, "data": {"sessionID": "ses_d3681b6c1ffeaKVpog7xDcbNyw", "assistantMessageID": "msg_2c97e5110001sMUgg2wrtdyteK"}}
+{"type": "session.step.ended", "created": 1798676828733, "data": {"sessionID": "ses_d3681b6c1ffeaKVpog7xDcbNyw", "assistantMessageID": "msg_2c97e5110001sMUgg2wrtdyteK", "finish": "stop", "rawFinish": "stop", "tokens": {"input": 5102, "output": 12, "reasoning": 0, "cache": {"read": 0, "write": 0}}, "cost": 0}}
+{"type": "session.execution.succeeded", "created": 1798676828739, "data": {"sessionID": "ses_d3681b6c1ffeaKVpog7xDcbNyw"}}

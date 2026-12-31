@@ -72,6 +72,8 @@ const (
 	// the password of its gateway.
 	OpenClawStateDir = "OPENCLAW_STATE_DIR"
 	OpenClawPassword = "OPENCLAW_GATEWAY_PASSWORD"
+	// OpenCodePassword is the password of an OpenCode agent's server.
+	OpenCodePassword = "OPENCODE_PASSWORD"
 	// AgentBriefed is set by `musher agent run` for the harness it starts, and read by
 	// nobody here. It says that the harness was handed an agent's briefing, and holds the
 	// agent's slug, so that what else would introduce the agent can leave it out.
