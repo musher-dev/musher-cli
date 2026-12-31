@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.4](https://github.com/musher-dev/musher-cli/compare/v0.9.3...v0.9.4) (2026-12-31)
+
+
+### Bug Fixes
+
+* **cli:** say who decides whether an agent acts for its sponsor ([#308](https://github.com/musher-dev/musher-cli/issues/308)) ([41e2922](https://github.com/musher-dev/musher-cli/commit/41e2922625489007fb82da559bbb7ac0bf843249))
+
 ## [0.9.3](https://github.com/musher-dev/musher-cli/compare/v0.9.2...v0.9.3) (2026-12-31)
 
 
