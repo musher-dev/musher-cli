@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.5](https://github.com/musher-dev/musher-cli/compare/v0.9.4...v0.9.5) (2026-12-31)
+
+
+### Features
+
+* **cli:** run an agent on OpenClaw with agent run ([#312](https://github.com/musher-dev/musher-cli/issues/312)) ([ae26b8a](https://github.com/musher-dev/musher-cli/commit/ae26b8a6ed274c86f16e8a1441d418c17a88f5d1))
+
 ## [0.9.4](https://github.com/musher-dev/musher-cli/compare/v0.9.3...v0.9.4) (2026-12-31)
 
 
