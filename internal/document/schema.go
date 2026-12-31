@@ -57,7 +57,7 @@ type familySchema struct {
 	*jsonschema.Schema
 
 	// release names the schema's release, such as "the component format in
-	// specifications v2.20.0".
+	// specifications v2.21.0".
 	release string
 	source  map[string]any
 }

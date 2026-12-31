@@ -58,8 +58,11 @@ func (b *Briefing) introduction() string {
 		placement = &Placement{}
 	}
 
+	title, expertise := b.Role()
+
 	return sentences(
-		"You are "+oneLine(profile.DisplayName)+after(", ", profile.Title),
+		"You are "+oneLine(profile.DisplayName)+after(", ", title),
+		after("Your expertise is ", expertise),
 		profile.Description,
 		after("You work in ", placement.Function),
 		after("You report to the ", placement.ReportsTo),

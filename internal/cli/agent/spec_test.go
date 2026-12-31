@@ -230,6 +230,35 @@ func TestNoAnswerAboutTheSpecEndsALink(t *testing.T) {
 	}
 }
 
+// TestAMusherThatDoesNotKnowExpertise: one on specifications before 2.21.0 refuses the whole
+// spec, at the profile and without the field's name. The expertise is not asked for as a title.
+func TestAMusherThatDoesNotKnowExpertise(t *testing.T) {
+	fake := newLinkPlatform(t, strings.Replace(baltoSpec, "title: Looks after the platform", "expertise: Site reliability engineering", 1))
+	office := takesSpecs(fake)
+	office.refuses.status = http.StatusUnprocessableEntity
+	office.refuses.body = `{"type": "https://api.musher.dev/errors/spec-document-invalid", "status": 422,
+		"errors": [{"code": "ERR_UNKNOWN_FIELD", "pointer": "/spec/profile"}]}`
+
+	stderr, err := approve(t, fake)
+	if err != nil || fake.Link().Has("agent_title") {
+		t.Errorf("asked with %v, %v", fake.Link(), err)
+	}
+
+	for _, says := range []string{
+		"Read .musher/agent.yaml: Balto (expertise: Site reliability engineering)",
+		"Musher did not take the spec: it does not know spec.profile.expertise yet. Nothing is wrong with the spec",
+		"Musher took the report",
+	} {
+		if !strings.Contains(stderr, says) {
+			t.Errorf("stderr = %q, want %q", stderr, says)
+		}
+	}
+
+	if len(office.kept) != 0 {
+		t.Errorf("Musher keeps %q", office.kept)
+	}
+}
+
 // TestASpecKeptInMusherStopsNothing: both commands say it once, and go on as if the file had
 // been taken.
 func TestASpecKeptInMusherStopsNothing(t *testing.T) {

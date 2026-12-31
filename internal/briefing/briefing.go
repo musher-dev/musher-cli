@@ -33,6 +33,7 @@ type Agent struct {
 // Profile says who the agent is.
 type Profile struct {
 	DisplayName string `json:"displayName"`
+	Expertise   string `json:"expertise,omitempty"`
 	Title       string `json:"title,omitempty"`
 	Description string `json:"description,omitempty"`
 	Locale      string `json:"locale,omitempty"`
@@ -68,10 +69,17 @@ type Assignment struct {
 
 // Desk is the desk the agent staffs.
 type Desk struct {
-	Slug    string `json:"slug"`
-	Name    string `json:"name"`
-	Purpose string `json:"purpose,omitempty"`
-	Charter string `json:"charter,omitempty"`
+	Slug     string    `json:"slug"`
+	Name     string    `json:"name"`
+	Purpose  string    `json:"purpose,omitempty"`
+	Charter  string    `json:"charter,omitempty"`
+	Position *Position `json:"position,omitempty"`
+}
+
+// Position is the post the agent fills at its desk.
+type Position struct {
+	Key   string `json:"key"`
+	Title string `json:"title"`
 }
 
 // Engine is what drives the agent in this run.
@@ -94,8 +102,8 @@ func New(agent *project.Agent, desk *project.Desk, machine *computer.Computer) *
 		Agent: Agent{
 			Slug: agent.Slug,
 			Profile: Profile{
-				DisplayName: agent.DisplayName, Title: agent.Title, Description: agent.Description,
-				Locale: agent.Locale, Timezone: agent.Timezone,
+				DisplayName: agent.DisplayName, Expertise: agent.Expertise, Title: agent.Title,
+				Description: agent.Description, Locale: agent.Locale, Timezone: agent.Timezone,
 			},
 			Charter: agent.Charter,
 			// The specification wants both lists, also when they are empty.
@@ -118,9 +126,27 @@ func New(agent *project.Agent, desk *project.Desk, machine *computer.Computer) *
 	}
 
 	if desk != nil {
-		staffed := Desk(*desk)
-		brief.Assignment = &Assignment{Desk: &staffed}
+		brief.Assignment = &Assignment{Desk: &Desk{
+			Slug: desk.Slug, Name: desk.Name, Purpose: desk.Purpose, Charter: desk.Charter,
+			Position: (*Position)(desk.Position),
+		}}
 	}
 
 	return brief
+}
+
+// Role is what is said of the agent beside its name, one of the two or neither: the title
+// of the position it fills, or else its expertise, or else the title in its own document.
+// Expertise is no title, so whoever shows it says what it is (agent v2 §4).
+func (b *Briefing) Role() (title, expertise string) {
+	desk, profile := b.staffed(), b.Agent.Profile
+
+	switch {
+	case desk != nil && desk.Position != nil:
+		return desk.Position.Title, ""
+	case profile.Expertise != "":
+		return "", profile.Expertise
+	default:
+		return profile.Title, ""
+	}
 }

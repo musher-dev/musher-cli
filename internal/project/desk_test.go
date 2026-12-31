@@ -3,11 +3,13 @@ package project_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/musher-dev/musher-cli/internal/document"
 	"github.com/musher-dev/musher-cli/internal/project"
+	"github.com/musher-dev/musher-cli/internal/testutil"
 )
 
 func deskFile(t *testing.T, content string) string {
@@ -102,9 +104,10 @@ func TestLoadDeskRefuses(t *testing.T) {
 		"another version": {
 			strings.Replace(start, "v2", "v3", 1), document.CodeUnsupportedSpecVersion, "/specVersion",
 		},
-		"no name":  {"specVersion: v2\nkind: DESK\nmetadata: {slug: support}\nspec: {purpose: Help.}\n", document.CodeInvalidValue, "/spec/name"},
-		"no slug":  {"specVersion: v2\nkind: DESK\nmetadata: {}\nspec: {name: Support, purpose: Help.}\n", document.CodeInvalidValue, "/metadata/slug"},
-		"two keys": {start + "  name: Again\n", document.CodeDuplicateKey, ""},
+		"positions as a list": {start + "  positions: [head]\n", document.CodeInvalidType, "/spec/positions"},
+		"no name":             {"specVersion: v2\nkind: DESK\nmetadata: {slug: support}\nspec: {purpose: Help.}\n", document.CodeInvalidValue, "/spec/name"},
+		"no slug":             {"specVersion: v2\nkind: DESK\nmetadata: {}\nspec: {name: Support, purpose: Help.}\n", document.CodeInvalidValue, "/metadata/slug"},
+		"two keys":            {start + "  name: Again\n", document.CodeDuplicateKey, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -133,6 +136,63 @@ func TestLoadDeskRefuses(t *testing.T) {
 	}
 }
 
+// TestDeskPositionsAreTheSpecifications runs the specification's cases about positions. A
+// field that is not known is reported at itself here, and not at what holds it.
+func TestDeskPositionsAreTheSpecifications(t *testing.T) {
+	t.Parallel()
+
+	specification := testutil.LoadSpecification(t, "desk")
+
+	var corpus struct {
+		Cases []struct{ ID, Path string } `json:"cases"`
+	}
+
+	specification.Decode(t, "conformance/cases.json", &corpus)
+
+	seen := 0
+
+	for _, each := range corpus.Cases {
+		if !strings.Contains(each.ID, "position") {
+			continue
+		}
+
+		seen++
+
+		t.Run(each.ID, func(t *testing.T) {
+			t.Parallel()
+
+			folder := "conformance/" + each.Path + "/"
+
+			desk, report, err := project.LoadDesk(deskFile(t, string(specification.Files[folder+"case.yaml"])))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			var want []document.Diagnostic
+			if _, refused := specification.Files[folder+"diagnostics.json"]; refused {
+				specification.Decode(t, folder+"diagnostics.json", &want)
+			}
+
+			if (desk != nil) != (len(want) == 0) {
+				t.Fatalf("desk = %+v, %+v, want %+v", desk, report, want)
+			}
+
+			for _, wanted := range want {
+				if !slices.ContainsFunc(report.Documents[0].Diagnostics, func(found project.Diagnostic) bool {
+					return found.Code == wanted.Code && (found.Pointer == wanted.Pointer ||
+						(found.Code == document.CodeUnknownField && strings.HasPrefix(found.Pointer, wanted.Pointer+"/")))
+				}) {
+					t.Errorf("no %s at %s in %+v", wanted.Code, wanted.Pointer, report.Documents[0].Diagnostics)
+				}
+			}
+		})
+	}
+
+	if seen == 0 {
+		t.Error("the specification has no case about positions")
+	}
+}
+
 // TestProblemOfADesk is about a desk that Musher sent. What a file is refused for, it is
 // refused for too.
 func TestProblemOfADesk(t *testing.T) {
@@ -153,6 +213,9 @@ func TestProblemOfADesk(t *testing.T) {
 		"an escape":           {func(desk *project.Desk) { desk.Charter = "a\x1b[2Jb" }, "its charter may not hold control characters"},
 		"a one-byte escape":   {func(desk *project.Desk) { desk.Purpose = "a\u009b2Jb" }, "its purpose may not hold control characters"},
 		"a line written over": {func(desk *project.Desk) { desk.Charter = "Never\rAlways" }, "its charter may not hold control characters"},
+		"a position":          {func(desk *project.Desk) { desk.Position = &project.Position{Key: "head", Title: "Head"} }, ""},
+		"a position's key":    {func(desk *project.Desk) { desk.Position = &project.Position{Key: "The head", Title: "Head"} }, "its position must be a lowercase name"},
+		"a position's title":  {func(desk *project.Desk) { desk.Position = &project.Position{Key: "head", Title: "Head\nLie."} }, "its position must be one line"},
 		"a text turned round": {func(desk *project.Desk) { desk.Name = "a\u202eb" }, "its name may not hold control characters"},
 	} {
 		t.Run(name, func(t *testing.T) {

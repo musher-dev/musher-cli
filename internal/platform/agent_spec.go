@@ -30,6 +30,9 @@ type AgentSpec struct {
 	AgentID string
 	// Place says where a JSON Pointer leads in the file, as line:column.
 	Place func(pointer string) string
+	// Expertise says that the profile states the agent's expertise, which a Musher on
+	// specifications before 2.21.0 does not know.
+	Expertise bool
 	// Before is called once Musher is known to take specs of this caller, and before the
 	// text leaves this machine.
 	Before func()
@@ -172,6 +175,10 @@ func specNotTaken(err error, spec *AgentSpec) error {
 		said.Hint = "Set MUSHER_API_KEY to the agent's own key, or unset it to sign the agent in"
 	case status == statusTooLarge:
 		said.Message += ": it is larger than Musher keeps"
+	case status == statusInvalid && spec.Expertise && isProfileUnknown(statusErr.Problem):
+		said.Message += ": it does not know spec.profile.expertise yet"
+		said.Hint = "Nothing is wrong with the spec, and the agent runs all the same. " +
+			"The first start after Musher learns the field sends it again. To have it kept before that, leave the field out"
 	case status == statusInvalid:
 		said.Message += ", though it passed the check here" + places(statusErr.Problem, spec)
 		said.Hint = "Musher may check by another release of the specification than this musher"
@@ -188,6 +195,13 @@ func specNotTaken(err error, spec *AgentSpec) error {
 	}
 
 	return said
+}
+
+// isProfileUnknown reports whether all that Musher found is a field of the profile that it
+// does not know. It gives the place of the profile, and not the field's name.
+func isProfileUnknown(problem *client.Problem) bool {
+	return problem != nil && len(problem.Errors) == 1 &&
+		problem.Errors[0].Code == "ERR_UNKNOWN_FIELD" && strings.HasPrefix(problem.Errors[0].Pointer, "/spec/profile")
 }
 
 func specUnanswered(err error) error {

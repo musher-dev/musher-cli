@@ -78,6 +78,20 @@ func platform() *project.Desk {
 	return &project.Desk{Slug: "platform", Name: "Platform", Purpose: "Keeps CI working.", Charter: "## Never\n\n- Merge its own change."}
 }
 
+func filled() *project.Desk {
+	desk := platform()
+	desk.Position = &project.Position{Key: "head-of-platform", Title: "Head of Platform Engineering"}
+
+	return desk
+}
+
+func expert() *project.Agent {
+	agent := full()
+	agent.Expertise = "Site reliability engineering"
+
+	return agent
+}
+
 func machine() *computer.Computer {
 	return &computer.Computer{
 		Isolation: computer.Container, DevContainer: true,
@@ -99,6 +113,7 @@ func TestBriefingIsTheSpecifications(t *testing.T) {
 	for name, brief := range map[string]*briefing.Briefing{
 		"everything":             driven,
 		"no desk":                briefing.New(full(), nil, machine()),
+		"expertise and position": briefing.New(expert(), filled(), nil),
 		"a desk with no charter": briefing.New(full(), &project.Desk{Slug: "platform", Name: "Platform", Purpose: "CI."}, nil),
 		"only a name":            briefing.New(nobody, nil, nil),
 		"this computer":          briefing.New(nobody, nil, computer.Read(t.TempDir())),
@@ -161,6 +176,31 @@ func TestTextSaysHowTheChartersCombine(t *testing.T) {
 		}
 
 		last = max(at, last)
+	}
+}
+
+// TestTextSaysOneRole: the position's title comes first, then the expertise, which is called
+// what it is, and then the title in the agent's own document.
+func TestTextSaysOneRole(t *testing.T) {
+	t.Parallel()
+
+	for name, given := range map[string]struct {
+		agent *project.Agent
+		desk  *project.Desk
+		want  string
+	}{
+		"a position":           {expert(), filled(), "You are Atlas, Head of Platform Engineering. Builds CI."},
+		"a position and title": {full(), filled(), "You are Atlas, Head of Platform Engineering. Builds CI."},
+		"expertise":            {expert(), platform(), "You are Atlas. Your expertise is Site reliability engineering. Builds CI."},
+		"a title":              {full(), platform(), "You are Atlas, Head of Platform. Builds CI."},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			if text := told(t, briefing.New(given.agent, given.desk, nil)); !strings.HasPrefix(text, given.want) {
+				t.Errorf("it is told:\n%s\nwant %s", text, given.want)
+			}
+		})
 	}
 }
 

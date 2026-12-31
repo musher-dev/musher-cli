@@ -75,6 +75,23 @@ before the start shares 15 seconds, apart from the time a person takes to approv
 `briefing` and `harness` touch no file, network or program, and `internal/policy` holds them to that. This is why a plan can
 be printed before anything happens, and compared with a saved one in a test.
 
+## What the agent is told of its role
+
+One of these, the first that is known (agent v2 §4 and §10.1):
+
+| Known | The agent is told | Where it comes from |
+| --- | --- | --- |
+| The position it fills at its desk | "You are Atlas, Head of Platform." | Only Musher can say who fills a position. Its API does not yet, so no agent is told one today |
+| Its expertise | "You are Atlas. Your expertise is Site reliability engineering." | `profile.expertise` in the spec |
+| Its own title | "You are Atlas, Head of Platform." | `profile.title` in the spec, which is deprecated |
+
+The line that says what is started has the same order. The plan lists a field that gave way to another among those with no
+effect. A `desk.yaml` may list `positions`, which are checked. It never says which one the agent fills, so none is guessed,
+also when there is only one.
+
+A Musher that checks by specifications before 2.21.0 does not take a spec with `expertise`. The agent starts and is
+reported all the same, the command names the field, and Musher keeps the spec it had. The next start sends it again.
+
 ## How the harnesses differ
 
 | | Claude Code | Codex |

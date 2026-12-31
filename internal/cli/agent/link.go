@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/pflag"
 
 	"github.com/musher-dev/musher-cli/internal/auth"
+	"github.com/musher-dev/musher-cli/internal/briefing"
 	"github.com/musher-dev/musher-cli/internal/buildinfo"
 	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/cli/meta"
@@ -102,7 +103,7 @@ func linkAgent(ctx context.Context, signIn signedIn, c *kit.Call, flags *reportF
 		return err
 	}
 
-	c.Out.Success("Read %s: %s", wording.Printable(spec.File), who(spec.Agent))
+	c.Out.Success("Read %s: %s", wording.Printable(spec.File), who(briefing.New(spec.Agent, nil, nil)))
 
 	c.Out.Info("Musher keeps a copy of the whole file for the members of the organization, where that is turned on")
 
@@ -155,13 +156,18 @@ func readAgentSpec(command, path, otherwise string) (*agentSpec, error) {
 	return &agentSpec{Agent: spec, File: filepath.ToSlash(file)}, nil
 }
 
-// who names an agent for a person.
-func who(spec *project.Agent) string {
-	if spec.Title == "" {
-		return wording.Printable(spec.DisplayName)
-	}
+// who names an agent for a person, with its role.
+func who(brief *briefing.Briefing) string {
+	name := wording.Printable(brief.Agent.Profile.DisplayName)
 
-	return wording.Printable(spec.DisplayName) + ", " + wording.Printable(spec.Title)
+	switch title, expertise := brief.Role(); {
+	case expertise != "":
+		return name + " (expertise: " + wording.Printable(expertise) + ")"
+	case title != "":
+		return name + ", " + wording.Printable(title)
+	default:
+		return name
+	}
 }
 
 // agentSpecFile finds the spec that a path names: a file, or a folder that holds

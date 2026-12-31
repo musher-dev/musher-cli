@@ -5,6 +5,7 @@ metadata:
 spec:
   profile:
     displayName: Quill
+    expertise: Technical writing
     title: Head of Content
     description: "Writes the blog and the social drafts, and keeps the brand's voice."
     locale: en-US
