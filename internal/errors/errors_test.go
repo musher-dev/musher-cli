@@ -2,6 +2,7 @@ package errors
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -365,8 +366,8 @@ func TestCredentialsInvalid(t *testing.T) {
 			wantHint: "TLS trust failed. If behind a corporate proxy, set MUSHER_NETWORK_CA_CERT_FILE to your CA bundle",
 		},
 		{
-			name:     "expired cert",
-			cause:    errors.New("cert expired at 2024-01-01"),
+			name:     "clock skew",
+			cause:    errors.New("token not yet valid, check clock"),
 			wantHint: "Your system clock may be skewed. Sync your clock and retry",
 		},
 	}
@@ -385,6 +386,20 @@ func TestCredentialsInvalid(t *testing.T) {
 				t.Errorf("Hint = %q, want %q", err.Hint, tt.wantHint)
 			}
 		})
+	}
+}
+
+// TestARefusedKeyIsNotAClockProblem: the client's words for a 401 have "expired"
+// in them, whatever is wrong with the key.
+func TestARefusedKeyIsNotAClockProblem(t *testing.T) {
+	t.Parallel()
+
+	refused := errors.New("list organizations: invalid or expired credential")
+
+	for _, err := range []*CLIError{AuthFailed(refused), CredentialsInvalid(refused)} {
+		if strings.Contains(err.Hint, "clock") {
+			t.Errorf("%s: hint = %q", err.Message, err.Hint)
+		}
 	}
 }
 

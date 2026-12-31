@@ -228,7 +228,7 @@ func AuthFailed(cause error) *CLIError {
 	switch {
 	case containsAny(strings.ToLower(errorString(cause)), "certificate", "x509", "tls"):
 		hint = "TLS trust failed. If behind a corporate proxy, set MUSHER_NETWORK_CA_CERT_FILE to your CA bundle"
-	case containsAny(strings.ToLower(errorString(cause)), "not yet valid", "clock", "expired"):
+	case containsAny(strings.ToLower(errorString(cause)), "not yet valid", "clock"):
 		hint = "Your system clock may be skewed. Sync your clock and retry"
 	}
 
@@ -248,7 +248,7 @@ func CredentialsInvalid(cause error) *CLIError {
 	switch {
 	case containsAny(strings.ToLower(errorString(cause)), "certificate", "x509", "tls"):
 		hint = "TLS trust failed. If behind a corporate proxy, set MUSHER_NETWORK_CA_CERT_FILE to your CA bundle"
-	case containsAny(strings.ToLower(errorString(cause)), "not yet valid", "clock", "expired"):
+	case containsAny(strings.ToLower(errorString(cause)), "not yet valid", "clock"):
 		hint = "Your system clock may be skewed. Sync your clock and retry"
 	}
 

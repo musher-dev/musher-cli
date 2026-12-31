@@ -2,6 +2,7 @@ package auth
 
 import (
 	"encoding/json"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -10,6 +11,8 @@ import (
 	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
+	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/testutil/authtest"
 )
 
 func TestReportAuthStatusJSONShape(t *testing.T) {
@@ -153,4 +156,21 @@ func TestSignInStateSaysWhetherTheNextCommandWorks(t *testing.T) {
 	if state := signInStateOf(config.Load(), false); !state.SignedIn || state.Stored {
 		t.Errorf("state = %+v, want signed in by the variable", state)
 	}
+}
+
+// TestStatusSaysWhichCredentialWasRefused: the API's refusal reads "invalid or
+// expired credential", which used to be blamed on this machine's clock.
+func TestStatusSaysWhichCredentialWasRefused(t *testing.T) {
+	fake := authtest.NewAgentPlatform(t)
+	fake.Statuses[authtest.OrganizationsPath] = http.StatusUnauthorized
+
+	t.Setenv("MUSHER_API_KEY", wellFormedKey)
+
+	_, _, err := run(t, fake, "auth", "status")
+
+	clitest.WantCLIError(t, err, clierrors.ExitAuth, "The API key was refused", "Settings > API keys")
+
+	refused := credentialRefused(auth.SourceSession, client.ErrUnauthenticated)
+
+	clitest.WantCLIError(t, refused, clierrors.ExitAuth, "Your sign-in was refused", "musher auth login")
 }
