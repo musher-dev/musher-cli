@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.2](https://github.com/musher-dev/musher-cli/compare/v0.9.1...v0.9.2) (2026-12-31)
+
+
+### Features
+
+* **harness:** let members chat with an OpenCode agent ([#306](https://github.com/musher-dev/musher-cli/issues/306)) ([0382199](https://github.com/musher-dev/musher-cli/commit/0382199538a022b0429f8ce550531964058bd561))
+* **hosted-agent:** let members chat with an OpenCode agent ([0382199](https://github.com/musher-dev/musher-cli/commit/0382199538a022b0429f8ce550531964058bd561))
+
 ## [0.9.1](https://github.com/musher-dev/musher-cli/compare/v0.9.0...v0.9.1) (2026-12-30)
 
 
