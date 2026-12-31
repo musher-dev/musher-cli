@@ -121,15 +121,51 @@ A supervisor or a container can start agents with it too. The development contai
 musher agent run <agent>/agent.yaml --desk <desk>/desk.yaml --harness claude-code --no-connect -- <Claude Code's arguments>
 ```
 
-- **It needs a terminal**, because the harness does. That container uses tmux.
+- **It needs a terminal where the harness does**, as Claude Code and Codex do. That container uses tmux. OpenClaw's
+  gateway needs none.
 - **It never starts anything again.** The supervisor decides that. Exit codes 4, 10, 11 and 64 mean that the agent was
   refused a start, so trying again changes nothing until a person does something. 6 and 130 mean that it ran and ended,
   or that the harness could not be started.
-- **Stop it with SIGTERM.** The harness gets 7 seconds, and the command ends within 10.
+- **Stop it with SIGTERM.** The harness gets 7 seconds, and the command ends within 10. `--stop-timeout` gives it another
+  time, which has to be shorter than the supervisor's.
 - **`MUSHER_AGENT_BRIEFED`** holds the agent's slug for everything the harness runs. A hook that tells sessions their
   charter can then leave this one out.
 - **With `--no-connect`, `--desk` is the only way to name a desk.** `musher agent report` or `musher agent link` can then
   report the agent from a process of its own.
+
+### In the container of a hosted agent
+
+```bash
+musher agent run <file> --allow-no-spec --harness openclaw --keep-settings --no-connect --stop-timeout 25s
+```
+
+- **Its owner keeps the settings.** With `--keep-settings` OpenClaw runs on its own `openclaw.json` alone, so its owner can
+  choose a model or add a server in the Control UI while it runs. Those settings then have to name the briefing. The
+  template writes these before each start:
+
+  | Setting | Value |
+  | --- | --- |
+  | `hooks.internal.enabled` | `true` |
+  | `hooks.internal.entries.bootstrap-extra-files` | `{"enabled": true, "paths": [".musher-agent/AGENTS.md"]}` |
+  | `agents.defaults.contextInjection` | `"always"` |
+  | `agents.defaults.bootstrapMaxChars` | `60000` |
+  | `agents.defaults.bootstrapTotalMaxChars` | `1000000` |
+
+- **Its owner can switch the charter off, until the next start.** Whoever can change the settings can remove these, and the
+  next conversation then goes without. The template puts them back at every start. A setting of the agent itself, in
+  `agents.entries`, wins over the defaults and is not put back.
+- **The first line in the log says `told its charter` or `NOT told its charter`**, as the settings are at the start. A
+  warning says why not. The agent starts all the same.
+- **With more agents than one, the default one is this agent.**
+
+- **The spec is a file that Musher hands over.** The command does not fetch it, so an agent starts while Musher is away, and
+  a restart does not bring in a newer spec.
+- **An agent may have none.** With `--allow-no-spec` a file that is empty or not there starts the harness as it starts by
+  itself, and the first line in the log says so. A spec that is there and wrong starts nothing.
+- **Nobody is there to approve a sign-in**, so `--no-connect` leaves Musher out.
+- **It does not run the chat connection.** The image's launcher does, beside this command, because only that keeps the key
+  of the chat from the agent.
+- **It starts the harness once.** The container starts it again.
 
 `MUSHER_RUNTIME_DIR` names the folder for the briefings, when the usual one is not safe. Nobody else may be able to write
 in it or above it.

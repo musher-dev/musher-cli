@@ -166,7 +166,9 @@ func TestOpenClawSays(t *testing.T) {
 			given.plugins = plugins("")
 		}
 
-		found, err := harness.OpenClawSays([]byte(given.agents), []byte(given.limits), []byte(given.plugins))
+		found, err := harness.OpenClawSays(&harness.OpenClawAnswers{
+			Agents: []byte(given.agents), Limits: []byte(given.limits), Plugins: []byte(given.plugins),
+		})
 
 		if given.refused != "" {
 			if err == nil || !strings.Contains(err.Error(), given.refused) {
@@ -181,7 +183,55 @@ func TestOpenClawSays(t *testing.T) {
 		}
 	}
 
-	if _, err := harness.OpenClawSays([]byte(one), nil, []byte(plugins(`, {"id": "codex", "enabled": true}`))); !clierrors.ExitsWith(err, clierrors.ExitConfig) {
+	if _, err := harness.OpenClawSays(&harness.OpenClawAnswers{Agents: []byte(one), Plugins: []byte(plugins(`, {"id": "codex", "enabled": true}`))}); !clierrors.ExitsWith(err, clierrors.ExitConfig) {
 		t.Errorf("got %v", err)
+	}
+}
+
+// TestOpenClawSaysWhatItsOwnSettingsDo: each of these alone would keep the charter from the
+// agent.
+func TestOpenClawSaysWhatItsOwnSettingsDo(t *testing.T) {
+	t.Parallel()
+
+	const (
+		agents = `[{"id": "main", "workspace": "/w", "isDefault": true}]`
+		hooks  = `{"internal": {"enabled": true, "entries": {"session-memory": {"messages": "x"}, "bootstrap-extra-files": {"enabled": true, "paths": ["a/AGENTS.md", ".musher-agent/AGENTS.md"]}}}}`
+		limits = `{"defaults": {"contextInjection": "always", "bootstrapMaxChars": 60000, "bootstrapTotalMaxChars": 1000000}}`
+	)
+
+	for name, given := range map[string]struct{ hooks, limits, codex, why string }{
+		"they tell it":                {hooks: hooks, limits: limits},
+		"no hooks":                    {limits: limits, why: "is not on"},
+		"all hooks are off":           {hooks: strings.Replace(hooks, "true", "false", 1), limits: limits, why: "is not on"},
+		"the hook is off":             {hooks: strings.Replace(hooks, `files": {"enabled": true`, `files": {"enabled": false`, 1), limits: limits, why: "is not on"},
+		"another file":                {hooks: strings.Replace(hooks, ".musher-agent", "other", 1), limits: limits, why: "does not name"},
+		"not in each conversation":    {hooks: hooks, limits: strings.Replace(limits, "always", "never", 1), why: "contextInjection"},
+		"the agent's own setting":     {hooks: hooks, limits: strings.TrimSuffix(limits, "}") + `, "entries": {"main": {"contextInjection": "never"}}}`, why: "contextInjection"},
+		"a low limit":                 {hooks: hooks, limits: strings.Replace(limits, "60000", "40", 1), why: "could cut the briefing"},
+		"a low limit for all of them": {hooks: hooks, limits: strings.Replace(limits, "1000000", "60000", 1), why: "could cut the briefing"},
+		"Codex is on":                 {hooks: hooks, limits: limits, codex: `, {"id": "codex", "enabled": true}`, why: "Codex plugin is on"},
+	} {
+		found, err := harness.OpenClawSays(&harness.OpenClawAnswers{
+			Kept: true, Agents: []byte(agents), Hooks: []byte(given.hooks), Limits: []byte(given.limits),
+			Plugins: []byte(`{"plugins": [{"id": "browser", "enabled": true}` + given.codex + `]}`),
+		})
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+
+			continue
+		}
+
+		made, err := planOnOpenClaw(t, &harness.Options{Gateway: found})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if (given.why == "") != (made.Untold == "") || !strings.Contains(made.Untold, given.why) {
+			t.Errorf("%s: untold because %q, want %q", name, made.Untold, given.why)
+		}
+
+		if len(made.Files) != 1 || made.Environment[harness.OpenClawSettings] != "" || made.Environment[harness.OpenClawState] != "" {
+			t.Errorf("%s: the run has settings of its own: %v, %v", name, made.Files, made.Environment)
+		}
 	}
 }

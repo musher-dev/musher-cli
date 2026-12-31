@@ -44,6 +44,11 @@ const (
 	codexProtocol = "OPENAI_CHAT_COMPLETIONS"
 )
 
+// Untold implements Harness.
+func (c Codex) Untold(arguments []string) []string {
+	return append([]string{c.Program()}, arguments...)
+}
+
 // Plan implements Harness.
 func (c Codex) Plan(brief *briefing.Briefing, options *Options) (*Plan, error) {
 	if err := codexCanBeTold(options); err != nil {

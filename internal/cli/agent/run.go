@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"path/filepath"
+	"time"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -20,6 +21,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/harness"
 	"github.com/musher-dev/musher-cli/internal/paths"
 	"github.com/musher-dev/musher-cli/internal/project"
+	"github.com/musher-dev/musher-cli/internal/service"
 	"github.com/musher-dev/musher-cli/internal/wording"
 )
 
@@ -34,6 +36,12 @@ type runFlags struct {
 	// alone leaves Musher out, and noBrowser asks for a code to paste.
 	alone     bool
 	noBrowser bool
+	// allowNoSpec starts the harness as it is when there is no spec at the path.
+	allowNoSpec bool
+	// keepSettings runs OpenClaw on the person's own settings alone.
+	keepSettings bool
+	// stopTimeout is how long the harness has to end once it was told to.
+	stopTimeout time.Duration
 
 	// path and own are the arguments before and after --.
 	path string
@@ -87,12 +95,24 @@ reports of an agent on OpenClaw yet.
 
 The harness keeps its own sign-in, settings and permissions. It has the terminal, so
 Ctrl-C is the harness's. Asked to stop with SIGTERM, or when the terminal closes, the
-command passes that on, and after 7 seconds it ends the harness. It never starts one
-again. It exits with 0 when the harness did or when it was asked to stop, with 6 when
-the harness failed, and with 130 when Ctrl-C ended it.
+command passes that on, and after 7 seconds, or --stop-timeout, it ends the harness. It
+never starts one again. It exits with 0 when the harness did or when it was asked to
+stop, with 6 when the harness failed, and with 130 when Ctrl-C ended it.
 
 The harness has MUSHER_AGENT_BRIEFED in its environment, set to the agent's slug, which
 says that the agent was told who it is.
+
+OpenClaw can change its settings during a run with --keep-settings. It then runs on its
+own settings alone, and those have to name the briefing. Whoever can change them can keep
+the charter from the agent, from the next conversation on. Who started the agent has to put
+that back before each start: a hosted agent's template does, so there it lasts until the
+next start. When the settings leave the charter out at the start, the agent starts all the
+same, and the first line and a warning say that it is not told its charter.
+
+In a container, --allow-no-spec starts the harness also when no spec was given, which is
+so when the file at path is empty or not there. The harness then starts as it would by
+itself. It is told no charter, the command says so, and Musher is left out. It needs path
+and --harness. A spec that is there and wrong still starts nothing.
 
 --dry-run prints the command, the files it would read, whole, and which fields of the
 spec would have no effect. It writes nothing and does not use the network, so a desk that
@@ -112,6 +132,7 @@ func newAgentRunCmd(factory kit.Factory) *cobra.Command {
   musher agent run agents/atlas --harness claude-code --dry-run --json
   musher agent run agents/atlas --harness codex
   musher agent run agents/atlas --harness openclaw --no-connect
+  musher agent run /etc/musher/agent.yaml --allow-no-spec --harness openclaw --keep-settings --no-connect --stop-timeout 25s
   musher agent run agents/atlas -- "Look at what broke CI last night"`,
 		Operations: []string{
 			"list_organizations", "list_organization_agents", "list_own_desk_staffings", "read_held_desk",
@@ -124,38 +145,69 @@ func newAgentRunCmd(factory kit.Factory) *cobra.Command {
 			set.StringVar(&flags.desk, "desk", "", "Desk the agent staffs, as a desk.yaml `file` (default: the one it staffs on Musher)")
 			set.BoolVar(&flags.dryRun, "dry-run", false, "Print how the agent would be started, and start nothing")
 			set.BoolVar(&flags.alone, "no-connect", false, "Leave Musher out: do not sign in, read no desk there, send no spec, and do not report how the agent is")
+			set.BoolVar(&flags.allowNoSpec, "allow-no-spec", false, "Start the harness as it is, told no charter, when path is empty or not there")
+			set.BoolVar(&flags.keepSettings, "keep-settings", false, "Run OpenClaw on its own settings alone, which have to name the briefing")
+			set.DurationVar(&flags.stopTimeout, "stop-timeout", service.Grace, "Time the harness has to end once it was told to")
 			set.BoolVar(&flags.noBrowser, signin.FlagNoBrowser, false, signin.UsageNoBrowser)
 		},
-	}, func(ctx context.Context, c *kit.Call) error {
-		if !flags.dryRun {
-			if c.Out.JSON {
-				return clierrors.UsageFailure("--json is for the plan alone: the terminal is the agent's while it runs", "Add --dry-run")
-			}
-
-			return newStarter(factory.Service, !flags.noBrowser).start(ctx, c.Out, flags)
-		}
-
-		plan, err := planRun(ctx, flags, dryRunDirectory)
-		if err != nil {
-			return err
-		}
-
-		if !flags.alone && flags.desk == "" {
-			plan.Warnings = append(plan.Warnings, "Musher was not asked which desk the agent staffs, so a desk there is not in this plan")
-		}
-
-		if c.Out.JSON {
-			return c.Out.PrintJSON(plan)
-		}
-
-		printPlan(c.Out, plan)
-
-		return nil
-	})
+	}, func(ctx context.Context, c *kit.Call) error { return flags.run(ctx, c, factory.Service) })
 
 	cmd.Args = flags.split
 
 	return meta.WithLifecycle(cmd, meta.Lifecycle{NoUpdates: true, HandsOver: true})
+}
+
+// run starts the agent, or prints how it would.
+func (f *runFlags) run(ctx context.Context, c *kit.Call, signIn signedIn) error {
+	if err := f.check(); err != nil {
+		return err
+	}
+
+	noSpec, err := f.hasNoSpec()
+	if err != nil {
+		return err
+	}
+
+	if !f.dryRun {
+		if c.Out.JSON {
+			return clierrors.UsageFailure("--json is for the plan alone: the terminal is the agent's while it runs", "Add --dry-run")
+		}
+
+		starter := newStarter(signIn, !f.noBrowser)
+		starter.grace = f.stopTimeout
+
+		if noSpec {
+			return starter.startWithoutSpec(ctx, c.Out, f)
+		}
+
+		return starter.start(ctx, c.Out, f)
+	}
+
+	if noSpec {
+		plan, planErr := planWithoutSpec(ctx, f)
+		if planErr != nil {
+			return planErr
+		}
+
+		return printPlanWithoutSpec(c.Out, plan)
+	}
+
+	plan, err := planRun(ctx, f, dryRunDirectory)
+	if err != nil {
+		return err
+	}
+
+	if !f.alone && f.desk == "" {
+		plan.Warnings = append(plan.Warnings, "Musher was not asked which desk the agent staffs, so a desk there is not in this plan")
+	}
+
+	if c.Out.JSON {
+		return c.Out.PrintJSON(plan) //nolint:wrapcheck // it says what failed
+	}
+
+	printPlan(c.Out, plan)
+
+	return nil
 }
 
 // split tells the spec's path from the harness's own arguments. Only -- does: a
@@ -201,6 +253,8 @@ type runPlan struct {
 	// folder of the run.
 	settings *harness.Settings
 	home     string
+	// keepsSettings says that the harness's own settings decide what the agent is told.
+	keepsSettings bool
 	// missing says that the harness is not on this machine.
 	missing bool
 }
@@ -266,14 +320,20 @@ func planRun(ctx context.Context, flags *runFlags, directory func() (string, err
 		return nil, err
 	}
 
-	made.home = made.options.Home
+	made.home, made.keepsSettings = made.options.Home, flags.keepSettings
 
-	if _, is := chosen.(harness.OpenClaw); is {
+	_, isOpenClaw := chosen.(harness.OpenClaw)
+	if flags.keepSettings && !isOpenClaw {
+		return nil, clierrors.UsageFailure("--keep-settings is for OpenClaw alone",
+			"Leave it out. musher changes no settings of "+chosen.Product()+"'s")
+	}
+
+	if isOpenClaw {
 		if made.missing {
 			return nil, notInstalled(chosen)
 		}
 
-		if err := readOpenClaw(ctx, made.options); err != nil {
+		if err := readOpenClaw(ctx, made.options, flags.keepSettings); err != nil {
 			return nil, err
 		}
 	}
@@ -295,6 +355,10 @@ func (p *runPlan) tell(desk *project.Desk, from string) error {
 
 	// The plan hands the briefing over, whatever is in it.
 	plan.Environment[env.AgentBriefed] = p.agent.Slug
+
+	if plan.Untold != "" {
+		plan.Environment[env.AgentBriefed] = ""
+	}
 
 	if p.problem != "" {
 		plan.Warnings = append(plan.Warnings, p.problem)
