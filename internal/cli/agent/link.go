@@ -62,8 +62,12 @@ same, and the spec in Musher can be downloaded from the agent's page. Where an
 organization does not have this turned on, the spec stays here. When Musher does not
 take the spec, the command says why and reports all the same.
 
-The spec's actsAs changes nothing here: it is a request, Musher decides whom the agent
-acts as, and the sign-in is always as itself.
+The sign-in is always as the agent itself, so its work carries its own name. A spec whose
+actsAs is SPONSOR asks for its sponsor's name instead. Where an organization has that
+turned on, sending the spec raises a request, which the agent's sponsor or an admin
+answers in Musher, and until one approves it nothing changes. An approval changes whose
+name the work carries, never what the agent may do. It stands when the same sponsor signs
+the agent in again, and ends when anyone else does.
 
 With MUSHER_API_KEY set to the agent's own key, it uses that and opens no browser.
 With the key of a person it sends nothing of the spec.

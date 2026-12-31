@@ -23,7 +23,7 @@ var effects = map[string]string{ //nolint:gosec // G101: it names the fields of 
 	"spec.profile.avatar": "No picture is shown where the agent runs",
 	"spec.charter":        "",
 	"spec.placement":      "",
-	"spec.actsAs":         "Musher decides whom the agent acts as when it signs in",
+	"spec.actsAs":         "It is a request, which the agent's sponsor or an admin answers in Musher. Until then it acts as itself",
 
 	"spec.accounts":    "musher signs the agent in to no other system",
 	"spec.access":      "It is a request. The credentials the agent has decide what it can reach",
