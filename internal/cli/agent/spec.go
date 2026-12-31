@@ -48,8 +48,9 @@ func newSpecToSend(agent *project.Agent, file string, acting *client.Agent) *spe
 	digest := sha256.Sum256([]byte(text))
 
 	spec := &platform.AgentSpec{
-		Text:   text,
-		SHA256: hex.EncodeToString(digest[:]),
+		Text:      text,
+		SHA256:    hex.EncodeToString(digest[:]),
+		Expertise: agent.Expertise != "",
 		Place: func(pointer string) string {
 			place := agent.Document.Position(pointer)
 

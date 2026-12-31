@@ -5,7 +5,7 @@ metadata:
 spec:
   profile:
     displayName: Forge
-    title: Head of Product Engineering
+    expertise: Product engineering
     description: Turns specs and bug reports into tested changes, proven on staging.
     locale: en-US
 

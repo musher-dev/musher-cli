@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://specifications.musher.dev/releases/v2.20.0/listing/listing.schema.json",
+  "$id": "https://specifications.musher.dev/releases/v2.21.0/listing/listing.schema.json",
   "title": "Musher Listing Document",
   "description": "A listing document: how one catalog item is presented, categorised and found in the storefront.",
   "$comment": "Structural validation only. Item-root agreement, Markdown, media on disk and the admission rules (media dimensions, SPDX membership, catalog alternatives) are later validation phases. See spec.md §6.",

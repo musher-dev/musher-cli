@@ -28,12 +28,13 @@ spec.credentials: musher fills no slot. The agent has the credentials of the env
 spec.parts.harness.name: --harness names another
 spec.parts.model.capabilities: Codex uses what its model can do
 spec.parts.model.protocol: Codex speaks only OpenAI's Responses API
+spec.profile.title: The agent is told its expertise instead
 spec.runsOn: The agent runs here
 spec.surfaces: musher opens no surface for people to watch
 
 FILE 0400 /home/person/.codex/musher-1.config.toml
 developer_instructions = """
-You are Quill, Head of Content. Writes the blog and the social drafts, and keeps the brand's voice. You work in Content. You report to the Head of Marketing. Your language and region are en-US.
+You are Quill. Your expertise is Technical writing. Writes the blog and the social drafts, and keeps the brand's voice. You work in Content. You report to the Head of Marketing. Your language and region are en-US.
 
 Your channels, by name: content (SLACK, read and post, your home); content-requests (SLACK, read and post, your front door); agents (SLACK, read and post); direct-messages (SLACK, read and post); github (GITHUB, read and post). Being named here connects none of them: you can use one only through a tool that you have.
 

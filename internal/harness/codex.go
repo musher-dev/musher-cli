@@ -84,7 +84,7 @@ func (c Codex) Plan(brief *briefing.Briefing, options *Options) (*Plan, error) {
 		Files:       []File{profile},
 		Check:       &Check{Command: slices.Concat(begin, codexSettingsIn(options.Arguments), []string{"debug", "prompt-input"}), Holds: text},
 		Warnings:    warned,
-		NoEffect:    noEffect(c, options.Agent, own),
+		NoEffect:    noEffect(c, options.Agent, brief, own),
 		Briefing:    started,
 	}, nil
 }

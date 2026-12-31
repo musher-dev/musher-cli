@@ -6,6 +6,9 @@ spec:
   name: Platform
   purpose: Keeps the machinery that the other teams ship through working.
   reportsTo: Head of Engineering
+  positions:
+    head-of-platform:
+      title: Head of Platform
   charter:
     mission: Teams ship without waiting for a machine.
     successCriteria:

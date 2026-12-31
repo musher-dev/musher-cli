@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://specifications.musher.dev/releases/v2.20.0/agent/agent.schema.json",
+  "$id": "https://specifications.musher.dev/releases/v2.21.0/agent/agent.schema.json",
   "title": "Musher Agent Document",
   "description": "An agent document: who an agent is, what it is responsible for, where it is reached, what it should be given and what it runs on. Authored and portable; what the platform provisions, grants or observes is not here.",
   "$comment": "Structural validation only. Names that refer to other keys of the document, the charter's Markdown and the avatar on disk are later validation phases. See spec.md §11.",
@@ -563,7 +563,8 @@
       "additionalProperties": false,
       "properties": {
         "title": {
-          "description": "The agent's role in one line, such as Product engineer, at most 200 characters. Omitted for an agent with no job title, such as one that works for one person.",
+          "description": "Deprecated: a title belongs to a position at a desk (desk spec.md §4.1). The agent's role in one line, at most 200 characters. It keeps its meaning in v2, and a new document leaves it out.",
+          "deprecated": true,
           "maxLength": 200,
           "minLength": 1,
           "type": "string"
@@ -585,6 +586,14 @@
           "description": "The agent's name, as people address it, at most 200 characters.",
           "maxLength": 200,
           "minLength": 1,
+          "type": "string"
+        },
+        "expertise": {
+          "description": "The agent's field of work, such as Site reliability engineering, on one line of at most 200 characters. True wherever the agent works; it grants nothing. Omitted for none.",
+          "$comment": "spec.md §4 AGENT-PROFILE-003.",
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^[^\\s](?:[^\\r\\n]*[^\\s])?$",
           "type": "string"
         },
         "locale": {

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/musher-dev/musher-cli/internal/harness"
+	"github.com/musher-dev/musher-cli/internal/project"
 	"github.com/musher-dev/musher-cli/internal/testutil"
 )
 
@@ -81,6 +82,55 @@ func TestEveryFieldIsAccountedFor(t *testing.T) {
 		if !used[entry] {
 			t.Errorf("%s is no field of an agent document", entry)
 		}
+	}
+}
+
+// TestWhatARoleStandsInFor: a field about the agent's role that gives way to another is listed.
+func TestWhatARoleStandsInFor(t *testing.T) {
+	t.Parallel()
+
+	const (
+		expertise = "spec.profile.expertise"
+		title     = "spec.profile.title"
+		position  = "The agent is told the title of its position at the desk instead"
+	)
+
+	filled := &project.Desk{
+		Slug: "platform", Name: "Platform", Purpose: "CI.",
+		Position: &project.Position{Key: "head", Title: "Head of Platform"},
+	}
+
+	for name, given := range map[string]struct {
+		fields []string
+		desk   *project.Desk
+		want   []harness.Field
+	}{
+		"a title":                  {[]string{title}, nil, nil},
+		"both":                     {[]string{expertise, title}, nil, []harness.Field{{Name: title, Reason: "The agent is told its expertise instead"}}},
+		"a position and expertise": {[]string{expertise}, filled, []harness.Field{{Name: expertise, Reason: position}}},
+		"a position and both":      {[]string{expertise, title}, filled, []harness.Field{{Name: expertise, Reason: position}, {Name: title, Reason: position}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			agent := &project.Agent{Slug: "atlas", DisplayName: "Atlas", Fields: given.fields}
+			for _, field := range given.fields {
+				if field == title {
+					agent.Title = "Builds CI"
+				} else {
+					agent.Expertise = "Site reliability engineering"
+				}
+			}
+
+			made, err := plan(t, agent, given.desk)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if !slices.Equal(made.NoEffect, given.want) {
+				t.Errorf("no effect = %+v, want %+v", made.NoEffect, given.want)
+			}
+		})
 	}
 }
 

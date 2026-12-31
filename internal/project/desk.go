@@ -22,6 +22,15 @@ type Desk struct {
 	// Charter is the desk's charter written out as one Markdown text (desk v2 §5.1), or
 	// "" for a desk that states none.
 	Charter string
+	// Position is the one that the agent fills, or nil. A desk's document never says who
+	// fills which (desk v2 §4.1), so one that was read from a file has none.
+	Position *Position
+}
+
+// Position is a post at a desk, with its key among the desk's.
+type Position struct {
+	Key   string
+	Title string
 }
 
 // The limits of the desk specification, in characters.
@@ -29,8 +38,10 @@ const (
 	longestDeskName  = 200
 	longestPurpose   = 280
 	longestCriterion = 280
+	longestTitle     = 200
 	longestCharter   = 20000
 	mostCriteria     = 12
+	mostPositions    = 32
 )
 
 const successCriteria = "successCriteria"
@@ -56,6 +67,7 @@ func (d *Desk) Problem() string {
 		{"name", cmp.Or(textProblem(d.Name, longestDeskName), steerProblem(d.Name))},
 		{"purpose", cmp.Or(textProblem(d.Purpose, longestPurpose), steerProblem(d.Purpose))},
 		{"charter", cmp.Or(htmlProblem(d.Charter), charterProblem(d.Charter), steerProblem(d.Charter))},
+		{"position", d.Position.problem()},
 	} {
 		if part.problem != "" {
 			return "its " + part.what + " " + part.problem
@@ -63,6 +75,14 @@ func (d *Desk) Problem() string {
 	}
 
 	return ""
+}
+
+func (p *Position) problem() string {
+	if p == nil {
+		return ""
+	}
+
+	return cmp.Or(slugProblem(p.Key), textProblem(p.Title, longestTitle), lineProblem(p.Title), steerProblem(p.Title))
 }
 
 // The rules of a desk's texts. Each answers what is wrong with one, or "".
@@ -81,6 +101,14 @@ func textProblem(text string, longest int) string {
 	}
 
 	return fmt.Sprintf("must be a text of 1 to %d characters", longest)
+}
+
+func lineProblem(text string) string {
+	if text == strings.TrimSpace(text) && !strings.ContainsAny(text, "\r\n") {
+		return ""
+	}
+
+	return "must be one line, with no space around it"
 }
 
 func htmlProblem(text string) string {
@@ -164,12 +192,14 @@ func (r *deskReader) desk(root place) *Desk {
 
 	metadata, spec := root.at("metadata"), root.at("spec")
 	r.fields(metadata, "slug")
-	r.fields(spec, "name", "purpose", "reportsTo", "charter", "channels", "kindsOfWork", "accessRequirements")
+	r.fields(spec, "name", "purpose", "reportsTo", "positions", "charter", "channels", "kindsOfWork", "accessRequirements")
 
 	slug := metadata.at("slug")
 	if problem := slugProblem(slug.text()); problem != "" {
 		r.refuse(document.CodeInvalidValue, slug.pointer, problem)
 	}
+
+	r.positions(spec.at("positions"))
 
 	return &Desk{
 		Slug:    slug.text(),
@@ -202,6 +232,44 @@ func (r *deskReader) text(field place, longest int) string {
 	}
 
 	return text
+}
+
+// positions checks the positions a desk has. Nothing here says which one an agent fills,
+// so none is told (DESK-POSITION-001 and 002).
+func (r *deskReader) positions(stated place) {
+	if !stated.present {
+		return
+	}
+
+	if _, isObject := stated.value.(map[string]any); !isObject {
+		r.refuse(document.CodeInvalidType, stated.pointer, "must be an object")
+
+		return
+	}
+
+	positions := stated.members()
+	if len(positions) > mostPositions {
+		r.refuse(document.CodeInvalidValue, stated.pointer, fmt.Sprintf("must hold at most %d positions", mostPositions))
+	}
+
+	for _, position := range positions {
+		if problem := slugProblem(position.name); problem != "" {
+			r.refuse(document.CodeInvalidValue, stated.pointer, "the key of a position "+problem)
+		}
+
+		r.fields(position.place, "title")
+
+		title := position.at("title")
+		if !title.present {
+			r.refuse(document.CodeMissingField, position.pointer, "must have a title")
+
+			continue
+		}
+
+		if problem := lineProblem(r.text(title, longestTitle)); problem != "" {
+			r.refuse(document.CodeInvalidValue, title.pointer, problem)
+		}
+	}
 }
 
 // charter writes a desk's charter out (desk v2 §5.1).
@@ -260,8 +328,8 @@ func (r *deskReader) criteria(stated place) string {
 		criterion := stated.item(index)
 
 		text := r.text(criterion, longestCriterion)
-		if text != strings.TrimSpace(text) || strings.ContainsAny(text, "\r\n") {
-			r.refuse(document.CodeInvalidValue, criterion.pointer, "must be one line, with no space around it")
+		if problem := lineProblem(text); problem != "" {
+			r.refuse(document.CodeInvalidValue, criterion.pointer, problem)
 		}
 
 		lines = append(lines, "- "+text)

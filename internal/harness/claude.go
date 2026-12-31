@@ -69,7 +69,7 @@ func (c ClaudeCode) Plan(brief *briefing.Briefing, options *Options) (*Plan, err
 		Environment: map[string]string{},
 		Files:       []File{prompt},
 		Warnings:    warnings(brief),
-		NoEffect:    noEffect(c, options.Agent, own),
+		NoEffect:    noEffect(c, options.Agent, brief, own),
 		Briefing:    started,
 	}, nil
 }

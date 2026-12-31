@@ -16,7 +16,9 @@ type Agent struct {
 
 	Slug        string
 	DisplayName string
-	// Title is "" for an agent with no job title.
+	// Expertise is the agent's field of work, and Title its role as its own document
+	// states it, which agent v2 deprecates.
+	Expertise   string
 	Title       string
 	Description string
 	Locale      string
@@ -92,6 +94,7 @@ func agentIn(stated place) *Agent {
 	agent := &Agent{
 		Slug:        stated.at("metadata", "slug").text(),
 		DisplayName: profile.at("displayName").text(),
+		Expertise:   profile.at("expertise").text(),
 		Title:       profile.at("title").text(),
 		Description: profile.at("description").text(),
 		Locale:      profile.at("locale").text(),

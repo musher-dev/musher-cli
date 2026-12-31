@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/musher-dev/musher-cli/internal/briefing"
 	"github.com/musher-dev/musher-cli/internal/project"
 )
 
@@ -54,12 +55,16 @@ const (
 	fieldProtocol     = "spec.parts.model.protocol"
 	fieldCapabilities = "spec.parts.model.capabilities"
 	fieldPreferred    = "spec.parts.model.preferred"
+	fieldExpertise    = "spec.profile.expertise"
+	fieldTitle        = "spec.profile.title"
 )
 
 // noEffect lists the fields an agent's document states that change nothing: those of
-// effects, and the ones the harness that was chosen gives its own reason for.
-func noEffect(chosen Harness, agent *project.Agent, own map[string]string) []Field {
+// effects, those the agent is told something better than, and the ones the harness that was
+// chosen gives its own reason for.
+func noEffect(chosen Harness, agent *project.Agent, brief *briefing.Briefing, own map[string]string) []Field {
 	reasons := map[string]string{}
+	passed := passedOver(brief)
 
 	if agent.Harness != "" && named(agent.Harness) != chosen {
 		reasons[fieldHarness] = "--harness names another"
@@ -68,6 +73,8 @@ func noEffect(chosen Harness, agent *project.Agent, own map[string]string) []Fie
 	for _, field := range agent.Fields {
 		entry := effectOf(field)
 		if reason := own[field]; reason != "" {
+			reasons[field] = reason
+		} else if reason = passed[field]; reason != "" {
 			reasons[field] = reason
 		} else if effects[entry] != "" {
 			reasons[entry] = effects[entry]
@@ -82,6 +89,22 @@ func noEffect(chosen Harness, agent *project.Agent, own map[string]string) []Fie
 	slices.SortFunc(found, func(a, b Field) int { return strings.Compare(a.Name, b.Name) })
 
 	return found
+}
+
+// passedOver are the fields about the agent's role that it is told something else than.
+func passedOver(brief *briefing.Briefing) map[string]string {
+	title, expertise := brief.Role()
+
+	switch {
+	case expertise != "":
+		return map[string]string{fieldTitle: "The agent is told its expertise instead"}
+	case title != brief.Agent.Profile.Title || brief.Agent.Profile.Expertise != "":
+		const reason = "The agent is told the title of its position at the desk instead"
+
+		return map[string]string{fieldTitle: reason, fieldExpertise: reason}
+	default:
+		return nil
+	}
 }
 
 // effectOf is the entry of effects that covers a field, or "".

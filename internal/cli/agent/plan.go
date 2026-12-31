@@ -53,7 +53,7 @@ func printPlan(out *output.Writer, plan *runPlan) {
 // line says who the agent is, which file says so, on what it runs, at which desk and who
 // says so, and what Musher knows of it.
 func (p *runPlan) line(runs, state string) string {
-	line := who(p.agent) + " from " + wording.Printable(p.File) + " " + runs + " on " +
+	line := who(p.Briefing) + " from " + wording.Printable(p.File) + " " + runs + " on " +
 		strings.TrimSpace(p.Harness.Product+" "+p.Harness.Version)
 
 	if p.staffs != nil {
