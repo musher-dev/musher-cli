@@ -72,7 +72,7 @@ musher deploy       # build, push and deploy it, and print its URL
 | [CLI configuration](https://docs.musher.dev/reference/cli-configuration) | Settings, environment variables, files, JSON output and exit codes |
 | [Move from `musher.yaml`](https://docs.musher.dev/get-started/install-the-cli#move-from-musheryaml) | Convert a project of an earlier version |
 
-`musher agent run` starts an agent on Claude Code or Codex from its spec, an `agent.yaml`, and tells it its charter:
+`musher agent run` starts an agent on Claude Code, Codex or OpenClaw from its spec, an `agent.yaml`, and tells it its charter:
 [starting an agent](https://github.com/musher-dev/musher-cli/blob/main/docs/engineering/agent-run.md).
 
 An agent that keeps a worklist on this machine uses `musher mcp serve`, and people read it with

@@ -47,7 +47,7 @@ path is the spec, or a folder that holds one. Without it, the spec is the one of
 project here, .musher/agent.yaml. A spec in .musher needs a config.yaml beside it that
 states the same metadata.slug, or the command ends with 11.
 
-The agent runs on a harness that is installed here: Claude Code or Codex. The harness is
+The agent runs on a harness that is installed here: Claude Code, Codex or OpenClaw. It is
 told who the agent is, its charter, and the charter of the desk it staffs. For what the
 agent is responsible for, the desk's charter wins where the two differ. The limits of
 both apply, and the stricter one holds.
@@ -79,6 +79,11 @@ On Codex a conversation that began earlier cannot be resumed, because it would k
 instructions it began with. What Codex saves of your choices in a run, such as to trust
 this folder, is gone when it ends.
 
+On OpenClaw this runs 'openclaw gateway', with your own settings and the one agent they
+have. The briefing is in .musher-agent in that agent's workspace while the command runs.
+OpenClaw changes no settings meanwhile, so change them without musher. Musher takes no
+reports of an agent on OpenClaw yet.
+
 The harness keeps its own sign-in, settings and permissions. It has the terminal, so
 Ctrl-C is the harness's. Asked to stop with SIGTERM, or when the terminal closes, the
 command passes that on, and after 7 seconds it ends the harness. It never starts one
@@ -105,6 +110,7 @@ func newAgentRunCmd(factory kit.Factory) *cobra.Command {
   musher agent run agents/atlas --desk desks/platform/desk.yaml
   musher agent run agents/atlas --harness claude-code --dry-run --json
   musher agent run agents/atlas --harness codex
+  musher agent run agents/atlas --harness openclaw --no-connect
   musher agent run agents/atlas -- "Look at what broke CI last night"`,
 		Operations: []string{
 			"list_organizations", "list_organization_agents", "list_own_desk_staffings", "read_held_desk",
@@ -260,6 +266,16 @@ func planRun(ctx context.Context, flags *runFlags, directory func() (string, err
 	}
 
 	made.home = made.options.Home
+
+	if _, is := chosen.(harness.OpenClaw); is {
+		if made.missing {
+			return nil, notInstalled(chosen)
+		}
+
+		if err := readOpenClaw(ctx, made.options); err != nil {
+			return nil, err
+		}
+	}
 
 	if err := made.tell(desk, made.Desk); err != nil {
 		return nil, err

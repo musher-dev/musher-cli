@@ -80,6 +80,10 @@ const (
 	AgentBriefed = "MUSHER_AGENT_BRIEFED"
 	// CodexHome is where Codex keeps a person's sign-in and settings.
 	CodexHome = "CODEX_HOME"
+	// OpenClawConfigPath is the file of OpenClaw's settings.
+	OpenClawConfigPath = "OPENCLAW_CONFIG_PATH"
+	// OpenClawIncludeRoots are the folders that OpenClaw may include settings from.
+	OpenClawIncludeRoots = "OPENCLAW_INCLUDE_ROOTS"
 	// TmpDir is the process's scratch directory; the guest points it at /scratch.
 	TmpDir = "TMPDIR"
 

@@ -510,7 +510,7 @@ func TestAgentHealthReachesNothingElse(t *testing.T) {
 // internal/cli/signin has, and then it is a report.
 func TestAgentReportersCallOneOperation(t *testing.T) {
 	calls := map[string][]string{
-		"agent.go": {"ReportAgentHealth"}, "connect.go": {"Organization"}, "desk.go": {"AgentsDesks"}, "link.go": nil, "plan.go": nil, "run.go": nil, "settings.go": nil,
+		"agent.go": {"ReportAgentHealth"}, "connect.go": {"Organization"}, "desk.go": {"AgentsDesks"}, "link.go": nil, "openclaw.go": nil, "plan.go": nil, "run.go": nil, "settings.go": nil,
 		"spec.go": {"SendAgentSpec"}, "start.go": nil,
 	}
 	seen := 0
@@ -563,14 +563,15 @@ func TestAgentReportersCallOneOperation(t *testing.T) {
 }
 
 // planImports are all that the packages which work out how an agent is started may
-// import. fs is only the type of a file's permissions, and path/filepath joins names.
+// import. fs is only the type of a file's permissions, path/filepath joins names, and
+// encoding/json reads and writes text it is given.
 var planImports = map[string][]string{
 	"internal/briefing": {
 		"cmp", "math", "strconv", "strings",
 		"internal/computer", "internal/errors", "internal/project", "internal/wording",
 	},
 	"internal/harness": {
-		"io/fs", "path/filepath", "regexp", "slices", "strings", "unicode",
+		"encoding/json", "io/fs", "path/filepath", "regexp", "slices", "strconv", "strings", "unicode",
 		"internal/briefing", "internal/errors", "internal/project", "internal/wording",
 	},
 }

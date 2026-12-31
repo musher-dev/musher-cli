@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -73,12 +74,12 @@ func saved(made *harness.Plan) string {
 
 	fmt.Fprintf(&text, "COMMAND\n%s\n\nENVIRONMENT\n", strings.Join(made.Command, "\n"))
 
-	if made.Check != nil {
-		text.WriteString("\nCHECK\n" + strings.Join(made.Check.Command, "\n") + "\n")
+	for _, name := range slices.Sorted(maps.Keys(made.Environment)) {
+		fmt.Fprintf(&text, "%s=%s\n", name, made.Environment[name])
 	}
 
-	for name, value := range made.Environment {
-		fmt.Fprintf(&text, "%s=%s\n", name, value)
+	if made.Check != nil {
+		text.WriteString("\nCHECK\n" + strings.Join(made.Check.Command, "\n") + "\n")
 	}
 
 	fmt.Fprintf(&text, "\nWARNINGS\n%s\n\nNO EFFECT\n", strings.Join(made.Warnings, "\n"))
@@ -92,7 +93,14 @@ func saved(made *harness.Plan) string {
 	}
 
 	// A saved plan is the same on Windows, where a path has other separators.
-	return strings.NewReplacer(briefingAt, filepath.ToSlash(briefingAt), profileAt, filepath.ToSlash(profileAt)).Replace(text.String())
+	paths := []string{briefingAt, filepath.ToSlash(briefingAt), profileAt, filepath.ToSlash(profileAt)}
+	for _, file := range made.Files {
+		paths = append(paths, file.Path, filepath.ToSlash(file.Path))
+	}
+
+	paths = append(paths, filepath.FromSlash("/home/person/.openclaw"), "/home/person/.openclaw")
+
+	return strings.NewReplacer(paths...).Replace(text.String())
 }
 
 func TestSavedPlans(t *testing.T) {
@@ -103,6 +111,7 @@ func TestSavedPlans(t *testing.T) {
 		staffs    bool
 		arguments []string
 		codex     bool
+		openclaw  bool
 	}{
 		"atlas":              {agent: "atlas"},
 		"atlas-with-a-desk":  {agent: "atlas", staffs: true},
@@ -121,6 +130,10 @@ func TestSavedPlans(t *testing.T) {
 		"codex-newcomer":           {agent: "newcomer", codex: true},
 		"codex-quill":              {agent: "quill", codex: true},
 		"codex-quill-in-one-reply": {agent: "quill", codex: true, arguments: []string{"exec", "Say \"hello\"; $(whoami)", "--model", "gpt-5.5"}},
+
+		"openclaw-atlas":             {agent: "atlas", openclaw: true},
+		"openclaw-atlas-with-a-desk": {agent: "atlas", staffs: true, openclaw: true},
+		"openclaw-newcomer":          {agent: "newcomer", openclaw: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -135,7 +148,12 @@ func TestSavedPlans(t *testing.T) {
 				chosen = harness.Codex{}
 			}
 
-			made, err := planOn(t, chosen, load(t, given.agent), desk, &harness.Options{Home: codexHome, Arguments: given.arguments})
+			if given.openclaw {
+				chosen = harness.OpenClaw{}
+			}
+
+			made, err := planOn(t, chosen, load(t, given.agent), desk,
+				&harness.Options{Home: codexHome, Gateway: gateway(), Arguments: given.arguments})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -171,6 +189,8 @@ func TestChoose(t *testing.T) {
 		{"claude", "Codex", "claude-code"},
 		{"", "Codex", "codex"},
 		{"codex", "Claude Code", "codex"},
+		{"", "OpenClaw", "openclaw"},
+		{"open-claw", "Codex", "openclaw"},
 		{"claude-code", "", "claude-code"},
 		{"", "", ""},
 		{"", "Gemini CLI", ""},
@@ -189,7 +209,7 @@ func TestChoose(t *testing.T) {
 		}
 
 		var refusal *clierrors.CLIError
-		if !errors.As(err, &refusal) || refusal.Code != clierrors.ExitUsage || !strings.Contains(refusal.Hint, "claude-code, codex") {
+		if !errors.As(err, &refusal) || refusal.Code != clierrors.ExitUsage || !strings.Contains(refusal.Hint, "claude-code, codex, openclaw") {
 			t.Errorf("Choose(%q, %q) = %v; want a refusal that lists what there is", given.asked, given.stated, err)
 		}
 	}

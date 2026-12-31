@@ -11,6 +11,7 @@ import (
 	"time"
 
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/harness"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/paths"
 	"github.com/musher-dev/musher-cli/internal/rundir"
@@ -59,11 +60,7 @@ func (s *starter) start(parent context.Context, out *output.Writer, flags *runFl
 	}
 
 	if plan.missing {
-		return &clierrors.CLIError{
-			Message: plan.Command[0] + " is not on the PATH, so " + notStarted,
-			Hint:    "Install " + plan.Harness.Product + ", or open a terminal that finds it",
-			Code:    clierrors.ExitConfig,
-		}
+		return notInstalled(plan.chosen)
 	}
 
 	// The briefing is written only now, because Musher may know the desk that belongs in it.
@@ -96,6 +93,14 @@ func (s *starter) start(parent context.Context, out *output.Writer, flags *runFl
 	return s.attend(ctx, out, plan, conn)
 }
 
+func notInstalled(chosen harness.Harness) error {
+	return &clierrors.CLIError{
+		Message: chosen.Program() + " is not on the PATH, so " + notStarted,
+		Hint:    "Install " + chosen.Product() + ", or open a terminal that finds it",
+		Code:    clierrors.ExitConfig,
+	}
+}
+
 // writeFiles writes what the harness reads, in the folder of the run or in the harness's.
 func writeFiles(folder *rundir.Dir, plan *runPlan) error {
 	for _, file := range plan.Files {
@@ -107,22 +112,34 @@ func writeFiles(folder *rundir.Dir, plan *runPlan) error {
 			continue
 		}
 
+		if file.OwnFolder {
+			if err := folder.Occupy(file.Path, file.Content, os.FileMode(file.Mode)); err != nil {
+				return unsafeAt(plan, filepath.Dir(filepath.Dir(file.Path)), err)
+			}
+
+			continue
+		}
+
 		err := makeHome(plan.settings, plan.home)
 		if err == nil {
 			err = folder.Lend(file.Path, file.Content, os.FileMode(file.Mode))
 		}
 
 		if err != nil {
-			return &clierrors.CLIError{
-				Message: "The agent's briefing cannot be kept safely where " + plan.Harness.Product + " reads it, so " + notStarted,
-				Hint:    "Only you may be able to write in " + wording.Printable(plan.home) + ", and in the folders above it",
-				Cause:   err,
-				Code:    clierrors.ExitConfig,
-			}
+			return unsafeAt(plan, plan.home, err)
 		}
 	}
 
 	return nil
+}
+
+func unsafeAt(plan *runPlan, folder string, cause error) error {
+	return &clierrors.CLIError{
+		Message: "The agent's briefing cannot be kept safely where " + plan.Harness.Product + " reads it, so " + notStarted,
+		Hint:    "Only you may be able to write in " + wording.Printable(folder) + ", and in the folders above it",
+		Cause:   cause,
+		Code:    clierrors.ExitConfig,
+	}
 }
 
 func interrupted() error {

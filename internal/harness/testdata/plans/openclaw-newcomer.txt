@@ -1,0 +1,52 @@
+COMMAND
+openclaw
+gateway
+
+ENVIRONMENT
+OPENCLAW_CONFIG_PATH=/run/musher/agent/runs/1/openclaw.json
+OPENCLAW_INCLUDE_ROOTS=/home/person/.openclaw
+OPENCLAW_NO_RESPAWN=1
+
+CHECK
+openclaw
+config
+get
+hooks.internal.entries.bootstrap-extra-files
+--json
+
+WARNINGS
+No charter is stated, so the agent is told neither its responsibilities nor its limits
+
+NO EFFECT
+
+FILE 0400 /run/musher/agent/runs/1/openclaw.json
+{
+  "$include": "/home/person/.openclaw/openclaw.json",
+  "agents": {
+    "entries": {
+      "main": {
+        "contextInjection": "always",
+        "bootstrapMaxChars": 20000,
+        "bootstrapTotalMaxChars": 1000000
+      }
+    }
+  },
+  "hooks": {
+    "internal": {
+      "enabled": true,
+      "entries": {
+        "bootstrap-extra-files": {
+          "enabled": true,
+          "paths": [
+            ".musher-agent/AGENTS.md"
+          ]
+        }
+      }
+    }
+  }
+}
+
+FILE 0400 /home/person/.openclaw/workspace/.musher-agent/AGENTS.md
+You are Newcomer.
+
+You run on macOS 26.1 (arm64), with 10 vCPUs, 32 GiB of memory and 460 GiB of disk. You are driven by OpenClaw 2.1.358.
