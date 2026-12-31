@@ -42,6 +42,11 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 
+	if err := dir.Occupy(occupiedIn(filepath.Join(parent, "workspace")), "You are Atlas.", 0o400); err != nil {
+		fmt.Println(err)
+		os.Exit(1)
+	}
+
 	fmt.Println(dir.Path)
 
 	_, _ = io.Copy(io.Discard, os.Stdin)
@@ -51,6 +56,9 @@ func TestMain(m *testing.M) {
 func lentBy(dir *rundir.Dir, folder string) string {
 	return filepath.Join(folder, "musher-"+filepath.Base(dir.Path)+".config.toml")
 }
+
+// occupiedIn is the file of a run in a folder of somebody else's.
+func occupiedIn(folder string) string { return filepath.Join(folder, ".ours", "AGENTS.md") }
 
 // newRoot is a folder that only this user can write in, whatever the umask is.
 func newRoot(t *testing.T) string {
@@ -225,6 +233,10 @@ func TestADeadRunIsRemoved(t *testing.T) {
 		t.Error("the files of a run that lives were removed")
 	}
 
+	if err := open(t, root, root).Occupy(occupiedIn(filepath.Join(root, "workspace")), "You are Forge.", 0o400); err == nil {
+		t.Error("the place of a run that lives was taken")
+	}
+
 	if err := running.Process.Kill(); err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +247,17 @@ func TestADeadRunIsRemoved(t *testing.T) {
 		t.Fatal("a killed run cleaned up after itself, so this shows nothing")
 	}
 
-	open(t, root, root)
+	// A machine that is made again has the workspace, and nothing else of the dead run.
+	workspace := filepath.Join(root, "workspace")
+	next := open(t, root, root)
+
+	if err := next.Occupy(occupiedIn(workspace), "You are Forge.", 0o400); err != nil {
+		t.Fatal(err)
+	}
+
+	if content, err := os.ReadFile(occupiedIn(workspace)); err != nil || string(content) != "You are Forge." {
+		t.Errorf("it holds %q, %v", content, err)
+	}
 
 	if exists(t, dead) || exists(t, dead+".lock") || len(here(t, settings)) != 0 {
 		t.Errorf("a dead run is still there: %v, %v", here(t, root), here(t, settings))
@@ -486,5 +508,126 @@ func TestNothingIsLentWhereOthersCanWrite(t *testing.T) {
 	dir := open(t, root, root)
 	if err := dir.Lend(lentBy(dir, settings), "You are Atlas.", 0o400); err == nil || len(here(t, settings)) != 0 {
 		t.Errorf("it was written: %v, %v", err, here(t, settings))
+	}
+}
+
+func TestAFolderIsOccupied(t *testing.T) {
+	t.Parallel()
+
+	root, workspace := newRoot(t), newRoot(t)
+	path := occupiedIn(workspace)
+
+	first, second := open(t, root, root), open(t, root, root)
+	if err := first.Occupy(path, "You are Atlas.", 0o400); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := second.Occupy(path, "You are Forge.", 0o400); err == nil {
+		t.Error("two runs have it at once")
+	}
+
+	second.Close()
+
+	if content, err := os.ReadFile(path); err != nil || string(content) != "You are Atlas." {
+		t.Errorf("it holds %q, %v", content, err)
+	}
+
+	first.Close()
+
+	if left := here(t, workspace); len(left) != 0 {
+		t.Errorf("left behind: %v", left)
+	}
+
+	// Each run finds it under the same name.
+	if err := open(t, root, root).Occupy(path, "You are Forge.", 0o400); err != nil {
+		t.Error(err)
+	}
+}
+
+// TestNothingOfThePersonsIsReplaced: a folder of that name may be somebody's own.
+func TestNothingOfThePersonsIsReplaced(t *testing.T) {
+	t.Parallel()
+
+	root, workspace := newRoot(t), newRoot(t)
+	path := occupiedIn(workspace)
+	theirs := filepath.Join(filepath.Dir(path), "notes.md")
+
+	if err := os.Mkdir(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, name := range []string{theirs, path} {
+		if err := os.WriteFile(name, []byte("mine"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	dir := open(t, root, root)
+	if err := dir.Occupy(path, "You are Atlas.", 0o400); err == nil {
+		t.Error("it was written")
+	}
+
+	dir.Close()
+
+	for _, name := range []string{theirs, path} {
+		if content, err := os.ReadFile(name); err != nil || string(content) != "mine" {
+			t.Errorf("%s holds %q, %v", name, content, err)
+		}
+	}
+}
+
+// TestALoneFileOfThePersonsIsKept: it has the name of a run's, and no lock beside it.
+func TestALoneFileOfThePersonsIsKept(t *testing.T) {
+	t.Parallel()
+
+	root, workspace := newRoot(t), newRoot(t)
+	path := occupiedIn(workspace)
+
+	if err := os.Mkdir(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(path, []byte("mine"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	dir := open(t, root, root)
+	if err := dir.Occupy(path, "You are Atlas.", 0o400); err == nil {
+		t.Error("it was written")
+	}
+
+	dir.Close()
+
+	if content, err := os.ReadFile(path); err != nil || string(content) != "mine" {
+		t.Errorf("it holds %q, %v", content, err)
+	}
+}
+
+func TestNoLinkIsOccupied(t *testing.T) {
+	t.Parallel()
+
+	root, workspace, elsewhere := newRoot(t), newRoot(t), newRoot(t)
+	path := occupiedIn(workspace)
+	link(t, elsewhere, filepath.Dir(path))
+
+	if err := open(t, root, root).Occupy(path, "You are Atlas.", 0o400); err == nil || len(here(t, elsewhere)) != 0 {
+		t.Errorf("it was written: %v, %v", err, here(t, elsewhere))
+	}
+}
+
+func TestNothingIsOccupiedWhereOthersCanWrite(t *testing.T) {
+	t.Parallel()
+
+	if runtime.GOOS == "windows" {
+		t.Skip("who may write is not read there")
+	}
+
+	root, workspace := newRoot(t), newRoot(t)
+	if err := os.Chmod(workspace, 0o770); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := open(t, root, root).Occupy(occupiedIn(workspace), "You are Atlas.", 0o400); err == nil || len(here(t, workspace)) != 0 {
+		t.Errorf("it was written: %v, %v", err, here(t, workspace))
 	}
 }

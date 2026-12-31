@@ -15,6 +15,8 @@ const (
 	// These are the kinds of the harnesses this CLI reads.
 	HarnessClaudeCode = "CLAUDE_CODE"
 	HarnessCodex      = "CODEX"
+	// HarnessOpenClaw is one that the platform takes no reports of yet.
+	HarnessOpenClaw = "OPENCLAW"
 
 	SystemLinux   = "LINUX"
 	SystemMacOS   = "MACOS"

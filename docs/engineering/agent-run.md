@@ -1,7 +1,7 @@
 # Starting an agent
 
 `musher agent run` starts an agent in the terminal it is typed in, from the agent's spec, an `agent.yaml`. It works out what
-the agent has to be told, starts Claude Code or Codex with it, and stays until that ends. We call such a program a harness.
+the agent has to be told, starts Claude Code, Codex or OpenClaw with it, and stays until that ends. We call such a program a harness.
 Read this before you change `internal/briefing`, `internal/harness` or `internal/cli/agent`, or when you set up a machine
 that starts agents with it.
 
@@ -19,7 +19,7 @@ flowchart LR
         plan --> start[Start and stay]
         report[Report]
     end
-    folder --> harness[Claude Code or Codex]
+    folder --> harness[Claude Code, Codex or OpenClaw]
     start -- "gives it the terminal" --> harness
     report -- "asks how it is" --> harness
     report --> musher[(Musher API)]
@@ -48,10 +48,10 @@ time, a person approves that in the browser. Use an agent made for the purpose, 
 | Step | Where | If it fails |
 | --- | --- | --- |
 | 1. Read the spec, and the desk's file if there is one | `cli/agent/run.go`, `project` | Not started |
-| 2. Make the plan, without Musher | `briefing`, `harness` | Not started |
+| 2. Make the plan, without Musher. On OpenClaw, ask it first how it is set up | `briefing`, `harness`, `cli/agent/openclaw.go` | Not started |
 | 3. Sign in as the agent, and read the desk it staffs. With a desk from Musher, make the plan again | `cli/agent/connect.go`, `cli/agent/desk.go` | Starts, with a warning. Not when Musher names a desk that cannot be used |
 | 4. Write the briefing in a folder that only this user can read | `rundir` | Not started |
-| 5. On Codex, ask it what it would tell the agent | `cli/agent/settings.go` | Not started |
+| 5. On Codex and OpenClaw, ask what the agent would be told | `cli/agent/settings.go` | Not started |
 | 6. Say in one line what is started, then the warnings | `cli/agent/start.go` | |
 | 7. Send the spec to Musher | `cli/agent/spec.go` | Starts |
 | 8. Start the harness, and report beside it | `service`, `agenthealth` | A harness that does not start is an error. A report that fails goes to the log |
@@ -94,15 +94,24 @@ reported all the same, the command names the field, and Musher keeps the spec it
 
 ## How the harnesses differ
 
-| | Claude Code | Codex |
-| --- | --- | --- |
-| Is told with | `--append-system-prompt-file` | A profile in its own folder, chosen with `--profile` |
-| When it cannot read the briefing | Refuses to start | Says nothing. So it is asked first, in step 5 |
-| Going on with an earlier conversation | Works, and the agent is told again | Refused |
-| What Musher is told | Whether it works, waits or is idle | Unknown, because Codex does not say |
+| | Claude Code | Codex | OpenClaw |
+| --- | --- | --- | --- |
+| What is started | A session in this terminal | A session in this terminal | `openclaw gateway`, whose conversations are elsewhere |
+| Is told with | `--append-system-prompt-file` | A profile in its own folder, chosen with `--profile` | One more `AGENTS.md` in the agent's workspace, which settings of this run name |
+| When it cannot read the briefing | Refuses to start | Says nothing. So it is asked first, in step 5 | Says nothing. So it is asked first, in step 5 |
+| Going on with an earlier conversation | Works, and the agent is told again | Refused | Works, and the agent is told again |
+| Who chooses the model | The spec | The spec | The settings of OpenClaw |
+| What Musher is told | Whether it works, waits or is idle | Unknown, because Codex does not say | Nothing yet. The API knows no such harness ([platform-api#3625](https://github.com/musher-dev/platform-api/issues/3625)) |
 
-Both refuse arguments after `--` that would replace the briefing or move the session out of this terminal. The lists are
-`claudeCanBeTold` and `codexCanBeTold`.
+All refuse arguments after `--` that would replace the briefing or move the session out of this terminal. The lists are
+`claudeCanBeTold`, `codexCanBeTold` and `openClawCanBeTold`.
+
+OpenClaw takes some seconds for each question, so a start on it takes 15 to 30 seconds longer than `openclaw gateway`. The
+questions are asked one after the other. On a machine where OpenClaw has never run, two at once made one of them fail.
+There OpenClaw also makes its own folders for state and logs when it is asked, with `--dry-run` too.
+
+OpenClaw reads the briefing for each conversation. If somebody removes `.musher-agent` from the workspace while the agent
+runs, new conversations go without the charter and nothing says so.
 
 ## Start agents with it from a program
 
@@ -144,6 +153,9 @@ in it or above it.
 | The briefing against the specification | `go test ./internal/briefing` |
 | Desks, signing in, the spec, and what keeps an agent from starting | `go test ./internal/cli/agent` |
 | The real program around a harness, in a terminal: Ctrl-C, Ctrl-Z, a stop | `go test ./test/script -run TestAgentRun` |
+| A real OpenClaw: killed and started again, an old chat and a new one | `MUSHER_TEST_OPENCLAW=<folder of the openclaw program> go test ./test/script -run TestRealOpenClaw -v`, see below |
 
-They all use a stand-in for the harness. Nothing here starts a real Claude Code or Codex, so try both by hand before you
-change how one is told, and before you raise the version it was tried with.
+All but the last use a stand-in for the harness. CI skips the last, so run it by hand before you change how OpenClaw is told,
+and before you raise the version it was tried with. Run `npm install openclaw@<version>` in an empty folder, whose
+`node_modules/.bin` is the folder to name. It takes some minutes and costs nothing, because its model is a stand-in. For
+Claude Code and Codex there is no such test: try them by hand.

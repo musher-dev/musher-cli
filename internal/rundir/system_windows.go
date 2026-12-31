@@ -17,8 +17,12 @@ func openLock(path string, flags int) (*os.File, error) {
 	}
 
 	mode := uint32(syscall.OPEN_EXISTING)
-	if flags&os.O_CREATE != 0 {
+
+	switch {
+	case flags&os.O_EXCL != 0:
 		mode = syscall.CREATE_NEW
+	case flags&os.O_CREATE != 0:
+		mode = syscall.OPEN_ALWAYS
 	}
 
 	handle, err := syscall.CreateFile(name, syscall.GENERIC_READ|syscall.GENERIC_WRITE, 0, nil, mode,

@@ -53,7 +53,7 @@ nothing of a person who asks the CLI to start one.
     The CLI then stops too, so that the shell gets its terminal back, and one `fg` wakes both.
 13. **The harness is told that it is briefed.** `MUSHER_AGENT_BRIEFED` in its environment holds the agent's slug, so that
     what the harness runs, such as a hook, can tell. A value that the CLI was itself started with is replaced. Nothing
-    else is added, and no credential.
+    else is added, except the variables that point OpenClaw to the settings of the run, and no credential.
 14. **Musher is told how the agent is, if it can be.** The command signs the agent in as `agent link` does, before the
     harness starts, and reports beside it as `agent report` does. It waits for a person only where one can approve, and
     tells them first what Musher will show and to whom. Failing is a warning, and never keeps an agent from starting or
@@ -68,7 +68,7 @@ nothing of a person who asks the CLI to start one.
 ### The desk
 
 A plan is made first without Musher, so that a mistake in a document or an argument is found before anybody is asked to
-approve. With a desk from Musher it is made again. Only then are the files written and Codex asked what it would tell.
+approve. With a desk from Musher it is made again. Only then are the files written and the harness asked what it would tell.
 
 | `--desk` | On Musher | What happens |
 | --- | --- | --- |
@@ -112,6 +112,38 @@ when two things are so:
 
 This was tried with Codex 0.163.0 and a stand-in for its model that kept each request.
 
+### How OpenClaw is told
+
+OpenClaw is a gateway whose conversations come from channels and schedules, and it has no argument that adds to what an
+agent is told. The command starts `openclaw gateway` with these:
+
+| | |
+| --- | --- |
+| The briefing | `.musher-agent/AGENTS.md` in the workspace of OpenClaw's one agent. The folder is made for the run and removed with it |
+| What adds it | OpenClaw's own hook `bootstrap-extra-files`, turned on in an `openclaw.json` in the folder of the run |
+| The person's own files | Untouched. The settings of the run include the person's `openclaw.json`, and the workspace keeps its `AGENTS.md` and `SOUL.md`, which the agent is told too |
+| The person's folder | Named in `OPENCLAW_STATE_DIR`. Without it OpenClaw looks for skills, hooks, plugins and media beside its settings, which are the run's and are removed with it |
+| Limits | OpenClaw cuts a long file and tells only the agent. The run raises its limits, so that the briefing is told whole |
+
+The file is named `AGENTS.md` because OpenClaw tells a subagent only of files with such a name. It has the same path in
+every run, because OpenClaw tells an older conversation of a file again when its path is new. One run at a time holds the
+folder, with a lock as in point 10, and the next takes over what a killed one left.
+
+An agent on OpenClaw is not started when OpenClaw:
+
+- **is not set up**, or does not say how it is;
+- **has more than one agent**, because which of them is this one would be a guess;
+- **has its Codex plugin on**, which leaves out a file of that name. Its list of plugins says so, and its settings do
+  not: a plugin that is installed is on without a word of it in them;
+- **has its settings outside the folder of all else**, with `OPENCLAW_CONFIG_PATH` and no `OPENCLAW_STATE_DIR`. It then
+  uses two folders, of which a run can name one;
+- **does not have the hook** in its settings when asked, with the variables of the run.
+
+This was tried with OpenClaw 2026.12.19 and 2026.12.24 and a stand-in for its model that kept each request. The whole
+charter was in a new conversation, the next message of the same one, an older one after a restart, a scheduled job and a
+subagent. Version 2026.12.24 keeps the first text of a conversation that began without the
+charter, and adds the charter as an update to it.
+
 The exit code says how the harness ended:
 
 | Harness | Exit code |
@@ -151,6 +183,12 @@ The exit code says how the harness ended:
 - Codex saves what a person chooses during a run, such as to trust the folder or a model, in the profile. It is gone when
   the run ends. Choices made in Codex without musher last.
 - An agent that another starts, such as a subagent, is told only what its harness tells it.
+- OpenClaw reads the briefing for each conversation. If somebody removes the file while the gateway runs, new
+  conversations go without it and nothing says so.
+- OpenClaw refuses to change its settings while it runs on those of a run. They are changed without musher.
+- Files that a person's own settings add with the hook's older names, `patterns` and `files`, are left out of a run, and the
+  plan warns of that. Those in `paths` stay.
+- A gateway that is asked to stop may want minutes to finish what its agent is doing. It gets the 7 seconds of point 11.
 - A new field of the agent specification fails a test until somebody says what it does here.
 - Where a group can write in the home folder, or a folder above it belongs to a third user, no agent is started until
   that is changed. The message names the folder.
@@ -162,7 +200,8 @@ The exit code says how the harness ended:
 `internal/policy` `TestPlansArePure` lists all that the two packages may import. `TestSavedPlans` compares the plan of each
 example agent with a saved one, and `TestEveryFieldIsAccountedFor` walks the agent schema. `TestBriefingIsTheSpecifications`
 holds the briefing to the vendored schema. `TestClaudeCodeRefusesToRunUntold` and `TestCodexRefusesToRunUntold` list the arguments that are refused, and
-`TestCodexIsNotStartedUntold` what else keeps an agent on Codex from starting.
+`TestCodexIsNotStartedUntold` what else keeps an agent on Codex from starting. `TestOpenClawRefusesToRunUntold`, `TestOpenClawIsToldAllOfALongCharter`
+and `TestOpenClawIsNotStartedUntold` do the same for OpenClaw.
 
 `TestBothHarnessesAreToldTheDeskOnMusher`, `TestCodexIsAskedAboutTheDeskToo`, `TestADeskThatMusherDoesNotName`,
 `TestADeskInAFileAndOnMusher` and `TestADeskOnMusherThatCannotBeTold` hold the table of desks, and

@@ -37,7 +37,7 @@ type Harness interface {
 }
 
 // All are the harnesses this version can run.
-func All() []Harness { return []Harness{ClaudeCode{}, Codex{}} }
+func All() []Harness { return []Harness{ClaudeCode{}, Codex{}, OpenClaw{}} }
 
 // Settings are the files of a harness that reads its briefing as one of its settings. The
 // same setting in a file that counts for more would replace the briefing.
@@ -68,6 +68,8 @@ type Options struct {
 	// Overriding are the files of the project here that do.
 	OwnInstructions bool
 	Overriding      []string
+	// Gateway is how OpenClaw is set up here. The other harnesses have none.
+	Gateway *Gateway
 	// Version is the harness's own, or "" when it did not say.
 	Version string
 	// Arguments are the person's own for the harness. They come last and are passed on as
@@ -109,6 +111,8 @@ type File struct {
 	// Mode is its permissions.
 	Mode    Mode   `json:"mode"`
 	Content string `json:"content"`
+	// OwnFolder says that the folder it is in is made for it, in one of the harness's.
+	OwnFolder bool `json:"-"`
 }
 
 // Mode is a file's permissions. In JSON it is as chmod takes it, such as "0400".

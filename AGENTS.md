@@ -121,6 +121,9 @@ depend on its environment, exit codes and documents.
 - **Codex can drop a briefing and say nothing.** An agent on it starts only when Codex says that it would tell the briefing
   (`checkTold`). Before raising the version it was tried with, try resuming, a project's `.codex/config.toml` and a missing
   profile again.
+- **So can OpenClaw**, and it reads the briefing again for each conversation. The file keeps its name and path in every run,
+  and OpenClaw is asked one thing at a time. Before raising a version it was tried with, try a new conversation, one from
+  before a restart, a scheduled job, a subagent and a charter longer than its limits again.
 - **The terminal is the harness's while `agent run` has it running.** Say nothing on stderr meanwhile: it goes to the log,
   or waits until the harness ends. Do not pass Ctrl-C on, because the terminal gives it to both. Musher being away never
   keeps an agent from starting. A change to `service.Attend` needs `go test ./test/script -run TestAgentRun`, which uses a

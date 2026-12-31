@@ -24,11 +24,14 @@ type Harness interface {
 
 // ReaderOf reads the harness that --harness calls by a name.
 func ReaderOf(name string) Harness {
-	if name == "codex" {
+	switch name {
+	case "codex":
 		return NewCodex()
+	case "openclaw":
+		return NewOpenClaw()
+	default:
+		return NewClaudeCode()
 	}
-
-	return NewClaudeCode()
 }
 
 // Standing is whether a harness can work at all.

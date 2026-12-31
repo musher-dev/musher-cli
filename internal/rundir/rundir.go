@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/musher-dev/musher-cli/internal/errors"
@@ -31,6 +32,9 @@ type Dir struct {
 	Path string
 
 	lock *os.File
+	// occupied is the file that Occupy made, and held the lock beside it.
+	occupied string
+	held     *os.File
 }
 
 // Open makes the folder of a run in parent, which it makes too. It first removes what
@@ -176,6 +180,91 @@ func (d *Dir) Lend(path, content string, mode os.FileMode) error {
 
 const ownerOnly os.FileMode = 0o600
 
+// occupiedLock is the lock in a folder that a run occupies.
+const occupiedLock = ".lock"
+
+// Occupy makes a file in a folder of its own, inside a folder of somebody else's, for a
+// harness that has to find it under the same name in every run. One run at a time can have
+// it. The folder is removed with the run. Where this one dies, the next run that occupies
+// it takes it over, also on a machine that has lost all else of this one.
+//
+// A run occupies one folder at most.
+func (d *Dir) Occupy(path, content string, mode os.FileMode) error {
+	folder := filepath.Dir(path)
+	within := filepath.Dir(folder)
+
+	if err := safeio.MkdirAll(within, 0o700); err != nil {
+		return err //nolint:wrapcheck // it says what failed
+	}
+
+	if err := checkPlace(within, within); err != nil {
+		return err
+	}
+
+	if err := os.Mkdir(folder, 0o700); err != nil && !os.IsExist(err) {
+		return errors.Errorf("make the folder of the briefing: %w", err)
+	}
+
+	if err := checkPlace(folder, folder); err != nil {
+		return err
+	}
+
+	if err := holdsNothingElse(folder, filepath.Base(path)); err != nil {
+		return err
+	}
+
+	lock, err := openLock(filepath.Join(folder, occupiedLock), os.O_CREATE)
+	if err != nil {
+		return errors.Errorf("make the lock of the briefing: %w", err)
+	}
+
+	if !holds(lock, lock.Name()) {
+		_ = lock.Close() //nolint:errcheck // nothing was written
+
+		return errors.Errorf("another agent that musher started has %s", folder)
+	}
+
+	d.occupied, d.held = path, lock
+
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+		return errors.Errorf("remove the briefing of an earlier run: %w", err)
+	}
+
+	return write(path, content, mode)
+}
+
+// holdsNothingElse refuses a folder that has something in it that no run put there.
+func holdsNothingElse(folder, name string) error {
+	entries, err := os.ReadDir(folder)
+	if err != nil {
+		return errors.Errorf("look into the folder of the briefing: %w", err)
+	}
+
+	// A run makes its lock first and removes it last, so a file without one is no run's.
+	ours := slices.ContainsFunc(entries, func(entry os.DirEntry) bool { return entry.Name() == occupiedLock })
+
+	for _, entry := range entries {
+		if entry.Name() != occupiedLock && (entry.Name() != name || !ours) {
+			return errors.Errorf("%s holds files that are not musher's", folder)
+		}
+	}
+
+	return nil
+}
+
+// leave removes what the run occupies. What it cannot remove, a later run does.
+func (d *Dir) leave() {
+	if d.held == nil {
+		return
+	}
+
+	_ = os.Remove(d.occupied) //nolint:errcheck // a later run removes it
+	removeLock(d.held.Name(), d.held)
+	_ = os.Remove(filepath.Dir(d.occupied)) //nolint:errcheck // it stays when somebody put a file in it
+
+	d.held = nil
+}
+
 // lent reports whether a path can be one that this run lent.
 func (d *Dir) lent(path string) bool {
 	return filepath.IsAbs(path) && strings.Contains(filepath.Base(path), filepath.Base(d.Path))
@@ -184,6 +273,7 @@ func (d *Dir) lent(path string) bool {
 // Close removes the folder and lets go of its lock. What it cannot remove, a later run
 // does.
 func (d *Dir) Close() {
+	d.leave()
 	remove(d)
 }
 
