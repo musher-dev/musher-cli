@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.9.6](https://github.com/musher-dev/musher-cli/compare/v0.9.5...v0.9.6) (2026-12-31)
+
+
+### Features
+
+* **cli:** start a hosted agent with agent run, with or without a spec ([#315](https://github.com/musher-dev/musher-cli/issues/315)) ([b182d33](https://github.com/musher-dev/musher-cli/commit/b182d33919b376857317e0b49522f356e5436cfc))
+
+
+### Bug Fixes
+
+* **auth:** stop blaming the clock for a refused API key ([#322](https://github.com/musher-dev/musher-cli/issues/322)) ([7776c06](https://github.com/musher-dev/musher-cli/commit/7776c06e01cc92d8985e405ffdff17b65f268665))
+
 ## [0.9.5](https://github.com/musher-dev/musher-cli/compare/v0.9.4...v0.9.5) (2026-12-31)
 
 
