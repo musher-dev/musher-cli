@@ -248,6 +248,16 @@ func TestOpenClawKeepsThePersonsFolder(t *testing.T) {
 			t.Helper()
 			t.Setenv("OPENCLAW_CONFIG_PATH", filepath.Join(home, "openclaw.json"))
 		},
+		"its settings are named through a link": func(t *testing.T, home string) {
+			t.Helper()
+
+			link := filepath.Join(t.TempDir(), "link")
+			if err := os.Symlink(home, link); err != nil {
+				t.Fatal(err)
+			}
+
+			t.Setenv("OPENCLAW_CONFIG_PATH", filepath.Join(link, "openclaw.json"))
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			fake, home := besideOpenClaw(t, "{}")
@@ -303,6 +313,33 @@ func TestOpenClawOnItsOwnSettings(t *testing.T) {
 		t.Errorf("the run names other settings: %s", environment)
 	}
 
+	wantOpenClawAsItWas(t, home, "{}")
+}
+
+// TestOpenClawOnItsOwnSettingsElsewhere: with settings that are mounted, OpenClaw uses their
+// folder and its usual one, and goes on to.
+func TestOpenClawOnItsOwnSettingsElsewhere(t *testing.T) {
+	fake, home := besideOpenClaw(t, "{}")
+	openClawSays(t, "OPENCLAW_HAS_HOOKS", toldByTheirs)
+	openClawSays(t, "OPENCLAW_HAS_LIMITS", roomInTheirs)
+
+	mounted := filepath.Join(t.TempDir(), "openclaw.json")
+	if err := os.WriteFile(mounted, []byte("{mounted: true}"), 0o400); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("OPENCLAW_USUAL_DIR", home)
+	t.Setenv("OPENCLAW_STATE_DIR", "")
+	t.Setenv("OPENCLAW_CONFIG_PATH", mounted)
+
+	_, stderr, err := run(t, fake, "agent", "run", "--no-connect", "--keep-settings")
+	if err != nil {
+		t.Fatalf("%q, %v", stderr, err)
+	}
+
+	clitest.WantAll(t, stderr, ", told its charter, ")
+	wantFile(t, "settings", "{mounted: true}")
+	wantFile(t, "environment", "\nOPENCLAW_CONFIG_PATH="+mounted+"\n", "\nOPENCLAW_STATE_DIR=\n")
 	wantOpenClawAsItWas(t, home, "{}")
 }
 

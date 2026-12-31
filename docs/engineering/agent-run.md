@@ -157,6 +157,8 @@ musher agent run <file> --allow-no-spec --harness openclaw --keep-settings --no-
 - **The first line in the log says `told its charter` or `NOT told its charter`**, as the settings are at the start. A
   warning says why not. The agent starts all the same.
 - **With more agents than one, the default one is this agent.**
+- **OpenClaw finds its folders by itself.** The command names no other settings file or state folder. The image sets
+  `OPENCLAW_CONFIG_PATH` and `OPENCLAW_STATE_DIR`, both on its volume. Settings that are mounted elsewhere work too.
 
 - **The spec is a file that Musher hands over.** The command does not fetch it, so an agent starts while Musher is away, and
   a restart does not bring in a newer spec.

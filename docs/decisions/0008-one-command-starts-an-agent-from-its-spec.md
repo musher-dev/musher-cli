@@ -148,7 +148,7 @@ An agent on OpenClaw is not started when OpenClaw:
 - **has its Codex plugin on**, which leaves out a file of that name. Its list of plugins says so, and its settings do
   not: a plugin that is installed is on without a word of it in them;
 - **has its settings outside the folder of all else**, with `OPENCLAW_CONFIG_PATH` and no `OPENCLAW_STATE_DIR`. It then
-  uses two folders, of which a run can name one;
+  uses two folders, of which a run can name one. With `--keep-settings` (point 18) it names neither, and starts;
 - **does not have the hook** in its settings when asked, with the variables of the run.
 
 This was tried with OpenClaw 2026.12.19 and 2026.12.24 and a stand-in for its model that kept each request. The whole

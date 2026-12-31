@@ -148,17 +148,34 @@ func openClawFolders(ctx context.Context, kept bool) (settings, state string, er
 	switch {
 	case settings == "":
 		return usual, state, nil
-	case filepath.Dir(settings) == state:
+	case sameFolder(filepath.Dir(settings), state):
 		return settings, state, nil
 	default:
 		// It then takes some of a person's things from beside the settings, and some from
 		// its usual folder. A run could only name one of the two.
 		return "", "", &clierrors.CLIError{
 			Message: env.OpenClawConfigPath + " names settings outside the folder where OpenClaw keeps all else, so " + notStarted,
-			Hint:    "Set " + env.OpenClawStateDir + " too, to the folder that it is to use",
-			Code:    clierrors.ExitConfig,
+			Hint: "Set " + env.OpenClawStateDir + " too, to the folder that it is to use. It then finds no skills, hooks or plugins beside those settings. " +
+				"With --keep-settings it uses both folders as it does by itself, and those settings have to name the briefing",
+			Code: clierrors.ExitConfig,
 		}
 	}
+}
+
+// sameFolder reports whether two paths lead to one folder, whatever links they go through.
+func sameFolder(one, other string) bool {
+	if one == other {
+		return true
+	}
+
+	first, err := os.Stat(one)
+	if err != nil {
+		return false
+	}
+
+	second, err := os.Stat(other)
+
+	return err == nil && os.SameFile(first, second)
 }
 
 // mayState reports whether settings can hold a word, in this file or in one they include.
