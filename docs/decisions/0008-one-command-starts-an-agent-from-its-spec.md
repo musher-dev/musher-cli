@@ -137,7 +137,8 @@ An agent on OpenClaw is not started when OpenClaw:
 
 This was tried with OpenClaw 2026.12.19 and 2026.12.24 and a stand-in for its model that kept each request. The whole
 charter was in a new conversation, the next message of the same one, an older one after a restart, a scheduled job and a
-subagent. Version 2026.12.24 keeps the first text of an older conversation, and adds the charter as an update to it.
+subagent. Version 2026.12.24 keeps the first text of a conversation that began without the
+charter, and adds the charter as an update to it.
 
 The exit code says how the harness ended:
 
