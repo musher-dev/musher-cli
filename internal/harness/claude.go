@@ -38,6 +38,11 @@ const (
 	claudeProtocol = "ANTHROPIC_MESSAGES"
 )
 
+// Untold implements Harness.
+func (c ClaudeCode) Untold(arguments []string) []string {
+	return append([]string{c.Program()}, arguments...)
+}
+
 // Plan implements Harness.
 func (c ClaudeCode) Plan(brief *briefing.Briefing, options *Options) (*Plan, error) {
 	if err := claudeCanBeTold(options.Arguments); err != nil {

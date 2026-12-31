@@ -47,8 +47,9 @@ nothing of a person who asks the CLI to start one.
     system lets go of however the run ends. The next start removes a folder whose lock nobody holds, and follows no link
     in doing so.
 11. **The terminal is the harness's while it runs.** It gets Ctrl-C itself, and the CLI says nothing in between. SIGTERM,
-    and SIGHUP when the terminal goes away, are passed on once. A harness that has not ended 7 seconds later is killed,
-    which leaves the CLI time for its own end within the 10 seconds a supervisor gives.
+    and SIGHUP when the terminal goes away, are passed on once. A harness that has not ended 7 seconds later
+    is killed, which leaves the CLI time for its own end within the 10 seconds a supervisor gives. `--stop-timeout` is for
+    a supervisor that gives another time.
 12. **Suspending the harness suspends the CLI.** A harness may stop itself alone, as one does that reads Ctrl-Z as a key.
     The CLI then stops too, so that the shell gets its terminal back, and one `fg` wakes both.
 13. **The harness is told that it is briefed.** `MUSHER_AGENT_BRIEFED` in its environment holds the agent's slug, so that
@@ -64,6 +65,19 @@ nothing of a person who asks the CLI to start one.
     [below](#the-desk).
 16. **Musher has 15 seconds at most**, for all it is asked before the harness starts: whom the sign-in acts as, which desk
     the agent staffs, and to keep the spec. The time a person takes to approve is not in it.
+
+17. **A harness may be started without a spec, only when asked.** An image starts every hosted agent in one way, and some
+    have no spec. With `--allow-no-spec` a file that is empty or not there starts the harness as it starts by itself:
+    nothing is added, Musher is left out, and the first line says that it is told no charter. Point 6 stays for a spec
+    that is there. A briefing that a killed run left for OpenClaw is removed first, by the same rules as a run
+    takes it over, so that the line is true. It speaks of new conversations there, because OpenClaw saves what an older one was told.
+    Without the flag a missing spec starts nothing, so a wrong path cannot lose a charter unseen.
+18. **OpenClaw may run on its own settings alone, only when asked.** A run's own settings cannot be changed while it runs, and
+    the owner of a hosted agent could then no longer choose its model or add a server in its Control UI. With
+    `--keep-settings` those settings have to name the briefing, and the run adds only its file. Whoever may change them can
+    then switch the charter off. That is accepted for a hosted agent, whose template puts the settings back at every start,
+    and it is not hidden: the first line says `told its charter` or `NOT told its charter`. Which revision of a charter the
+    agent has is decided by the file that Musher hands over, and not by these settings. Without the flag nothing changes.
 
 ### The desk
 
@@ -136,7 +150,7 @@ An agent on OpenClaw is not started when OpenClaw:
 - **has its Codex plugin on**, which leaves out a file of that name. Its list of plugins says so, and its settings do
   not: a plugin that is installed is on without a word of it in them;
 - **has its settings outside the folder of all else**, with `OPENCLAW_CONFIG_PATH` and no `OPENCLAW_STATE_DIR`. It then
-  uses two folders, of which a run can name one;
+  uses two folders, of which a run can name one. With `--keep-settings` (point 18) it names neither, and starts;
 - **does not have the hook** in its settings when asked, with the variables of the run.
 
 This was tried with OpenClaw 2026.12.19 and 2026.12.24 and a stand-in for its model that kept each request. The whole
@@ -201,7 +215,10 @@ The exit code says how the harness ended:
 example agent with a saved one, and `TestEveryFieldIsAccountedFor` walks the agent schema. `TestBriefingIsTheSpecifications`
 holds the briefing to the vendored schema. `TestClaudeCodeRefusesToRunUntold` and `TestCodexRefusesToRunUntold` list the arguments that are refused, and
 `TestCodexIsNotStartedUntold` what else keeps an agent on Codex from starting. `TestOpenClawRefusesToRunUntold`, `TestOpenClawIsToldAllOfALongCharter`
-and `TestOpenClawIsNotStartedUntold` do the same for OpenClaw.
+and `TestOpenClawIsNotStartedUntold` do the same for OpenClaw. `TestAgentRunWithoutASpec`, `TestASpecThatIsThereCounts` and
+`TestNoSpecIsOnlyTakenWhenAsked` hold point 17, with `TestACharterEndsWithItsSpec`, which kills a run and starts again,
+`TestAnEarlierCharterIsNotTold` and `TestNoCharterIsOnlySaidWhenItIsSo`. `TestOpenClawOnItsOwnSettings`, `TestOpenClawThatItsOwnerKeepsUntold` and
+`TestOpenClawSaysWhatItsOwnSettingsDo` hold point 18.
 
 `TestBothHarnessesAreToldTheDeskOnMusher`, `TestCodexIsAskedAboutTheDeskToo`, `TestADeskThatMusherDoesNotName`,
 `TestADeskInAFileAndOnMusher` and `TestADeskOnMusherThatCannotBeTold` hold the table of desks, and

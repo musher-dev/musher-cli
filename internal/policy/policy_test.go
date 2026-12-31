@@ -510,7 +510,7 @@ func TestAgentHealthReachesNothingElse(t *testing.T) {
 // internal/cli/signin has, and then it is a report.
 func TestAgentReportersCallOneOperation(t *testing.T) {
 	calls := map[string][]string{
-		"agent.go": {"ReportAgentHealth"}, "connect.go": {"Organization"}, "desk.go": {"AgentsDesks"}, "link.go": nil, "openclaw.go": nil, "plan.go": nil, "run.go": nil, "settings.go": nil,
+		"agent.go": {"ReportAgentHealth"}, "connect.go": {"Organization"}, "desk.go": {"AgentsDesks"}, "link.go": nil, "nospec.go": nil, "openclaw.go": nil, "plan.go": nil, "run.go": nil, "settings.go": nil,
 		"spec.go": {"SendAgentSpec"}, "start.go": nil,
 	}
 	seen := 0
@@ -571,7 +571,7 @@ var planImports = map[string][]string{
 		"internal/computer", "internal/errors", "internal/project", "internal/wording",
 	},
 	"internal/harness": {
-		"encoding/json", "io/fs", "path/filepath", "regexp", "slices", "strconv", "strings", "unicode",
+		"cmp", "encoding/json", "io/fs", "path/filepath", "regexp", "slices", "strconv", "strings", "unicode",
 		"internal/briefing", "internal/errors", "internal/project", "internal/wording",
 	},
 }

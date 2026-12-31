@@ -34,6 +34,9 @@ type Harness interface {
 	// Plan says how to start it for an agent. It fails when the agent could then lack
 	// something it has to be told, and an agent is not started without that.
 	Plan(brief *briefing.Briefing, options *Options) (*Plan, error)
+	// Untold is the command that starts it for nobody in particular, as it starts by
+	// itself.
+	Untold(arguments []string) []string
 }
 
 // All are the harnesses this version can run.
@@ -89,6 +92,9 @@ type Plan struct {
 	// Check asks the harness what it would tell the agent, once the files are there. It is
 	// nil for a harness that refuses to start without them.
 	Check *Check `json:"check,omitempty"`
+	// Untold says why the agent would not be told its charter, which only happens where the
+	// person's own settings are kept. It is "" when it would.
+	Untold string `json:"untold,omitempty"`
 	// Warnings are for the person who starts it.
 	Warnings []string `json:"warnings"`
 	// NoEffect are the fields of the agent's document that change nothing in this run.

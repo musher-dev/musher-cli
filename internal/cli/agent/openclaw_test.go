@@ -31,16 +31,21 @@ case "$*" in
 "agents list --json")
 	if [ -f "$OPENCLAW_HAS_AGENTS" ]; then cat "$OPENCLAW_HAS_AGENTS"; exit; fi
 	printf '[{"id": "main", "workspace": "%s/workspace", "isDefault": true}]' "$home" ;;
-"config get agents --json") echo '{"entries": {"main": {}}, "defaults": {"bootstrapMaxChars": 30000}}' ;;
+"config get agents --json")
+	if [ -f "$OPENCLAW_HAS_LIMITS" ]; then cat "$OPENCLAW_HAS_LIMITS"; exit; fi
+	echo '{"entries": {"main": {}}, "defaults": {"bootstrapMaxChars": 30000}}' ;;
 "plugins list --json")
 	if [ -f "$OPENCLAW_HAS_PLUGINS" ]; then cat "$OPENCLAW_HAS_PLUGINS"; exit; fi
 	echo '{"plugins": [{"id": "browser", "enabled": true}]}' ;;
+"config get hooks --json")
+	if [ -f "$OPENCLAW_HAS_HOOKS" ]; then cat "$OPENCLAW_HAS_HOOKS"; exit; fi
+	echo '{"ok": false, "error": {"message": "Config path is valid but unset: hooks."}}'; exit 1 ;;
 "config get hooks.internal.entries.bootstrap-extra-files --json")
 	if [ -f "$OPENCLAW_HAS_HOOK" ]; then cat "$OPENCLAW_HAS_HOOK"; exit; fi
 	sed -n '/bootstrap-extra-files/,/}/p' "$OPENCLAW_CONFIG_PATH" | sed '1s/.*/{/' ;;
 gateway*)
-	printf '%s\n' "$@" > arguments; env > environment; cp "$OPENCLAW_CONFIG_PATH" settings
-	cat "$home/workspace/.musher-agent/AGENTS.md" > briefing ;;
+	printf '%s\n' "$@" > arguments; env > environment; cp "${OPENCLAW_CONFIG_PATH:-$home/openclaw.json}" settings
+	[ ! -f "$home/workspace/.musher-agent/AGENTS.md" ] || cat "$home/workspace/.musher-agent/AGENTS.md" > briefing ;;
 *) exit 2 ;;
 esac
 `
@@ -85,11 +90,23 @@ func besideOpenClaw(t *testing.T, settings string) (fake *authtest.AgentPlatform
 	// Not HOME: the keychain of a Mac waits for one that is not in another home.
 	t.Setenv("OPENCLAW_STATE_DIR", home)
 
-	for _, name := range []string{"OPENCLAW_CONFIG_PATH", "OPENCLAW_INCLUDE_ROOTS", "OPENCLAW_HAS_AGENTS", "OPENCLAW_HAS_PLUGINS", "OPENCLAW_HAS_HOOK"} {
+	for _, name := range []string{"OPENCLAW_CONFIG_PATH", "OPENCLAW_INCLUDE_ROOTS", "OPENCLAW_HAS_AGENTS", "OPENCLAW_HAS_PLUGINS", "OPENCLAW_HAS_HOOK", "OPENCLAW_HAS_HOOKS", "OPENCLAW_HAS_LIMITS"} {
 		t.Setenv(name, "")
 	}
 
 	return fake, home
+}
+
+// openClawSays makes the fake answer something else.
+func openClawSays(t *testing.T, variable, answer string) {
+	t.Helper()
+
+	file := filepath.Join(t.TempDir(), "answer")
+	if err := os.WriteFile(file, []byte(answer), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv(variable, file)
 }
 
 // wantOpenClawAsItWas checks that a run left the person's files as it found them.
@@ -161,17 +178,10 @@ func TestOpenClawLeavesOutFilesOfAnOlderName(t *testing.T) {
 // TestOpenClawIsNotStartedUntold: whatever keeps the charter from the agent keeps the agent
 // from starting.
 func TestOpenClawIsNotStartedUntold(t *testing.T) {
-	// says makes OpenClaw answer something else.
 	says := func(variable, answer string) func(*testing.T, string) {
 		return func(t *testing.T, _ string) {
 			t.Helper()
-
-			file := filepath.Join(t.TempDir(), "answer")
-			if err := os.WriteFile(file, []byte(answer), 0o600); err != nil {
-				t.Fatal(err)
-			}
-
-			t.Setenv(variable, file)
+			openClawSays(t, variable, answer)
 		}
 	}
 
@@ -238,6 +248,16 @@ func TestOpenClawKeepsThePersonsFolder(t *testing.T) {
 			t.Helper()
 			t.Setenv("OPENCLAW_CONFIG_PATH", filepath.Join(home, "openclaw.json"))
 		},
+		"its settings are named through a link": func(t *testing.T, home string) {
+			t.Helper()
+
+			link := filepath.Join(t.TempDir(), "link")
+			if err := os.Symlink(home, link); err != nil {
+				t.Fatal(err)
+			}
+
+			t.Setenv("OPENCLAW_CONFIG_PATH", filepath.Join(link, "openclaw.json"))
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			fake, home := besideOpenClaw(t, "{}")
@@ -266,4 +286,82 @@ func TestStoppedWhileOpenClawIsAsked(t *testing.T) {
 	err := newStarter(nil, false).start(ctx, output.NewWriter(io.Discard, io.Discard, &terminal.Info{}), &runFlags{alone: true})
 	clitest.WantExit(t, err, clierrors.ExitInterrupted, "Interrupted")
 	wantOpenClawAsItWas(t, home, "{}")
+}
+
+const (
+	toldByTheirs = `{"internal": {"enabled": true, "entries": {"bootstrap-extra-files": {"enabled": true, "paths": [".musher-agent/AGENTS.md"]}}}}`
+	roomInTheirs = `{"defaults": {"contextInjection": "always", "bootstrapMaxChars": 60000, "bootstrapTotalMaxChars": 1000000}}`
+)
+
+// TestOpenClawOnItsOwnSettings: a run changes nothing of how OpenClaw finds them, so that
+// their owner can change them meanwhile.
+func TestOpenClawOnItsOwnSettings(t *testing.T) {
+	fake, home := besideOpenClaw(t, "{}")
+	openClawSays(t, "OPENCLAW_HAS_HOOKS", toldByTheirs)
+	openClawSays(t, "OPENCLAW_HAS_LIMITS", roomInTheirs)
+
+	_, stderr, err := run(t, fake, "agent", "run", "--no-connect", "--keep-settings")
+	if err != nil {
+		t.Fatalf("%q, %v", stderr, err)
+	}
+
+	clitest.WantAll(t, stderr, "runs on OpenClaw 2026.12.24, told its charter, ")
+	wantFile(t, "briefing", "Balto never deploys.")
+
+	environment := wantFile(t, "environment", "\nMUSHER_AGENT_BRIEFED=balto\n", "\nOPENCLAW_STATE_DIR="+home+"\n", "\nOPENCLAW_NO_RESPAWN=1\n")
+	if !strings.Contains(environment, "\nOPENCLAW_CONFIG_PATH=\n") || !strings.Contains(environment, "\nOPENCLAW_INCLUDE_ROOTS=\n") {
+		t.Errorf("the run names other settings: %s", environment)
+	}
+
+	wantOpenClawAsItWas(t, home, "{}")
+}
+
+// TestOpenClawOnItsOwnSettingsElsewhere: with settings that are mounted, OpenClaw uses their
+// folder and its usual one, and goes on to.
+func TestOpenClawOnItsOwnSettingsElsewhere(t *testing.T) {
+	fake, home := besideOpenClaw(t, "{}")
+	openClawSays(t, "OPENCLAW_HAS_HOOKS", toldByTheirs)
+	openClawSays(t, "OPENCLAW_HAS_LIMITS", roomInTheirs)
+
+	mounted := filepath.Join(t.TempDir(), "openclaw.json")
+	if err := os.WriteFile(mounted, []byte("{mounted: true}"), 0o400); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("OPENCLAW_USUAL_DIR", home)
+	t.Setenv("OPENCLAW_STATE_DIR", "")
+	t.Setenv("OPENCLAW_CONFIG_PATH", mounted)
+
+	_, stderr, err := run(t, fake, "agent", "run", "--no-connect", "--keep-settings")
+	if err != nil {
+		t.Fatalf("%q, %v", stderr, err)
+	}
+
+	clitest.WantAll(t, stderr, ", told its charter, ")
+	wantFile(t, "settings", "{mounted: true}")
+	wantFile(t, "environment", "\nOPENCLAW_CONFIG_PATH="+mounted+"\n", "\nOPENCLAW_STATE_DIR=\n")
+	wantOpenClawAsItWas(t, home, "{}")
+}
+
+// TestOpenClawThatItsOwnerKeepsUntold is started all the same, and says so first.
+func TestOpenClawThatItsOwnerKeepsUntold(t *testing.T) {
+	fake, home := besideOpenClaw(t, "{}")
+	openClawSays(t, "OPENCLAW_HAS_LIMITS", roomInTheirs)
+	openClawSays(t, "OPENCLAW_HAS_AGENTS", `[{"id": "second", "workspace": "/x"}, {"id": "main", "workspace": "`+filepath.Join(home, "workspace")+`", "isDefault": true}]`)
+
+	_, stderr, err := run(t, fake, "agent", "run", "--no-connect", "--keep-settings")
+	if err != nil {
+		t.Fatalf("%q, %v", stderr, err)
+	}
+
+	clitest.WantAll(t, stderr, "runs on OpenClaw 2026.12.24, NOT told its charter, ", "bootstrap-extra-files is not on", "Only main, its default one, is this agent")
+	wantFile(t, "environment", "\nMUSHER_AGENT_BRIEFED=\n")
+}
+
+func TestOnlyOpenClawKeepsItsSettings(t *testing.T) {
+	fake := newLinkPlatform(t, baltoSpec)
+	besideClaude(t)
+
+	_, _, err := run(t, fake, "agent", "run", "--no-connect", "--harness", "claude-code", "--keep-settings")
+	clitest.WantExit(t, err, clierrors.ExitUsage, "--keep-settings is for OpenClaw alone")
 }

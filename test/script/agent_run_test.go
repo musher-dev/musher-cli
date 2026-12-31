@@ -208,6 +208,39 @@ func agentRuns(t *testing.T, _, binary string) {
 		})
 	}
 
+	// As in a container that was given no spec, and gives it a time of its own to stop.
+	t.Run("there is no spec", func(t *testing.T) {
+		t.Parallel()
+
+		here := newMachine(t)
+
+		var stdout, stderr output
+
+		running := here.command(t, binary, "agent", "run", "none.yaml", "--allow-no-spec", "--harness", "claude-code",
+			"--stop-timeout", "1s", "--", "trap '' TERM; echo ready; "+forever)
+		running.Stdout, running.Stderr = stdout.file(t), stderr.file(t)
+
+		if err := running.Start(); err != nil {
+			t.Fatal(err)
+		}
+
+		eventually(t, "the harness is ready", func() bool { return strings.Contains(stdout.read(t), "ready") })
+
+		if err := running.Process.Signal(syscall.SIGTERM); err != nil {
+			t.Error(err)
+		}
+
+		_ = running.Wait()
+
+		want := "No spec was given (none.yaml is not there), so Claude Code 2.1.354 runs as it is, and is told no charter\n" +
+			"✗ Claude Code did not stop within 1s and was killed\n"
+		if got := strings.TrimPrefix(stderr.read(t), "ℹ "); got != want || running.ProcessState.ExitCode() != 6 {
+			t.Errorf("exit code %d, stderr = %q, want %q", running.ProcessState.ExitCode(), got, want)
+		}
+
+		here.wantNoRuns(t)
+	})
+
 	t.Run("there is no harness", func(t *testing.T) {
 		t.Parallel()
 

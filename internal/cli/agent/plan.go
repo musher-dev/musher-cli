@@ -60,6 +60,13 @@ func (p *runPlan) line(runs, state string) string {
 		line += ", at the desk " + wording.Printable(p.staffs.Name) + " from " + wording.Printable(p.from)
 	}
 
+	switch {
+	case p.Untold != "":
+		line += ", NOT told its charter"
+	case p.keepsSettings:
+		line += ", told its charter"
+	}
+
 	return line + ", " + state
 }
 

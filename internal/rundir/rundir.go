@@ -209,28 +209,75 @@ func (d *Dir) Occupy(path, content string, mode os.FileMode) error {
 		return err
 	}
 
-	if err := holdsNothingElse(folder, filepath.Base(path)); err != nil {
+	lock, err := takeOver(path)
+	if err != nil {
 		return err
+	}
+
+	d.occupied, d.held = path, lock
+
+	return write(path, content, mode)
+}
+
+// takeOver answers the lock of a folder that a run occupies, once this process holds it and
+// the file of a dead run is gone.
+func takeOver(path string) (*os.File, error) {
+	folder := filepath.Dir(path)
+
+	if err := holdsNothingElse(folder, filepath.Base(path)); err != nil {
+		return nil, err
 	}
 
 	lock, err := openLock(filepath.Join(folder, occupiedLock), os.O_CREATE)
 	if err != nil {
-		return errors.Errorf("make the lock of the briefing: %w", err)
+		return nil, errors.Errorf("make the lock of the briefing: %w", err)
 	}
 
 	if !holds(lock, lock.Name()) {
 		_ = lock.Close() //nolint:errcheck // nothing was written
 
-		return errors.Errorf("another agent that musher started has %s", folder)
+		return nil, errors.Errorf("another agent that musher started has %s", folder)
 	}
-
-	d.occupied, d.held = path, lock
 
 	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
-		return errors.Errorf("remove the briefing of an earlier run: %w", err)
+		// The lock stays, as the sign that the file is a run's.
+		_ = lock.Close() //nolint:errcheck // nothing was written
+
+		return nil, errors.Errorf("remove the briefing of an earlier run: %w", err)
 	}
 
-	return write(path, content, mode)
+	return lock, nil
+}
+
+// Vacate removes the file that a dead run occupied, under the rules of Occupy, and reports
+// whether there was one. A file that a living run has, or that no run made, is an error.
+func Vacate(path string) (bool, error) {
+	if _, err := os.Lstat(path); err != nil {
+		if os.IsNotExist(err) {
+			return false, nil
+		}
+
+		return false, errors.Errorf("look for the briefing of an earlier run: %w", err)
+	}
+
+	folder := filepath.Dir(path)
+
+	for _, place := range []string{filepath.Dir(folder), folder} {
+		if err := checkPlace(place, place); err != nil {
+			return false, err
+		}
+	}
+
+	lock, err := takeOver(path)
+	if err != nil {
+		return false, err
+	}
+
+	removeLock(lock.Name(), lock)
+
+	_ = os.Remove(folder) //nolint:errcheck // it stays when somebody put a file in it
+
+	return true, nil
 }
 
 // holdsNothingElse refuses a folder that has something in it that no run put there.
@@ -252,17 +299,25 @@ func holdsNothingElse(folder, name string) error {
 	return nil
 }
 
-// leave removes what the run occupies. What it cannot remove, a later run does.
+// leave removes what the run occupies. What it cannot remove, a later run does. The lock is
+// then the sign that it is a run's.
 func (d *Dir) leave() {
 	if d.held == nil {
 		return
 	}
 
-	_ = os.Remove(d.occupied) //nolint:errcheck // a later run removes it
-	removeLock(d.held.Name(), d.held)
-	_ = os.Remove(filepath.Dir(d.occupied)) //nolint:errcheck // it stays when somebody put a file in it
-
+	held := d.held
 	d.held = nil
+
+	if err := os.Remove(d.occupied); err != nil && !os.IsNotExist(err) {
+		_ = held.Close() //nolint:errcheck // nothing was written
+
+		return
+	}
+
+	removeLock(held.Name(), held)
+
+	_ = os.Remove(filepath.Dir(d.occupied)) //nolint:errcheck // it stays when somebody put a file in it
 }
 
 // lent reports whether a path can be one that this run lent.
