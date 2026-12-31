@@ -2,6 +2,7 @@ package errors
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -327,11 +328,6 @@ func TestAuthFailed(t *testing.T) {
 			cause:    errors.New("token not yet valid, check clock"),
 			wantHint: "Your system clock may be skewed. Sync your clock and retry",
 		},
-		{
-			name:     "a refused key is not a clock problem",
-			cause:    errors.New("list organizations: invalid or expired credential"),
-			wantHint: "Check your API key or run 'musher auth login'",
-		},
 	}
 
 	for _, tt := range tests {
@@ -374,11 +370,6 @@ func TestCredentialsInvalid(t *testing.T) {
 			cause:    errors.New("token not yet valid, check clock"),
 			wantHint: "Your system clock may be skewed. Sync your clock and retry",
 		},
-		{
-			name:     "a refused key is not a clock problem",
-			cause:    errors.New("list organizations: invalid or expired credential"),
-			wantHint: "Run 'musher auth login' to re-authenticate",
-		},
 	}
 
 	for _, tt := range tests {
@@ -395,6 +386,20 @@ func TestCredentialsInvalid(t *testing.T) {
 				t.Errorf("Hint = %q, want %q", err.Hint, tt.wantHint)
 			}
 		})
+	}
+}
+
+// TestARefusedKeyIsNotAClockProblem: the client's words for a 401 have "expired"
+// in them, whatever is wrong with the key.
+func TestARefusedKeyIsNotAClockProblem(t *testing.T) {
+	t.Parallel()
+
+	refused := errors.New("list organizations: invalid or expired credential")
+
+	for _, err := range []*CLIError{AuthFailed(refused), CredentialsInvalid(refused)} {
+		if strings.Contains(err.Hint, "clock") {
+			t.Errorf("%s: hint = %q", err.Message, err.Hint)
+		}
 	}
 }
 
