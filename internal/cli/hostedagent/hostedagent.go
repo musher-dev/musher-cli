@@ -14,6 +14,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/chatbridge"
 	"github.com/musher-dev/musher-cli/internal/chatbridge/hermes"
 	"github.com/musher-dev/musher-cli/internal/chatbridge/openclaw"
+	"github.com/musher-dev/musher-cli/internal/chatbridge/opencode"
 	"github.com/musher-dev/musher-cli/internal/chatbridge/relay"
 	"github.com/musher-dev/musher-cli/internal/chatbridge/wire"
 	"github.com/musher-dev/musher-cli/internal/cli/meta"
@@ -80,6 +81,9 @@ For --harness openclaw:
   OPENCLAW_STATE_DIR         where OpenClaw keeps its files
   OPENCLAW_GATEWAY_PASSWORD  the password of OpenClaw's gateway
 
+For --harness opencode:
+  OPENCODE_PASSWORD      the password of OpenCode's server, which has to be version 2
+
 Without an address or a key, chat is off: the bridge says nothing and exits with 0.
 It also exits with 0 when Musher says that chat is off for the agent. It exits with 4
 when a setting is wrong. Starting it again does not help then.
@@ -88,14 +92,15 @@ On Linux it hides its key from other programs of the same user. It cannot hide a
 key that they can read elsewhere, such as in the file, or in the environment of
 what started the bridge.`,
 		Example: `  musher hosted-agent chat-bridge run --harness hermes --key-file /run/secrets/chat-key
-  musher hosted-agent chat-bridge run --harness openclaw --key-file /run/secrets/chat-key`,
+  musher hosted-agent chat-bridge run --harness openclaw --key-file /run/secrets/chat-key
+  musher hosted-agent chat-bridge run --harness opencode --key-file /run/secrets/chat-key`,
 		Args:        meta.NoArgs,
 		Annotations: meta.Calls(),
 		RunE:        func(cmd *cobra.Command, _ []string) error { return runChatBridge(cmd, flags) },
 	}
 
 	set := cmd.Flags()
-	set.StringVar(&flags.harness, "harness", "", "What runs the agent: hermes or openclaw (required)")
+	set.StringVar(&flags.harness, "harness", "", "What runs the agent: hermes, openclaw or opencode (required)")
 	set.StringVar(&flags.keyFile, "key-file", "", "File that holds the key of the relay (default: MUSHER_CHAT_KEY_FILE)")
 
 	return meta.WithLifecycle(cmd, meta.Lifecycle{Service: true, NoConfig: true, NoUpdates: true})
@@ -133,27 +138,30 @@ type settings struct {
 	base, key string
 	// harness is its name, and home the folder in which it keeps its files.
 	harness, home string
-	// password is that of OpenClaw's gateway.
+	// password is that of OpenClaw's gateway, or of OpenCode's server.
 	password string
 }
 
 func (s *settings) driver(emit func(event wire.Event), say func(line string)) chatbridge.Driver {
-	if s.harness == openclaw.Name {
+	switch s.harness {
+	case openclaw.Name:
 		return openclaw.New(&openclaw.Options{
 			StateDir: s.home, Password: s.password, Version: buildinfo.Version, Emit: emit, Say: say,
 		})
+	case opencode.Name:
+		return opencode.New(&opencode.Options{Password: s.password, Emit: emit, Say: say})
+	default:
+		return hermes.New(&hermes.Options{Home: s.home, Emit: emit, Say: say})
 	}
-
-	return hermes.New(&hermes.Options{Home: s.home, Emit: emit, Say: say})
 }
 
 // settings reads them. They are nil when chat is off.
 func (f *bridgeFlags) settings() (*settings, error) {
 	if f.harness == "" {
-		return nil, clierrors.UsageFailure("--harness is needed to run the chat bridge", "Use '--harness hermes' or '--harness openclaw'")
+		return nil, clierrors.UsageFailure("--harness is needed to run the chat bridge", "Use '--harness hermes', '--harness openclaw' or '--harness opencode'")
 	}
 
-	harness, err := meta.WireWord("--harness", f.harness, "HERMES", "OPENCLAW")
+	harness, err := meta.WireWord("--harness", f.harness, "HERMES", "OPENCLAW", "OPENCODE")
 	if err != nil {
 		return nil, err
 	}
@@ -175,9 +183,12 @@ func (f *bridgeFlags) settings() (*settings, error) {
 
 	found := &settings{base: base, key: key}
 
-	if harness == "OPENCLAW" {
+	switch harness {
+	case "OPENCLAW":
 		err = found.ofOpenClaw()
-	} else {
+	case "OPENCODE":
+		err = found.ofOpenCode()
+	default:
 		err = found.ofHermes()
 	}
 
@@ -206,6 +217,18 @@ func (s *settings) ofOpenClaw() error {
 	if s.password == "" {
 		return clierrors.New(clierrors.ExitConfig, env.OpenClawPassword+" is not set").
 			WithHint("Set it to the password of OpenClaw's gateway")
+	}
+
+	return nil
+}
+
+// ofOpenCode has no folder: OpenCode keeps all that the bridge needs to know.
+func (s *settings) ofOpenCode() error {
+	s.harness, s.password = opencode.Name, env.Get(env.OpenCodePassword)
+
+	if s.password == "" {
+		return clierrors.New(clierrors.ExitConfig, env.OpenCodePassword+" is not set").
+			WithHint("Set it to the password of OpenCode's server")
 	}
 
 	return nil

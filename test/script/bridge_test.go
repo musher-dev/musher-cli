@@ -90,7 +90,7 @@ func TestChatBridge(t *testing.T) {
 	forEachEdition(t, func(t *testing.T, _, binary string) {
 		t.Helper()
 
-		for _, harness := range []string{"hermes", "openclaw"} {
+		for _, harness := range []string{"hermes", "openclaw", "opencode"} {
 			t.Run("stops when told to by "+harness, func(t *testing.T) { bridgeStops(t, binary, harness) })
 		}
 
@@ -109,6 +109,7 @@ func bridgeCommand(t *testing.T, binary, harness string, stderr io.Writer, varia
 
 	bridge.Env = append([]string{
 		"HOME=" + home, "HERMES_HOME=" + home, "OPENCLAW_STATE_DIR=" + home, "OPENCLAW_GATEWAY_PASSWORD=" + gatewayPassword,
+		"OPENCODE_PASSWORD=" + gatewayPassword,
 		"HTTPS_PROXY=http://127.0.0.1:1", "HTTP_PROXY=http://127.0.0.1:1",
 	}, variables...)
 
@@ -182,6 +183,11 @@ func bridgeEnds(t *testing.T, binary string) {
 			harness:   "openclaw",
 			variables: []string{"MUSHER_CHAT_RELAY_URL=" + url, "MUSHER_CHAT_KEY=" + chatKey, "OPENCLAW_GATEWAY_PASSWORD="},
 			exit:      4, says: "OPENCLAW_GATEWAY_PASSWORD is not set",
+		},
+		"no password of OpenCode": {
+			harness:   "opencode",
+			variables: []string{"MUSHER_CHAT_RELAY_URL=" + url, "MUSHER_CHAT_KEY=" + chatKey, "OPENCODE_PASSWORD="},
+			exit:      4, says: "OPENCODE_PASSWORD is not set",
 		},
 	} {
 		var stderr bytes.Buffer

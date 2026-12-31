@@ -22,6 +22,7 @@ var unpublished = map[string]string{
 	HermesHome:       "the chat bridge of a hosted agent",
 	OpenClawStateDir: "the chat bridge of a hosted agent",
 	OpenClawPassword: "the chat bridge of a hosted agent",
+	OpenCodePassword: "the chat bridge of a hosted agent",
 	TmpDir:           "the system's",
 	XDGRuntimeDir:    "the system's",
 	SSHConnection:    "the system's",

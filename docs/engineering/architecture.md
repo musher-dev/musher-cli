@@ -203,7 +203,7 @@ All are under `internal/`.
 | `deskwork` | The local worklist: every rule, in one `Service`. `sqlitestore` keeps it |
 | `worksync` | `musher desk work sync`: claiming a desk's worklist on Musher, and sending it this machine's list. It knows both sides, so that `deskwork` stays free of the network and `platform` of the list |
 | `mcpserver` | The worklist's MCP tools, by role |
-| `chatbridge` | The chat bridge of a hosted agent: running it, and each command it gets once. `chatbridge/relay` is the client of Musher's relay, `chatbridge/wire` its contract, `chatbridge/hermes` and `chatbridge/openclaw` drive an agent, `chatbridge/loose` reads what they say, and `chatbridge/link` is what the relay and an agent's harness have in common |
+| `chatbridge` | The chat bridge of a hosted agent: running it, and each command it gets once. `chatbridge/relay` is the client of Musher's relay, `chatbridge/wire` its contract, `chatbridge/hermes`, `chatbridge/openclaw` and `chatbridge/opencode` drive an agent, `chatbridge/loose` reads what they say, and `chatbridge/link` is what the relay and an agent's harness have in common |
 | `agenthealth` | How the agent on this machine is, and the loop that reports it |
 | `briefing` | What an agent is told when it is started, as data and as text |
 | `harness` | How each harness is started with a briefing, one type each, and which fields of a spec have no effect |

@@ -24,6 +24,7 @@ import (
 var talksHTTP = map[string]string{
 	"internal/chatbridge/hermes":   "the agent's harness, on the loopback address",
 	"internal/chatbridge/openclaw": "the agent's harness, on the loopback address",
+	"internal/chatbridge/opencode": "the agent's harness, on the loopback address",
 	"internal/oauth":               "signing in with a browser",
 	"internal/runner":              "wraps the runner API's client, and makes the transfers a run is given",
 	"internal/build/registry":      "pushing an image",

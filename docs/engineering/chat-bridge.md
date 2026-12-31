@@ -25,13 +25,14 @@ musher hosted-agent chat-bridge run --harness hermes --key-file /run/secrets/cha
 
 | Setting | Meaning |
 | --- | --- |
-| `--harness` | What runs the agent: `hermes` or `openclaw` |
+| `--harness` | What runs the agent: `hermes`, `openclaw` or `opencode` |
 | `MUSHER_CHAT_RELAY_URL` | The relay's address: `https`, with a path |
 | `--key-file`, `MUSHER_CHAT_KEY_FILE` | A file that holds the relay's key. The flag wins |
 | `MUSHER_CHAT_KEY` | The key itself, when no file is named |
 | `HERMES_HOME` | Where Hermes keeps its files. The bridge reads the key of Hermes's API from `.env` there, and keeps `musher-chat-bridge/hermes-runs.json` |
 | `OPENCLAW_STATE_DIR` | Where OpenClaw keeps its files. The bridge keeps two of its own in `musher-chat-bridge/` there: `openclaw-device.json`, the key pair that names it to OpenClaw, and `openclaw-threads.json` |
 | `OPENCLAW_GATEWAY_PASSWORD` | The password of OpenClaw's gateway |
+| `OPENCODE_PASSWORD` | The password of OpenCode's server, which listens on `127.0.0.1:4096`. The bridge keeps no file for OpenCode |
 | `SSL_CERT_FILE` | A bundle of certificates to trust, as for any Go program |
 
 | Exit code | Meaning | Start it again |
@@ -71,6 +72,7 @@ key, hand it over and drop it before the agent starts.
 | `chatbridge/wire` | The contract's types, and making what a harness says fit them |
 | `chatbridge/hermes` | The driver of Hermes, over HTTP |
 | `chatbridge/openclaw` | The driver of OpenClaw, over its gateway's WebSocket. No other package may use the library for that |
+| `chatbridge/opencode` | The driver of OpenCode 2, over HTTP |
 | `chatbridge/loose` | Reading a harness's JSON, in which nothing is certain to have its type |
 | `chatbridge/link` | Reading event streams, noticing a silent one, and saying trouble once |
 
@@ -103,6 +105,20 @@ key, hand it over and drop it before the agent starts.
   at most, because the relay gives it up after 30.
 - **OpenClaw can end a turn without its answer**, when it has saved the answer already. The bridge then takes it from the
   history. When the history cannot be read, the text is null and not empty.
+- **OpenCode has one end for all that it does without a pause.** The bridge gives each message its id, and a turn ends when
+  OpenCode takes the next message. After a stop OpenCode leaves what waits, so the bridge has it go on.
+- **A turn of OpenCode lasts until its agents have reported.** OpenCode runs the agents that it starts in the background,
+  and answers what they find by itself. The Console shows only turns that a member began, so the bridge keeps that one open.
+- **OpenCode does not repeat an event.** When its stream breaks, the bridge opens another and takes the end of each turn from
+  the history. A turn that has none, and that nobody works on, was lost in a crash and fails. A message that still waited
+  is taken back. When OpenCode stays away for a minute, every turn fails.
+- **OpenCode asks nobody unless it has rules.** The image has to set those (`permissions` in its configuration). A member's
+  “always” can allow more than the one command, so the request says what. When a member says no, the agent is told so and
+  goes on, because OpenCode would else break the turn off.
+- **The chat cannot show a form.** The bridge takes OpenCode's `question` tool away in its threads, and refuses any other
+  form with a reason.
+- **OpenCode calls its API experimental.** Before raising the version in an image, make the recordings in the driver's
+  `testdata` again. They are of 2.7.0.
 
 ## Another harness
 

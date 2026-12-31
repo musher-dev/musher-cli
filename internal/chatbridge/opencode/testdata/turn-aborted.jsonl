@@ -1,0 +1,7 @@
+{"type": "session.created", "created": 1798676831565, "data": {"sessionID": "ses_d3681a2b5ffeUZNja3FgULcBOQ", "version": "2.7.0", "subpath": "", "title": "turn-aborted"}}
+{"type": "session.inbox.enqueued", "created": 1798676831571, "data": {"inboxID": "msg_2c97e5d51001zCYu6MwqKsa1P4", "sessionID": "ses_d3681a2b5ffeUZNja3FgULcBOQ", "item": {"type": "user", "payload": {"text": "Please HANG."}, "delivery": "steer"}}}
+{"type": "session.execution.started", "created": 1798676831574, "data": {"sessionID": "ses_d3681a2b5ffeUZNja3FgULcBOQ"}}
+{"type": "session.inbox.delivered", "created": 1798676831583, "data": {"sessionID": "ses_d3681a2b5ffeUZNja3FgULcBOQ", "inboxID": "msg_2c97e5d51001zCYu6MwqKsa1P4"}}
+{"type": "session.step.started", "created": 1798676833077, "data": {"sessionID": "ses_d3681a2b5ffeUZNja3FgULcBOQ", "agent": "build", "model": {"id": "stub", "providerID": "llm"}, "assistantMessageID": "msg_2c97e5d640014chkl0euCqRlSN", "started": 1798676831592}}
+{"type": "session.step.failed", "created": 1798676833079, "data": {"sessionID": "ses_d3681a2b5ffeUZNja3FgULcBOQ", "assistantMessageID": "msg_2c97e5d640014chkl0euCqRlSN", "error": {"type": "aborted", "message": "Step interrupted"}}}
+{"type": "session.execution.interrupted", "created": 1798676833082, "data": {"sessionID": "ses_d3681a2b5ffeUZNja3FgULcBOQ", "reason": "user"}}
