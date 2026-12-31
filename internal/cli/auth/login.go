@@ -267,8 +267,7 @@ func verifyAndReport(cmd *cobra.Command, out *output.Writer, cfg *config.Config,
 		spin.Stop()
 
 		// A rejected credential is not a transport problem, so it must not go
-		// through AuthFailed's heuristics — those inspect the error string and
-		// would offer a clock-skew hint for the word "expired".
+		// through AuthFailed, whose hints are for a request that got no answer.
 		if errors.Is(err, client.ErrUnauthenticated) {
 			return &clierrors.CLIError{
 				Message:   "The API key was rejected",

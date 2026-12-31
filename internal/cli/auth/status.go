@@ -107,6 +107,25 @@ func describeSession(status *authStatusSession) string {
 	return state
 }
 
+// credentialRefused says which credential the API refused, and what replaces it.
+// Signing in does not help while a key is set, because the key is used first.
+func credentialRefused(source auth.CredentialSource, cause error) error {
+	if !errors.Is(cause, client.ErrUnauthenticated) {
+		return clierrors.CredentialsInvalid(cause)
+	}
+
+	message := "The API key was refused"
+	hint := "It may have expired or been revoked. " +
+		"Create a new one in the console (https://console.musher.dev) under Settings > API keys"
+
+	if source == auth.SourceSession {
+		message = "Your sign-in was refused"
+		hint = "Run 'musher auth login' to sign in again"
+	}
+
+	return clierrors.Wrap(clierrors.ExitAuth, message, cause).WithHint(hint).WithErrorCode("ERR-AUTH-001")
+}
+
 func readAuthStatus(ctx context.Context, c *kit.Call) (*authStatusResult, error) {
 	source, api, err := session.NewAPIClientFromContext(ctx)
 	if err != nil {
@@ -131,7 +150,7 @@ func readAuthStatus(ctx context.Context, c *kit.Call) (*authStatusResult, error)
 
 		spin.StopWithFailure("Authentication failed")
 
-		return nil, clierrors.CredentialsInvalid(err)
+		return nil, credentialRefused(source, err)
 	}
 
 	result := newAuthStatus(cfg, source, orgs, "")

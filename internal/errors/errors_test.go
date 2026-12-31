@@ -327,6 +327,11 @@ func TestAuthFailed(t *testing.T) {
 			cause:    errors.New("token not yet valid, check clock"),
 			wantHint: "Your system clock may be skewed. Sync your clock and retry",
 		},
+		{
+			name:     "a refused key is not a clock problem",
+			cause:    errors.New("list organizations: invalid or expired credential"),
+			wantHint: "Check your API key or run 'musher auth login'",
+		},
 	}
 
 	for _, tt := range tests {
@@ -365,9 +370,14 @@ func TestCredentialsInvalid(t *testing.T) {
 			wantHint: "TLS trust failed. If behind a corporate proxy, set MUSHER_NETWORK_CA_CERT_FILE to your CA bundle",
 		},
 		{
-			name:     "expired cert",
-			cause:    errors.New("cert expired at 2024-01-01"),
+			name:     "clock skew",
+			cause:    errors.New("token not yet valid, check clock"),
 			wantHint: "Your system clock may be skewed. Sync your clock and retry",
+		},
+		{
+			name:     "a refused key is not a clock problem",
+			cause:    errors.New("list organizations: invalid or expired credential"),
+			wantHint: "Run 'musher auth login' to re-authenticate",
 		},
 	}
 
