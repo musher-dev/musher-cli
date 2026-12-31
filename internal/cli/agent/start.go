@@ -55,6 +55,11 @@ func (s *starter) start(parent context.Context, out *output.Writer, flags *runFl
 		defer folder.Close()
 	}
 
+	// Whatever failed while this was being stopped says nothing.
+	if ctx.Err() != nil {
+		return interrupted()
+	}
+
 	if err != nil {
 		return err
 	}
@@ -73,7 +78,6 @@ func (s *starter) start(parent context.Context, out *output.Writer, flags *runFl
 		err = checkTold(ctx, plan)
 	}
 
-	// Whatever failed while this was being stopped says nothing.
 	if ctx.Err() != nil {
 		return interrupted()
 	}

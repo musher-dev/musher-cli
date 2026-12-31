@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/musher-dev/musher-cli/internal/errors"
@@ -239,8 +240,11 @@ func holdsNothingElse(folder, name string) error {
 		return errors.Errorf("look into the folder of the briefing: %w", err)
 	}
 
+	// A run makes its lock first and removes it last, so a file without one is no run's.
+	ours := slices.ContainsFunc(entries, func(entry os.DirEntry) bool { return entry.Name() == occupiedLock })
+
 	for _, entry := range entries {
-		if entry.Name() != occupiedLock && entry.Name() != name {
+		if entry.Name() != occupiedLock && (entry.Name() != name || !ours) {
 			return errors.Errorf("%s holds files that are not musher's", folder)
 		}
 	}

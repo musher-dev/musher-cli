@@ -14,7 +14,7 @@ import (
 
 func gateway() *harness.Gateway {
 	return &harness.Gateway{
-		Settings: "/home/person/.openclaw/openclaw.json", Agent: "main", Workspace: "/home/person/.openclaw/workspace", MaxChars: 20000,
+		Settings: "/home/person/.openclaw/openclaw.json", State: "/home/person/.openclaw", Agent: "main", Workspace: "/home/person/.openclaw/workspace", MaxChars: 20000,
 	}
 }
 
@@ -121,7 +121,8 @@ func TestOpenClawKeepsWhatThePersonIncludes(t *testing.T) {
 		t.Errorf("warnings = %q", made.Warnings)
 	}
 
-	if harness.OpenClawSettings != env.OpenClawConfigPath || harness.OpenClawIncludeRoots != env.OpenClawIncludeRoots {
+	if harness.OpenClawSettings != env.OpenClawConfigPath || harness.OpenClawIncludeRoots != env.OpenClawIncludeRoots ||
+		harness.OpenClawState != env.OpenClawStateDir {
 		t.Error("the variables are not those of env")
 	}
 }
@@ -131,7 +132,9 @@ func TestOpenClawSays(t *testing.T) {
 
 	// An absolute path of this system, as JSON writes it.
 	home := t.TempDir()
-	file := filepath.Join(home, "openclaw.json")
+	plugins := func(codex string) string {
+		return `{"plugins": [{"id": "browser", "enabled": true}` + codex + `]}`
+	}
 
 	quoted, err := json.Marshal(home)
 	if err != nil {
@@ -141,10 +144,9 @@ func TestOpenClawSays(t *testing.T) {
 	one := `[{"id": "main", "workspace": ` + string(quoted) + `, "isDefault": true}]`
 
 	for name, given := range map[string]struct {
-		agents, limits string
-		codex          bool
-		want           int
-		refused        string
+		agents, limits, plugins string
+		want                    int
+		refused                 string
 	}{
 		"no limit stated":          {agents: one, want: 20000},
 		"none in the settings":     {agents: one, limits: `{"entries": {"main": {}}, "defaults": {}}`, want: 20000},
@@ -152,12 +154,19 @@ func TestOpenClawSays(t *testing.T) {
 		"one for this agent":       {agents: one, limits: `{"entries": {"main": {"bootstrapMaxChars": 400}}, "defaults": {"bootstrapMaxChars": 500}}`, want: 400},
 		"two agents":               {agents: `[{"id": "main"}, {"id": "second"}]`, refused: "has 2 agents"},
 		"no agent":                 {agents: `[]`, refused: "has 0 agents"},
-		"Codex would leave it out": {agents: one, codex: true, refused: "would not be told its charter"},
+		"Codex would leave it out": {agents: one, plugins: plugins(`, {"id": "codex", "enabled": true}`), refused: "would not be told its charter"},
+		"Codex is off":             {agents: one, plugins: plugins(`, {"id": "codex", "enabled": false}`), want: 20000},
+		"it lists no plugins":      {agents: one, plugins: `{}`, refused: "listed no plugins"},
+		"plugins that are no JSON": {agents: one, plugins: "x", refused: "read the plugins"},
 		"no workspace":             {agents: `[{"id": "main"}]`, refused: "did not say"},
 		"no JSON":                  {agents: `OpenClaw`, refused: "read the agents"},
 		"limits that are no JSON":  {agents: one, limits: `x`, refused: "read the settings"},
 	} {
-		found, err := harness.OpenClawSays(file, []byte(given.agents), []byte(given.limits), given.codex)
+		if given.plugins == "" {
+			given.plugins = plugins("")
+		}
+
+		found, err := harness.OpenClawSays([]byte(given.agents), []byte(given.limits), []byte(given.plugins))
 
 		if given.refused != "" {
 			if err == nil || !strings.Contains(err.Error(), given.refused) {
@@ -172,7 +181,7 @@ func TestOpenClawSays(t *testing.T) {
 		}
 	}
 
-	if _, err := harness.OpenClawSays(file, []byte(one), nil, true); !clierrors.ExitsWith(err, clierrors.ExitConfig) {
+	if _, err := harness.OpenClawSays([]byte(one), nil, []byte(plugins(`, {"id": "codex", "enabled": true}`))); !clierrors.ExitsWith(err, clierrors.ExitConfig) {
 		t.Errorf("got %v", err)
 	}
 }

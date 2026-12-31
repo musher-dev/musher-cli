@@ -1,6 +1,8 @@
 package agent
 
 import (
+	"context"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -9,6 +11,8 @@ import (
 
 	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/output"
+	"github.com/musher-dev/musher-cli/internal/terminal"
 	"github.com/musher-dev/musher-cli/internal/testutil/authtest"
 )
 
@@ -16,21 +20,21 @@ import (
 // once are an error, as they can be for a new OpenClaw. The files $OPENCLAW_HAS_* are said
 // instead of an answer. A gateway keeps what it was given.
 const scriptedOpenClaw = `#!/bin/sh
-home="$OPENCLAW_STATE_DIR"
+home="${OPENCLAW_STATE_DIR:-$OPENCLAW_USUAL_DIR}"
 case "$*" in
 "--version") echo "OpenClaw 2026.12.24 (f9a7b8a)"; exit ;;
 esac
 mkdir "$home.busy" || exit 1
 trap 'rmdir "$home.busy"' EXIT
 case "$*" in
-"config file") echo "$home/openclaw.json" ;;
+"config file") echo "${OPENCLAW_CONFIG_PATH:-$home/openclaw.json}" ;;
 "agents list --json")
 	if [ -f "$OPENCLAW_HAS_AGENTS" ]; then cat "$OPENCLAW_HAS_AGENTS"; exit; fi
 	printf '[{"id": "main", "workspace": "%s/workspace", "isDefault": true}]' "$home" ;;
 "config get agents --json") echo '{"entries": {"main": {}}, "defaults": {"bootstrapMaxChars": 30000}}' ;;
-"config get plugins.entries.codex.enabled --json")
-	if [ -f "$OPENCLAW_HAS_CODEX" ]; then cat "$OPENCLAW_HAS_CODEX"; exit; fi
-	echo '{"ok": false, "error": {"message": "Config path is valid but unset: plugins.entries.codex.enabled."}}'; exit 1 ;;
+"plugins list --json")
+	if [ -f "$OPENCLAW_HAS_PLUGINS" ]; then cat "$OPENCLAW_HAS_PLUGINS"; exit; fi
+	echo '{"plugins": [{"id": "browser", "enabled": true}]}' ;;
 "config get hooks.internal.entries.bootstrap-extra-files --json")
 	if [ -f "$OPENCLAW_HAS_HOOK" ]; then cat "$OPENCLAW_HAS_HOOK"; exit; fi
 	sed -n '/bootstrap-extra-files/,/}/p' "$OPENCLAW_CONFIG_PATH" | sed '1s/.*/{/' ;;
@@ -81,7 +85,7 @@ func besideOpenClaw(t *testing.T, settings string) (fake *authtest.AgentPlatform
 	// Not HOME: the keychain of a Mac waits for one that is not in another home.
 	t.Setenv("OPENCLAW_STATE_DIR", home)
 
-	for _, name := range []string{"OPENCLAW_CONFIG_PATH", "OPENCLAW_INCLUDE_ROOTS", "OPENCLAW_HAS_AGENTS", "OPENCLAW_HAS_CODEX", "OPENCLAW_HAS_HOOK"} {
+	for _, name := range []string{"OPENCLAW_CONFIG_PATH", "OPENCLAW_INCLUDE_ROOTS", "OPENCLAW_HAS_AGENTS", "OPENCLAW_HAS_PLUGINS", "OPENCLAW_HAS_HOOK"} {
 		t.Setenv(name, "")
 	}
 
@@ -171,7 +175,7 @@ func TestOpenClawIsNotStartedUntold(t *testing.T) {
 		}
 	}
 
-	const settings = "{plugins: {entries: {codex: {}}}}"
+	const settings = "{}"
 
 	for name, given := range map[string]struct {
 		change func(t *testing.T, home string)
@@ -179,8 +183,19 @@ func TestOpenClawIsNotStartedUntold(t *testing.T) {
 	}{
 		"it has two agents":            {says("OPENCLAW_HAS_AGENTS", `[{"id": "main"}, {"id": "second"}]`), "OpenClaw has 2 agents here"},
 		"it does not list them":        {says("OPENCLAW_HAS_AGENTS", "error"), "OpenClaw did not say how it is set up here"},
-		"its Codex plugin is on":       {says("OPENCLAW_HAS_CODEX", "true"), "OpenClaw's Codex plugin is on"},
+		"its Codex plugin is on":       {says("OPENCLAW_HAS_PLUGINS", `{"plugins": [{"id": "codex", "enabled": true}]}`), "OpenClaw's Codex plugin is on"},
 		"other settings hide the hook": {says("OPENCLAW_HAS_HOOK", `{"enabled": false}`), "OpenClaw would not tell the agent its charter"},
+		"it does not list its plugins": {says("OPENCLAW_HAS_PLUGINS", "{}"), "OpenClaw did not say how it is set up here"},
+		"its settings are elsewhere": {func(t *testing.T, home string) {
+			t.Helper()
+			t.Setenv("OPENCLAW_USUAL_DIR", home)
+			t.Setenv("OPENCLAW_STATE_DIR", "")
+			t.Setenv("OPENCLAW_CONFIG_PATH", filepath.Join(t.TempDir(), "openclaw.json"))
+		}, "outside the folder where OpenClaw keeps all else"},
+		"its settings are not a whole path": {func(t *testing.T, _ string) {
+			t.Helper()
+			t.Setenv("OPENCLAW_CONFIG_PATH", "openclaw.json")
+		}, "have to be whole paths"},
 		"it is not set up": {func(t *testing.T, home string) {
 			t.Helper()
 			t.Setenv("OPENCLAW_CONFIG_PATH", filepath.Join(home, "none.json"))
@@ -211,4 +226,44 @@ func TestOpenClawIsNotStartedUntold(t *testing.T) {
 			wantOpenClawAsItWas(t, home, settings)
 		})
 	}
+}
+
+// TestOpenClawKeepsThePersonsFolder: on a usual machine no variable names it, and OpenClaw
+// would look for a person's skills and plugins beside the settings of the run, which are
+// removed with it.
+func TestOpenClawKeepsThePersonsFolder(t *testing.T) {
+	for name, change := range map[string]func(t *testing.T, home string){
+		"nothing names it": func(*testing.T, string) {},
+		"its settings are named": func(t *testing.T, home string) {
+			t.Helper()
+			t.Setenv("OPENCLAW_CONFIG_PATH", filepath.Join(home, "openclaw.json"))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fake, home := besideOpenClaw(t, "{}")
+			t.Setenv("OPENCLAW_USUAL_DIR", home)
+			t.Setenv("OPENCLAW_STATE_DIR", "")
+			change(t, home)
+
+			if _, stderr, err := run(t, fake, "agent", "run", "--no-connect"); err != nil {
+				t.Fatalf("%q, %v", stderr, err)
+			}
+
+			wantFile(t, "environment", "\nOPENCLAW_STATE_DIR="+home+"\n")
+			wantFile(t, "settings", `"$include": "`+filepath.Join(home, "openclaw.json")+`"`, `"workspace": "`+filepath.Join(home, "workspace")+`"`)
+			wantOpenClawAsItWas(t, home, "{}")
+		})
+	}
+}
+
+// TestStoppedWhileOpenClawIsAsked: what fails because of that is not OpenClaw's fault.
+func TestStoppedWhileOpenClawIsAsked(t *testing.T) {
+	_, home := besideOpenClaw(t, "{}")
+
+	ctx, stop := context.WithCancel(t.Context())
+	stop()
+
+	err := newStarter(nil, false).start(ctx, output.NewWriter(io.Discard, io.Discard, &terminal.Info{}), &runFlags{alone: true})
+	clitest.WantExit(t, err, clierrors.ExitInterrupted, "Interrupted")
+	wantOpenClawAsItWas(t, home, "{}")
 }

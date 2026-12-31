@@ -576,6 +576,33 @@ func TestNothingOfThePersonsIsReplaced(t *testing.T) {
 	}
 }
 
+// TestALoneFileOfThePersonsIsKept: it has the name of a run's, and no lock beside it.
+func TestALoneFileOfThePersonsIsKept(t *testing.T) {
+	t.Parallel()
+
+	root, workspace := newRoot(t), newRoot(t)
+	path := occupiedIn(workspace)
+
+	if err := os.Mkdir(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(path, []byte("mine"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	dir := open(t, root, root)
+	if err := dir.Occupy(path, "You are Atlas.", 0o400); err == nil {
+		t.Error("it was written")
+	}
+
+	dir.Close()
+
+	if content, err := os.ReadFile(path); err != nil || string(content) != "mine" {
+		t.Errorf("it holds %q, %v", content, err)
+	}
+}
+
 func TestNoLinkIsOccupied(t *testing.T) {
 	t.Parallel()
 

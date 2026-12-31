@@ -106,9 +106,12 @@ reported all the same, the command names the field, and Musher keeps the spec it
 All refuse arguments after `--` that would replace the briefing or move the session out of this terminal. The lists are
 `claudeCanBeTold`, `codexCanBeTold` and `openClawCanBeTold`.
 
-OpenClaw takes some seconds for each question, so a start on it takes 10 to 20 seconds longer than `openclaw gateway`. The
+OpenClaw takes some seconds for each question, so a start on it takes 15 to 30 seconds longer than `openclaw gateway`. The
 questions are asked one after the other. On a machine where OpenClaw has never run, two at once made one of them fail.
 There OpenClaw also makes its own folders for state and logs when it is asked, with `--dry-run` too.
+
+OpenClaw reads the briefing for each conversation. If somebody removes `.musher-agent` from the workspace while the agent
+runs, new conversations go without the charter and nothing says so.
 
 ## Start agents with it from a program
 
@@ -150,6 +153,9 @@ in it or above it.
 | The briefing against the specification | `go test ./internal/briefing` |
 | Desks, signing in, the spec, and what keeps an agent from starting | `go test ./internal/cli/agent` |
 | The real program around a harness, in a terminal: Ctrl-C, Ctrl-Z, a stop | `go test ./test/script -run TestAgentRun` |
+| A real OpenClaw: killed and started again, an old chat and a new one | `MUSHER_TEST_OPENCLAW=<folder of the openclaw program> go test ./test/script -run TestRealOpenClaw -v`, see below |
 
-They all use a stand-in for the harness. Nothing here starts a real one, so try the harness by hand before you
-change how it is told, and before you raise the version it was tried with.
+All but the last use a stand-in for the harness. CI skips the last, so run it by hand before you change how OpenClaw is told,
+and before you raise the version it was tried with. Run `npm install openclaw@<version>` in an empty folder, whose
+`node_modules/.bin` is the folder to name. It takes some minutes and costs nothing, because its model is a stand-in. For
+Claude Code and Codex there is no such test: try them by hand.

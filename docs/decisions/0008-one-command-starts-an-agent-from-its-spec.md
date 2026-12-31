@@ -122,6 +122,7 @@ agent is told. The command starts `openclaw gateway` with these:
 | The briefing | `.musher-agent/AGENTS.md` in the workspace of OpenClaw's one agent. The folder is made for the run and removed with it |
 | What adds it | OpenClaw's own hook `bootstrap-extra-files`, turned on in an `openclaw.json` in the folder of the run |
 | The person's own files | Untouched. The settings of the run include the person's `openclaw.json`, and the workspace keeps its `AGENTS.md` and `SOUL.md`, which the agent is told too |
+| The person's folder | Named in `OPENCLAW_STATE_DIR`. Without it OpenClaw looks for skills, hooks, plugins and media beside its settings, which are the run's and are removed with it |
 | Limits | OpenClaw cuts a long file and tells only the agent. The run raises its limits, so that the briefing is told whole |
 
 The file is named `AGENTS.md` because OpenClaw tells a subagent only of files with such a name. It has the same path in
@@ -132,7 +133,10 @@ An agent on OpenClaw is not started when OpenClaw:
 
 - **is not set up**, or does not say how it is;
 - **has more than one agent**, because which of them is this one would be a guess;
-- **has its Codex plugin on**, which leaves out a file of that name;
+- **has its Codex plugin on**, which leaves out a file of that name. Its list of plugins says so, and its settings do
+  not: a plugin that is installed is on without a word of it in them;
+- **has its settings outside the folder of all else**, with `OPENCLAW_CONFIG_PATH` and no `OPENCLAW_STATE_DIR`. It then
+  uses two folders, of which a run can name one;
 - **does not have the hook** in its settings when asked, with the variables of the run.
 
 This was tried with OpenClaw 2026.12.19 and 2026.12.24 and a stand-in for its model that kept each request. The whole

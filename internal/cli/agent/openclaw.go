@@ -1,9 +1,8 @@
 package agent
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -23,9 +22,9 @@ func readOpenClaw(ctx context.Context, options *harness.Options) error {
 	ctx, stop := context.WithTimeout(ctx, openClawPatience)
 	defer stop()
 
-	file, err := openClawSettings(ctx)
+	file, state, err := openClawFolders(ctx)
 	if err != nil {
-		return openClawSilent(err)
+		return err
 	}
 
 	content, exists, err := safeio.ReadFileIfExists(file)
@@ -48,7 +47,7 @@ func readOpenClaw(ctx context.Context, options *harness.Options) error {
 
 	settings := string(content)
 
-	var limits, codex []byte
+	var limits []byte
 
 	if mayState(settings, "bootstrapMaxChars") {
 		if limits, err = askOpenClaw(ctx, "config", "get", "agents", "--json"); err != nil {
@@ -56,11 +55,9 @@ func readOpenClaw(ctx context.Context, options *harness.Options) error {
 		}
 	}
 
-	if mayState(settings, "codex") {
-		codex, err = askOpenClaw(ctx, "config", "get", "plugins.entries.codex.enabled", "--json")
-		if err != nil && !isUnset(codex) {
-			return openClawSilent(err)
-		}
+	plugins, err := askOpenClaw(ctx, "plugins", "list", "--json")
+	if err != nil {
+		return openClawSilent(err)
 	}
 
 	// OpenClaw takes no file that a link leads out of the folders it may include from.
@@ -68,7 +65,7 @@ func readOpenClaw(ctx context.Context, options *harness.Options) error {
 		file = found
 	}
 
-	gateway, err := harness.OpenClawSays(file, agents, limits, string(bytes.TrimSpace(codex)) == "true")
+	gateway, err := harness.OpenClawSays(agents, limits, plugins)
 	if clierrors.ExitsWith(err, clierrors.ExitConfig) {
 		return err //nolint:wrapcheck // it says what stands in the way
 	}
@@ -77,6 +74,7 @@ func readOpenClaw(ctx context.Context, options *harness.Options) error {
 		return openClawSilent(err)
 	}
 
+	gateway.Settings, gateway.State = file, state
 	gateway.IncludeRoots = env.Get(env.OpenClawIncludeRoots)
 	options.Gateway = gateway
 	options.OwnInstructions = namesOtherFiles(settings)
@@ -84,15 +82,56 @@ func readOpenClaw(ctx context.Context, options *harness.Options) error {
 	return nil
 }
 
-// openClawSettings is the file of the person's own settings.
-func openClawSettings(ctx context.Context) (string, error) {
-	if named := env.Get(env.OpenClawConfigPath); filepath.IsAbs(named) {
-		return named, nil
+// openClawFolders are the file of the person's own settings, and the folder where OpenClaw
+// keeps all else.
+func openClawFolders(ctx context.Context) (settings, state string, err error) {
+	// OpenClaw reads both as they are when they are whole.
+	settings, state = env.Get(env.OpenClawConfigPath), env.Get(env.OpenClawStateDir)
+
+	for _, named := range []string{settings, state} {
+		if named != "" && !filepath.IsAbs(named) {
+			return "", "", clierrors.New(clierrors.ExitConfig, env.OpenClawConfigPath+" and "+env.OpenClawStateDir+
+				" have to be whole paths for musher, so "+notStarted)
+		}
 	}
 
-	answer, err := askOpenClaw(ctx, "config", "file")
+	if settings != "" && state != "" {
+		return settings, state, nil
+	}
 
-	return strings.TrimSpace(string(answer)), err
+	if state != "" {
+		return filepath.Join(state, "openclaw.json"), state, nil
+	}
+
+	// Its usual file is in the folder of all else, wherever a profile or another home puts
+	// that.
+	answer, err := askOpenClawWith(ctx, map[string]string{env.OpenClawConfigPath: ""}, "config", "file")
+	usual := strings.TrimSpace(string(answer))
+
+	if err == nil && !filepath.IsAbs(usual) {
+		err = clierrors.Errorf("it did not say where its settings are")
+	}
+
+	if err != nil {
+		return "", "", openClawSilent(err)
+	}
+
+	state = filepath.Dir(usual)
+
+	switch {
+	case settings == "":
+		return usual, state, nil
+	case filepath.Dir(settings) == state:
+		return settings, state, nil
+	default:
+		// It then takes some of a person's things from beside the settings, and some from
+		// its usual folder. A run could only name one of the two.
+		return "", "", &clierrors.CLIError{
+			Message: env.OpenClawConfigPath + " names settings outside the folder where OpenClaw keeps all else, so " + notStarted,
+			Hint:    "Set " + env.OpenClawStateDir + " too, to the folder that it is to use",
+			Code:    clierrors.ExitConfig,
+		}
+	}
 }
 
 // mayState reports whether settings can hold a word, in this file or in one they include.
@@ -122,21 +161,15 @@ func openClawSilent(cause error) error {
 const openClawPatience = 90 * time.Second
 
 func askOpenClaw(ctx context.Context, arguments ...string) ([]byte, error) {
+	return askOpenClawWith(ctx, nil, arguments...)
+}
+
+// askOpenClawWith asks with some variables set. An empty one is none to OpenClaw.
+func askOpenClawWith(ctx context.Context, environment map[string]string, arguments ...string) ([]byte, error) {
 	ask := exec.CommandContext(ctx, harness.OpenClaw{}.Program(), arguments...) //nolint:gosec // a harness of ours, and arguments that no shell reads
+	ask.Env = withEnvironment(os.Environ(), environment)
 	// Something it started could keep its stdout open after it was killed.
 	ask.WaitDelay = time.Second
 
 	return ask.Output() //nolint:wrapcheck // the caller says what failed
-}
-
-// isUnset reports whether OpenClaw failed because nobody ever chose a setting. Any other
-// failure says nothing about the setting.
-func isUnset(answer []byte) bool {
-	var refusal struct {
-		Error struct {
-			Message string `json:"message"`
-		} `json:"error"`
-	}
-
-	return json.Unmarshal(answer, &refusal) == nil && strings.HasPrefix(refusal.Error.Message, "Config path is valid but unset")
 }

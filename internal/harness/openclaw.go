@@ -36,6 +36,9 @@ func (OpenClaw) Settings() *Settings { return nil }
 type Gateway struct {
 	// Settings is the person's own openclaw.json.
 	Settings string
+	// State is the folder where it keeps all else of the person's, such as their skills and
+	// plugins. Without it, it would look for those beside the settings of the run.
+	State string
 	// IncludeRoots are the folders the person already lets settings be included from, as
 	// the variable has them.
 	IncludeRoots string
@@ -49,6 +52,8 @@ type Gateway struct {
 const (
 	// OpenClawSettings is the variable that names the file of settings.
 	OpenClawSettings = "OPENCLAW_CONFIG_PATH"
+	// OpenClawState is the variable that names the folder of all else.
+	OpenClawState = "OPENCLAW_STATE_DIR"
 	// OpenClawIncludeRoots names the folders that settings may be included from, beside
 	// their own.
 	OpenClawIncludeRoots = "OPENCLAW_INCLUDE_ROOTS"
@@ -83,6 +88,7 @@ type openClawConfig struct {
 }
 
 type openClawAgent struct {
+	Workspace        string `json:"workspace"`
 	ContextInjection string `json:"contextInjection"`
 	MaxChars         int    `json:"bootstrapMaxChars"`
 	TotalMaxChars    int    `json:"bootstrapTotalMaxChars"`
@@ -110,6 +116,8 @@ func (o OpenClaw) Plan(brief *briefing.Briefing, options *Options) (*Plan, error
 
 	own.Include = gateway.Settings
 	own.Agents.Entries = map[string]openClawAgent{gateway.Agent: {
+		// Where the briefing is, whatever else changes the folder that is meant by default.
+		Workspace:        gateway.Workspace,
 		ContextInjection: "always",
 		MaxChars:         max(gateway.MaxChars, len(text)+openClawRoom),
 		TotalMaxChars:    openClawTotal,
@@ -134,6 +142,7 @@ func (o OpenClaw) Plan(brief *briefing.Briefing, options *Options) (*Plan, error
 		Command: append([]string{o.Program(), "gateway"}, options.Arguments...),
 		Environment: map[string]string{
 			OpenClawSettings:     settings.Path,
+			OpenClawState:        gateway.State,
 			OpenClawIncludeRoots: strings.TrimSuffix(filepath.Dir(gateway.Settings)+string(filepath.ListSeparator)+gateway.IncludeRoots, string(filepath.ListSeparator)),
 			openClawStays:        "1",
 		},
@@ -179,10 +188,9 @@ func openClawCanBeTold(arguments []string) error {
 	return nil
 }
 
-// OpenClawSays makes a Gateway of what OpenClaw answered: which file its settings are in,
-// its agents, and its settings for them, or nothing where those state no limit. codex says
-// that its Codex plugin is on.
-func OpenClawSays(settings string, agents, limits []byte, codex bool) (*Gateway, error) {
+// OpenClawSays makes a Gateway of what OpenClaw answered: its agents, its settings for them,
+// or nothing where those state no limit, and its plugins.
+func OpenClawSays(agents, limits, plugins []byte) (*Gateway, error) {
 	var listed []struct {
 		ID        string `json:"id"`
 		Workspace string `json:"workspace"`
@@ -207,6 +215,11 @@ func OpenClawSays(settings string, agents, limits []byte, codex bool) (*Gateway,
 		}
 	}
 
+	codex, err := runsCodex(plugins)
+	if err != nil {
+		return nil, err
+	}
+
 	switch {
 	case len(listed) != 1:
 		return nil, &clierrors.CLIError{
@@ -214,8 +227,8 @@ func OpenClawSays(settings string, agents, limits []byte, codex bool) (*Gateway,
 			Hint:    "Give this agent an OpenClaw of its own, with OPENCLAW_PROFILE or OPENCLAW_STATE_DIR",
 			Code:    clierrors.ExitConfig,
 		}
-	case !filepath.IsAbs(listed[0].Workspace) || !filepath.IsAbs(settings):
-		return nil, clierrors.Errorf("OpenClaw did not say where its settings and its agent's workspace are")
+	case !filepath.IsAbs(listed[0].Workspace):
+		return nil, clierrors.Errorf("OpenClaw did not say where its agent's workspace is")
 	case codex:
 		return nil, &clierrors.CLIError{
 			Message: "OpenClaw's Codex plugin is on, and an agent that it runs would not be told its charter, so the agent was not started",
@@ -224,7 +237,7 @@ func OpenClawSays(settings string, agents, limits []byte, codex bool) (*Gateway,
 		}
 	}
 
-	found := &Gateway{Settings: settings, Agent: listed[0].ID, Workspace: listed[0].Workspace, MaxChars: set.Entries[listed[0].ID].MaxChars}
+	found := &Gateway{Agent: listed[0].ID, Workspace: listed[0].Workspace, MaxChars: set.Entries[listed[0].ID].MaxChars}
 
 	if found.MaxChars == 0 {
 		found.MaxChars = set.Defaults.MaxChars
@@ -238,4 +251,32 @@ func OpenClawSays(settings string, agents, limits []byte, codex bool) (*Gateway,
 	}
 
 	return found, nil
+}
+
+// runsCodex reports whether OpenClaw's Codex plugin is on. Its settings do not say so: a
+// plugin that is installed is on without a word of it in them.
+func runsCodex(plugins []byte) (bool, error) {
+	var listed struct {
+		Plugins []struct {
+			ID      string `json:"id"`
+			Enabled bool   `json:"enabled"`
+		} `json:"plugins"`
+	}
+
+	if err := json.Unmarshal(plugins, &listed); err != nil {
+		return false, clierrors.Errorf("read the plugins of OpenClaw: %w", err)
+	}
+
+	// It always comes with some. None is an answer that has changed its shape.
+	if len(listed.Plugins) == 0 {
+		return false, clierrors.Errorf("OpenClaw listed no plugins")
+	}
+
+	for _, plugin := range listed.Plugins {
+		if plugin.Enabled && plugin.ID == (Codex{}).Name() {
+			return true, nil
+		}
+	}
+
+	return false, nil
 }

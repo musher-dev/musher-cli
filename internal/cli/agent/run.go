@@ -81,6 +81,7 @@ this folder, is gone when it ends.
 
 On OpenClaw this runs 'openclaw gateway', with your own settings and the one agent they
 have. The briefing is in .musher-agent in that agent's workspace while the command runs.
+Leave it there: without it new conversations are not told the charter, and nothing says so.
 OpenClaw changes no settings meanwhile, so change them without musher. Musher takes no
 reports of an agent on OpenClaw yet.
 

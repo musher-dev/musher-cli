@@ -6,6 +6,7 @@ ENVIRONMENT
 OPENCLAW_CONFIG_PATH=/run/musher/agent/runs/1/openclaw.json
 OPENCLAW_INCLUDE_ROOTS=/home/person/.openclaw
 OPENCLAW_NO_RESPAWN=1
+OPENCLAW_STATE_DIR=/home/person/.openclaw
 
 CHECK
 openclaw
@@ -37,6 +38,7 @@ FILE 0400 /run/musher/agent/runs/1/openclaw.json
   "agents": {
     "entries": {
       "main": {
+        "workspace": "/home/person/.openclaw/workspace",
         "contextInjection": "always",
         "bootstrapMaxChars": 20000,
         "bootstrapTotalMaxChars": 1000000
