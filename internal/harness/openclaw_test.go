@@ -193,8 +193,15 @@ func TestOpenClawSays(t *testing.T) {
 func TestOpenClawSaysWhatItsOwnSettingsDo(t *testing.T) {
 	t.Parallel()
 
+	// A whole path has a drive on Windows.
+	workspace, err := json.Marshal(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	agents := `[{"id": "main", "workspace": ` + string(workspace) + `, "isDefault": true}]`
+
 	const (
-		agents = `[{"id": "main", "workspace": "/w", "isDefault": true}]`
 		hooks  = `{"internal": {"enabled": true, "entries": {"session-memory": {"messages": "x"}, "bootstrap-extra-files": {"enabled": true, "paths": ["a/AGENTS.md", ".musher-agent/AGENTS.md"]}}}}`
 		limits = `{"defaults": {"contextInjection": "always", "bootstrapMaxChars": 60000, "bootstrapTotalMaxChars": 1000000}}`
 	)
