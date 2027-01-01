@@ -707,24 +707,6 @@
     ],
     "type": "object"
    },
-   "AgentSpecRevisionListResponse": {
-    "properties": {
-     "data": {
-      "items": {
-       "$ref": "#/components/schemas/AgentSpecRevisionSummaryResponse"
-      },
-      "type": "array"
-     },
-     "meta": {
-      "$ref": "#/components/schemas/PaginationMeta"
-     }
-    },
-    "required": [
-     "data",
-     "meta"
-    ],
-    "type": "object"
-   },
    "AgentSpecRevisionResponse": {
     "properties": {
      "document": {},
@@ -764,54 +746,6 @@
     },
     "required": [
      "document",
-     "isOutdated",
-     "publishedBy",
-     "receivedAt",
-     "revision",
-     "sha256",
-     "sizeBytes",
-     "source",
-     "specificationRelease"
-    ],
-    "type": "object"
-   },
-   "AgentSpecRevisionSummaryResponse": {
-    "properties": {
-     "isOutdated": {
-      "type": "boolean"
-     },
-     "publishedBy": {
-      "anyOf": [
-       {
-        "format": "uuid",
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     },
-     "receivedAt": {
-      "format": "date-time",
-      "type": "string"
-     },
-     "revision": {
-      "type": "integer"
-     },
-     "sha256": {
-      "type": "string"
-     },
-     "sizeBytes": {
-      "type": "integer"
-     },
-     "source": {
-      "type": "string"
-     },
-     "specificationRelease": {
-      "type": "string"
-     }
-    },
-    "required": [
      "isOutdated",
      "publishedBy",
      "receivedAt",
@@ -15351,45 +15285,6 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/AgentSpecResponse"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/v1/organizations/{}/agents/{}/spec/revisions": {
-   "get": {
-    "operationId": "list_agent_spec_revisions",
-    "parameters": [
-     {
-      "in": "query",
-      "name": "cursor",
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ]
-      }
-     },
-     {
-      "in": "query",
-      "name": "limit",
-      "schema": {
-       "type": "integer"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/AgentSpecRevisionListResponse"
         }
        }
       }

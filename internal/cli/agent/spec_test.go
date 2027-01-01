@@ -22,8 +22,7 @@ import (
 )
 
 const (
-	specPath      = authtest.AgentsPath + "/mine/spec"
-	revisionsPath = authtest.AgentsPath + "/agent-1/spec/revisions"
+	specPath = authtest.AgentsPath + "/mine/spec"
 
 	sentTo = "to Musher, which keeps a copy for the members of your organization to read"
 )
@@ -33,6 +32,8 @@ type specOffice struct {
 	kept []string
 	// got are the documents that arrived, taken or not.
 	got []string
+	// isMoved says that a person moved the spec into Musher.
+	isMoved bool
 	// isPerson says that the caller is no agent.
 	isPerson bool
 	// refuses answers a document in place of all that, when its status is not 0.
@@ -86,15 +87,25 @@ func takesSpecs(fake *authtest.AgentPlatform) *specOffice {
 		}
 	}
 
-	fake.Serves[revisionsPath] = func(w http.ResponseWriter, _ *http.Request) {
+	// A test that says itself what Musher keeps is believed.
+	if _, isSaid := fake.Answers[ownSpecPath]; isSaid {
+		return office
+	}
+
+	fake.Serves[ownSpecPath] = func(w http.ResponseWriter, _ *http.Request) {
+		home := "AGENT_DOCUMENT"
+		if office.isMoved {
+			home = client.SpecManagedByMusher
+		}
+
 		if len(office.kept) == 0 {
-			fmt.Fprint(w, authtest.PageOf())
+			fmt.Fprint(w, `{"managedBy": null, "spec": null}`)
 
 			return
 		}
 
 		digest := sha256.Sum256([]byte(office.kept[len(office.kept)-1]))
-		fmt.Fprint(w, authtest.PageOf(fmt.Sprintf(`{"revision": %d, "sha256": %q}`, len(office.kept), hex.EncodeToString(digest[:]))))
+		fmt.Fprintf(w, `{"managedBy": %q, "spec": {"revision": %d, "sha256": %q}}`, home, len(office.kept), hex.EncodeToString(digest[:]))
 	}
 
 	return office
@@ -262,7 +273,8 @@ func TestAMusherThatDoesNotKnowExpertise(t *testing.T) {
 // TestASpecKeptInMusherStopsNothing: both commands say it once, and go on as if the file had
 // been taken.
 func TestASpecKeptInMusherStopsNothing(t *testing.T) {
-	const kept = "This agent's spec is kept in Musher now, so Musher kept nothing of .musher/agent.yaml. The agent here still runs with that file"
+	const kept = "This agent's spec is kept in Musher now, so Musher kept nothing of .musher/agent.yaml. The agent here still runs with that file. " +
+		"To start it from the spec in Musher, run 'musher agent run balto --from-musher'"
 
 	locked := func(office *specOffice) {
 		office.refuses.status = http.StatusConflict
@@ -297,6 +309,33 @@ func TestASpecKeptInMusherStopsNothing(t *testing.T) {
 			wantConnected(t, stderr, connected)
 			wantFile(t, "briefing", "Balto never deploys.")
 		})
+	}
+}
+
+// TestTheFileOfAMovedSpec is still the same as the spec in Musher, right after the move. Each
+// start says where the original is now, and the file stays here.
+func TestTheFileOfAMovedSpec(t *testing.T) {
+	fake := newStartPlatform(t, keepsWhatItGot)
+	fake.SignIn(t)
+
+	office := takesSpecs(fake)
+
+	if stderr, err := begin(t, nil); err != nil || !strings.Contains(stderr, "Sent the spec, revision 1") {
+		t.Fatalf("before the move: %q, %v", stderr, err)
+	}
+
+	office.isMoved = true
+	sent := len(office.got)
+
+	for range 2 {
+		stderr, err := begin(t, nil)
+		if err != nil || strings.Count(stderr, "run 'musher agent run balto --from-musher'") != 1 {
+			t.Errorf("after the move: %q, %v", stderr, err)
+		}
+	}
+
+	if len(office.got) != sent {
+		t.Errorf("it sent %q", office.got[sent:])
 	}
 }
 

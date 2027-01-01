@@ -14,7 +14,6 @@ import (
 type AgentSpecAPI interface {
 	SendAgentSpec(ctx context.Context, orgID, text string) (*client.AgentSpecSent, error)
 	GetAgentSpec(ctx context.Context, orgID, agentID string) (*client.AgentSpec, error)
-	ListAgentSpecRevisions(ctx context.Context, orgID, agentID string, limit int, cursor string) (*client.Page[client.AgentSpecRevision], error)
 }
 
 // ErrSpecKeptInMusher is that a person moved the spec into Musher, which takes no file for it
@@ -112,12 +111,16 @@ func (s *Service) SendAgentSpec(ctx context.Context, spec *AgentSpec) (*client.A
 // An agent's key may not read what Musher has, so then it may.
 func (s *Service) wantsAgentSpec(ctx context.Context, organizationID string, spec *AgentSpec) (bool, error) {
 	if spec.AgentID != "" {
-		page, err := s.api.ListAgentSpecRevisions(ctx, organizationID, spec.AgentID, 1, "")
-		if err == nil {
-			return len(page.Data) == 0 || page.Data[0].SHA256 != spec.SHA256, nil
-		}
+		found, err := s.api.GetAgentSpec(ctx, organizationID, spec.AgentID)
 
-		if statusOf(err) != statusForbidden {
+		switch {
+		// Also when it is the same text, which is not sent: nobody would hear that the file
+		// is not the original any more.
+		case err == nil && found.ManagedBy == client.SpecManagedByMusher:
+			return false, ErrSpecKeptInMusher
+		case err == nil:
+			return found.Spec == nil || found.Spec.SHA256 != spec.SHA256, nil
+		case statusOf(err) != statusForbidden:
 			return false, specNotTaken(err, spec)
 		}
 	}

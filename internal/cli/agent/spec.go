@@ -29,8 +29,8 @@ const specPause = time.Minute
 // specToSend is the spec of an agent, on its way to Musher.
 type specToSend struct {
 	spec *platform.AgentSpec
-	// file is the spec as a person is told of it.
-	file string
+	// file is the spec as a person is told of it, and slug the agent it is about.
+	file, slug string
 	// isElsewhere says that Musher keeps the spec by itself, and takes no file for it.
 	isElsewhere bool
 
@@ -62,7 +62,7 @@ func newSpecToSend(agent *project.Agent, file string, acting *client.Agent) *spe
 		spec.AgentID = acting.ID
 	}
 
-	return &specToSend{spec: spec, file: wording.Printable(file)}
+	return &specToSend{spec: spec, file: wording.Printable(file), slug: agent.Slug}
 }
 
 // send sends the spec if Musher does not have it. It answers a line for the person: that it
@@ -87,7 +87,7 @@ func (s *specToSend) send(ctx context.Context, reporter *agentReporter) (news st
 		s.isElsewhere = true
 
 		return "This agent's spec is kept in Musher now, so Musher kept nothing of " + s.file + ". " +
-			"The agent here still runs with that file. To get the spec in Musher, download it from the agent's page", nil
+			"The agent here still runs with that file. To start it from the spec in Musher, run 'musher agent run " + s.slug + " --from-musher'", nil
 	// Somebody may have signed in again by the next report.
 	case mayPass(err) || clierrors.ExitsWith(err, clierrors.ExitAuth):
 		s.waiting = true

@@ -24,7 +24,9 @@ type fakeSpecs struct {
 
 	// newest is the digest of what the agent has sent, or "".
 	newest string
-	// unread refuses the list, empty the empty document, and text all others.
+	// managedBy is where the spec is changed.
+	managedBy string
+	// unread refuses to read it, empty the empty document, and text all others.
 	unread, empty, text error
 	isOld               bool
 
@@ -35,21 +37,19 @@ func (*fakeSpecs) ListOrganizations(context.Context) ([]client.Organization, err
 	return acme(), nil
 }
 
-func (f *fakeSpecs) ListAgentSpecRevisions(
-	_ context.Context, orgID, agentID string, limit int, _ string,
-) (*client.Page[client.AgentSpecRevision], error) {
-	f.calls = append(f.calls, "list "+orgID+" "+agentID)
+func (f *fakeSpecs) GetAgentSpec(_ context.Context, orgID, agentID string) (*client.AgentSpec, error) {
+	f.calls = append(f.calls, "read "+orgID+" "+agentID)
 
 	if f.unread != nil {
 		return nil, f.unread
 	}
 
-	page := &client.Page[client.AgentSpecRevision]{}
-	if f.newest != "" && limit == 1 {
-		page.Data = []client.AgentSpecRevision{{Revision: 3, SHA256: f.newest}}
+	found := &client.AgentSpec{ManagedBy: f.managedBy}
+	if f.newest != "" {
+		found.Spec = &client.AgentSpecDocument{Revision: 3, SHA256: f.newest}
 	}
 
-	return page, nil
+	return found, nil
 }
 
 func (f *fakeSpecs) SendAgentSpec(_ context.Context, orgID, text string) (*client.AgentSpecSent, error) {
@@ -106,7 +106,7 @@ func TestSendAgentSpec(t *testing.T) {
 	t.Parallel()
 
 	const (
-		list  = "list org-1 agent-1"
+		read  = "read org-1 agent-1"
 		probe = "send org-1 "
 		send  = "send org-1 the text"
 	)
@@ -120,15 +120,15 @@ func TestSendAgentSpec(t *testing.T) {
 		calls   []string
 		isSent  bool
 	}{
-		"the first one":                {&fakeSpecs{}, "agent-1", []string{list, send}, true},
-		"another text":                 {&fakeSpecs{newest: "abd"}, "agent-1", []string{list, send}, true},
-		"the same text":                {&fakeSpecs{newest: "abc"}, "agent-1", []string{list}, false},
-		"not offered here":             {&fakeSpecs{unread: off}, "agent-1", []string{list}, false},
-		"an agent that may not read":   {&fakeSpecs{unread: refusal(http.StatusForbidden, "forbidden", nil), empty: anAgent}, "agent-1", []string{list, probe, send}, true},
+		"the first one":                {&fakeSpecs{}, "agent-1", []string{read, send}, true},
+		"another text":                 {&fakeSpecs{newest: "abd"}, "agent-1", []string{read, send}, true},
+		"the same text":                {&fakeSpecs{newest: "abc"}, "agent-1", []string{read}, false},
+		"not offered here":             {&fakeSpecs{unread: off}, "agent-1", []string{read}, false},
+		"an agent that may not read":   {&fakeSpecs{unread: refusal(http.StatusForbidden, "forbidden", nil), empty: anAgent}, "agent-1", []string{read, probe, send}, true},
 		"an agent's key":               {&fakeSpecs{empty: anAgent}, "", []string{probe, send}, true},
 		"an agent's key, the same":     {&fakeSpecs{empty: anAgent, isOld: true}, "", []string{probe, send}, false},
 		"an agent's key, not offered":  {&fakeSpecs{empty: off}, "", []string{probe}, false},
-		"turned off after the look up": {&fakeSpecs{text: off}, "agent-1", []string{list, send}, false},
+		"turned off after the look up": {&fakeSpecs{text: off}, "agent-1", []string{read, send}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -188,6 +188,27 @@ func TestASpecThatMusherKeeps(t *testing.T) {
 			_, err := platform.New(test.api, platform.Scope{}).SendAgentSpec(t.Context(), &platform.AgentSpec{Text: "the text", AgentID: "agent-1"})
 			if err == nil || errors.Is(err, platform.ErrSpecKeptInMusher) != test.want {
 				t.Errorf("got %v", err)
+			}
+		})
+	}
+}
+
+// TestAMovedSpecStaysHere: who keeps the spec is known before anything is sent, and said for
+// the same text too.
+func TestAMovedSpecStaysHere(t *testing.T) {
+	t.Parallel()
+
+	for name, newest := range map[string]string{"the same text": "abc", "another text": "abd"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			api := &fakeSpecs{newest: newest, managedBy: client.SpecManagedByMusher}
+
+			_, err := platform.New(api, platform.Scope{}).SendAgentSpec(t.Context(), &platform.AgentSpec{
+				Text: "the text", SHA256: "abc", AgentID: "agent-1", Before: func() { t.Error("it said that the file is sent") },
+			})
+			if !errors.Is(err, platform.ErrSpecKeptInMusher) || !slices.Equal(api.calls, []string{"read org-1 agent-1"}) {
+				t.Errorf("got %v, called %q", err, api.calls)
 			}
 		})
 	}

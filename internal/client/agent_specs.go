@@ -7,9 +7,8 @@ import (
 
 // Stable route templates for the specs of agents.
 const (
-	routeOwnSpec            = "/v1/organizations/{org}/agents/mine/spec"
-	routeAgentSpec          = "/v1/organizations/{org}/agents/{agent}/spec"
-	routeAgentSpecRevisions = "/v1/organizations/{org}/agents/{agent}/spec/revisions"
+	routeOwnSpec   = "/v1/organizations/{org}/agents/mine/spec"
+	routeAgentSpec = "/v1/organizations/{org}/agents/{agent}/spec"
 )
 
 // Problem slugs about the metadata.slug of a spec: it is not the one its agent has, or it is
@@ -18,13 +17,6 @@ const (
 	SlugAgentSlugMismatch = "agent-slug-mismatch"
 	SlugAgentSlugTaken    = "agent-slug-taken"
 )
-
-// AgentSpecRevision is one agent.yaml that an agent sent, without its text.
-type AgentSpecRevision struct {
-	Revision int `json:"revision"`
-	// SHA256 is the digest of the text's bytes, in lowercase hex.
-	SHA256 string `json:"sha256"`
-}
 
 // AgentSpecSent is the revision that holds what an agent sent.
 type AgentSpecSent struct {
@@ -46,8 +38,9 @@ type AgentSpec struct {
 
 // AgentSpecDocument is one revision of an agent's spec, with its text.
 type AgentSpecDocument struct {
-	AgentSpecRevision
-
+	Revision int `json:"revision"`
+	// SHA256 is the digest of the text's bytes, in lowercase hex.
+	SHA256   string `json:"sha256"`
 	Document string `json:"document"`
 }
 
@@ -79,20 +72,4 @@ func (c *Client) GetAgentSpec(ctx context.Context, orgID, agentID string) (*Agen
 	})
 
 	return spec, err
-}
-
-// ListAgentSpecRevisions returns one page of what an agent sent, the newest first. An
-// agent signed in as itself reads only its own, and an agent's key none.
-func (c *Client) ListAgentSpecRevisions(
-	ctx context.Context, orgID, agentID string, limit int, cursor string,
-) (*Page[AgentSpecRevision], error) {
-	page, _, err := do[Page[AgentSpecRevision]](ctx, c, request{
-		method: http.MethodGet,
-		path:   []string{"v1", "organizations", orgID, "agents", agentID, "spec", "revisions"},
-		query:  pageQuery(limit, cursor),
-		op:     routeAgentSpecRevisions,
-		once:   true,
-	})
-
-	return page, err
 }

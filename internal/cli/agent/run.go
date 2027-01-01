@@ -97,10 +97,10 @@ Musher is also sent the spec, whole and byte for byte with its comments, when it
 have this text of it yet, so keep secrets out of it. It keeps each text it was sent, and
 members of your organization who may see its agents can read them. The file here stays
 the original, until a person moves the spec into Musher. From then on Musher keeps
-nothing of the file, the command says so, and the agent here still runs with it: to get
-the spec in Musher, download it from the agent's page. The spec stays here with
---no-connect, with the key of a person, and where the organization does not have this
-turned on. The desk's file is never sent.
+nothing of the file, the command says so, and the agent here still runs with it. To start
+it from the spec in Musher, name its slug. The spec stays here with --no-connect, with
+the key of a person, and where the organization does not have this turned on. The desk's
+file is never sent.
 
 On Codex a conversation that began earlier cannot be resumed, because it would keep the
 instructions it began with. What Codex saves of your choices in a run, such as to trust
@@ -170,7 +170,7 @@ func newAgentRunCmd(factory kit.Factory) *cobra.Command {
   musher agent run agents/atlas -- "Look at what broke CI last night"`,
 		Operations: []string{
 			"list_organizations", "list_organization_agents", "list_own_desk_staffings", "read_held_desk",
-			"get_agent_spec", "list_agent_spec_revisions", "send_agent_spec", "report_agent_health",
+			"get_agent_spec", "send_agent_spec", "report_agent_health",
 		},
 		// It signs in itself, as the agent, and runs without.
 		Local: true,

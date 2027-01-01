@@ -9,8 +9,8 @@
     "sha256": "062ce33068a7e8b5de653bd346630ef2bb4cc18e3653b46ba7b92f7effd7e413"
   },
   "counts": {
-    "mapped": 134,
-    "planned": 400,
+    "mapped": 133,
+    "planned": 401,
     "excluded": 85,
     "total": 619
   },
@@ -313,7 +313,7 @@
     {"id": "list_agent_key_pairs", "method": "GET", "path": "/v1/organizations/{organization_id}/hosted-agents/{agent_id}/key-pairs", "status": "planned", "group": "agent"},
     {"id": "list_agent_keys", "method": "GET", "path": "/v1/organizations/{organization_id}/agents/{agent_id}/keys", "status": "excluded", "reason": "Agent keys are managed in the Console only."},
     {"id": "list_agent_service_tokens", "method": "GET", "path": "/v1/organizations/{organization_id}/hosted-agents/{agent_id}/service-tokens", "status": "planned", "group": "agent"},
-    {"id": "list_agent_spec_revisions", "method": "GET", "path": "/v1/organizations/{organization_id}/agents/{agent_id}/spec/revisions", "status": "mapped", "command": "agent link"},
+    {"id": "list_agent_spec_revisions", "method": "GET", "path": "/v1/organizations/{organization_id}/agents/{agent_id}/spec/revisions", "status": "planned", "group": "agent"},
     {"id": "list_ai_models", "method": "GET", "path": "/v1/ai-models", "status": "planned", "group": "model"},
     {"id": "list_api_keys", "method": "GET", "path": "/v1/organizations/{organization_id}/api-keys", "status": "planned", "command": "api-key list"},
     {"id": "list_assigned_tasks", "method": "GET", "path": "/v1/assigned-tasks", "status": "planned", "group": "assistant"},
