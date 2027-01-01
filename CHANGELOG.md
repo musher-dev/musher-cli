@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.14](https://github.com/musher-dev/musher-cli/compare/v0.9.13...v0.9.14) (2027-01-01)
+
+
+### Features
+
+* **cli:** sign an agent in when it is started by its slug ([#344](https://github.com/musher-dev/musher-cli/issues/344)) ([196e2e6](https://github.com/musher-dev/musher-cli/commit/196e2e61889ae4e9356cea4d15c8b2e7b444ec63))
+
 ## [0.9.13](https://github.com/musher-dev/musher-cli/compare/v0.9.12...v0.9.13) (2027-01-01)
 
 
