@@ -171,6 +171,20 @@ type Agent struct {
 	Title       string            `json:"title"`
 	IsCaller    bool              `json:"isCaller"`
 	Connections []AgentConnection `json:"connections"`
+	// ConnectionStatus is AgentConnected while one of the connections lets the agent in, and
+	// "" for an agent that nobody signed in.
+	ConnectionStatus string `json:"connectionStatus,omitempty"`
+	// RunsOnHostedAgentID is the hosted agent it runs on, or "" for one that runs elsewhere.
+	RunsOnHostedAgentID string `json:"runsOnHostedAgentId,omitempty"`
+	// Reporting is null for an agent that Musher runs, and where reports are switched off.
+	Reporting *AgentReporting `json:"reporting"`
+}
+
+// AgentReporting is whether an agent that runs elsewhere says how it is. One that does
+// not may still be working.
+type AgentReporting struct {
+	Status         string  `json:"status"`
+	LastReportedAt APITime `json:"lastReportedAt"`
 }
 
 // AgentConnection is one sign-in that a member approved for an agent.

@@ -65,7 +65,10 @@ MAPPED = {
     "replica get": "get_replica",
     "replica restart": "restart_replica",
     "replica list": "list_replicas",
+    "agent list": "list_hosted_agents list_organization_agents",
+    "agent get": "get_agent_health_report get_agent_staffing",
     "agent link": "list_agent_spec_revisions send_agent_spec",
+    "agent run": "get_agent_spec",
     "agent report": "report_agent_health",
     "desk list": "list_desks",
     "desk get": "get_desk",
@@ -212,7 +215,7 @@ OPERATION_GROUPS = {
     """,
     "organization": """
         close_desk confirm_access_requirements create_publication decline_access_request
-        get_agent_staffing list_access_requests list_desk_staffings list_staffings mark_access_given
+        list_access_requests list_desk_staffings list_staffings mark_access_given
         read_staffed_desk request_access
         report_desk_access
     """,
@@ -280,6 +283,7 @@ EXCLUDED = {
     "Approving what the assistant may do stays in the Console, where the plan is shown.": """
         approve_action_plan reject_action_plan
     """,
+    "`agent get` finds the agent in the list, which says the same of it.": "get_agent",
     "Agent keys are managed in the Console only.": "issue_agent_key list_agent_keys revoke_agent_key",
     "Watching an agent's computer needs the Console's live view.": """
         get_computer_watch start_computer_watch stop_computer_watch

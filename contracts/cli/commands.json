@@ -111,8 +111,8 @@
     },
     {
       "path": "musher agent",
-      "short": "Run an agent on this machine, and tell Musher how it is",
-      "long": "Run an agent on a machine Musher does not host, and tell Musher how it is.\n\nrun starts an agent from its spec. link and report say how one that already runs is.",
+      "short": "See your agents, and run one on this machine",
+      "long": "See the organization's agents, and run one on a machine Musher does not host.\n\nlist and get say which agents there are, and how each is. run starts an agent\nfrom its spec. link and report say how one that already runs is.",
       "usage": "musher agent [flags]",
       "arguments": [],
       "examples": [],
@@ -132,6 +132,56 @@
           "type": "bool",
           "default": "false",
           "usage": "help for agent",
+          "persistent": false,
+          "offerings": []
+        }
+      ]
+    },
+    {
+      "path": "musher agent get",
+      "short": "Get how an agent is and which desk it staffs",
+      "long": "Get an agent: what runs it, how it is and which desk it staffs.\n\nName the agent by its slug, its name or its id.",
+      "usage": "musher agent get <agent> [flags]",
+      "arguments": [
+        {
+          "name": "agent",
+          "required": true,
+          "repeats": false
+        }
+      ],
+      "examples": [
+        {
+          "description": "",
+          "command": "musher agent get atlas"
+        },
+        {
+          "description": "",
+          "command": "musher agent get atlas --json | jq '.health.conditions'"
+        }
+      ],
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "audience": "user",
+      "lifecycle": "one-shot",
+      "offerings": [
+        "FT-101"
+      ],
+      "operations": [
+        "list_organizations",
+        "list_organization_agents",
+        "list_hosted_agents",
+        "get_agent_health_report",
+        "get_agent_staffing",
+        "get_desk"
+      ],
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for get",
           "persistent": false,
           "offerings": []
         }
@@ -229,6 +279,47 @@
           "type": "bool",
           "default": "false",
           "usage": "Send one report and exit, with 0 if Musher took it",
+          "persistent": false,
+          "offerings": []
+        }
+      ]
+    },
+    {
+      "path": "musher agent list",
+      "short": "List the organization's agents, and how each is",
+      "long": "List the organization's agents: those Musher hosts, and those that run elsewhere.\n\nAn agent that runs elsewhere says itself how it is. One that is not reporting may\nstill be working. Members' own agents are listed when you may see them.",
+      "usage": "musher agent list [flags]",
+      "arguments": [],
+      "examples": [
+        {
+          "description": "",
+          "command": "musher agent list"
+        },
+        {
+          "description": "",
+          "command": "musher agent list --json | jq -r '.data[] | select(.isHosted) | .displayName'"
+        }
+      ],
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "audience": "user",
+      "lifecycle": "one-shot",
+      "offerings": [
+        "FT-101"
+      ],
+      "operations": [
+        "list_organizations",
+        "list_organization_agents",
+        "list_hosted_agents"
+      ],
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for list",
           "persistent": false,
           "offerings": []
         }
