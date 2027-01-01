@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.10.0](https://github.com/musher-dev/musher-cli/compare/v0.9.17...v0.10.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **cli:** `musher hosted-agent list`, `get`, `create`, `update`, `stop`, `resume`, `restart` and `delete` are `musher agent …`. The old names fail with exit code 64 and say what to type. `hosted-agent chat-bridge run`, which images start, keeps its name.
+
+### Features
+
+* **cli:** manage every agent with musher agent ([#353](https://github.com/musher-dev/musher-cli/issues/353)) ([68b9454](https://github.com/musher-dev/musher-cli/commit/68b9454973ff33c00e2158d111d5e0497c401a97))
+
 ## [0.9.17](https://github.com/musher-dev/musher-cli/compare/v0.9.16...v0.9.17) (2027-01-01)
 
 
