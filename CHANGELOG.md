@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.17](https://github.com/musher-dev/musher-cli/compare/v0.9.16...v0.9.17) (2027-01-01)
+
+
+### Features
+
+* **cli:** let an agent say what it reaches ([#354](https://github.com/musher-dev/musher-cli/issues/354)) ([6ea2c32](https://github.com/musher-dev/musher-cli/commit/6ea2c322917d629fd0e08175637093740830a0c1))
+
 ## [0.9.16](https://github.com/musher-dev/musher-cli/compare/v0.9.15...v0.9.16) (2027-01-01)
 
 
