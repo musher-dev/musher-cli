@@ -150,9 +150,17 @@ func runWhole(t *testing.T, fake *authtest.AgentPlatform, arguments ...string) e
 
 	root := newRootCmdWithOutput(out)
 	root.SetArgs(arguments)
-	err := root.ExecuteContext(t.Context())
+	cmd, err := root.ExecuteContextC(t.Context())
 
 	person.Wait()
+
+	// A command that fails leaves its log file to the end of the program. A test goes on, and
+	// Windows removes no file that is open.
+	if err != nil && cmd.PostRunE != nil {
+		if closeErr := cmd.PostRunE(cmd, nil); closeErr != nil {
+			t.Errorf("close the log: %v", closeErr)
+		}
+	}
 
 	return err //nolint:wrapcheck // the command's own
 }
