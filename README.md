@@ -46,7 +46,7 @@ go install github.com/musher-dev/musher-cli/cmd/musher@latest
 
 For an image in which an agent works there is a **slim edition**, for Linux: `musher_<version>_linux_<arch>_slim.tar.gz`
 in [each release](https://github.com/musher-dev/musher-cli/releases). It has `mcp`, `desk`, `agent`,
-`hosted-agent`, `auth` and `version`, does not build images, and never updates itself: pin its version, and check it against `checksums.txt`.
+`auth`, `version` and `hosted-agent chat-bridge`, does not build images, and never updates itself: pin its version, and check it against `checksums.txt`.
 
 ## Quick start
 

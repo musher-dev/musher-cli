@@ -38,6 +38,7 @@ type API interface {
 	AgentAPI
 	AgentSpecAPI
 	AgentOverviewAPI
+	HostedAgentAPI
 	DeskAPI
 	DeskWriterAPI
 	CatalogAPI

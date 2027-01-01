@@ -12,8 +12,8 @@ import (
 	versioncmd "github.com/musher-dev/musher-cli/internal/cli/version"
 )
 
-// slimLacks are the root commands of the full edition that the slim one has not. The
-// packages that make them are not linked, so a test compares this with them.
+// slimLacks are the commands of the full edition that the slim one has not, each with all
+// below it. The packages that make them are not linked, so a test compares this with them.
 var slimLacks = []string{
 	"init", "validate", "build", "deploy",
 	"deployment", "status", "logs", "replica",
@@ -21,6 +21,9 @@ var slimLacks = []string{
 	"listing", "blueprint", "component",
 	"config", "doctor", "update", "completion",
 	"runner",
+	// People manage hosted agents, and not the agents in such an image.
+	"hosted-agent list", "hosted-agent get", "hosted-agent create", "hosted-agent update",
+	"hosted-agent stop", "hosted-agent resume", "hosted-agent restart", "hosted-agent delete",
 }
 
 // newSlimProgram lists the commands of the slim edition, for images in which agents work

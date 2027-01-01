@@ -2101,6 +2101,52 @@
     ],
     "type": "object"
    },
+   "ChangeAgentModelRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "backgroundModel": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "spendCapMicros": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object"
+   },
    "ClaimDeskWorklistRequest": {
     "additionalProperties": false,
     "properties": {
@@ -2209,6 +2255,56 @@
     },
     "required": [
      "outcome"
+    ],
+    "type": "object"
+   },
+   "CommissionAgentRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "backgroundModel": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "personal": {
+      "type": "boolean"
+     },
+     "spendCapMicros": {
+      "type": "integer"
+     },
+     "templateId": {
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "spendCapMicros",
+     "templateId"
     ],
     "type": "object"
    },
@@ -7324,6 +7420,115 @@
     ],
     "type": "object"
    },
+   "HostedAgentCostPartResponse": {
+    "properties": {
+     "amountMicros": {
+      "type": "integer"
+     },
+     "basis": {
+      "enum": [
+       "METERED",
+       "REPORTED"
+      ],
+      "type": "string"
+     },
+     "unit": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "amountMicros",
+     "basis",
+     "unit"
+    ],
+    "type": "object"
+   },
+   "HostedAgentCostResponse": {
+    "properties": {
+     "compute": {
+      "$ref": "#/components/schemas/HostedAgentCostPartResponse"
+     },
+     "modelCredit": {
+      "$ref": "#/components/schemas/HostedAgentCostPartResponse"
+     },
+     "outsideGateway": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/HostedAgentCostPartResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "since": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "storage": {
+      "$ref": "#/components/schemas/HostedAgentCostPartResponse"
+     },
+     "until": {
+      "format": "date-time",
+      "type": "string"
+     }
+    },
+    "required": [
+     "compute",
+     "modelCredit",
+     "outsideGateway",
+     "since",
+     "storage",
+     "until"
+    ],
+    "type": "object"
+   },
+   "HostedAgentDayUsageResponse": {
+    "properties": {
+     "cacheHitRatio": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "cacheReadTokens": {
+      "type": "integer"
+     },
+     "cacheWriteTokens": {
+      "type": "integer"
+     },
+     "creditChargedMicros": {
+      "type": "integer"
+     },
+     "day": {
+      "type": "string"
+     },
+     "inputTokens": {
+      "type": "integer"
+     },
+     "outputTokens": {
+      "type": "integer"
+     },
+     "requests": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "cacheHitRatio",
+     "cacheReadTokens",
+     "cacheWriteTokens",
+     "creditChargedMicros",
+     "day",
+     "inputTokens",
+     "outputTokens",
+     "requests"
+    ],
+    "type": "object"
+   },
    "HostedAgentListMetaResponse": {
     "properties": {
      "allowedActions": {
@@ -7390,6 +7595,27 @@
     ],
     "type": "object"
    },
+   "HostedAgentModelListResponse": {
+    "properties": {
+     "models": {
+      "items": {
+       "$ref": "#/components/schemas/HostedAgentModelResponse"
+      },
+      "type": "array"
+     },
+     "privateModels": {
+      "items": {
+       "$ref": "#/components/schemas/HostedAgentPrivateModelResponse"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "models",
+     "privateModels"
+    ],
+    "type": "object"
+   },
    "HostedAgentModelRefResponse": {
     "properties": {
      "displayName": {
@@ -7400,6 +7626,98 @@
      }
     },
     "required": [
+     "displayName",
+     "name"
+    ],
+    "type": "object"
+   },
+   "HostedAgentModelResponse": {
+    "properties": {
+     "default": {
+      "type": "boolean"
+     },
+     "displayName": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "promptCache": {
+      "enum": [
+       "FIVE_MINUTES",
+       "ONE_HOUR"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "default",
+     "displayName",
+     "name",
+     "promptCache"
+    ],
+    "type": "object"
+   },
+   "HostedAgentModelUsageResponse": {
+    "properties": {
+     "cacheHitRatio": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "cacheReadTokens": {
+      "type": "integer"
+     },
+     "cacheWriteTokens": {
+      "type": "integer"
+     },
+     "creditChargedMicros": {
+      "type": "integer"
+     },
+     "inputTokens": {
+      "type": "integer"
+     },
+     "model": {
+      "type": "string"
+     },
+     "outputTokens": {
+      "type": "integer"
+     },
+     "requests": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "cacheHitRatio",
+     "cacheReadTokens",
+     "cacheWriteTokens",
+     "creditChargedMicros",
+     "inputTokens",
+     "model",
+     "outputTokens",
+     "requests"
+    ],
+    "type": "object"
+   },
+   "HostedAgentPrivateModelResponse": {
+    "properties": {
+     "default": {
+      "type": "boolean"
+     },
+     "displayName": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "default",
      "displayName",
      "name"
     ],
@@ -7715,6 +8033,123 @@
     ],
     "type": "object"
    },
+   "HostedAgentTemplateBlueprintResponse": {
+    "properties": {
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "revision": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "revision"
+    ],
+    "type": "object"
+   },
+   "HostedAgentTemplateCardListResponse": {
+    "properties": {
+     "templates": {
+      "items": {
+       "$ref": "#/components/schemas/HostedAgentTemplateCardResponse"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "templates"
+    ],
+    "type": "object"
+   },
+   "HostedAgentTemplateCardResponse": {
+    "properties": {
+     "costEstimate": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/HostedAgentTemplateCostEstimateResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "harnessVersion": {
+      "type": "string"
+     },
+     "icon": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/HostedAgentTemplateIconResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "name": {
+      "type": "string"
+     },
+     "slug": {
+      "type": "string"
+     },
+     "summary": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "costEstimate",
+     "harnessVersion",
+     "icon",
+     "name",
+     "slug",
+     "summary"
+    ],
+    "type": "object"
+   },
+   "HostedAgentTemplateCostEstimateResponse": {
+    "properties": {
+     "complete": {
+      "type": "boolean"
+     },
+     "currency": {
+      "type": "string"
+     },
+     "hourlyRate": {
+      "type": "string"
+     },
+     "rateStatus": {
+      "enum": [
+       "PLACEHOLDER",
+       "FINAL"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "complete",
+     "currency",
+     "hourlyRate",
+     "rateStatus"
+    ],
+    "type": "object"
+   },
+   "HostedAgentTemplateDefaultModelResponse": {
+    "properties": {
+     "displayName": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "displayName",
+     "name"
+    ],
+    "type": "object"
+   },
    "HostedAgentTemplateHarnessResponse": {
     "properties": {
      "name": {
@@ -7727,6 +8162,80 @@
     "required": [
      "name",
      "version"
+    ],
+    "type": "object"
+   },
+   "HostedAgentTemplateIconResponse": {
+    "properties": {
+     "height": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "largeUrl": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "thumbnailUrl": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "url": {
+      "type": "string"
+     },
+     "width": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "height",
+     "id",
+     "largeUrl",
+     "thumbnailUrl",
+     "url",
+     "width"
+    ],
+    "type": "object"
+   },
+   "HostedAgentTemplateListResponse": {
+    "properties": {
+     "templates": {
+      "items": {
+       "$ref": "#/components/schemas/HostedAgentTemplateResponse"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "templates"
     ],
     "type": "object"
    },
@@ -7751,6 +8260,173 @@
      "name",
      "revision",
      "slug"
+    ],
+    "type": "object"
+   },
+   "HostedAgentTemplateResponse": {
+    "properties": {
+     "backgroundModel": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/HostedAgentTemplateDefaultModelResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "blueprint": {
+      "$ref": "#/components/schemas/HostedAgentTemplateBlueprintResponse"
+     },
+     "defaultModel": {
+      "$ref": "#/components/schemas/HostedAgentTemplateDefaultModelResponse"
+     },
+     "harness": {
+      "$ref": "#/components/schemas/HostedAgentTemplateHarnessResponse"
+     },
+     "icon": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/HostedAgentTemplateIconResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "listingId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "messagingProtocols": {
+      "items": {
+       "enum": [
+        "TELEGRAM_BOT",
+        "SLACK_APP",
+        "DISCORD_BOT"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "name": {
+      "type": "string"
+     },
+     "promptCache": {
+      "enum": [
+       "FIVE_MINUTES",
+       "ONE_HOUR"
+      ],
+      "type": "string"
+     },
+     "publishedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "revision": {
+      "type": "integer"
+     },
+     "slug": {
+      "type": "string"
+     },
+     "webInterface": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "backgroundModel",
+     "blueprint",
+     "defaultModel",
+     "harness",
+     "icon",
+     "id",
+     "listingId",
+     "messagingProtocols",
+     "name",
+     "promptCache",
+     "publishedAt",
+     "revision",
+     "slug",
+     "webInterface"
+    ],
+    "type": "object"
+   },
+   "HostedAgentUsageCountersResponse": {
+    "properties": {
+     "cacheHitRatio": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "cacheReadTokens": {
+      "type": "integer"
+     },
+     "cacheWriteTokens": {
+      "type": "integer"
+     },
+     "creditChargedMicros": {
+      "type": "integer"
+     },
+     "inputTokens": {
+      "type": "integer"
+     },
+     "outputTokens": {
+      "type": "integer"
+     },
+     "requests": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "cacheHitRatio",
+     "cacheReadTokens",
+     "cacheWriteTokens",
+     "creditChargedMicros",
+     "inputTokens",
+     "outputTokens",
+     "requests"
+    ],
+    "type": "object"
+   },
+   "HostedAgentUsageResponse": {
+    "properties": {
+     "byDay": {
+      "items": {
+       "$ref": "#/components/schemas/HostedAgentDayUsageResponse"
+      },
+      "type": "array"
+     },
+     "byModel": {
+      "items": {
+       "$ref": "#/components/schemas/HostedAgentModelUsageResponse"
+      },
+      "type": "array"
+     },
+     "spendCapMicros": {
+      "type": "integer"
+     },
+     "spentThisMonthMicros": {
+      "type": "integer"
+     },
+     "totals": {
+      "$ref": "#/components/schemas/HostedAgentUsageCountersResponse"
+     }
+    },
+    "required": [
+     "byDay",
+     "byModel",
+     "spendCapMicros",
+     "spentThisMonthMicros",
+     "totals"
     ],
     "type": "object"
    },
@@ -14459,6 +15135,23 @@
     }
    }
   },
+  "/v1/hosted-agent-templates": {
+   "get": {
+    "operationId": "list_hosted_agent_templates",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HostedAgentTemplateCardListResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/organizations": {
    "get": {
     "operationId": "list_organizations",
@@ -16159,6 +16852,40 @@
     }
    }
   },
+  "/v1/organizations/{}/hosted-agent-models": {
+   "get": {
+    "operationId": "list_hosted_agent_models",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HostedAgentModelListResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/hosted-agent-templates": {
+   "get": {
+    "operationId": "list_published_agent_templates",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HostedAgentTemplateListResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/organizations/{}/hosted-agents": {
    "get": {
     "operationId": "list_hosted_agents",
@@ -16227,6 +16954,205 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/HostedAgentListResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "commission_agent",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CommissionAgentRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HostedAgentResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/hosted-agents/{}": {
+   "delete": {
+    "operationId": "retire_agent",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HostedAgentResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "operationId": "get_hosted_agent",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HostedAgentResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "operationId": "change_agent_model",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChangeAgentModelRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HostedAgentResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/hosted-agents/{}/cost": {
+   "get": {
+    "operationId": "get_hosted_agent_cost",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "from",
+      "schema": {
+       "format": "date-time",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "to",
+      "schema": {
+       "format": "date-time",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HostedAgentCostResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/hosted-agents/{}/usage": {
+   "get": {
+    "operationId": "get_hosted_agent_usage",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "from",
+      "schema": {
+       "format": "date-time",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "to",
+      "schema": {
+       "format": "date-time",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HostedAgentUsageResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/hosted-agents/{}:restart": {
+   "post": {
+    "operationId": "restart_agent",
+    "parameters": [],
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HostedAgentResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/hosted-agents/{}:resume": {
+   "post": {
+    "operationId": "resume_agent",
+    "parameters": [],
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HostedAgentResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/hosted-agents/{}:stop": {
+   "post": {
+    "operationId": "stop_agent",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HostedAgentResponse"
         }
        }
       }

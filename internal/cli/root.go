@@ -32,7 +32,8 @@ type Program struct {
 	Groups []Group
 	// Hidden are the commands that no help lists.
 	Hidden []*cobra.Command
-	// Lacks are the root commands of the full edition that this one has not. Each fails
+	// Lacks are the commands of the full edition that this one has not, by what is typed
+	// after musher. The command above each is one that this edition has. Each fails
 	// and says so, or it would read as a typing error.
 	Lacks []string
 	// Updates looks for a new version of the program. Without it nothing does.
@@ -112,7 +113,14 @@ terminal to open the interactive UI.`,
 	rootCmd.AddCommand(program.Hidden...)
 
 	for _, name := range program.Lacks {
-		rootCmd.AddCommand(newLackingCmd(name))
+		above, words := rootCmd, strings.Fields(name)
+		last := len(words) - 1
+
+		for _, word := range words[:last] {
+			above = childOf(above, word)
+		}
+
+		above.AddCommand(newLackingCmd(name, words[last]))
 	}
 
 	if program.Long != "" {
@@ -126,9 +134,21 @@ terminal to open the interactive UI.`,
 	return rootCmd
 }
 
+// childOf is the command of that name below another. A list that names none is a mistake in
+// the program.
+func childOf(cmd *cobra.Command, name string) *cobra.Command {
+	for _, child := range cmd.Commands() {
+		if child.Name() == name {
+			return child
+		}
+	}
+
+	panic("no command " + name + " below " + cmd.CommandPath())
+}
+
 // newLackingCmd stands for a command that only the full edition has. It reads no flag, so
 // that its --help fails too. A help text and exit code 0 would say that it is there.
-func newLackingCmd(name string) *cobra.Command {
+func newLackingCmd(name, last string) *cobra.Command {
 	const install = "https://github.com/musher-dev/musher-cli#install"
 
 	refuse := func(*cobra.Command, []string) error {
@@ -137,7 +157,7 @@ func newLackingCmd(name string) *cobra.Command {
 			"The full edition has it: "+install)
 	}
 
-	cmd := &cobra.Command{Use: name, Hidden: true, DisableFlagParsing: true, Args: refuse, RunE: refuse}
+	cmd := &cobra.Command{Use: last, Hidden: true, DisableFlagParsing: true, Args: refuse, RunE: refuse}
 	cmd.SetHelpTemplate("Only the full edition of musher has '" + name + "': " + install + "\n") // for `musher help <name>`
 
 	return cmd

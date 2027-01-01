@@ -70,11 +70,12 @@
     {"name": "revoke", "meaning": "End access that a key, link or invitation gives.", "insteadOf": ["invalidate"]}
   ],
   "domainVerbs": [
-    {"name": "restart", "nouns": ["deployment", "replica"], "reason": "It replaces running processes and changes no field, so update does not fit."},
+    {"name": "restart", "nouns": ["deployment", "replica", "hosted-agent"], "reason": "It replaces running processes and changes no field, so update does not fit."},
     {"name": "redeploy", "nouns": ["deployment"], "reason": "It starts a new release of the same version. A restart makes no release."},
     {"name": "rollback", "nouns": ["deployment"], "reason": "It returns to an earlier release, chosen from history and not by editing fields."},
     {"name": "suspend", "nouns": ["deployment"], "reason": "It stops the app and its compute charges and keeps its data. Delete would lose the data.", "opposite": "resume"},
-    {"name": "resume", "nouns": ["deployment"], "reason": "It starts a suspended app again. Create would make a second one.", "opposite": "suspend"},
+    {"name": "resume", "nouns": ["deployment", "hosted-agent"], "reason": "It starts a suspended app or a stopped hosted agent again. Create would make a second one.", "opposite": "suspend"},
+    {"name": "stop", "nouns": ["hosted-agent"], "reason": "It stops the agent and its compute charges and keeps its files. Stopped is the state that Musher shows for it, where an app is suspended. Resume starts it again. Delete would lose the files."},
     {"name": "cancel", "nouns": ["deployment", "top-up"], "reason": "It stops something still in progress. Delete is for a thing that exists."},
     {"name": "retry", "nouns": ["deployment", "volume", "shared-volume"], "reason": "It runs a failed step again with the same input. No field changes."},
     {"name": "archive", "nouns": ["environment"], "reason": "It retires an environment and keeps its history. Delete would promise that it is gone."},

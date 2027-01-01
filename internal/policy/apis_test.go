@@ -35,6 +35,7 @@ var apis = map[string]api{
 		},
 		users: map[string]string{
 			"internal/cli":                  "turns its refusals into messages and exit codes",
+			"internal/cli/hosted":           "prints hosted agents and what they cost",
 			"internal/cli/home":             "gives the interactive UI what the platform answers",
 			"internal/agenthealth":          "only the shape of a report; TestAgentHealthReachesNothingElse says which names",
 			"internal/cli/agent":            "prints an agent, and gives the reporter its one call",

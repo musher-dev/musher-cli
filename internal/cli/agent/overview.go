@@ -103,28 +103,13 @@ func runsOn(entry *platform.AgentEntry) string {
 func agentState(entry *platform.AgentEntry, now time.Time) string {
 	switch {
 	case entry.HostedAgent != nil:
-		return hostedState(entry.HostedAgent)
+		return kit.HostedState(entry.HostedAgent)
 	case entry.IsHosted:
 		return ""
 	case entry.Agent.Reporting != nil:
 		return reportingState(entry.Agent.Reporting, now)
 	default:
 		return wording.Phrase(entry.Agent.ConnectionStatus)
-	}
-}
-
-func hostedState(hosted *client.HostedAgent) string {
-	state := wording.Phrase(hosted.Phase)
-
-	switch {
-	case hosted.Attention != nil:
-		return state + ", needs a look"
-	case hosted.Readiness != nil && hosted.Readiness.Status == client.HostedNotReady:
-		return state + ", cannot answer"
-	case hosted.StopReason != "":
-		return state + " (" + wording.Phrase(hosted.StopReason) + ")"
-	default:
-		return state
 	}
 }
 
@@ -222,13 +207,8 @@ func notesOn(agent *platform.AgentOverview) []string {
 	var notes []string
 
 	if hosted := agent.HostedAgent; hosted != nil {
-		switch {
-		case hosted.Attention != nil:
-			notes = append(notes, hosted.Attention.Message)
-		case hosted.Progress != nil:
-			notes = append(notes, hosted.Progress.Message)
-		case hosted.Readiness != nil && hosted.Readiness.Status == client.HostedNotReady:
-			notes = append(notes, hosted.Readiness.Message)
+		if note := platform.HostedAgentNote(hosted); note != "" {
+			notes = append(notes, note)
 		}
 	}
 
