@@ -59,7 +59,7 @@ keep secrets out of it. Musher keeps each text it was sent, and members of your
 organization who may see its agents can read them. The file here stays the original,
 and what Musher keeps changes nothing about the agent. Once a person moved the spec into
 Musher, it keeps nothing of the file any more. The command says so and reports all the
-same, and the spec in Musher can be downloaded from the agent's page. Where an
+same, and names the command that starts the agent from the spec in Musher. Where an
 organization does not have this turned on, the spec stays here. When Musher does not
 take the spec, the command says why and reports all the same.
 
@@ -81,7 +81,7 @@ Like the report, it starts, stops and changes nothing of the agent's.`,
   musher agent link --no-browser
   MUSHER_PROFILE=balto musher agent link
   musher agent link --once`,
-		Operations: []string{"list_organizations", "list_organization_agents", "list_agent_spec_revisions", "send_agent_spec", "report_agent_health"},
+		Operations: []string{"list_organizations", "list_organization_agents", "get_agent_spec", "send_agent_spec", "report_agent_health"},
 		// It signs in itself, as the agent.
 		Local: true,
 		Flags: func(set *pflag.FlagSet) {

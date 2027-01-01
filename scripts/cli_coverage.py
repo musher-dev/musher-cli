@@ -77,7 +77,7 @@ MAPPED = {
     "hosted-agent restart": "restart_agent",
     "hosted-agent delete": "retire_agent",
     "agent get": "get_agent_health_report get_agent_staffing",
-    "agent link": "list_agent_spec_revisions send_agent_spec",
+    "agent link": "send_agent_spec",
     "agent run": "get_agent_spec",
     "agent report": "report_agent_health",
     "desk list": "list_desks",
