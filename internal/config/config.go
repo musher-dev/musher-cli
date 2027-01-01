@@ -4,6 +4,7 @@ package config
 import (
 	"context"
 	"log/slog"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -33,6 +34,8 @@ func FromContext(ctx context.Context) *Config {
 const (
 	// DefaultAPIURL is the default Musher API endpoint.
 	DefaultAPIURL = "https://api.musher.dev"
+	// musherDomain is the domain that Musher serves every environment under.
+	musherDomain = "musher.dev"
 	// DefaultUpdateCheckInterval is the default background update check interval.
 	DefaultUpdateCheckInterval = "24h"
 	// DefaultDeployTimeout is how long 'musher deploy' watches before giving up.
@@ -259,6 +262,23 @@ func (c *Config) All() map[string]any {
 // APIURL returns the configured API URL.
 func (c *Config) APIURL() string {
 	return c.GetString("api.url")
+}
+
+// ConsoleURL returns the address of a page of the Console that belongs to the
+// API in use, such as https://console.staging.musher.dev/forgot-password, or ""
+// when the API's host does not follow Musher's own naming and so names none.
+func (c *Config) ConsoleURL(path string) string {
+	api, err := url.Parse(c.APIURL())
+	if err != nil {
+		return ""
+	}
+
+	domain, ok := strings.CutPrefix(api.Host, "api.")
+	if !ok || (domain != musherDomain && !strings.HasSuffix(domain, "."+musherDomain)) {
+		return ""
+	}
+
+	return "https://console." + domain + path
 }
 
 // CACertFile returns the optional custom CA certificate bundle path.
