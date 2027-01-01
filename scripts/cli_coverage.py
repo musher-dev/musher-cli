@@ -40,8 +40,8 @@ MAPPED = {
     "auth login": "create_session",
     "auth logout": "delete_user_session",
     "deploy": """
-        clone_deployment_from_listing deploy_blueprint get_blueprint_version_deploy_form
-        get_catalog_listing_cost_estimate mint_deployment_events_ticket validate_component
+        add_agent clone_deployment_from_listing deploy_blueprint get_agent_setup get_blueprint_version_deploy_form
+        get_catalog_listing_cost_estimate import_agent_spec mint_deployment_events_ticket validate_component
     """,
     "deployment list": "list_deployments",
     "deployment logs": "list_deployment_log_entries mint_deployment_logs_ticket",
