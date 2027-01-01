@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.10](https://github.com/musher-dev/musher-cli/compare/v0.9.9...v0.9.10) (2027-01-01)
+
+
+### Features
+
+* **cli:** list the organization's agents, and show how one is ([#334](https://github.com/musher-dev/musher-cli/issues/334)) ([20f8d94](https://github.com/musher-dev/musher-cli/commit/20f8d94932f4cc6feb654f424d57eb9ff4c08571))
+
 ## [0.9.9](https://github.com/musher-dev/musher-cli/compare/v0.9.8...v0.9.9) (2027-01-01)
 
 
