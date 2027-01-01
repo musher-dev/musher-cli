@@ -54,7 +54,7 @@ jobs:
       contents: write  # declared by the called workflow
       pull-requests: write  # declared by the called workflow
     # v0.11.5, the release whose commit 80687eb is
-    uses: musher-dev/engineering-conventions/.github/workflows/reusable-release-auto-merge.yml@80687ebe2a8bfceb4e997a470f50fec6eac3609b
+    uses: musher-dev/engineering-conventions/.github/workflows/reusable-release-auto-merge.yml@279c211d9c5183538d8e39d385ffb61db2b24998
     with:
       environment: release
     secrets:
