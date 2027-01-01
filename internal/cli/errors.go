@@ -160,11 +160,12 @@ func renderHealthProbe(out *output.Writer, cliErr *clierrors.CLIError) {
 	cfg := config.Load() // No command context available in error handler; load fresh.
 	result := client.ProbeHealth(context.Background(), cfg.APIURL(), cfg.CACertFile())
 
-	if result.Reachable {
-		if cliErr.Hint != "" {
-			out.Info("%s", cliErr.Hint)
-		}
+	// What the command itself advises counts most when Musher is away.
+	if cliErr.Hint != "" {
+		out.Info("%s", cliErr.Hint)
+	}
 
+	if result.Reachable {
 		out.Print("\n")
 		out.Muted("  API Status")
 		out.Success("  %s is reachable (%dms)", result.Host, result.Latency.Milliseconds())

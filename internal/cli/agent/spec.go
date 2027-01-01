@@ -186,7 +186,8 @@ func whyNot(trouble *clierrors.CLIError) string {
 // sendSpec sends the spec of an agent that is about to start, in what is left of the time
 // that Musher may be asked. Nothing that goes wrong keeps the agent from starting.
 func (c *connection) sendSpec(ctx context.Context, out *output.Writer, plan *runPlan) {
-	if c == nil || !c.checked {
+	// Musher has the spec that it gave.
+	if c == nil || !c.checked || plan.Revision > 0 {
 		return
 	}
 

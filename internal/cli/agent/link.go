@@ -126,7 +126,9 @@ func linkAgent(ctx context.Context, signIn signedIn, c *kit.Call, flags *reportF
 type agentSpec struct {
 	*project.Agent
 
-	File string
+	// File is "" for a spec that is kept in Musher, and Revision then says which it is.
+	File     string
+	Revision int
 }
 
 // readAgentSpec finds and checks an agent's spec for a command, which says what does not
@@ -155,9 +157,14 @@ func readAgentSpec(command, path, otherwise string) (*agentSpec, error) {
 		}
 	}
 
+	return &agentSpec{Agent: trimmed(spec), File: filepath.ToSlash(file)}, nil
+}
+
+// trimmed is an agent whose name and title have no space around them.
+func trimmed(spec *project.Agent) *project.Agent {
 	spec.DisplayName, spec.Title = strings.TrimSpace(spec.DisplayName), strings.TrimSpace(spec.Title)
 
-	return &agentSpec{Agent: spec, File: filepath.ToSlash(file)}, nil
+	return spec
 }
 
 // who names an agent for a person, with its role.

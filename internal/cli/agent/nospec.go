@@ -12,6 +12,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/env"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/harness"
+	"github.com/musher-dev/musher-cli/internal/harnesssetup"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/rundir"
 	"github.com/musher-dev/musher-cli/internal/safeio"
@@ -24,6 +25,15 @@ func (f *runFlags) check() error {
 	switch {
 	case f.stopTimeout <= 0:
 		return clierrors.UsageFailure("--stop-timeout has to be longer than nothing", "Leave it out, or give it a time such as 25s")
+	case f.fromMusher && f.path == "":
+		return clierrors.UsageFailure("--from-musher needs the slug of an agent", "Name it: musher agent run <slug> --from-musher")
+	case f.fromMusher && !isSlug(f.path):
+		return clierrors.UsageFailure(wording.Printable(f.path)+" is not the slug of an agent", "A slug has lowercase letters, digits and hyphens. The agent's page shows it")
+	case f.fromMusher && f.allowNoSpec:
+		return clierrors.UsageFailure("--from-musher does not go with --allow-no-spec", "--allow-no-spec is about a file that may be missing")
+	case f.alone && f.slugInMusher() != "":
+		return clierrors.UsageFailure("There is no agent's spec at "+wording.Printable(f.path)+" here, and --no-connect leaves Musher out",
+			"Name an agent.yaml or its folder, or leave out --no-connect to read the spec of the agent "+f.path+" in Musher")
 	case !f.allowNoSpec:
 		return nil
 	case f.path == "" || f.harness == "":
@@ -101,9 +111,9 @@ func planWithoutSpec(ctx context.Context, flags *runFlags, lacks string) (*runPl
 	}
 
 	if _, isHermes := chosen.(harness.Hermes); isHermes {
-		home, homeErr := hermesHome()
+		home, homeErr := harnesssetup.HermesHome()
 		if homeErr != nil {
-			return nil, homeErr
+			return nil, homeErr //nolint:wrapcheck // it says what failed
 		}
 
 		made.left = stillThere([]string{harness.HermesBriefing(home)})
@@ -126,12 +136,12 @@ func stillThere(places []string) []string {
 // briefingsLeft are the briefings that runs left in the workspaces of OpenClaw's agents. A
 // run that was killed leaves one, and the owner's settings may still name it.
 func briefingsLeft(ctx context.Context) ([]string, error) {
-	ctx, stop := context.WithTimeout(ctx, openClawPatience)
+	ctx, stop := context.WithTimeout(ctx, harnesssetup.OpenClawPatience)
 	defer stop()
 
-	agents, err := askOpenClaw(ctx, "agents", "list", "--json")
+	agents, err := harnesssetup.AskOpenClaw(ctx, "agents", "list", "--json")
 	if err != nil {
-		return nil, err
+		return nil, err //nolint:wrapcheck // it says what failed
 	}
 
 	places, err := harness.OpenClawBriefings(agents)

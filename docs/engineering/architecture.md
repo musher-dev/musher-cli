@@ -123,7 +123,7 @@ An arrow means "may import". Every layer may import the foundation, and none may
 flowchart TD
     cmd["<b>Commands</b><br/>cmd/musher, internal/cli, internal/cli/kit, internal/cli/meta,<br/>internal/cli/source, internal/cli/signin, internal/cli/clitest,<br/>internal/cli/agent, internal/cli/auth, internal/cli/catalog,<br/>internal/cli/config, internal/cli/configure, internal/cli/deployment,<br/>internal/cli/desk, internal/cli/home, internal/cli/hostedagent,<br/>internal/cli/machine, internal/cli/mcp, internal/cli/project,<br/>internal/cli/runner, internal/cli/version"]
     front["<b>Presentation</b><br/>output, prompt, tui, doctor"]
-    cases["<b>Use cases</b><br/>platform, workflow, runner,<br/>deskwork, worksync, mcpserver,<br/>agenthealth, chatbridge, briefing, harness"]
+    cases["<b>Use cases</b><br/>platform, workflow, runner,<br/>deskwork, worksync, mcpserver,<br/>agenthealth, chatbridge, briefing, harness, harnesssetup"]
     docs["<b>Documents</b><br/>project, document, valueschema,<br/>deployspec, markdown"]
     engines["<b>Engines and state</b><br/>client, build, oauth,<br/>auth, session, config, update"]
     base["<b>Foundation</b><br/>errors, env, paths, safeio, terminal,<br/>validate, observability, buildinfo, service, wording, backoff,<br/>transport, computer, rundir"]
@@ -207,6 +207,7 @@ All are under `internal/`.
 | `agenthealth` | How the agent on this machine is, and the loop that reports it |
 | `briefing` | What an agent is told when it is started, as data and as text |
 | `harness` | How each harness is started with a briefing, one type each, and which fields of a spec have no effect |
+| `harnesssetup` | How a harness is set up on this machine, as far as it decides whether an agent can be told its charter |
 | `project`, `document`, `valueschema` | Finding a `.musher/` project, and checking its documents against the specifications |
 | `deployspec` | Reading the retired `musher.yaml` for `init`, and checking image references |
 | `markdown` | What a Markdown text uses: images, HTML, links |

@@ -8,6 +8,7 @@ import (
 // Stable route templates for the specs of agents.
 const (
 	routeOwnSpec            = "/v1/organizations/{org}/agents/mine/spec"
+	routeAgentSpec          = "/v1/organizations/{org}/agents/{agent}/spec"
 	routeAgentSpecRevisions = "/v1/organizations/{org}/agents/{agent}/spec/revisions"
 )
 
@@ -32,6 +33,24 @@ type AgentSpecSent struct {
 	IsNew bool `json:"isNew"`
 }
 
+// SpecManagedByMusher is the home of a spec that is changed in Musher, and nowhere else.
+const SpecManagedByMusher = "MUSHER"
+
+// AgentSpec is the newest agent.yaml of an agent.
+type AgentSpec struct {
+	// ManagedBy is where the spec is changed, or "" for an agent that has none.
+	ManagedBy string `json:"managedBy"`
+	// Spec is nil for an agent that has none.
+	Spec *AgentSpecDocument `json:"spec"`
+}
+
+// AgentSpecDocument is one revision of an agent's spec, with its text.
+type AgentSpecDocument struct {
+	AgentSpecRevision
+
+	Document string `json:"document"`
+}
+
 type sendAgentSpecInput struct {
 	Document string `json:"document"`
 }
@@ -48,6 +67,18 @@ func (c *Client) SendAgentSpec(ctx context.Context, orgID, text string) (*AgentS
 	})
 
 	return sent, err
+}
+
+// GetAgentSpec returns an agent's newest spec. An agent signed in as itself reads only its
+// own, and an agent's key none.
+func (c *Client) GetAgentSpec(ctx context.Context, orgID, agentID string) (*AgentSpec, error) {
+	spec, _, err := do[AgentSpec](ctx, c, request{
+		method: http.MethodGet,
+		path:   []string{"v1", "organizations", orgID, "agents", agentID, "spec"},
+		op:     routeAgentSpec,
+	})
+
+	return spec, err
 }
 
 // ListAgentSpecRevisions returns one page of what an agent sent, the newest first. An

@@ -4,6 +4,7 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"unicode"
@@ -53,7 +54,7 @@ func printPlan(out *output.Writer, plan *runPlan) {
 // line says who the agent is, which file says so, on what it runs, at which desk and who
 // says so, and what Musher knows of it.
 func (p *runPlan) line(runs, state string) string {
-	line := who(p.Briefing) + " from " + wording.Printable(p.File) + " " + runs + " on " +
+	line := who(p.Briefing) + " from " + p.origin() + " " + runs + " on " +
 		strings.TrimSpace(p.Harness.Product+" "+p.Harness.Version)
 
 	if p.staffs != nil {
@@ -68,6 +69,15 @@ func (p *runPlan) line(runs, state string) string {
 	}
 
 	return line + ", " + state
+}
+
+// origin says where the spec was read.
+func (p *runPlan) origin() string {
+	if p.Revision > 0 {
+		return "Musher, revision " + strconv.Itoa(p.Revision) + " of its spec,"
+	}
+
+	return wording.Printable(p.File)
 }
 
 func printNoEffect(out *output.Writer, plan *runPlan) {

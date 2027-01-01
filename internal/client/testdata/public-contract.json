@@ -491,6 +491,52 @@
     ],
     "type": "object"
    },
+   "AgentSpecResponse": {
+    "properties": {
+     "agentId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "lastSentAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "managedBy": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "spec": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AgentSpecRevisionResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "agentId",
+     "lastSentAt",
+     "managedBy",
+     "spec"
+    ],
+    "type": "object"
+   },
    "AgentSpecRevisionListResponse": {
     "properties": {
      "data": {
@@ -506,6 +552,56 @@
     "required": [
      "data",
      "meta"
+    ],
+    "type": "object"
+   },
+   "AgentSpecRevisionResponse": {
+    "properties": {
+     "document": {},
+     "isOutdated": {
+      "type": "boolean"
+     },
+     "publishedBy": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "receivedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "revision": {
+      "type": "integer"
+     },
+     "sha256": {
+      "type": "string"
+     },
+     "sizeBytes": {
+      "type": "integer"
+     },
+     "source": {
+      "type": "string"
+     },
+     "specificationRelease": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "document",
+     "isOutdated",
+     "publishedBy",
+     "receivedAt",
+     "revision",
+     "sha256",
+     "sizeBytes",
+     "source",
+     "specificationRelease"
     ],
     "type": "object"
    },
@@ -13716,6 +13812,23 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/AgentSpecSentResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/agents/{}/spec": {
+   "get": {
+    "operationId": "get_agent_spec",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentSpecResponse"
         }
        }
       }

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
@@ -24,18 +25,24 @@ func TestRenderHealthProbe(t *testing.T) {
 	renderHealthProbe(out, cliErr)
 }
 
-func TestRenderHealthProbeReachable(t *testing.T) {
-	// Point at localhost -- health probes might or might not succeed
+func TestRenderHealthProbeUnreachable(t *testing.T) {
+	// Nothing answers on this port.
 	t.Setenv("MUSHER_API_URL", "http://127.0.0.1:1")
 
-	out, _, _ := newTestWriter()
+	out, stdout, stderr := newTestWriter()
 
 	cliErr := &clierrors.CLIError{
+		Hint:    "Start it from a file",
 		Message: "network error",
 		Code:    clierrors.ExitNetwork,
 		Cause:   errors.New("connection refused"),
 	}
 
-	// Should not panic regardless of outcome.
 	renderHealthProbe(out, cliErr)
+
+	for _, want := range []string{"is not reachable", "Start it from a file"} {
+		if said := stdout.String() + stderr.String(); !strings.Contains(said, want) {
+			t.Errorf("%q is not in %q", want, said)
+		}
+	}
 }

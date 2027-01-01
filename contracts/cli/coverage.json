@@ -9,8 +9,8 @@
     "sha256": "062ce33068a7e8b5de653bd346630ef2bb4cc18e3653b46ba7b92f7effd7e413"
   },
   "counts": {
-    "mapped": 117,
-    "planned": 418,
+    "mapped": 118,
+    "planned": 417,
     "excluded": 84,
     "total": 619
   },
@@ -174,7 +174,7 @@
     {"id": "get_agent_access_report", "method": "GET", "path": "/v1/organizations/{organization_id}/agents/{agent_id}/access-report", "status": "planned", "group": "agent"},
     {"id": "get_agent_acts_as_request", "method": "GET", "path": "/v1/organizations/{organization_id}/agents/{agent_id}/acts-as-request", "status": "planned", "group": "agent"},
     {"id": "get_agent_health_report", "method": "GET", "path": "/v1/organizations/{organization_id}/agents/{agent_id}/health-report", "status": "planned", "group": "agent"},
-    {"id": "get_agent_spec", "method": "GET", "path": "/v1/organizations/{organization_id}/agents/{agent_id}/spec", "status": "planned", "group": "agent"},
+    {"id": "get_agent_spec", "method": "GET", "path": "/v1/organizations/{organization_id}/agents/{agent_id}/spec", "status": "mapped", "command": "agent run"},
     {"id": "get_agent_spec_asks", "method": "GET", "path": "/v1/organizations/{organization_id}/agents/{agent_id}/spec/asks", "status": "planned", "group": "agent"},
     {"id": "get_agent_spec_draft", "method": "GET", "path": "/v1/organizations/{organization_id}/agents/{agent_id}/spec/draft", "status": "planned", "group": "agent"},
     {"id": "get_agent_spec_revision", "method": "GET", "path": "/v1/organizations/{organization_id}/agents/{agent_id}/spec/revisions/{revision}", "status": "planned", "group": "agent"},

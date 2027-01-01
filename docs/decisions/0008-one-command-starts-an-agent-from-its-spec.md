@@ -80,6 +80,21 @@ nothing of a person who asks the CLI to start one.
     and it is not hidden: the first line says `told its charter` or `NOT told its charter`. Which revision of a charter the
     agent has is decided by the file that Musher hands over, and not by these settings. Without the flag nothing changes.
 
+19. **An agent can be started from the spec that Musher keeps.** `musher agent run <slug>` reads the newest published
+    revision of the spec of the agent that is signed in here, and runs it. It works only for a spec whose home is Musher, and
+    nothing of it is written here.
+    - **What is in the folder is meant first.** A path that exists is a path. When a file here is about the same agent and
+      differs, neither is chosen: the agent is not started, and the message names both ways. `--from-musher` is one.
+    - **Without Musher it does not start.** No copy is kept: an old one could start the agent without a limit that was added
+      since, and nobody would notice. The price is that an agent started this way stays down for as long as Musher is away,
+      also after a crash. The message says how to start it from a file.
+    - **A newer revision counts from the next start.** The agent that runs is not told of it. The first line names the
+      revision.
+    - **It signs nobody in.** The approval finds an agent by its name, and only the slug is known, so it could add a second
+      agent ([platform-console#1195](https://github.com/musher-dev/platform-console/issues/1195)).
+    - **An agent's key cannot do this**, because Musher lets it read no spec
+      ([platform-api#3793](https://github.com/musher-dev/platform-api/issues/3793)).
+
 ### The desk
 
 A plan is made first without Musher, so that a mistake in a document or an argument is found before anybody is asked to
@@ -248,6 +263,8 @@ The exit code says how the harness ended:
 - `MUSHER_AGENT_BRIEFED` says that a briefing was given, and proves nothing: whoever starts a program can set it.
 
 ## Enforcement
+
+`TestAgentRunFromMusher`, `TestAFileAndMusherDiffer`, `TestWhatIsHereIsMeantFirst` and `TestNotStartedFromMusher` hold point 19.
 
 `internal/policy` `TestPlansArePure` lists all that the two packages may import. `TestSavedPlans` compares the plan of each
 example agent with a saved one, and `TestEveryFieldIsAccountedFor` walks the agent schema. `TestBriefingIsTheSpecifications`

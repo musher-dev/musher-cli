@@ -1,4 +1,4 @@
-package agent
+package harnesssetup
 
 import (
 	"path/filepath"
@@ -12,11 +12,11 @@ import (
 	"github.com/musher-dev/musher-cli/internal/wording"
 )
 
-// readHermes finds where Hermes keeps its files, and those that could replace the
+// ReadHermes finds where Hermes keeps its files, and those that could replace the
 // briefing. What Hermes reads from a file counts for more than the variable it was started
 // with, and it says nothing of that.
-func readHermes(options *harness.Options) error {
-	home, err := hermesHome()
+func ReadHermes(options *harness.Options) error {
+	home, err := HermesHome()
 	if err != nil {
 		return err
 	}
@@ -29,7 +29,7 @@ func readHermes(options *harness.Options) error {
 
 	content, _, err := safeio.ReadFileIfExists(saved)
 	if err != nil {
-		return unreadable(saved, err)
+		return Unreadable(saved, err)
 	}
 
 	if profile := strings.TrimSpace(string(content)); profile != "" && profile != "default" {
@@ -49,7 +49,7 @@ func readHermes(options *harness.Options) error {
 
 			found, err := names(file, harness.HermesPrompt)
 			if err != nil {
-				return unreadable(file, err)
+				return Unreadable(file, err)
 			}
 
 			if found {
@@ -61,11 +61,11 @@ func readHermes(options *harness.Options) error {
 	return nil
 }
 
-// hermesHome is where Hermes keeps its files.
-func hermesHome() (string, error) {
+// HermesHome is where Hermes keeps its files.
+func HermesHome() (string, error) {
 	home, err := homeOf(&harness.Settings{HomeVariable: env.HermesHome, Folder: ".hermes"})
 	if err != nil {
-		return "", clierrors.Wrap(clierrors.ExitConfig, "Could not find the folder of Hermes, so "+notStarted, err)
+		return "", clierrors.Wrap(clierrors.ExitConfig, "Could not find the folder of Hermes, so "+NotStarted, err)
 	}
 
 	return home, nil
