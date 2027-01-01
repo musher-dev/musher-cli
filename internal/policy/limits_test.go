@@ -59,6 +59,7 @@ var waits = map[string]string{
 	"internal/chatbridge/link/link.go":     "gives up a stream that is silent for too long",
 	"internal/client/stream/stream.go":     "the clock of a follower: its waits and its idle limit",
 	"internal/mcpserver/stdio.go":          "how long the last answers may take",
+	"internal/output/spinner.go":           "moves the line that says something is going on",
 	"internal/platform/deployment.go":      "asks again how a deployment is",
 	"internal/runner/logs.go":              "sends log lines in batches",
 	"internal/safeio/safeio.go":            "replaces a file that Windows holds open",

@@ -7,7 +7,6 @@ require (
 	charm.land/bubbletea/v2 v2.4.1
 	charm.land/lipgloss/v2 v2.1.1
 	github.com/Masterminds/semver/v3 v3.5.0
-	github.com/briandowns/spinner v1.23.2
 	github.com/buildpacks/pack v0.41.0
 	github.com/charmbracelet/x/ansi v0.12.2
 	github.com/coder/websocket v1.8.17
