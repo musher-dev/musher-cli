@@ -3,6 +3,7 @@ package project
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"strings"
 	"testing"
 
@@ -25,9 +26,7 @@ func inAgent(t *testing.T, changes map[string]string) {
 	t.Helper()
 
 	files := map[string]string{".git/HEAD": "ref", ".musher/config.yaml": agentConfig, ".musher/agent.yaml": scoutSpec}
-	for name, text := range changes {
-		files[name] = text
-	}
+	maps.Copy(files, changes)
 
 	root := t.TempDir()
 	testutil.WriteTree(t, root, files)
