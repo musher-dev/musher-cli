@@ -41,7 +41,8 @@ MAPPED = {
     "auth logout": "delete_user_session",
     "deploy": """
         add_agent clone_deployment_from_listing deploy_blueprint get_agent_setup get_blueprint_version_deploy_form
-        get_catalog_listing_cost_estimate import_agent_spec mint_deployment_events_ticket validate_component
+        get_catalog_listing_cost_estimate get_organization_features import_agent_spec mint_deployment_events_ticket
+        validate_component
     """,
     "deployment list": "list_deployments",
     "deployment logs": "list_deployment_log_entries mint_deployment_logs_ticket",
@@ -212,7 +213,8 @@ OPERATION_GROUPS = {
     "run": """
         create_parameter_request cancel_parameter_request get_parameter_request list_parameter_requests
         detach_deployment_from_catalog get_deployment_env get_deployment_summary
-        list_deployment_job_runs reveal_deployment_env get_debug_session list_replica_debug_sessions
+        list_deployment_job_runs list_deployment_replica_starts reveal_deployment_env get_debug_session
+        list_replica_debug_sessions
     """,
     "codebase": "deploy_codebase get_deployment_sources",
     "configure": "detach_volume force_detach_volume",
@@ -261,7 +263,7 @@ TAG_GROUPS = {
         ai-models custom-models gateway-models inference-gateways inference-keys inference-requests llm-connections
         model-provider-accounts model-providers model-routers models private-models
     """,
-    "organization": "desk-worklist organization-features permissions",
+    "organization": "desk-worklist permissions",
     "reference": "locations",
     "sharing": "invited-viewers viewer-links",
     "support": "feature-requests files support-tickets ticket-drafts",
@@ -294,6 +296,7 @@ EXCLUDED = {
     """,
     "`agent get` finds the agent in the list, which says the same of it.": "get_agent",
     "Agent keys are managed in the Console only.": "issue_agent_key list_agent_keys revoke_agent_key",
+    "Musher refuses it to the CLI: a person reads their own keys in the Console.": "list_own_api_keys",
     "Watching an agent's computer needs the Console's live view.": """
         get_computer_watch start_computer_watch stop_computer_watch
     """,

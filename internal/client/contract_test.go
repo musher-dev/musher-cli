@@ -113,6 +113,7 @@ func TestTypesMatchThePublicContract(t *testing.T) {
 		"POST /v1/organizations/{}/agents":                       {AddAgentInput{}, Agent{}},
 		"POST /v1/organizations/{}/agents/{}/spec:import":        {sendAgentSpecInput{}, AgentSpecSent{}},
 		"GET /v1/organizations/{}/agents/{}/setup":               {response: AgentSetup{}},
+		"GET /v1/organizations/{}/features":                      {response: OrganizationFeatures{}},
 		"GET /v1/organizations/{}/desks":                         {response: Page[DeskSummary]{}},
 		"GET /v1/organizations/{}/desks/{}":                      {response: Desk{}},
 		"POST /v1/organizations/{}/desks/{}/staffings":           {staffDeskInput{}, Staffing{}},

@@ -148,6 +148,7 @@ func NewDeploy() *cobra.Command {
 			"redeploy_deployment", "get_deployment", "list_deployment_replicas", "list_deployment_endpoints",
 			"list_deployment_activity", "mint_deployment_events_ticket",
 			"list_organization_agents", "add_agent", "import_agent_spec", "get_agent_setup",
+			"get_organization_features",
 		),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runDeploy(cmd, args, flags)

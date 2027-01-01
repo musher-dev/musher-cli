@@ -11,6 +11,7 @@ const (
 	routeAgentSpec       = "/v1/organizations/{org}/agents/{agent}/spec"
 	routeAgentSpecImport = "/v1/organizations/{org}/agents/{agent}/spec:import"
 	routeAgentSetup      = "/v1/organizations/{org}/agents/{agent}/setup"
+	routeFeatures        = "/v1/organizations/{org}/features"
 )
 
 // Problem slugs about the metadata.slug of a spec, which is not the one its agent has, or is
@@ -89,6 +90,26 @@ func (c *Client) ImportAgentSpec(ctx context.Context, orgID, agentID, text strin
 	})
 
 	return kept, err
+}
+
+// OfferingAgentSpecs is the Lineup offering of agents' specs. An organization that does not
+// have it takes none.
+const OfferingAgentSpecs = "FT-108"
+
+// OrganizationFeatures is what is turned on for an organization.
+type OrganizationFeatures struct {
+	LineupOfferingIDs []string `json:"lineupOfferingIds"`
+}
+
+// GetOrganizationFeatures reads which offerings are turned on for an organization.
+func (c *Client) GetOrganizationFeatures(ctx context.Context, orgID string) (*OrganizationFeatures, error) {
+	features, _, err := do[OrganizationFeatures](ctx, c, request{
+		method: http.MethodGet,
+		path:   []string{"v1", "organizations", orgID, "features"},
+		op:     routeFeatures,
+	})
+
+	return features, err
 }
 
 // What a setup step asks a person to do.

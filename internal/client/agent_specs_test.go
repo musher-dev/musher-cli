@@ -33,6 +33,7 @@ func TestAgentDeployRequests(t *testing.T) {
 		`POST /v1/organizations/o/agents/a/spec:import {"document":"a: 1\n"}`: func() (any, error) {
 			return api.ImportAgentSpec(t.Context(), "o", "a", "a: 1\n")
 		},
+		"GET /v1/organizations/o/features":       func() (any, error) { return api.GetOrganizationFeatures(t.Context(), "o") },
 		"GET /v1/organizations/o/agents/a/setup": func() (any, error) { return api.GetAgentSetup(t.Context(), "o", "a") },
 	} {
 		if _, err := call(); err != nil || sent != want {

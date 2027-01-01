@@ -19,6 +19,8 @@ type fakeRoster struct {
 	agents                     []client.Agent
 	unlisted, unadded, refused error
 	unread                     error
+	// offered is what is turned on, or nil where that is not said.
+	offered []string
 
 	calls []string
 }
@@ -45,6 +47,14 @@ func (f *fakeRoster) ImportAgentSpec(_ context.Context, _, agentID, text string)
 
 func (f *fakeRoster) GetAgentSetup(context.Context, string, string) (*client.AgentSetup, error) {
 	return &client.AgentSetup{RequiredCount: 2, RequiredDoneCount: 1}, f.unread
+}
+
+func (f *fakeRoster) GetOrganizationFeatures(context.Context, string) (*client.OrganizationFeatures, error) {
+	if f.offered == nil {
+		return nil, &client.HTTPStatusError{Status: http.StatusForbidden}
+	}
+
+	return &client.OrganizationFeatures{LineupOfferingIDs: f.offered}, nil
 }
 
 func deployScout(t *testing.T, api *fakeRoster) (*platform.AgentDeployed, error) {
@@ -122,6 +132,10 @@ func TestDeployAgentSaysWhyItWasRefused(t *testing.T) {
 		"files are off": {
 			fakeRoster{agents: here, refused: refusal(http.StatusNotFound, "not-found")}, clierrors.ExitNotFound, "takes no agent's spec",
 		},
+		"files are off, once the agent was added": {
+			fakeRoster{offered: []string{client.OfferingAgentSpecs}, refused: refusal(http.StatusNotFound, "not-found")},
+			clierrors.ExitNotFound, "The agent was added, and has no spec yet",
+		},
 		"may not change it": {
 			fakeRoster{agents: here, refused: refusal(http.StatusForbidden, "forbidden")}, clierrors.ExitPermission, "may not deploy the agent",
 		},
@@ -151,6 +165,19 @@ func TestDeployAgentSaysWhyItWasRefused(t *testing.T) {
 				t.Errorf("repeats what Musher answered: %v", said)
 			}
 		})
+	}
+}
+
+func TestDeployAgentAddsNoneWhereSpecsAreOff(t *testing.T) {
+	t.Parallel()
+
+	api := &fakeRoster{offered: []string{"FT-101"}}
+
+	_, err := deployScout(t, api)
+
+	var said *clierrors.CLIError
+	if !clierrors.As(err, &said) || said.Code != clierrors.ExitNotFound || len(api.calls) != 0 {
+		t.Errorf("error = %v, after %q", err, api.calls)
 	}
 }
 

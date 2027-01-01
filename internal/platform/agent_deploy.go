@@ -2,6 +2,7 @@ package platform
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/musher-dev/musher-cli/internal/client"
@@ -13,6 +14,7 @@ type AgentDeployAPI interface {
 	AddAgent(ctx context.Context, orgID string, input client.AddAgentInput) (*client.Agent, error)
 	ImportAgentSpec(ctx context.Context, orgID, agentID, text string) (*client.AgentSpecSent, error)
 	GetAgentSetup(ctx context.Context, orgID, agentID string) (*client.AgentSetup, error)
+	GetOrganizationFeatures(ctx context.Context, orgID string) (*client.OrganizationFeatures, error)
 }
 
 // AgentTarget is the agent that a spec is for.
@@ -38,6 +40,7 @@ type AgentDeployed struct {
 // AgentToDeploy finds the agent that a spec is for. Its slug says which it is, whatever the
 // agent is called now. One that has no slug yet is found by its name, and has the spec's slug
 // from then on. So a run that added the agent and then failed is repeated without a second one.
+// An organization that takes no specs is refused before it gets an agent that could have none.
 func (s *Service) AgentToDeploy(ctx context.Context, slug, name string) (*AgentTarget, error) {
 	organization, err := s.Organization(ctx)
 	if err != nil {
@@ -69,7 +72,24 @@ func (s *Service) AgentToDeploy(ctx context.Context, slug, name string) (*AgentT
 		}
 	}
 
+	if target.Agent == nil && s.takesNoSpecs(ctx, organization.ID) {
+		return nil, specsAreOff(organization.Name)
+	}
+
 	return target, nil
+}
+
+// takesNoSpecs is whether Musher says that the organization takes no agent's spec. Where it
+// does not say, the spec itself is answered.
+func (s *Service) takesNoSpecs(ctx context.Context, organizationID string) bool {
+	features, err := s.api.GetOrganizationFeatures(ctx, organizationID)
+
+	return err == nil && !slices.Contains(features.LineupOfferingIDs, client.OfferingAgentSpecs)
+}
+
+func specsAreOff(organization string) *clierrors.CLIError {
+	return clierrors.New(clierrors.ExitNotFound, "Musher takes no agent's spec from a person in the organization "+organization+" yet").
+		WithHint("Ask Musher to turn it on. Until then the agent sends its own with 'musher agent link'")
 }
 
 // DeployAgent puts a spec in force for the agent that AgentToDeploy found, or for a new one
@@ -96,7 +116,7 @@ func (s *Service) DeployAgent(
 
 	deployed.Sent, err = s.api.ImportAgentSpec(ctx, organization.ID, deployed.Agent.ID, spec.Text)
 	if err != nil {
-		return nil, importRefused(err, spec, organization.Name)
+		return nil, withoutSpec(importRefused(err, spec, organization.Name), deployed.IsNewAgent)
 	}
 
 	setup, err := s.api.GetAgentSetup(ctx, organization.ID, deployed.Agent.ID)
@@ -125,6 +145,16 @@ func agentNotAdded(err error) error {
 	return said
 }
 
+// withoutSpec says that the agent is there and has no spec, when this run added it.
+func withoutSpec(refusal error, isNewAgent bool) error {
+	var said *clierrors.CLIError
+	if isNewAgent && clierrors.As(refusal, &said) {
+		said.Message += ". The agent was added, and has no spec yet"
+	}
+
+	return refusal
+}
+
 // importRefused is what an answer about a person's file means to them. What it has in common
 // with the answer to an agent's own is said as there.
 func importRefused(err error, spec *AgentSpec, organization string) error {
@@ -145,8 +175,7 @@ func importRefused(err error, spec *AgentSpec, organization string) error {
 
 	switch statusOf(err) {
 	case statusNotFound:
-		return clierrors.New(clierrors.ExitNotFound, "Musher takes no agent's spec from a person in the organization "+organization+" yet").
-			WithHint("Ask Musher to turn it on. Until then the agent sends its own with 'musher agent link'")
+		return specsAreOff(organization)
 	case statusForbidden:
 		return &clierrors.CLIError{
 			Message: "This sign-in may not deploy the agent",

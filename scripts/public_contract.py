@@ -89,6 +89,7 @@ OPERATIONS = [
     "GET /v1/organizations/{}/agents/{}/spec",
     "POST /v1/organizations/{}/agents/{}/spec:import",
     "GET /v1/organizations/{}/agents/{}/setup",
+    "GET /v1/organizations/{}/features",
     "GET /v1/organizations/{}/desks",
     "GET /v1/organizations/{}/desks/{}",
     "POST /v1/organizations/{}/desks/{}/staffings",

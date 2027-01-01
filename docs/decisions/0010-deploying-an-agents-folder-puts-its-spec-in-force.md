@@ -22,6 +22,8 @@ and then it is in force.
   refuses an agent, whichever credential it uses, and the CLI does not decide that itself.
 - **The slug is the natural key.** An agent of that slug is updated. One that has no slug yet is found by its name, so a run
   that added the agent and then failed is repeated without a second one. With neither, the agent is added.
+- **No agent is added where Musher takes no specs.** The CLI asks what is turned on for the organization first, because
+  agents are on for everyone and their specs are not.
 - **The same file again adds nothing**, because Musher says so and not because the CLI compared. A build server may run the
   command on every push.
 - **It restarts nothing.** An agent that Musher runs goes on with the revision it runs, and the command says so.

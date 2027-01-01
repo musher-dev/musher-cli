@@ -62,6 +62,10 @@ func (f *fakeScout) GetAgentSetup(context.Context, string, string) (*client.Agen
 	return &f.setup, nil
 }
 
+func (*fakeScout) GetOrganizationFeatures(context.Context, string) (*client.OrganizationFeatures, error) {
+	return &client.OrganizationFeatures{LineupOfferingIDs: []string{client.OfferingAgentSpecs}}, nil
+}
+
 func deployScoutHere(t *testing.T, api *fakeScout, asJSON bool) (stdout, stderr string) {
 	t.Helper()
 
