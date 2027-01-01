@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.15](https://github.com/musher-dev/musher-cli/compare/v0.9.14...v0.9.15) (2027-01-01)
+
+
+### Features
+
+* **cli:** create and manage hosted agents ([#347](https://github.com/musher-dev/musher-cli/issues/347)) ([13c582c](https://github.com/musher-dev/musher-cli/commit/13c582c1b610916bd5b70e1ec435687ae7f6f97d))
+
 ## [0.9.14](https://github.com/musher-dev/musher-cli/compare/v0.9.13...v0.9.14) (2027-01-01)
 
 
