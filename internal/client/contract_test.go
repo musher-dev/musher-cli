@@ -159,6 +159,9 @@ func TestTypesMatchThePublicContract(t *testing.T) {
 	}
 
 	maps.Copy(operations, map[string]operation{
+		"GET /v1/organizations/{}/hosted-agents":                   {response: hostedAgentPage{}},
+		"GET /v1/organizations/{}/agents/{}/health-report":         {response: AgentHealth{}},
+		"GET /v1/organizations/{}/desks/staffed-by/{}":             {response: Staffing{}},
 		"GET /v1/catalog/listings":                                 {response: Page[Listing]{}},
 		"GET /v1/catalog/listings:search":                          {response: Page[Listing]{}},
 		"GET /v1/catalog/listings/{}":                              {response: Listing{}},

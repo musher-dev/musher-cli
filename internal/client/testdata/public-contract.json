@@ -209,6 +209,53 @@
     ],
     "type": "object"
    },
+   "AgentConditionResponse": {
+    "properties": {
+     "message": {
+      "type": "string"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "resetsAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "since": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "status": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "message",
+     "reason",
+     "resetsAt",
+     "since",
+     "status",
+     "type"
+    ],
+    "type": "object"
+   },
    "AgentConnectionResponse": {
     "properties": {
      "approvedAt": {
@@ -260,6 +307,109 @@
      "isConnected",
      "lastUsedAt",
      "roleId"
+    ],
+    "type": "object"
+   },
+   "AgentHealthAlertResponse": {
+    "properties": {
+     "cause": {
+      "type": "string"
+     },
+     "conditionType": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "message": {
+      "type": "string"
+     },
+     "raisedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "since": {
+      "format": "date-time",
+      "type": "string"
+     }
+    },
+    "required": [
+     "cause",
+     "conditionType",
+     "message",
+     "raisedAt",
+     "since"
+    ],
+    "type": "object"
+   },
+   "AgentHealthReportResponse": {
+    "properties": {
+     "agentId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "alert": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AgentHealthAlertResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "computer": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ReportedComputerResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "conditions": {
+      "items": {
+       "$ref": "#/components/schemas/AgentConditionResponse"
+      },
+      "type": "array"
+     },
+     "harness": {
+      "$ref": "#/components/schemas/ReportedHarnessResponse"
+     },
+     "inForceUntil": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "observedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "reporter": {
+      "$ref": "#/components/schemas/AgentReporterResponse"
+     },
+     "reporting": {
+      "$ref": "#/components/schemas/AgentReportingResponse"
+     },
+     "working": {
+      "$ref": "#/components/schemas/AgentWorkingResponse"
+     }
+    },
+    "required": [
+     "agentId",
+     "alert",
+     "computer",
+     "conditions",
+     "harness",
+     "inForceUntil",
+     "observedAt",
+     "reporter",
+     "reporting",
+     "working"
     ],
     "type": "object"
    },
@@ -318,6 +468,26 @@
     "required": [
      "operatingSystem",
      "reporterId",
+     "startedAt",
+     "version"
+    ],
+    "type": "object"
+   },
+   "AgentReporterResponse": {
+    "properties": {
+     "operatingSystem": {
+      "type": "string"
+     },
+     "startedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "operatingSystem",
      "startedAt",
      "version"
     ],
@@ -725,6 +895,41 @@
      "conversationsIdle",
      "conversationsWaiting",
      "conversationsWorking",
+     "state"
+    ],
+    "type": "object"
+   },
+   "AgentWorkingResponse": {
+    "properties": {
+     "conversationsIdle": {
+      "type": "integer"
+     },
+     "conversationsWaiting": {
+      "type": "integer"
+     },
+     "conversationsWorking": {
+      "type": "integer"
+     },
+     "since": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "state": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "conversationsIdle",
+     "conversationsWaiting",
+     "conversationsWorking",
+     "since",
      "state"
     ],
     "type": "object"
@@ -7049,6 +7254,506 @@
     ],
     "type": "object"
    },
+   "HostedAgentAttentionResponse": {
+    "properties": {
+     "errorCode": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "message": {
+      "type": "string"
+     },
+     "reason": {
+      "type": "string"
+     },
+     "since": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "errorCode",
+     "message",
+     "reason",
+     "since"
+    ],
+    "type": "object"
+   },
+   "HostedAgentCommissionerResponse": {
+    "properties": {
+     "userId": {
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "userId"
+    ],
+    "type": "object"
+   },
+   "HostedAgentComputerResponse": {
+    "properties": {
+     "computerNode": {
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "STARTING",
+       "RUNNING",
+       "STOPPED"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "computerNode",
+     "status"
+    ],
+    "type": "object"
+   },
+   "HostedAgentListMetaResponse": {
+    "properties": {
+     "allowedActions": {
+      "items": {
+       "const": "CREATE",
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "nextCursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "allowedActions",
+     "nextCursor"
+    ],
+    "type": "object"
+   },
+   "HostedAgentListResponse": {
+    "properties": {
+     "hostedAgents": {
+      "items": {
+       "$ref": "#/components/schemas/HostedAgentResponse"
+      },
+      "type": "array"
+     },
+     "meta": {
+      "$ref": "#/components/schemas/HostedAgentListMetaResponse"
+     }
+    },
+    "required": [
+     "hostedAgents",
+     "meta"
+    ],
+    "type": "object"
+   },
+   "HostedAgentMcpKeyResponse": {
+    "properties": {
+     "actsAsUserId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "expiresAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "actsAsUserId",
+     "expiresAt",
+     "id"
+    ],
+    "type": "object"
+   },
+   "HostedAgentModelRefResponse": {
+    "properties": {
+     "displayName": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "displayName",
+     "name"
+    ],
+    "type": "object"
+   },
+   "HostedAgentProgressResponse": {
+    "properties": {
+     "blockingNode": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "message": {
+      "type": "string"
+     },
+     "reason": {
+      "type": "string"
+     },
+     "since": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "stage": {
+      "type": "string"
+     },
+     "step": {
+      "type": "integer"
+     },
+     "stepCount": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "blockingNode",
+     "message",
+     "reason",
+     "since",
+     "stage",
+     "step",
+     "stepCount"
+    ],
+    "type": "object"
+   },
+   "HostedAgentReadinessResponse": {
+    "properties": {
+     "message": {
+      "type": "string"
+     },
+     "reason": {
+      "type": "string"
+     },
+     "since": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "status": {
+      "enum": [
+       "READY",
+       "NOT_READY",
+       "UNKNOWN"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "message",
+     "reason",
+     "since",
+     "status"
+    ],
+    "type": "object"
+   },
+   "HostedAgentResponse": {
+    "properties": {
+     "allowedActions": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "attention": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/HostedAgentAttentionResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "backgroundModel": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/HostedAgentModelRefResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "backsTeammateId": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "commissionedBy": {
+      "$ref": "#/components/schemas/HostedAgentCommissionerResponse"
+     },
+     "computer": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/HostedAgentComputerResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "createdAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "deploymentId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "displayName": {
+      "type": "string"
+     },
+     "harness": {
+      "$ref": "#/components/schemas/HostedAgentTemplateHarnessResponse"
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "lastActiveAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "mcpKey": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/HostedAgentMcpKeyResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "model": {
+      "$ref": "#/components/schemas/HostedAgentModelRefResponse"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "organizationId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "personal": {
+      "type": "boolean"
+     },
+     "phase": {
+      "enum": [
+       "STARTING",
+       "RUNNING",
+       "STOPPED",
+       "UPGRADING",
+       "FAILED",
+       "RETIRED"
+      ],
+      "type": "string"
+     },
+     "progress": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/HostedAgentProgressResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "readiness": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/HostedAgentReadinessResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "retiredAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "retiredBy": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/HostedAgentRetirerResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "spendCapMicros": {
+      "type": "integer"
+     },
+     "stopReason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "template": {
+      "$ref": "#/components/schemas/HostedAgentTemplateRefResponse"
+     },
+     "webInterfaceUrl": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "allowedActions",
+     "attention",
+     "backgroundModel",
+     "backsTeammateId",
+     "commissionedBy",
+     "createdAt",
+     "deploymentId",
+     "displayName",
+     "harness",
+     "id",
+     "model",
+     "name",
+     "organizationId",
+     "personal",
+     "phase",
+     "spendCapMicros",
+     "stopReason",
+     "template"
+    ],
+    "type": "object"
+   },
+   "HostedAgentRetirerResponse": {
+    "properties": {
+     "userId": {
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "userId"
+    ],
+    "type": "object"
+   },
+   "HostedAgentTemplateHarnessResponse": {
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "version"
+    ],
+    "type": "object"
+   },
+   "HostedAgentTemplateRefResponse": {
+    "properties": {
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "revision": {
+      "type": "integer"
+     },
+     "slug": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "revision",
+     "slug"
+    ],
+    "type": "object"
+   },
    "JsonValue": {},
    "ListingAlternativeResponse": {
     "properties": {
@@ -8780,6 +9485,79 @@
     },
     "type": "object"
    },
+   "ReportedComputerResponse": {
+    "properties": {
+     "cpuUsedPercent": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "diskTotalBytes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "diskUsedBytes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "memoryTotalBytes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "memoryUsedBytes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "vcpus": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "cpuUsedPercent",
+     "diskTotalBytes",
+     "diskUsedBytes",
+     "memoryTotalBytes",
+     "memoryUsedBytes",
+     "vcpus"
+    ],
+    "type": "object"
+   },
    "ReportedHarness": {
     "additionalProperties": false,
     "properties": {
@@ -8819,6 +9597,40 @@
      "CODEX"
     ],
     "type": "string"
+   },
+   "ReportedHarnessResponse": {
+    "properties": {
+     "kind": {
+      "type": "string"
+     },
+     "signInExpiresAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "kind",
+     "signInExpiresAt",
+     "version"
+    ],
+    "type": "object"
    },
    "ReporterOperatingSystem": {
     "enum": [
@@ -13819,6 +14631,23 @@
     }
    }
   },
+  "/v1/organizations/{}/agents/{}/health-report": {
+   "get": {
+    "operationId": "get_agent_health_report",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentHealthReportResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/organizations/{}/agents/{}/spec": {
    "get": {
     "operationId": "get_agent_spec",
@@ -14856,6 +15685,23 @@
     }
    }
   },
+  "/v1/organizations/{}/desks/staffed-by/{}": {
+   "get": {
+    "operationId": "get_agent_staffing",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StaffingResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/organizations/{}/desks/{}": {
    "get": {
     "operationId": "get_desk",
@@ -15306,6 +16152,81 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/EnvironmentResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/hosted-agents": {
+   "get": {
+    "operationId": "list_hosted_agents",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "cursor",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "include_retired",
+      "schema": {
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "commissioned_by",
+      "schema": {
+       "anyOf": [
+        {
+         "format": "uuid",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "name",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HostedAgentListResponse"
         }
        }
       }

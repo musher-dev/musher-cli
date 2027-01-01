@@ -37,6 +37,7 @@ type API interface {
 	ReplicaAPI
 	AgentAPI
 	AgentSpecAPI
+	AgentOverviewAPI
 	DeskAPI
 	DeskWriterAPI
 	CatalogAPI

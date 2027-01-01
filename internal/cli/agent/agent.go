@@ -31,11 +31,12 @@ var besideAgent = meta.Lifecycle{Service: true, NoUpdates: true}
 
 // New makes `musher agent`.
 func New(factory kit.Factory) *cobra.Command {
-	return meta.NeedsOffering(kit.NewNounCmd("agent", "Run an agent on this machine, and tell Musher how it is",
-		`Run an agent on a machine Musher does not host, and tell Musher how it is.
+	return meta.NeedsOffering(kit.NewNounCmd("agent", "See your agents, and run one on this machine",
+		`See the organization's agents, and run one on a machine Musher does not host.
 
-run starts an agent from its spec. link and report say how one that already runs is.`,
-		newAgentLinkCmd(factory), newAgentReportCmd(factory), newAgentRunCmd(factory)), meta.OfferingAgents)
+list and get say which agents there are, and how each is. run starts an agent
+from its spec. link and report say how one that already runs is.`,
+		newAgentListCmd(factory), newAgentGetCmd(factory), newAgentLinkCmd(factory), newAgentReportCmd(factory), newAgentRunCmd(factory)), meta.OfferingAgents)
 }
 
 // reportFlags holds the flags of a command that reports.
