@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.11](https://github.com/musher-dev/musher-cli/compare/v0.9.10...v0.9.11) (2027-01-01)
+
+
+### Bug Fixes
+
+* **config:** write a setting to the file that is read ([#338](https://github.com/musher-dev/musher-cli/issues/338)) ([83c9e4e](https://github.com/musher-dev/musher-cli/commit/83c9e4e3e531de799dddbf8d0b9de1b00dda2fdb))
+
 ## [0.9.10](https://github.com/musher-dev/musher-cli/compare/v0.9.9...v0.9.10) (2027-01-01)
 
 
