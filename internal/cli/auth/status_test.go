@@ -168,7 +168,7 @@ func TestStatusSaysWhichCredentialWasRefused(t *testing.T) {
 
 	_, _, err := run(t, fake, "auth", "status")
 
-	clitest.WantCLIError(t, err, clierrors.ExitAuth, "The API key was refused", "Settings > API keys")
+	clitest.WantCLIError(t, err, clierrors.ExitAuth, "The API key was refused", "Settings > MCP and API keys")
 
 	refused := credentialRefused(auth.SourceSession, client.ErrUnauthenticated)
 

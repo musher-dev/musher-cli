@@ -116,7 +116,7 @@ func credentialRefused(source auth.CredentialSource, cause error) error {
 
 	message := "The API key was refused"
 	hint := "It may have expired or been revoked. " +
-		"Create a new one in the console (https://console.musher.dev) under Settings > API keys"
+		"Create a new one in the console (https://console.musher.dev) under Settings > MCP and API keys"
 
 	if source == auth.SourceSession {
 		message = "Your sign-in was refused"

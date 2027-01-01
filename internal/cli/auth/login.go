@@ -47,7 +47,7 @@ By default, musher opens the Musher console in your browser. You choose
 an organization and a role there, and musher works as you within them. If
 the browser cannot come back to this machine, as over SSH, open the link
 that musher prints and paste the code it shows. You can see and end the
-connection in the console, under Connected agents.
+connection in the console, under Settings > MCP and API keys.
 
 An agent that runs outside Musher signs in as itself with --agent, and says
 what it does with --title. Someone in your organization approves it in the
@@ -57,7 +57,7 @@ the sign-in and exits with an error.
 
 With --api-key, musher stores an API key instead. Give - to type it, or to
 read it from standard input. You can create or manage API keys in the
-console, under Settings > API keys:
+console, under Settings > MCP and API keys:
   https://console.musher.dev
 
 Credentials are stored securely in your OS keyring (macOS Keychain,
@@ -184,7 +184,7 @@ func runLogin(cmd *cobra.Command, out *output.Writer, apiKeyFlag string, noVerif
 	if !apiKeyPattern.MatchString(apiKey) {
 		return false, &clierrors.CLIError{
 			Message:   "That does not look like a Musher API key",
-			Hint:      "Keys look like mush_XXXXXXXX.<43 characters>. Create one in the console (https://console.musher.dev) under Settings > API keys",
+			Hint:      "Keys look like mush_XXXXXXXX.<43 characters>. Create one in the console (https://console.musher.dev) under Settings > MCP and API keys",
 			Code:      clierrors.ExitAuth,
 			ErrorCode: "ERR-AUTH-002",
 		}
@@ -271,7 +271,7 @@ func verifyAndReport(cmd *cobra.Command, out *output.Writer, cfg *config.Config,
 		if errors.Is(err, client.ErrUnauthenticated) {
 			return &clierrors.CLIError{
 				Message:   "The API key was rejected",
-				Hint:      "Check the key, or create a new one in the console (https://console.musher.dev) under Settings > API keys",
+				Hint:      "Check the key, or create a new one in the console (https://console.musher.dev) under Settings > MCP and API keys",
 				Cause:     err,
 				Code:      clierrors.ExitAuth,
 				ErrorCode: "ERR-AUTH-001",
