@@ -26,7 +26,7 @@ people can let it run there. Anthropic's terms also bar other programs from hand
    restart is the machine's own supervisor, and the CLI installs no service.
 2. **It reads and never acts.** It starts, stops and changes nothing of the agent's, and takes no instruction from an
    answer except when to report next.
-3. **A report holds versions, times, counts and words from closed sets.** No field can hold a prompt, code, a path, a
+3. **A report holds versions, times, counts, sizes and words from closed sets.** No field can hold a prompt, code, a path, a
    host name, an address or a secret. The reporter goes by a random id, kept in the CLI's state directory.
 4. **Claude Code is asked, never opened.** `claude --version`, `claude auth status` and `claude agents --json` are all it
    uses, each for at most 10 seconds and without a shell, and only the fields it needs are decoded. Nothing under
@@ -75,6 +75,31 @@ with before. Both follow these rules:
 
 An agent is the one the spec is about when its slug is the same, whatever it is called now, or, as before Musher knew slugs,
 when its name is. If the names agree and the slugs do not, Musher refuses the spec and the reports go on.
+
+### The computer
+
+Since 1 January 2027 a report also says how much CPU, memory and disk there is, and how much is in use. Musher shows it on
+the agent's page.
+
+- **What a program here may use, not what the machine has.** Where a control group of version 2 sets a limit, the figures
+  are that group's: its quota, its limit, and what it uses. In a container they are the container's and never the host's.
+- **Memory in use leaves out files kept only because there was room**, as the kernel counts them.
+- **The disk is the one that holds the folder the reporter was started in.** What is in use is what files take, as `df`
+  says, without the blocks that are kept back for the system.
+- **The share of the CPU is since the last report**, so the first report of a run has none.
+- **The share of the CPU is of all those vCPUs together.** A burst above a limit reads 100.
+- **What cannot be read is null, and never an estimate.** A figure the platform would refuse is left out and logged,
+  because it refuses the whole report for one, and an agent whose reports are refused reads as gone.
+
+| | Linux | macOS | Windows |
+| --- | --- | --- | --- |
+| vCPUs | Yes, a limit counts | Yes | Yes |
+| CPU in use | Yes, a limit counts | No | Yes |
+| Memory, all and in use | Yes, a limit counts | Yes | Yes |
+| Disk, all and in use | Yes | Yes | Yes |
+
+macOS tells the CPU in use only to a program that links its C library, which the CLI does not. On Linux without control
+groups of version 2, a limit cannot be read, so CPU and memory are null. The limit of a Windows job is not seen.
 
 ### What another program can add
 
@@ -127,8 +152,11 @@ this shape. Where a file and the CLI, or two files, speak of one type, the `FALS
 - A usage limit and the state of a channel are known only when another program writes a file about them.
 - Without `XDG_RUNTIME_DIR` the runtime directory is below `/tmp`, where another user can make it first. A file of theirs
   counts for nothing, but they can keep files from being written there.
-- Memory is the machine's. A limit on the container the agent runs in is not seen.
-- On Windows the disk and the memory are not read, and `MACHINE_HEALTHY` is `UNKNOWN` there.
+- `MACHINE_HEALTHY` reads the machine's memory. A limit on the container the agent runs in shows in the figures, and does
+  not make the condition `FALSE`.
+- An API from before 57.1.0 does not know the figures and refuses the whole report. Rolling the platform back below it
+  would silence every agent that reports with this CLI.
+- On Windows `MACHINE_HEALTHY` does not use the figures, and is `UNKNOWN`.
 
 ## Enforcement
 

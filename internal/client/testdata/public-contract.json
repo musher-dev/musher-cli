@@ -368,6 +368,16 @@
       "format": "date-time",
       "type": "string"
      },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "displayName": {
       "type": "string"
      },
@@ -381,8 +391,28 @@
      "isExpectedAlwaysOn": {
       "type": "boolean"
      },
+     "locale": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "phase": {
       "type": "string"
+     },
+     "profileImage": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TeammateProfileImageResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "reporting": {
       "anyOf": [
@@ -426,6 +456,16 @@
        }
       ]
      },
+     "timezone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "title": {
       "type": "string"
      }
@@ -434,15 +474,19 @@
      "connectionStatus",
      "connections",
      "createdAt",
+     "description",
      "displayName",
      "id",
      "isCaller",
      "isExpectedAlwaysOn",
+     "locale",
      "phase",
+     "profileImage",
      "reporting",
      "runsOnHostedAgentId",
      "slug",
      "sponsorUserId",
+     "timezone",
      "title"
     ],
     "type": "object"
@@ -467,6 +511,20 @@
    },
    "AgentSpecRevisionSummaryResponse": {
     "properties": {
+     "isOutdated": {
+      "type": "boolean"
+     },
+     "publishedBy": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "receivedAt": {
       "format": "date-time",
       "type": "string"
@@ -480,15 +538,21 @@
      "sizeBytes": {
       "type": "integer"
      },
+     "source": {
+      "type": "string"
+     },
      "specificationRelease": {
       "type": "string"
      }
     },
     "required": [
+     "isOutdated",
+     "publishedBy",
      "receivedAt",
      "revision",
      "sha256",
      "sizeBytes",
+     "source",
      "specificationRelease"
     ],
     "type": "object"
@@ -1354,6 +1418,33 @@
     ],
     "type": "object"
    },
+   "CatalogListingPriceResponse": {
+    "properties": {
+     "complete": {
+      "type": "boolean"
+     },
+     "currency": {
+      "type": "string"
+     },
+     "hourlyRate": {
+      "type": "string"
+     },
+     "rateStatus": {
+      "enum": [
+       "PLACEHOLDER",
+       "FINAL"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "complete",
+     "currency",
+     "hourlyRate",
+     "rateStatus"
+    ],
+    "type": "object"
+   },
    "CatalogListingResponse": {
     "properties": {
      "agentParts": {
@@ -1441,6 +1532,16 @@
       "anyOf": [
        {
         "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "costEstimate": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CatalogListingPriceResponse"
        },
        {
         "type": "null"
@@ -8478,6 +8579,16 @@
    "ReportAgentHealthRequest": {
     "additionalProperties": false,
     "properties": {
+     "computer": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ReportedComputer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "conditions": {
       "items": {
        "$ref": "#/components/schemas/AgentCondition"
@@ -8505,6 +8616,72 @@
      "reporter",
      "working"
     ],
+    "type": "object"
+   },
+   "ReportedComputer": {
+    "additionalProperties": false,
+    "properties": {
+     "cpuUsedPercent": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "diskTotalBytes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "diskUsedBytes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "memoryTotalBytes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "memoryUsedBytes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "vcpus": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
     "type": "object"
    },
    "ReportedHarness": {
@@ -10296,6 +10473,40 @@
       ]
      }
     },
+    "type": "object"
+   },
+   "TeammateProfileImageResponse": {
+    "properties": {
+     "fileId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "largeUrl": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "thumbnailUrl": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "fileId",
+     "largeUrl",
+     "thumbnailUrl"
+    ],
     "type": "object"
    },
    "TlsCertificateResponse": {
@@ -12732,6 +12943,36 @@
       "schema": {
        "anyOf": [
         {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "since",
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date-time",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "until",
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date-time",
          "type": "string"
         },
         {
@@ -15807,7 +16048,7 @@
    }
   }
  },
- "sha256": "b4bdcb66faae908e5403c2465fb4ebfe16dd8b891ce71a2c4d57bf15acb78560",
+ "sha256": "062ce33068a7e8b5de653bd346630ef2bb4cc18e3653b46ba7b92f7effd7e413",
  "source": "platform-api/contracts/openapi/public.json",
- "version": "56.8.0"
+ "version": "58.3.1"
 }

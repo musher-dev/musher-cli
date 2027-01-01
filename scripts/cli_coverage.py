@@ -231,7 +231,8 @@ OPERATION_GROUPS = {
 # Planned, for every operation of the tag that no other table names.
 TAG_GROUPS = {
     "agent": """
-        agents client-access-policies client-connections hosted-agents teammate-keys teammates
+        agents client-access-policies client-connections hosted-agent-templates hosted-agents teammate-keys
+        teammates
     """,
     "assistant": """
         action-plans action-requests assigned-tasks assistant-auto-approvals assistant-check-backs assistant-log

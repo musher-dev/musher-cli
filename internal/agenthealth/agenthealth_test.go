@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/musher-dev/musher-cli/internal/client"
+	"github.com/musher-dev/musher-cli/internal/computer"
 )
 
 // fakeHarness answers what a test sets, and counts the questions.
@@ -49,6 +50,7 @@ func testMonitor(t *testing.T, harness Harness, conditionsDir string) *Monitor {
 
 	monitor := NewMonitor(&Options{ReporterID: testReporterID, Version: "0.8.0", Harness: harness, ConditionsDir: conditionsDir})
 	monitor.machine = func() Reading { return good }
+	monitor.usage = func() computer.Usage { return computer.Usage{} }
 
 	return monitor
 }
