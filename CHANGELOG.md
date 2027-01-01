@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.9](https://github.com/musher-dev/musher-cli/compare/v0.9.8...v0.9.9) (2027-01-01)
+
+
+### Features
+
+* **cli:** start an agent from the spec that Musher keeps ([#330](https://github.com/musher-dev/musher-cli/issues/330)) ([cce7d28](https://github.com/musher-dev/musher-cli/commit/cce7d28c69b53e9595f548fd5780b61aaffbeca0))
+
 ## [0.9.8](https://github.com/musher-dev/musher-cli/compare/v0.9.7...v0.9.8) (2027-01-01)
 
 
