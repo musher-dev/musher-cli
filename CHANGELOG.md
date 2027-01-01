@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.7](https://github.com/musher-dev/musher-cli/compare/v0.9.6...v0.9.7) (2027-01-01)
+
+
+### Features
+
+* **cli:** say how much CPU, memory and disk the agent has and uses ([#324](https://github.com/musher-dev/musher-cli/issues/324)) ([a0236e8](https://github.com/musher-dev/musher-cli/commit/a0236e863e563173ba19a5dc56bbb860dfd31359))
+
 ## [0.9.6](https://github.com/musher-dev/musher-cli/compare/v0.9.5...v0.9.6) (2026-12-31)
 
 
