@@ -47,7 +47,7 @@ By default, musher opens the Musher console in your browser. You choose
 an organization and a role there, and musher works as you within them. If
 the browser cannot come back to this machine, as over SSH, open the link
 that musher prints and paste the code it shows. You can see and end the
-connection in the console, under Settings > MCP and API keys.
+sign-in in the console, under Settings > Sign-in and security.
 
 An agent that runs outside Musher signs in as itself with --agent, and says
 what it does with --title. Someone in your organization approves it in the
