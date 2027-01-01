@@ -43,8 +43,8 @@ type HostedAgentEvents interface {
 	Waits(at time.Time, message string)
 }
 
-// FindHostedAgent finds an agent that Musher runs, by its slug, its name or its ID. One that
-// runs elsewhere is an error that says so.
+// FindHostedAgent finds an agent that Musher runs, by its slug, its name or its ID. A
+// self-hosted one is an error that says so.
 func (s *Service) FindHostedAgent(ctx context.Context, wanted string) (*client.HostedAgent, error) {
 	entry, err := s.findAgent(ctx, strings.TrimSpace(wanted))
 
@@ -61,7 +61,7 @@ func (s *Service) FindHostedAgent(ctx context.Context, wanted string) (*client.H
 		}
 	default:
 		return nil, &clierrors.CLIError{
-			Message:   entry.DisplayName + " runs elsewhere, so Musher can't change how it runs",
+			Message:   entry.DisplayName + " is self-hosted, so Musher can't change how it runs",
 			Hint:      "Do it where the agent runs. This command is for agents that Musher runs",
 			Code:      clierrors.ExitUsage,
 			ErrorCode: "ERR-AGENT-ELSEWHERE",

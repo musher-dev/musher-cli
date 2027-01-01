@@ -99,7 +99,7 @@ type hostedAgentPage struct {
 	} `json:"meta"`
 }
 
-// AgentHealth is the last report of an agent that runs elsewhere. Once it reports no more,
+// AgentHealth is the last report of a self-hosted agent. Once it reports no more,
 // all of it but Reporting is how the agent was.
 type AgentHealth struct {
 	Reporting  AgentReporting     `json:"reporting"`

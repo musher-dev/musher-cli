@@ -53,7 +53,7 @@ spec:
   profile: {displayName: Nobody}
   actsAs: NOBODY
 -- agents/rover/agent.yaml --
-# An agent with accounts of its own, which runs elsewhere.
+# An agent with accounts of its own, which is self-hosted.
 specVersion: v2
 kind: AGENT
 metadata:

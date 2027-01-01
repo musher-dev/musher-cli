@@ -25,10 +25,10 @@ func newAgentListCmd(factory kit.Factory) *cobra.Command {
 	return kit.NewListCmd(factory, &kit.ListSpec[platform.AgentEntry]{
 		Use:   "list",
 		Short: "List the organization's agents, and how each is",
-		Long: `List the organization's agents: those Musher runs, and those that run elsewhere.
+		Long: `List the organization's agents: those Musher runs, and self-hosted ones.
 
-An agent that runs elsewhere says itself how it is. One that is not reporting may
-still be working. Members' own agents are listed when you may see them.`,
+A self-hosted agent runs on a machine of your own and says itself how it is. One
+that is not reporting may still be working. Members' own agents are listed when you may see them.`,
 		Example: `  musher agent list
   musher agent list --json | jq -r '.data[] | select(.isHosted) | .displayName'`,
 		Operations: findsAgent,
@@ -104,7 +104,7 @@ func runsOn(entry *platform.AgentEntry) string {
 		return "Musher"
 	}
 
-	return "elsewhere"
+	return "self-hosted"
 }
 
 // agentState says in a few words how an agent is, or "" when that is not known.
