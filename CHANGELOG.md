@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.10.2](https://github.com/musher-dev/musher-cli/compare/v0.10.1...v0.10.2) (2027-01-01)
+
+
+### Features
+
+* **cli:** deploy an agent from its folder (pelorus 0278) ([#352](https://github.com/musher-dev/musher-cli/issues/352)) ([2abff57](https://github.com/musher-dev/musher-cli/commit/2abff57cd88a74a6752a5ce0b39b8485ca7ba557))
+
+
+### Bug Fixes
+
+* **cli:** call an agent people run themselves self-hosted ([#362](https://github.com/musher-dev/musher-cli/issues/362)) ([a953851](https://github.com/musher-dev/musher-cli/commit/a953851282ea1708e3356a86daa3fb41002a250b))
+
 ## [0.10.1](https://github.com/musher-dev/musher-cli/compare/v0.10.0...v0.10.1) (2027-01-01)
 
 
