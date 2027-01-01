@@ -11,5 +11,5 @@ import (
 var runAgainst = clitest.Against(func(service clitest.Service) []*cobra.Command {
 	factory := kit.Factory{Service: service}
 
-	return []*cobra.Command{New(factory)}
+	return []*cobra.Command{New(factory, nil)}
 })

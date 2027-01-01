@@ -78,6 +78,7 @@ MAPPED = {
     "agent link": "send_agent_spec",
     "agent run": "get_agent_spec",
     "agent report": "report_agent_health",
+    "agent access-report update": "report_agent_access",
     "desk list": "list_desks",
     "desk get": "get_desk",
     "desk staff": "staff_desk",

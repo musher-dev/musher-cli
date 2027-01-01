@@ -83,7 +83,7 @@ func run(t *testing.T, fake *authtest.AgentPlatform, args ...string) (stdout, st
 	t.Helper()
 
 	person := fake.Person(t)
-	stdout, err = clitest.ExecuteOnline(t, New(kit.Factory{Service: kit.SignedIn}), person, args...)
+	stdout, err = clitest.ExecuteOnline(t, New(kit.Factory{Service: kit.SignedIn}, nil), person, args...)
 
 	person.Wait()
 

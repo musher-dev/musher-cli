@@ -28,6 +28,8 @@ const (
 	OfferingHosting = "FT-81"
 	// OfferingAgents is the offering of agents that run elsewhere, under a name of their own.
 	OfferingAgents = "FT-101"
+	// OfferingAccessReports is the offering of what an agent says it reaches.
+	OfferingAccessReports = "FT-107"
 	// OfferingIdle is the offering of stopping a deployment that is idle.
 	OfferingIdle = "FT-35"
 )

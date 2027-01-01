@@ -18,7 +18,7 @@ import (
 )
 
 var runOverview = clitest.Against(func(service clitest.Service) []*cobra.Command {
-	return []*cobra.Command{New(kit.Factory{Service: service})}
+	return []*cobra.Command{New(kit.Factory{Service: service}, nil)}
 })
 
 // staffRoom is an organization with an agent that runs elsewhere, one that Musher runs, and

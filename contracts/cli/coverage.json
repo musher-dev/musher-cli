@@ -9,8 +9,8 @@
     "sha256": "062ce33068a7e8b5de653bd346630ef2bb4cc18e3653b46ba7b92f7effd7e413"
   },
   "counts": {
-    "mapped": 133,
-    "planned": 401,
+    "mapped": 134,
+    "planned": 400,
     "excluded": 85,
     "total": 619
   },
@@ -506,7 +506,7 @@
     {"id": "replace_organization_usage_alert", "method": "PUT", "path": "/v1/organizations/{organization_id}/usage-alerts/{alert_key}", "status": "planned", "group": "billing"},
     {"id": "replace_user_preference", "method": "PUT", "path": "/v1/preferences/{app_id}", "status": "excluded", "reason": "Keeps the Console's own screens as the person left them."},
     {"id": "replace_variable_override", "method": "PUT", "path": "/v1/organizations/{organization_id}/variables/{variable_id}/overrides/{environment_id}", "status": "mapped", "command": "variable update"},
-    {"id": "report_agent_access", "method": "PUT", "path": "/v1/organizations/{organization_id}/agents/mine/access-report", "status": "planned", "group": "agent"},
+    {"id": "report_agent_access", "method": "PUT", "path": "/v1/organizations/{organization_id}/agents/mine/access-report", "status": "mapped", "command": "agent access-report update"},
     {"id": "report_agent_health", "method": "PUT", "path": "/v1/organizations/{organization_id}/agents/mine/health-report", "status": "mapped", "command": "agent report"},
     {"id": "report_desk_access", "method": "PUT", "path": "/v1/organizations/{organization_id}/desks/{desk_id}/access-report", "status": "planned", "group": "organization"},
     {"id": "request_access", "method": "POST", "path": "/v1/organizations/{organization_id}/desks/{desk_id}/access-requests", "status": "planned", "group": "organization"},

@@ -8,6 +8,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/buildinfo"
 	"github.com/musher-dev/musher-cli/internal/cli"
 	"github.com/musher-dev/musher-cli/internal/cli/agent"
+	"github.com/musher-dev/musher-cli/internal/cli/agentaccess"
 	"github.com/musher-dev/musher-cli/internal/cli/auth"
 	"github.com/musher-dev/musher-cli/internal/cli/catalog"
 	configcmd "github.com/musher-dev/musher-cli/internal/cli/config"
@@ -35,7 +36,7 @@ func newProgram() *cli.Program {
 			}},
 			{ID: groupRun, Title: "Run:", Commands: []*cobra.Command{
 				deployment.New(factory), deployment.NewStatus(factory), deployment.NewLogs(factory), deployment.NewReplica(factory),
-				agent.New(factory, hosted.Commands(factory)...), hostedagent.New(),
+				agent.New(factory, hosted.Commands(factory), agentaccess.New(factory)), hostedagent.New(),
 			}},
 			{ID: groupConfigure, Title: "Configure:", Commands: []*cobra.Command{
 				configure.NewEnvironment(factory), configure.NewVariable(factory), configure.NewCustomDomain(factory),
