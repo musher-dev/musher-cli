@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1](https://github.com/musher-dev/musher-cli/compare/v0.10.0...v0.10.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **cli:** name the Console you're signed in to ([#359](https://github.com/musher-dev/musher-cli/issues/359)) ([91c48f2](https://github.com/musher-dev/musher-cli/commit/91c48f201754c6288ed965e4080800e7263ff598))
+
 ## [0.10.0](https://github.com/musher-dev/musher-cli/compare/v0.9.17...v0.10.0) (2027-01-01)
 
 
