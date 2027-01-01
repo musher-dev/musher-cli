@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.16](https://github.com/musher-dev/musher-cli/compare/v0.9.15...v0.9.16) (2027-01-01)
+
+
+### Bug Fixes
+
+* **cli:** say how to start an agent whose spec is in Musher ([#349](https://github.com/musher-dev/musher-cli/issues/349)) ([95d4427](https://github.com/musher-dev/musher-cli/commit/95d442797bc80665ff8caf94ad0bc5a79700b22c)), refs [#346](https://github.com/musher-dev/musher-cli/issues/346)
+
 ## [0.9.15](https://github.com/musher-dev/musher-cli/compare/v0.9.14...v0.9.15) (2027-01-01)
 
 
