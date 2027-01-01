@@ -55,8 +55,8 @@ path is the spec, or a folder that holds one. Without it, the spec is the one of
 project here, .musher/agent.yaml. A spec in .musher needs a config.yaml beside it that
 states the same metadata.slug, or the command ends with 11.
 
-The agent runs on a harness that is installed here: Claude Code, Codex or OpenClaw. It is
-told who the agent is, its charter, and the charter of the desk it staffs. For what the
+The agent runs on a harness that is installed here: Claude Code, Codex, OpenClaw or
+Hermes. It is told who the agent is, its charter, and the charter of the desk it staffs. For what the
 agent is responsible for, the desk's charter wins where the two differ. The limits of
 both apply, and the stricter one holds.
 
@@ -93,6 +93,15 @@ Leave it there: without it new conversations are not told the charter, and nothi
 OpenClaw changes no settings meanwhile, so change them without musher. Musher takes no
 reports of an agent on OpenClaw yet.
 
+On Hermes this runs 'hermes', or its gateway with -- gateway run. The briefing is in the
+environment of Hermes and of the programs it starts. Other users cannot read it there. A
+gateway has it in .musher-agent in Hermes's folder too, for the chat of a hosted agent. A
+conversation that began earlier cannot be resumed here, because it would keep what it was
+first told. Hermes is not started when its own .env or config.yaml names
+HERMES_EPHEMERAL_SYSTEM_PROMPT, which would replace the briefing. Its HTTP API tells the
+agent only what each request says, so a program of yours that uses it has to send the
+charter itself. Musher takes no reports of an agent on Hermes yet.
+
 The harness keeps its own sign-in, settings and permissions. It has the terminal, so
 Ctrl-C is the harness's. Asked to stop with SIGTERM, or when the terminal closes, the
 command passes that on, and after 7 seconds, or --stop-timeout, it ends the harness. Keep
@@ -113,8 +122,8 @@ same, and the first line and a warning say that it is not told its charter.
 In a container, --allow-no-spec starts the harness also when no spec was given, which is
 so when the file at path is empty or not there. The harness then starts as it would by
 itself. It is told no charter, the command says so and names the path, and Musher is left
-out. A charter that a killed run left for OpenClaw is removed first, and the command says
-that too. A conversation on OpenClaw that began with a charter may keep it. The flag needs
+out. A charter that a killed run left for OpenClaw or Hermes is removed first, and the
+command says that too. A conversation on either that began with a charter may keep it. The flag needs
 path and --harness. A spec that is there and wrong still starts nothing.
 
 --dry-run prints the command, the files it would read, whole, and which fields of the
@@ -135,6 +144,7 @@ func newAgentRunCmd(factory kit.Factory) *cobra.Command {
   musher agent run agents/atlas --harness claude-code --dry-run --json
   musher agent run agents/atlas --harness codex
   musher agent run agents/atlas --harness openclaw --no-connect
+  musher agent run agents/atlas --harness hermes --no-connect -- gateway run
   musher agent run /etc/musher/agent.yaml --allow-no-spec --harness openclaw --keep-settings --no-connect --stop-timeout 25s
   musher agent run agents/atlas -- "Look at what broke CI last night"`,
 		Operations: []string{
@@ -346,6 +356,12 @@ func planRun(ctx context.Context, flags *runFlags, directory func() (string, err
 		}
 
 		if err := readOpenClaw(ctx, made.options, flags.keepSettings); err != nil {
+			return nil, err
+		}
+	}
+
+	if _, isHermes := chosen.(harness.Hermes); isHermes {
+		if err := readHermes(made.options); err != nil {
 			return nil, err
 		}
 	}

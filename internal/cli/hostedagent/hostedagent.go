@@ -20,6 +20,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	"github.com/musher-dev/musher-cli/internal/env"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/harness"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/safeio"
 	"github.com/musher-dev/musher-cli/internal/service"
@@ -76,6 +77,10 @@ It reads its settings from the environment:
 
 For --harness hermes:
   HERMES_HOME            where Hermes keeps its files
+
+Hermes tells the agent in a chat only what each message brings. So when 'musher agent run'
+started Hermes, the bridge sends the agent's charter with every message. When it can no
+longer read the charter, it refuses the message.
 
 For --harness openclaw:
   OPENCLAW_STATE_DIR         where OpenClaw keeps its files
@@ -151,7 +156,9 @@ func (s *settings) driver(emit func(event wire.Event), say func(line string)) ch
 	case opencode.Name:
 		return opencode.New(&opencode.Options{Password: s.password, Emit: emit, Say: say})
 	default:
-		return hermes.New(&hermes.Options{Home: s.home, Emit: emit, Say: say})
+		return hermes.New(&hermes.Options{
+			Home: s.home, Briefing: harness.HermesBriefing(s.home), Emit: emit, Say: say,
+		})
 	}
 }
 
@@ -161,7 +168,7 @@ func (f *bridgeFlags) settings() (*settings, error) {
 		return nil, clierrors.UsageFailure("--harness is needed to run the chat bridge", "Use '--harness hermes', '--harness openclaw' or '--harness opencode'")
 	}
 
-	harness, err := meta.WireWord("--harness", f.harness, "HERMES", "OPENCLAW", "OPENCODE")
+	named, err := meta.WireWord("--harness", f.harness, "HERMES", "OPENCLAW", "OPENCODE")
 	if err != nil {
 		return nil, err
 	}
@@ -183,7 +190,7 @@ func (f *bridgeFlags) settings() (*settings, error) {
 
 	found := &settings{base: base, key: key}
 
-	switch harness {
+	switch named {
 	case "OPENCLAW":
 		err = found.ofOpenClaw()
 	case "OPENCODE":

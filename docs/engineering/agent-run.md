@@ -1,8 +1,8 @@
 # Starting an agent
 
 `musher agent run` starts an agent in the terminal it is typed in, from the agent's spec, an `agent.yaml`. It works out what
-the agent has to be told, starts Claude Code, Codex or OpenClaw with it, and stays until that ends. We call such a program a harness.
-Read this before you change `internal/briefing`, `internal/harness` or `internal/cli/agent`, or when you set up a machine
+the agent has to be told, starts Claude Code, Codex, OpenClaw or Hermes with it, and stays until that ends. We call such a program a
+harness. Read this before you change `internal/briefing`, `internal/harness` or `internal/cli/agent`, or when you set up a machine
 that starts agents with it.
 
 Why it works this way, the rules for desks and the exit codes are in
@@ -19,7 +19,7 @@ flowchart LR
         plan --> start[Start and stay]
         report[Report]
     end
-    folder --> harness[Claude Code, Codex or OpenClaw]
+    folder --> harness[Claude Code, Codex, OpenClaw or Hermes]
     start -- "gives it the terminal" --> harness
     report -- "asks how it is" --> harness
     report --> musher[(Musher API)]
@@ -48,7 +48,7 @@ time, a person approves that in the browser. Use an agent made for the purpose, 
 | Step | Where | If it fails |
 | --- | --- | --- |
 | 1. Read the spec, and the desk's file if there is one | `cli/agent/run.go`, `project` | Not started |
-| 2. Make the plan, without Musher. On OpenClaw, ask it first how it is set up | `briefing`, `harness`, `cli/agent/openclaw.go` | Not started |
+| 2. Make the plan, without Musher. On OpenClaw, ask it first how it is set up. On Hermes, look for files that would replace the briefing | `briefing`, `harness`, `cli/agent/openclaw.go`, `cli/agent/hermes.go` | Not started |
 | 3. Sign in as the agent, and read the desk it staffs. With a desk from Musher, make the plan again | `cli/agent/connect.go`, `cli/agent/desk.go` | Starts, with a warning. Not when Musher names a desk that cannot be used |
 | 4. Write the briefing in a folder that only this user can read | `rundir` | Not started |
 | 5. On Codex and OpenClaw, ask what the agent would be told | `cli/agent/settings.go` | Not started |
@@ -94,17 +94,17 @@ reported all the same, the command names the field, and Musher keeps the spec it
 
 ## How the harnesses differ
 
-| | Claude Code | Codex | OpenClaw |
-| --- | --- | --- | --- |
-| What is started | A session in this terminal | A session in this terminal | `openclaw gateway`, whose conversations are elsewhere |
-| Is told with | `--append-system-prompt-file` | A profile in its own folder, chosen with `--profile` | One more `AGENTS.md` in the agent's workspace, which settings of this run name |
-| When it cannot read the briefing | Refuses to start | Says nothing. So it is asked first, in step 5 | Says nothing. So it is asked first, in step 5 |
-| Going on with an earlier conversation | Works, and the agent is told again | Refused | Works, and the agent is told again |
-| Who chooses the model | The spec | The spec | The settings of OpenClaw |
-| What Musher is told | Whether it works, waits or is idle | Unknown, because Codex does not say | Nothing yet. The API knows no such harness ([platform-api#3625](https://github.com/musher-dev/platform-api/issues/3625)) |
+| | Claude Code | Codex | OpenClaw | Hermes |
+| --- | --- | --- | --- | --- |
+| What is started | A session in this terminal | A session in this terminal | `openclaw gateway`, whose conversations are elsewhere | A session in this terminal, or `hermes gateway run` |
+| Is told with | `--append-system-prompt-file` | A profile in its own folder, chosen with `--profile` | One more `AGENTS.md` in the agent's workspace, which settings of this run name | A variable. A gateway has a file too, which the chat bridge sends with each message |
+| When it cannot read the briefing | Refuses to start | Says nothing. So it is asked first, in step 5 | Says nothing. So it is asked first, in step 5 | Says nothing, when its own `.env` replaces the variable. So that is looked for, in step 2 |
+| Going on with an earlier conversation | Works, and the agent is told again | Refused | Works, and the agent is told again | Refused |
+| Who chooses the model | The spec | The spec | The settings of OpenClaw | The settings of Hermes |
+| What Musher is told | Whether it works, waits or is idle | Unknown, because Codex does not say | Nothing yet. The API knows no such harness ([platform-api#3625](https://github.com/musher-dev/platform-api/issues/3625)) | Nothing yet, as with OpenClaw |
 
 All refuse arguments after `--` that would replace the briefing or move the session out of this terminal. The lists are
-`claudeCanBeTold`, `codexCanBeTold` and `openClawCanBeTold`.
+`claudeCanBeTold`, `codexCanBeTold`, `openClawCanBeTold` and `hermesCanBeTold`.
 
 OpenClaw takes some seconds for each question, so a start on it takes 15 to 30 seconds longer than `openclaw gateway`. The
 questions are asked one after the other. On a machine where OpenClaw has never run, two at once made one of them fail.
@@ -112,6 +112,10 @@ There OpenClaw also makes its own folders for state and logs when it is asked, w
 
 OpenClaw reads the briefing for each conversation. If somebody removes `.musher-agent` from the workspace while the agent
 runs, new conversations go without the charter and nothing says so.
+
+Hermes is told by a variable, so the briefing is in its environment and in that of what it starts. Other users cannot read
+it there. In Hermes's own image, name a folder of the user that runs it in `MUSHER_RUNTIME_DIR`: the usual one there belongs
+to another. No template starts a hosted agent on Hermes with this command yet.
 
 ## Start agents with it from a program
 
@@ -122,7 +126,7 @@ musher agent run <agent>/agent.yaml --desk <desk>/desk.yaml --harness claude-cod
 ```
 
 - **It needs a terminal where the harness does**, as Claude Code and Codex do. That container uses tmux. OpenClaw's
-  gateway needs none.
+  gateway needs none, and neither does that of Hermes.
 - **It never starts anything again.** The supervisor decides that. Exit codes 4, 10, 11 and 64 mean that the agent was
   refused a start, so trying again changes nothing until a person does something. 6 and 130 mean that it ran and ended,
   or that the harness could not be started.
@@ -205,4 +209,5 @@ in it or above it.
 All but the last use a stand-in for the harness. CI skips the last, so run it by hand before you change how OpenClaw is told,
 and before you raise the version it was tried with. Run `npm install openclaw@<version>` in an empty folder, whose
 `node_modules/.bin` is the folder to name. It takes some minutes and costs nothing, because its model is a stand-in. For
-Claude Code and Codex there is no such test: try them by hand.
+Claude Code, Codex and Hermes there is no such test: try them by hand. For Hermes, run its image without a network, with a
+stand-in for its model that prints what it is sent, and look for the charter there.

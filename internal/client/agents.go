@@ -17,6 +17,8 @@ const (
 	HarnessCodex      = "CODEX"
 	// HarnessOpenClaw is one that the platform takes no reports of yet.
 	HarnessOpenClaw = "OPENCLAW"
+	// HarnessHermes is another.
+	HarnessHermes = "HERMES"
 
 	SystemLinux   = "LINUX"
 	SystemMacOS   = "MACOS"

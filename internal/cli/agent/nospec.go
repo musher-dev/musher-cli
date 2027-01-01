@@ -100,7 +100,27 @@ func planWithoutSpec(ctx context.Context, flags *runFlags, lacks string) (*runPl
 		}
 	}
 
+	if _, isHermes := chosen.(harness.Hermes); isHermes {
+		home, homeErr := hermesHome()
+		if homeErr != nil {
+			return nil, homeErr
+		}
+
+		made.left = stillThere([]string{harness.HermesBriefing(home)})
+		// What musher itself was started with may have it.
+		plan.Environment[harness.HermesPrompt] = ""
+	}
+
 	return made, nil
+}
+
+// stillThere are the files of a list that exist.
+func stillThere(places []string) []string {
+	return slices.DeleteFunc(places, func(place string) bool {
+		_, err := os.Lstat(place)
+
+		return os.IsNotExist(err)
+	})
 }
 
 // briefingsLeft are the briefings that runs left in the workspaces of OpenClaw's agents. A
@@ -119,11 +139,7 @@ func briefingsLeft(ctx context.Context) ([]string, error) {
 		return nil, err //nolint:wrapcheck // the caller only says that it is not known
 	}
 
-	return slices.DeleteFunc(places, func(place string) bool {
-		_, statErr := os.Lstat(place)
-
-		return os.IsNotExist(statErr)
-	}), nil
+	return stillThere(places), nil
 }
 
 // clearBriefings removes what earlier runs left. Where it cannot, the harness would be told
@@ -164,10 +180,13 @@ func (f *runFlags) longStop() []string {
 func (p *runPlan) lineWithoutSpec(runs string) string {
 	line := "No spec was given (" + p.lacks + "), so " + strings.TrimSpace(p.Harness.Product+" "+p.Harness.Version) + " " + runs + " as it is"
 
-	switch _, isOpenClaw := p.chosen.(harness.OpenClaw); {
+	_, isOpenClaw := p.chosen.(harness.OpenClaw)
+	_, isHermes := p.chosen.(harness.Hermes)
+
+	switch {
 	case p.unsure:
 		return line
-	case isOpenClaw:
+	case isOpenClaw, isHermes:
 		// It saves what a conversation was told at first, and tells that one again.
 		return line + ", and new conversations are told no charter"
 	default:

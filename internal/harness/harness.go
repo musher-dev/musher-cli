@@ -40,7 +40,7 @@ type Harness interface {
 }
 
 // All are the harnesses this version can run.
-func All() []Harness { return []Harness{ClaudeCode{}, Codex{}, OpenClaw{}} }
+func All() []Harness { return []Harness{ClaudeCode{}, Codex{}, OpenClaw{}, Hermes{}} }
 
 // Settings are the files of a harness that reads its briefing as one of its settings. The
 // same setting in a file that counts for more would replace the briefing.
@@ -65,7 +65,8 @@ type Options struct {
 	// it. A harness that reads its text from a folder of its own names a file there
 	// instead, which is why a File has a whole path.
 	Directory string
-	// Home is the person's folder of settings, for a harness that has Settings.
+	// Home is the person's folder of settings, for a harness that has Settings, and the one
+	// where Hermes keeps its files.
 	Home string
 	// OwnInstructions says that the person's own settings hold instructions, and
 	// Overriding are the files of the project here that do.
