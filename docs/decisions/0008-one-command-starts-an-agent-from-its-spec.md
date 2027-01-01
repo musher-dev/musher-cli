@@ -90,8 +90,8 @@ nothing of a person who asks the CLI to start one.
       also after a crash. The message says how to start it from a file.
     - **A newer revision counts from the next start.** The agent that runs is not told of it. The first line names the
       revision.
-    - **It signs nobody in.** The approval finds an agent by its name, and only the slug is known, so it could add a second
-      agent ([platform-console#1195](https://github.com/musher-dev/platform-console/issues/1195)).
+    - **It signs the agent in the first time**, when a person at the terminal approves it. The approval finds the agent by its
+      slug, and would add one for a slug that none has, so the command says which answer to expect.
     - **An agent's key cannot do this**, because Musher lets it read no spec
       ([platform-api#3793](https://github.com/musher-dev/platform-api/issues/3793)).
 

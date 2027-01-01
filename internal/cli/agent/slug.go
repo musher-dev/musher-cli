@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/musher-dev/musher-cli/internal/auth"
+	"github.com/musher-dev/musher-cli/internal/cli/signin"
 	"github.com/musher-dev/musher-cli/internal/cli/source"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
@@ -17,6 +18,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/oauth"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/project"
+	"github.com/musher-dev/musher-cli/internal/prompt"
 	"github.com/musher-dev/musher-cli/internal/safeio"
 	"github.com/musher-dev/musher-cli/internal/session"
 	"github.com/musher-dev/musher-cli/internal/wording"
@@ -58,6 +60,8 @@ func (f *runFlags) spec() (*agentSpec, error) {
 // specReader reads the spec of an agent that is kept in Musher.
 type specReader struct {
 	signIn signedIn
+	// approve asks a person to sign the agent in when it is not.
+	approve approval
 	// patience is how long Musher may take for each of the two questions.
 	patience time.Duration
 }
@@ -114,23 +118,34 @@ func (r *specReader) read(ctx context.Context, out *output.Writer, slug string, 
 	return &agentSpec{Agent: trimmed(spec), Revision: found.Revision}, nil
 }
 
-// actingAs answers the agent of the slug, which has to be signed in here already. The page
-// that approves a sign-in finds an agent by its name alone, and adds one when none has it
-// (platform-console#1195). Only the slug is known here, so asking there could add a second agent.
+// actingAs answers the agent of the slug, and asks a person to sign it in when nobody is
+// signed in here. The time the person takes is not Musher's.
 func (r *specReader) actingAs(ctx context.Context, out *output.Writer, slug string) (acting *client.Agent, err error) {
 	err = refuseKey(ctx, slug)
 	if err != nil {
 		return nil, err
 	}
 
+	var asked *oauth.Agent
+
+	ask := func(_ context.Context, _ *output.Writer, agent *oauth.Agent) (*client.Agent, error) {
+		asked = agent
+
+		return nil, clierrors.New(clierrors.ExitAuth, "The agent "+slug+" is not signed in here")
+	}
+
 	hushed := *out
 	hushed.Quiet = true
 
 	err = (&allowance{left: r.patience}).ask(ctx, func(ctx context.Context) (err error) {
-		acting, err = signInAs(ctx, &hushed, &project.Agent{Slug: slug, DisplayName: slug}, notSignedIn)
+		acting, err = signInAs(ctx, &hushed, &project.Agent{Slug: slug, DisplayName: slug}, ask)
 
 		return err
 	})
+
+	if asked != nil {
+		acting, err = r.approve(ctx, out, asked)
+	}
 
 	if err != nil || acting.Slug == slug {
 		return acting, err
@@ -169,16 +184,22 @@ func refuseKey(ctx context.Context, slug string) error {
 	}
 }
 
-// notSignedIn is the [approval] that asks nobody. It is reached only when the profile holds
-// no sign-in, so the command it names replaces nobody's, as long as it names that profile.
-func notSignedIn(ctx context.Context, _ *output.Writer, asked *oauth.Agent) (*client.Agent, error) {
-	signIn := "musher auth login"
-	if profile := config.FromContext(ctx).ActiveProfileName(); profile != config.DefaultProfile {
-		signIn += " --profile " + wording.Printable(profile)
-	}
+// approveSlug asks a person to approve the agent of a slug. Nobody is asked by a dry run, or
+// where nobody can answer.
+func approveSlug(dryRun, openBrowser bool) approval {
+	return func(ctx context.Context, out *output.Writer, asked *oauth.Agent) (*client.Agent, error) {
+		if dryRun || !prompt.New(out).CanPrompt() {
+			return nil, clierrors.New(clierrors.ExitAuth,
+				"The agent "+asked.Slug+" is not signed in here, and its spec in Musher is read as the agent itself").
+				WithHint("Run this command once in a terminal, without --dry-run. A person then approves the sign-in in a browser")
+		}
 
-	return nil, clierrors.New(clierrors.ExitAuth, "The agent "+asked.Slug+" is not signed in here, and its spec in Musher is read as the agent itself").
-		WithHint("Sign it in once, by the exact name it has in Musher: " + signIn + ` --agent "<its name in Musher>"`)
+		// The page adds an agent when none has the slug, and a typing error is one that none has.
+		out.ForPerson().Info("Sign in the agent %s: choose its organization on the page, which then offers to reconnect the agent. "+
+			"When it offers to connect one, decline: that would add a new agent, because none there has this slug", asked.Slug)
+
+		return signin.InBrowser(ctx, out, openBrowser, asked)
+	}
 }
 
 // insteadFromFile adds to a failure how the agent can be started without what failed.
