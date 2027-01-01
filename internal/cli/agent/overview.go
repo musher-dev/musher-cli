@@ -3,10 +3,12 @@ package agent
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/spf13/cobra"
 
+	"github.com/musher-dev/musher-cli/internal/buildinfo"
 	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/harness"
@@ -23,7 +25,7 @@ func newAgentListCmd(factory kit.Factory) *cobra.Command {
 	return kit.NewListCmd(factory, &kit.ListSpec[platform.AgentEntry]{
 		Use:   "list",
 		Short: "List the organization's agents, and how each is",
-		Long: `List the organization's agents: those Musher hosts, and those that run elsewhere.
+		Long: `List the organization's agents: those Musher runs, and those that run elsewhere.
 
 An agent that runs elsewhere says itself how it is. One that is not reporting may
 still be working. Members' own agents are listed when you may see them.`,
@@ -32,7 +34,8 @@ still be working. Members' own agents are listed when you may see them.`,
 		Operations: findsAgent,
 		Things:     "agents",
 		Whole:      true,
-		Empty:      "No agents yet. Add one in the Console, or start one here with 'musher agent run'.",
+		Empty: "No agents yet. " + buildinfo.ByEdition("Create one with 'musher agent create'", "Create one in the Console") +
+			", or start one here with 'musher agent run'.",
 		Columns: []kit.Column[platform.AgentEntry]{
 			{Title: "NAME", Value: func(e *platform.AgentEntry) string { return wording.OneLine(e.DisplayName) }},
 			{Title: "SLUG", Value: slugOf},
@@ -48,7 +51,7 @@ still be working. Members' own agents are listed when you may see them.`,
 		},
 		After: func(out *output.Writer) {
 			if hidden {
-				out.Muted("You may not see hosted agents here, so some can be missing and the state of others is not known.")
+				out.Muted("You may not see the agents that Musher runs here, so some can be missing and the state of others is not known.")
 			}
 		},
 	})
@@ -58,14 +61,19 @@ func newAgentGetCmd(factory kit.Factory) *cobra.Command {
 	return kit.NewGetCmd(factory, &kit.GetSpec[*platform.AgentOverview]{
 		Use:   "get <agent>",
 		Short: "Get how an agent is and which desk it staffs",
-		Long: `Get an agent: what runs it, how it is and which desk it staffs.
+		Long: `Get an agent: what runs it, how it is and which desk it staffs. Name it by its
+slug, its name or its id.
 
-Name the agent by its slug, its name or its id.`,
+For an agent that Musher runs, it also says what the agent used and cost since the
+month began, in UTC. The spend cap counts only what its model calls cost. Compute
+and storage are billed beside that, and the hour that is still running is not in
+them yet.`,
 		Example: `  musher agent get atlas
   musher agent get atlas --json | jq '.health.conditions'`,
-		Operations: kit.Also(findsAgent, "get_agent_health_report", "get_agent_staffing", "get_desk"),
+		Operations: kit.Also(findsAgent, "get_agent_health_report", "get_agent_staffing", "get_desk",
+			"get_hosted_agent_usage", "get_hosted_agent_cost"),
 		Fetch: func(ctx context.Context, c *kit.Call) (*platform.AgentOverview, error) {
-			return c.GetAgent(ctx, c.Name)
+			return c.GetAgent(ctx, c.Name, time.Now())
 		},
 		Text: func(out *output.Writer, agent *platform.AgentOverview) { renderAgent(out, agent, time.Now()) },
 	})
@@ -144,7 +152,7 @@ func renderAgent(out *output.Writer, agent *platform.AgentOverview, now time.Tim
 		fields = append(fields, [2]string{"Harness", harnessOf(&health.Harness)}, [2]string{"Work", workOf(health)})
 	}
 
-	kit.WriteFields(out, fields)
+	kit.WriteFields(out, append(fields, hostingOf(agent)...))
 
 	notes := notesOn(agent)
 	if len(notes) == 0 {
@@ -161,6 +169,35 @@ func renderAgent(out *output.Writer, agent *platform.AgentOverview, now time.Tim
 	for _, note := range notes {
 		fmt.Fprintln(out.Out, "- "+wording.OneLine(note))
 	}
+}
+
+// hostingOf says what an agent that Musher runs is made of, and what it used and cost.
+func hostingOf(agent *platform.AgentOverview) [][2]string {
+	hosted := agent.HostedAgent
+	if hosted == nil {
+		return nil
+	}
+
+	fields := [][2]string{
+		{"ID", hosted.ID},
+		{"Template", hosted.Template.Slug},
+		{"Harness", hosted.Harness.Name + " " + hosted.Harness.Version},
+		{"Model", hosted.Model.DisplayName + " (" + hosted.Model.Name + ")"},
+	}
+
+	if usage := agent.Usage; usage != nil {
+		fields = append(fields,
+			[2]string{"Model calls", fmt.Sprintf("%s of %s this month", kit.Dollars(usage.SpentThisMonthMicros), kit.Dollars(hosted.SpendCapMicros))},
+			[2]string{"Requests", strconv.FormatInt(usage.Totals.Requests, 10) + " this month"})
+	}
+
+	if cost := agent.Cost; cost != nil {
+		fields = append(fields,
+			[2]string{"Compute", kit.HostedCost(cost.Compute) + " this month"},
+			[2]string{"Storage", kit.HostedCost(cost.Storage) + " this month"})
+	}
+
+	return fields
 }
 
 func deskOf(agent *platform.AgentOverview) string {

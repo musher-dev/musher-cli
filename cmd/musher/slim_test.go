@@ -165,7 +165,6 @@ var slimNeverSays = map[string]string{
 	"internal/platform/deployment.go":          "only the commands for deployments",
 	"internal/platform/endpoint.go":            "only the commands for endpoints",
 	"internal/platform/environment.go":         "only the commands for environments",
-	"internal/platform/hosted_agent.go":        "only the commands with which people manage hosted agents",
 	"internal/platform/library.go":             "only the commands for components and blueprints",
 	"internal/platform/operate.go":             "only the commands for deployments",
 	"internal/platform/registry_credential.go": "only the commands for registry credentials",

@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -25,7 +26,7 @@ var runOverview = clitest.Against(func(service clitest.Service) []*cobra.Command
 type staffRoom struct {
 	clitest.Acme
 
-	agentsErr, hostedErr, healthErr, staffingErr, deskErr error
+	agentsErr, hostedErr, healthErr, staffingErr, deskErr, billErr error
 }
 
 const (
@@ -58,11 +59,40 @@ func (s *staffRoom) ListHostedAgents(context.Context, string, int, string) (*cli
 
 	return &client.Page[client.HostedAgent]{Data: []client.HostedAgent{
 		{
-			ID: hostedID, DisplayName: "Balto", BacksTeammateID: "agent-2", Phase: client.HostedRunning,
-			Readiness: &client.HostedAgentNote{Status: client.HostedNotReady, Message: "It waits for a machine with room."},
+			ID: hostedID, DisplayName: "Balto the second", BacksTeammateID: "agent-2", Phase: client.HostedRunning,
+			SpendCapMicros: 20 * kit.Micros,
+			Harness:        client.HostedAgentHarness{Name: "OpenClaw", Version: "1.2"},
+			Model:          client.HostedAgentModelRef{Name: "anthropic/small", DisplayName: "Small"},
+			Readiness:      &client.HostedAgentNote{Status: client.HostedNotReady, Message: "It waits for a machine with room."},
 		},
 		{ID: "hosted-2", DisplayName: "Sam's agent", Personal: true, Phase: client.HostedStopped, StopReason: "SPEND_CAP"},
 	}}, nil
+}
+
+func (s *staffRoom) GetHostedAgentUsage(_ context.Context, _, _ string, from, _ time.Time) (*client.HostedAgentUsage, error) {
+	if s.billErr != nil {
+		return nil, s.billErr
+	}
+
+	if from.Day() != 1 || from.Hour() != 0 || from.Location() != time.UTC {
+		return nil, errors.New("the month does not begin there")
+	}
+
+	usage := &client.HostedAgentUsage{SpentThisMonthMicros: 1_500_000}
+	usage.Totals.Requests = 42
+
+	return usage, nil
+}
+
+func (s *staffRoom) GetHostedAgentCost(context.Context, string, string, time.Time, time.Time) (*client.HostedAgentCost, error) {
+	if s.billErr != nil {
+		return nil, s.billErr
+	}
+
+	return &client.HostedAgentCost{
+		Compute: client.HostedAgentCostPart{AmountMicros: 3_000_000, Unit: "usd"},
+		Storage: client.HostedAgentCostPart{AmountMicros: 900, Unit: "usd"},
+	}, nil
 }
 
 func (s *staffRoom) GetAgentHealth(_ context.Context, _, agentID string) (*client.AgentHealth, error) {
@@ -149,13 +179,13 @@ func TestAgentListWithoutHostedAgents(t *testing.T) {
 		t.Errorf("row = %q, want %q", got, want)
 	}
 
-	if !strings.Contains(stderr, "may not see hosted agents") {
+	if !strings.Contains(stderr, "may not see the agents that Musher runs") {
 		t.Errorf("stderr = %q, want why some are missing", stderr)
 	}
 
 	// Switched off is nothing to tell.
 	_, stderr, err = runOverview(t, &staffRoom{hostedErr: refused(404)}, "agent", "list")
-	if err != nil || strings.Contains(stderr, "hosted") {
+	if err != nil || strings.Contains(stderr, "may not see") {
 		t.Errorf("stderr = %q, err = %v, want neither", stderr, err)
 	}
 
@@ -181,12 +211,19 @@ func TestAgentGet(t *testing.T) {
 				"elsewhere", "Support (support)", "Claude Code 2.1.0", "waiting, when it last reported",
 				"In its last report:\n- It is signed out of Claude Code.",
 			},
-			none: []string{"Its disk has room"},
+			none: []string{"Its disk has room", "Template", "this month"},
 		},
 		"one that Musher runs": {
 			wanted: "Balto",
-			want:   []string{"running, cannot answer", "Needs a look:\n- It waits for a machine with room."},
-			none:   []string{"Harness"},
+			want: []string{
+				"running, cannot answer", "Needs a look:\n- It waits for a machine with room.", "OpenClaw 1.2", "Small (anthropic/small)",
+				"$1.50 of $20.00 this month", "42 this month", "$3.00 this month", "less than $0.01 this month",
+			},
+		},
+		"by the name of what runs it": {wanted: "balto the second", want: []string{"OpenClaw 1.2"}},
+		"a hidden bill": {
+			wanted: "Balto", api: staffRoom{billErr: refused(403)},
+			want: []string{"OpenClaw 1.2"}, none: []string{"this month"},
 		},
 		"by what runs it":    {wanted: hostedID, want: []string{"Balto"}},
 		"a member's own":     {wanted: "Sam's agent", want: []string{"stopped (spend cap)"}, none: []string{"Desk"}},

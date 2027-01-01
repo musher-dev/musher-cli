@@ -16,19 +16,9 @@ type HostedAgentAPI interface {
 	UpdateHostedAgent(ctx context.Context, orgID, agentID string, input client.UpdateHostedAgentInput) (*client.HostedAgent, error)
 	DeleteHostedAgent(ctx context.Context, orgID, agentID string) (*client.HostedAgent, error)
 	ActOnHostedAgent(ctx context.Context, orgID, agentID, action string) (*client.HostedAgent, error)
-	GetHostedAgentUsage(ctx context.Context, orgID, agentID string, from, until time.Time) (*client.HostedAgentUsage, error)
-	GetHostedAgentCost(ctx context.Context, orgID, agentID string, from, until time.Time) (*client.HostedAgentCost, error)
 	ListHostedAgentTemplates(ctx context.Context, orgID string) ([]client.HostedAgentTemplate, error)
 	ListHostedAgentPrices(ctx context.Context) ([]client.HostedAgentPrice, error)
 	ListHostedAgentModels(ctx context.Context, orgID string) ([]client.HostedAgentModel, error)
-}
-
-// HostedAgentDetail is a hosted agent with what it used and cost since the month began.
-type HostedAgentDetail struct {
-	*client.HostedAgent
-
-	Usage *client.HostedAgentUsage `json:"usage"`
-	Cost  *client.HostedAgentCost  `json:"cost"`
 }
 
 // HostedAgentPlan is a hosted agent that is about to be made, for a person to agree to.
@@ -53,61 +43,30 @@ type HostedAgentEvents interface {
 	Waits(at time.Time, message string)
 }
 
-// ListHostedAgents lists the hosted agents that the caller may see.
-func (s *Service) ListHostedAgents(ctx context.Context, input PageInput) (*client.Page[client.HostedAgent], error) {
-	organization, err := s.Organization(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	page, err := client.Collect(ctx, input.Limit, input.Cursor,
-		func(ctx context.Context, limit int, cursor string) (*client.Page[client.HostedAgent], error) {
-			return s.api.ListHostedAgents(ctx, organization.ID, limit, cursor)
-		})
-	if err != nil {
-		return nil, hostedFailure("Could not list hosted agents", err)
-	}
-
-	return page, nil
-}
-
-// FindHostedAgent finds a hosted agent by its name or ID.
+// FindHostedAgent finds an agent that Musher runs, by its slug, its name or its ID. One that
+// runs elsewhere is an error that says so.
 func (s *Service) FindHostedAgent(ctx context.Context, wanted string) (*client.HostedAgent, error) {
-	return find(ctx, s, wanted, &resource[client.HostedAgent]{
-		kind:  "hosted agent",
-		read:  s.api.GetHostedAgent,
-		owner: func(*client.HostedAgent) string { return "" },
-		list: func(ctx context.Context, orgID, _ string) ([]client.HostedAgent, error) {
-			return all(ctx, func(ctx context.Context, limit int, cursor string) (*client.Page[client.HostedAgent], error) {
-				return s.api.ListHostedAgents(ctx, orgID, limit, cursor)
-			})
-		},
-		describe: func(agent *client.HostedAgent) named { return named{id: agent.ID, names: []string{agent.DisplayName}} },
-		hint:     "See what exists with 'musher hosted-agent list'",
-	})
-}
+	entry, err := s.findAgent(ctx, strings.TrimSpace(wanted))
 
-// GetHostedAgent reads a hosted agent, with what it used and cost since the month began.
-func (s *Service) GetHostedAgent(ctx context.Context, wanted string, now time.Time) (*HostedAgentDetail, error) {
-	agent, err := s.FindHostedAgent(ctx, wanted)
-	if err != nil {
+	switch {
+	case err != nil:
 		return nil, err
+	case entry.HostedAgent != nil:
+		return entry.HostedAgent, nil
+	case entry.IsHosted:
+		return nil, &clierrors.CLIError{
+			Message: "You may not see what runs " + entry.DisplayName,
+			Hint:    "Ask an admin of the organization",
+			Code:    clierrors.ExitPermission,
+		}
+	default:
+		return nil, &clierrors.CLIError{
+			Message:   entry.DisplayName + " runs elsewhere, so Musher can't change how it runs",
+			Hint:      "Do it where the agent runs. This command is for agents that Musher runs",
+			Code:      clierrors.ExitUsage,
+			ErrorCode: "ERR-AGENT-ELSEWHERE",
+		}
 	}
-
-	now = now.UTC()
-	month := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
-
-	usage, err := s.api.GetHostedAgentUsage(ctx, s.organization.ID, agent.ID, month, now)
-	if err != nil {
-		return nil, Failure("Could not read what "+agent.DisplayName+" used", err)
-	}
-
-	cost, err := s.api.GetHostedAgentCost(ctx, s.organization.ID, agent.ID, month, now)
-	if err != nil {
-		return nil, Failure("Could not read what "+agent.DisplayName+" cost", err)
-	}
-
-	return &HostedAgentDetail{HostedAgent: agent, Usage: usage, Cost: cost}, nil
 }
 
 // PlanHostedAgent finds the template and the model of an agent to make, and what its
@@ -189,7 +148,7 @@ func choose[T any](flag, wanted string, items []T, describe func(*T) named) (*T,
 
 	if len(names) == 0 {
 		return nil, &clierrors.CLIError{
-			Message: "There is no " + flag + " to make a hosted agent with in this organization",
+			Message: "There is no " + flag + " to make an agent with in this organization",
 			Code:    clierrors.ExitNotFound,
 		}
 	}
@@ -210,7 +169,7 @@ func (s *Service) CreateHostedAgent(
 		TemplateID: plan.Template.ID, Name: plan.Name, Model: plan.Model.Name, SpendCapMicros: plan.SpendCapMicros,
 	})
 	if err != nil {
-		return nil, Failure("Could not create the hosted agent "+plan.Name, err)
+		return nil, Failure("Could not create the agent "+plan.Name, err)
 	}
 
 	return s.followHostedAgent(ctx, agent, opts, events)
@@ -316,7 +275,7 @@ func (s *Service) followHostedAgent(
 	case last.Phase == client.HostedFailed, last.Phase == client.HostedStopped, last.Phase == client.HostedRetired:
 		return nil, &clierrors.CLIError{
 			Message:   last.DisplayName + " did not start. It is " + strings.ToLower(last.Phase),
-			Hint:      "See how it is with 'musher hosted-agent get " + last.ID + "'",
+			Hint:      "See how it is with 'musher agent get " + last.ID + "'",
 			Code:      clierrors.ExitGeneral,
 			ErrorCode: "ERR-HOSTED-AGENT-FAILED",
 		}
@@ -328,7 +287,7 @@ func (s *Service) followHostedAgent(
 
 		return nil, &clierrors.CLIError{
 			Message:   message,
-			Hint:      "It goes on without this command. Look with 'musher hosted-agent get " + last.ID + "'",
+			Hint:      "It goes on without this command. Look with 'musher agent get " + last.ID + "'",
 			Code:      clierrors.ExitTimeout,
 			ErrorCode: "ERR-HOSTED-AGENT-TIMEOUT",
 		}
@@ -358,8 +317,8 @@ func hostedFailure(message string, err error) error {
 	}
 
 	return &clierrors.CLIError{
-		Message: "This organization has no hosted agents",
-		Hint:    "They may not be turned on for it. Choose another organization with --org",
+		Message: "Musher runs no agents for this organization",
+		Hint:    "Hosting may not be turned on for it. Choose another organization with --org",
 		Code:    clierrors.ExitNotFound,
 		Cause:   err,
 	}

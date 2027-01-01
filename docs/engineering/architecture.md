@@ -67,10 +67,10 @@ The program is built with one of two lists of commands
 | Edition | Built with | List | Has |
 | --- | --- | --- | --- |
 | Full | No tag | `cmd/musher/edition_full.go` | Every command |
-| Slim | `-tags slim` | `cmd/musher/slim.go` | `mcp`, `desk`, `agent`, `auth`, `version`, and the `chat-bridge` of `hosted-agent`. Not the commands with which people manage hosted agents. No build engine, interactive UI, self-update or runner |
+| Slim | `-tags slim` | `cmd/musher/slim.go` | `mcp`, `desk`, `agent`, `auth`, `version`, and the `chat-bridge` of `hosted-agent`. Not the commands with which people manage an agent that Musher runs. No build engine, interactive UI, self-update or runner |
 
 - **A new root command** goes in the slim list, or its name goes in `slimLacks`. There it fails and says that the full
-  edition has it. So does a command below a noun that both have, such as `hosted-agent create`.
+  edition has it. So does a command below a noun that both have, such as `agent create`.
 - **A text that names a command the slim edition lacks** needs `buildinfo.ByEdition` where a slim command prints it.
 - **Nothing else asks for the edition.** What a program does comes from what `cmd/musher` gives to `cli.NewRoot`.
 
@@ -191,9 +191,9 @@ All are under `internal/`.
 | `cli/desk` | `musher desk`, the worklist a desk keeps on the platform, and how one on this machine looks to a person |
 | `cli/signin` | Signing in: in the browser or with a password, as a person or as an agent, and which agent a sign-in acts as |
 | `cli/auth` | `musher auth`, and storing an API key |
-| `cli/agent` | `musher agent report`, `musher agent link` and `musher agent run` |
-| `cli/hosted` | The commands of `musher hosted-agent` with which people manage hosted agents. Only the full edition has them |
-| `cli/hostedagent` | `musher hosted-agent` itself, and its `chat-bridge`, which reads only its own variables |
+| `cli/agent` | `musher agent`: what every agent has, and `report`, `link` and `run` for one on this machine |
+| `cli/hosted` | The commands of `musher agent` that only an agent Musher runs has. Only the full edition has them |
+| `cli/hostedagent` | `musher hosted-agent` and its `chat-bridge`, which an agent's image starts and which reads only its own variables |
 | `cli/deployment` | `musher deployment` and `musher replica`, and their shortcuts `musher status` and `musher logs` |
 | `cli/project` | `musher init`, `validate`, `build` and `deploy` |
 | `cli/home` | What a bare `musher` opens: when it opens, and what each screen of `tui` shows and does. No command and no noun; the program gives it the builder |

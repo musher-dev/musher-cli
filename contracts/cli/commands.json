@@ -111,8 +111,8 @@
     },
     {
       "path": "musher agent",
-      "short": "See your agents, and run one on this machine",
-      "long": "See the organization's agents, and run one on a machine Musher does not host.\n\nlist and get say which agents there are, and how each is. run starts an agent\nfrom its spec. link and report say how one that already runs is.",
+      "short": "Create, run and manage your agents",
+      "long": "Create, run and manage the organization's agents. Musher can run an agent, or you\nrun it on a machine of your own.\n\nlist and get work for both. create, update, stop, resume, restart and delete are\nfor an agent that Musher runs. run starts one on this machine from its spec, and\nlink and report say how one that already runs here is.",
       "usage": "musher agent [flags]",
       "arguments": [],
       "examples": [],
@@ -138,9 +138,170 @@
       ]
     },
     {
+      "path": "musher agent create",
+      "short": "Create an agent that Musher runs",
+      "long": "Create an agent that Musher runs, and wait until it is up. This costs money. To\nrun one on your own machine instead, use 'musher agent run'.\n\nIt shows the template, the model, the spend cap and the price of its compute, and\nasks before it creates anything. Without a terminal it needs --yes.\n\n--spend-cap is for what its model calls may cost in a month, in dollars of Musher\ncredit. Compute and storage are billed beside that. Without --template or with an\nunknown one, it lists what there is.\n\nIt waits until the change is done and fails if the change does. --no-wait returns\nat once. Stopping the command does not stop the change.",
+      "usage": "musher agent create <name> [flags]",
+      "arguments": [
+        {
+          "name": "name",
+          "required": true,
+          "repeats": false
+        }
+      ],
+      "examples": [
+        {
+          "description": "",
+          "command": "musher agent create atlas --template openclaw --spend-cap 20"
+        },
+        {
+          "description": "",
+          "command": "musher agent create atlas --template hermes-agent --model anthropic/claude-haiku-5-5 --spend-cap 20 --yes"
+        }
+      ],
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "audience": "user",
+      "lifecycle": "one-shot",
+      "offerings": [
+        "FT-81"
+      ],
+      "operations": [
+        "list_organizations",
+        "list_published_agent_templates",
+        "list_hosted_agent_models",
+        "list_hosted_agent_templates",
+        "commission_agent",
+        "get_hosted_agent"
+      ],
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for create",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "model",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Model it calls (default: the one Musher recommends)",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "no-wait",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Return as soon as the platform accepts the change",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "spend-cap",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Most its model calls may cost in a month, in dollars (required)",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "template",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "What to make it from, such as openclaw (required)",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "timeout",
+          "shorthand": "",
+          "type": "duration",
+          "default": "15m0s",
+          "usage": "How long to wait for the change",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "Do not ask for confirmation",
+          "persistent": false,
+          "offerings": []
+        }
+      ]
+    },
+    {
+      "path": "musher agent delete",
+      "short": "Delete an agent Musher runs, its files and its history",
+      "long": "Delete an agent that Musher runs, for good. Its files and its history are deleted\nwith it, its keys stop working, and nothing brings them back. Apps it deployed\nstay.\n\nIt asks you to type the agent's name. Without a terminal it needs --yes. To stop\npaying for compute and keep the files, use 'musher agent stop'.",
+      "usage": "musher agent delete <agent> [flags]",
+      "arguments": [
+        {
+          "name": "agent",
+          "required": true,
+          "repeats": false
+        }
+      ],
+      "examples": [
+        {
+          "description": "",
+          "command": "musher agent delete atlas"
+        },
+        {
+          "description": "",
+          "command": "musher agent delete atlas --yes"
+        }
+      ],
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "audience": "user",
+      "lifecycle": "one-shot",
+      "offerings": [
+        "FT-81"
+      ],
+      "operations": [
+        "list_organizations",
+        "list_organization_agents",
+        "list_hosted_agents",
+        "retire_agent"
+      ],
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for delete",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "Do not ask for confirmation",
+          "persistent": false,
+          "offerings": []
+        }
+      ]
+    },
+    {
       "path": "musher agent get",
       "short": "Get how an agent is and which desk it staffs",
-      "long": "Get an agent: what runs it, how it is and which desk it staffs.\n\nName the agent by its slug, its name or its id.",
+      "long": "Get an agent: what runs it, how it is and which desk it staffs. Name it by its\nslug, its name or its id.\n\nFor an agent that Musher runs, it also says what the agent used and cost since the\nmonth began, in UTC. The spend cap counts only what its model calls cost. Compute\nand storage are billed beside that, and the hour that is still running is not in\nthem yet.",
       "usage": "musher agent get <agent> [flags]",
       "arguments": [
         {
@@ -173,7 +334,9 @@
         "list_hosted_agents",
         "get_agent_health_report",
         "get_agent_staffing",
-        "get_desk"
+        "get_desk",
+        "get_hosted_agent_usage",
+        "get_hosted_agent_cost"
       ],
       "flags": [
         {
@@ -287,7 +450,7 @@
     {
       "path": "musher agent list",
       "short": "List the organization's agents, and how each is",
-      "long": "List the organization's agents: those Musher hosts, and those that run elsewhere.\n\nAn agent that runs elsewhere says itself how it is. One that is not reporting may\nstill be working. Members' own agents are listed when you may see them.",
+      "long": "List the organization's agents: those Musher runs, and those that run elsewhere.\n\nAn agent that runs elsewhere says itself how it is. One that is not reporting may\nstill be working. Members' own agents are listed when you may see them.",
       "usage": "musher agent list [flags]",
       "arguments": [],
       "examples": [
@@ -391,6 +554,113 @@
           "type": "bool",
           "default": "false",
           "usage": "Send one report and exit, with 0 if Musher took it",
+          "persistent": false,
+          "offerings": []
+        }
+      ]
+    },
+    {
+      "path": "musher agent restart",
+      "short": "Restart an agent Musher runs",
+      "long": "Restart an agent that Musher runs, with the same version and files. Chats may drop\nfor a moment. It returns once Musher has taken the request, and does not wait for\nthe restart.",
+      "usage": "musher agent restart <agent> [flags]",
+      "arguments": [
+        {
+          "name": "agent",
+          "required": true,
+          "repeats": false
+        }
+      ],
+      "examples": [
+        {
+          "description": "",
+          "command": "musher agent restart atlas"
+        }
+      ],
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "audience": "user",
+      "lifecycle": "one-shot",
+      "offerings": [
+        "FT-81"
+      ],
+      "operations": [
+        "list_organizations",
+        "list_organization_agents",
+        "list_hosted_agents",
+        "restart_agent"
+      ],
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for restart",
+          "persistent": false,
+          "offerings": []
+        }
+      ]
+    },
+    {
+      "path": "musher agent resume",
+      "short": "Start an agent again that was stopped",
+      "long": "Start an agent again that Musher runs and that was stopped, with the files it had.\nIts compute is billed again.\n\nOne that stopped at its spend cap needs a higher cap first, or the next month.\n\nIt waits until the change is done and fails if the change does. --no-wait returns\nat once. Stopping the command does not stop the change.",
+      "usage": "musher agent resume <agent> [flags]",
+      "arguments": [
+        {
+          "name": "agent",
+          "required": true,
+          "repeats": false
+        }
+      ],
+      "examples": [
+        {
+          "description": "",
+          "command": "musher agent resume atlas"
+        }
+      ],
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "audience": "user",
+      "lifecycle": "one-shot",
+      "offerings": [
+        "FT-81"
+      ],
+      "operations": [
+        "list_organizations",
+        "list_organization_agents",
+        "list_hosted_agents",
+        "resume_agent",
+        "get_hosted_agent"
+      ],
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for resume",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "no-wait",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Return as soon as the platform accepts the change",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "timeout",
+          "shorthand": "",
+          "type": "duration",
+          "default": "15m0s",
+          "usage": "How long to wait for the change",
           "persistent": false,
           "offerings": []
         }
@@ -563,6 +833,139 @@
           "type": "duration",
           "default": "7s",
           "usage": "Time the harness has to end once it was told to",
+          "persistent": false,
+          "offerings": []
+        }
+      ]
+    },
+    {
+      "path": "musher agent stop",
+      "short": "Stop an agent Musher runs, and keep its files",
+      "long": "Stop an agent that Musher runs. Nobody can reach it until you resume it, and a new\nmonth does not start it.\n\nIts compute is no longer billed. Its files are kept, and their storage is still\nbilled.",
+      "usage": "musher agent stop <agent> [flags]",
+      "arguments": [
+        {
+          "name": "agent",
+          "required": true,
+          "repeats": false
+        }
+      ],
+      "examples": [
+        {
+          "description": "",
+          "command": "musher agent stop atlas"
+        }
+      ],
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "audience": "user",
+      "lifecycle": "one-shot",
+      "offerings": [
+        "FT-81"
+      ],
+      "operations": [
+        "list_organizations",
+        "list_organization_agents",
+        "list_hosted_agents",
+        "stop_agent"
+      ],
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for stop",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "Do not ask for confirmation",
+          "persistent": false,
+          "offerings": []
+        }
+      ]
+    },
+    {
+      "path": "musher agent update",
+      "short": "Change the name, model or spend cap of an agent Musher runs",
+      "long": "Change the name, the model or the spend cap of an agent that Musher runs, one at\na time.\n\nA new model replaces what runs, so chats may drop for a moment. An agent that\nstopped at its spend cap starts again once the cap is above what it spent this\nmonth.",
+      "usage": "musher agent update <agent> [flags]",
+      "arguments": [
+        {
+          "name": "agent",
+          "required": true,
+          "repeats": false
+        }
+      ],
+      "examples": [
+        {
+          "description": "",
+          "command": "musher agent update atlas --spend-cap 50"
+        },
+        {
+          "description": "",
+          "command": "musher agent update atlas --model anthropic/claude-haiku-5-5"
+        },
+        {
+          "description": "",
+          "command": "musher agent update atlas --name \"Atlas of support\""
+        }
+      ],
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "audience": "user",
+      "lifecycle": "one-shot",
+      "offerings": [
+        "FT-81"
+      ],
+      "operations": [
+        "list_organizations",
+        "list_organization_agents",
+        "list_hosted_agents",
+        "list_hosted_agent_models",
+        "change_agent_model"
+      ],
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for update",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "model",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Model it calls from now on",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "name",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "New name",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "spend-cap",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Most its model calls may cost in a month, in dollars",
           "persistent": false,
           "offerings": []
         }
@@ -5977,18 +6380,18 @@
     },
     {
       "path": "musher hosted-agent",
-      "short": "Create and manage agents that Musher runs",
-      "long": "Create and manage the agents that Musher runs for your organization.\n\nchat-bridge is not for people: the agent's own image starts it.",
+      "short": "Run beside an agent that Musher hosts",
+      "long": "Run what an agent that Musher hosts needs beside it, in its container.\n\nThese commands are not for people: the agent's own image starts them. They use a\nkey of their own, and never your sign-in. 'musher agent' has what people do with an\nagent.",
       "usage": "musher hosted-agent [flags]",
       "arguments": [],
       "examples": [],
       "aliases": [],
       "group": "Run",
       "runnable": false,
-      "audience": "user",
+      "audience": "machine",
       "lifecycle": "one-shot",
       "offerings": [
-        "FT-101"
+        "FT-81"
       ],
       "operations": [],
       "flags": [
@@ -6016,7 +6419,7 @@
       "audience": "machine",
       "lifecycle": "one-shot",
       "offerings": [
-        "FT-101"
+        "FT-81"
       ],
       "operations": [],
       "flags": [
@@ -6057,7 +6460,7 @@
       "audience": "machine",
       "lifecycle": "service",
       "offerings": [
-        "FT-101"
+        "FT-81"
       ],
       "operations": [],
       "flags": [
@@ -6085,519 +6488,6 @@
           "type": "string",
           "default": "",
           "usage": "File that holds the key of the relay (default: MUSHER_CHAT_KEY_FILE)",
-          "persistent": false,
-          "offerings": []
-        }
-      ]
-    },
-    {
-      "path": "musher hosted-agent create",
-      "short": "Create an agent that Musher runs",
-      "long": "Create an agent that Musher runs, and wait until it is up. This costs money.\n\nIt shows the template, the model, the spend cap and the price of its compute, and\nasks before it creates anything. Without a terminal it needs --yes.\n\n--spend-cap is for what its model calls may cost in a month, in dollars of Musher\ncredit. Compute and storage are billed beside that. Without --template or with an\nunknown one, it lists what there is.\n\nIt waits until the change is done and fails if the change does. --no-wait returns\nat once. Stopping the command does not stop the change.",
-      "usage": "musher hosted-agent create <name> [flags]",
-      "arguments": [
-        {
-          "name": "name",
-          "required": true,
-          "repeats": false
-        }
-      ],
-      "examples": [
-        {
-          "description": "",
-          "command": "musher hosted-agent create atlas --template openclaw --spend-cap 20"
-        },
-        {
-          "description": "",
-          "command": "musher hosted-agent create atlas --template hermes-agent --model anthropic/claude-haiku-5-5 --spend-cap 20 --yes"
-        }
-      ],
-      "aliases": [],
-      "group": "",
-      "runnable": true,
-      "audience": "user",
-      "lifecycle": "one-shot",
-      "offerings": [
-        "FT-101"
-      ],
-      "operations": [
-        "list_organizations",
-        "list_hosted_agents",
-        "get_hosted_agent",
-        "list_published_agent_templates",
-        "list_hosted_agent_models",
-        "list_hosted_agent_templates",
-        "commission_agent"
-      ],
-      "flags": [
-        {
-          "name": "help",
-          "shorthand": "h",
-          "type": "bool",
-          "default": "false",
-          "usage": "help for create",
-          "persistent": false,
-          "offerings": []
-        },
-        {
-          "name": "model",
-          "shorthand": "",
-          "type": "string",
-          "default": "",
-          "usage": "Model it calls (default: the one Musher recommends)",
-          "persistent": false,
-          "offerings": []
-        },
-        {
-          "name": "no-wait",
-          "shorthand": "",
-          "type": "bool",
-          "default": "false",
-          "usage": "Return as soon as the platform accepts the change",
-          "persistent": false,
-          "offerings": []
-        },
-        {
-          "name": "spend-cap",
-          "shorthand": "",
-          "type": "string",
-          "default": "",
-          "usage": "Most its model calls may cost in a month, in dollars (required)",
-          "persistent": false,
-          "offerings": []
-        },
-        {
-          "name": "template",
-          "shorthand": "",
-          "type": "string",
-          "default": "",
-          "usage": "What to make it from, such as openclaw (required)",
-          "persistent": false,
-          "offerings": []
-        },
-        {
-          "name": "timeout",
-          "shorthand": "",
-          "type": "duration",
-          "default": "15m0s",
-          "usage": "How long to wait for the change",
-          "persistent": false,
-          "offerings": []
-        },
-        {
-          "name": "yes",
-          "shorthand": "y",
-          "type": "bool",
-          "default": "false",
-          "usage": "Do not ask for confirmation",
-          "persistent": false,
-          "offerings": []
-        }
-      ]
-    },
-    {
-      "path": "musher hosted-agent delete",
-      "short": "Delete a hosted agent, its files and its history",
-      "long": "Delete a hosted agent for good. Its files and its history are deleted with it, its\nkeys stop working, and nothing brings them back. Apps it deployed stay.\n\nIt asks you to type the agent's name. Without a terminal it needs --yes. To stop\npaying for compute and keep the files, use 'musher hosted-agent stop'.",
-      "usage": "musher hosted-agent delete <agent> [flags]",
-      "arguments": [
-        {
-          "name": "agent",
-          "required": true,
-          "repeats": false
-        }
-      ],
-      "examples": [
-        {
-          "description": "",
-          "command": "musher hosted-agent delete atlas"
-        },
-        {
-          "description": "",
-          "command": "musher hosted-agent delete atlas --yes"
-        }
-      ],
-      "aliases": [],
-      "group": "",
-      "runnable": true,
-      "audience": "user",
-      "lifecycle": "one-shot",
-      "offerings": [
-        "FT-101"
-      ],
-      "operations": [
-        "list_organizations",
-        "list_hosted_agents",
-        "get_hosted_agent",
-        "retire_agent"
-      ],
-      "flags": [
-        {
-          "name": "help",
-          "shorthand": "h",
-          "type": "bool",
-          "default": "false",
-          "usage": "help for delete",
-          "persistent": false,
-          "offerings": []
-        },
-        {
-          "name": "yes",
-          "shorthand": "y",
-          "type": "bool",
-          "default": "false",
-          "usage": "Do not ask for confirmation",
-          "persistent": false,
-          "offerings": []
-        }
-      ]
-    },
-    {
-      "path": "musher hosted-agent get",
-      "short": "Get how a hosted agent is and what it cost this month",
-      "long": "Get a hosted agent: how it is, what it runs on, and what it used and cost since\nthe month began, in UTC. Name it by its name or its id.\n\nThe spend cap counts only what its model calls cost. Compute and storage are\nbilled beside that, and the hour that is still running is not in them yet.",
-      "usage": "musher hosted-agent get <agent> [flags]",
-      "arguments": [
-        {
-          "name": "agent",
-          "required": true,
-          "repeats": false
-        }
-      ],
-      "examples": [
-        {
-          "description": "",
-          "command": "musher hosted-agent get atlas"
-        }
-      ],
-      "aliases": [],
-      "group": "",
-      "runnable": true,
-      "audience": "user",
-      "lifecycle": "one-shot",
-      "offerings": [
-        "FT-101"
-      ],
-      "operations": [
-        "list_organizations",
-        "list_hosted_agents",
-        "get_hosted_agent",
-        "get_hosted_agent_usage",
-        "get_hosted_agent_cost"
-      ],
-      "flags": [
-        {
-          "name": "help",
-          "shorthand": "h",
-          "type": "bool",
-          "default": "false",
-          "usage": "help for get",
-          "persistent": false,
-          "offerings": []
-        }
-      ]
-    },
-    {
-      "path": "musher hosted-agent list",
-      "short": "List the agents that Musher runs",
-      "long": "List the agents that Musher runs for the organization. Members' own agents are\nlisted when you may see them. 'musher agent list' has the agents that run elsewhere too.",
-      "usage": "musher hosted-agent list [flags]",
-      "arguments": [],
-      "examples": [
-        {
-          "description": "",
-          "command": "musher hosted-agent list"
-        },
-        {
-          "description": "",
-          "command": "musher hosted-agent list --all --json | jq -r '.data[].displayName'"
-        }
-      ],
-      "aliases": [],
-      "group": "",
-      "runnable": true,
-      "audience": "user",
-      "lifecycle": "one-shot",
-      "offerings": [
-        "FT-101"
-      ],
-      "operations": [
-        "list_organizations",
-        "list_hosted_agents"
-      ],
-      "flags": [
-        {
-          "name": "all",
-          "shorthand": "",
-          "type": "bool",
-          "default": "false",
-          "usage": "List all hosted agents",
-          "persistent": false,
-          "offerings": []
-        },
-        {
-          "name": "cursor",
-          "shorthand": "",
-          "type": "string",
-          "default": "",
-          "usage": "Go on from where an earlier list stopped",
-          "persistent": false,
-          "offerings": []
-        },
-        {
-          "name": "help",
-          "shorthand": "h",
-          "type": "bool",
-          "default": "false",
-          "usage": "help for list",
-          "persistent": false,
-          "offerings": []
-        },
-        {
-          "name": "limit",
-          "shorthand": "",
-          "type": "int",
-          "default": "50",
-          "usage": "Maximum number of hosted agents to list",
-          "persistent": false,
-          "offerings": []
-        }
-      ]
-    },
-    {
-      "path": "musher hosted-agent restart",
-      "short": "Restart a hosted agent that runs",
-      "long": "Restart a hosted agent that runs, with the same version and files. Chats may drop\nfor a moment. It returns once Musher has taken the request, and does not wait for\nthe restart.",
-      "usage": "musher hosted-agent restart <agent> [flags]",
-      "arguments": [
-        {
-          "name": "agent",
-          "required": true,
-          "repeats": false
-        }
-      ],
-      "examples": [
-        {
-          "description": "",
-          "command": "musher hosted-agent restart atlas"
-        }
-      ],
-      "aliases": [],
-      "group": "",
-      "runnable": true,
-      "audience": "user",
-      "lifecycle": "one-shot",
-      "offerings": [
-        "FT-101"
-      ],
-      "operations": [
-        "list_organizations",
-        "list_hosted_agents",
-        "get_hosted_agent",
-        "restart_agent"
-      ],
-      "flags": [
-        {
-          "name": "help",
-          "shorthand": "h",
-          "type": "bool",
-          "default": "false",
-          "usage": "help for restart",
-          "persistent": false,
-          "offerings": []
-        }
-      ]
-    },
-    {
-      "path": "musher hosted-agent resume",
-      "short": "Start a stopped hosted agent again",
-      "long": "Start a stopped hosted agent again, with the files it had. Its compute is billed\nagain.\n\nOne that stopped at its spend cap needs a higher cap first, or the next month.\n\nIt waits until the change is done and fails if the change does. --no-wait returns\nat once. Stopping the command does not stop the change.",
-      "usage": "musher hosted-agent resume <agent> [flags]",
-      "arguments": [
-        {
-          "name": "agent",
-          "required": true,
-          "repeats": false
-        }
-      ],
-      "examples": [
-        {
-          "description": "",
-          "command": "musher hosted-agent resume atlas"
-        }
-      ],
-      "aliases": [],
-      "group": "",
-      "runnable": true,
-      "audience": "user",
-      "lifecycle": "one-shot",
-      "offerings": [
-        "FT-101"
-      ],
-      "operations": [
-        "list_organizations",
-        "list_hosted_agents",
-        "get_hosted_agent",
-        "resume_agent"
-      ],
-      "flags": [
-        {
-          "name": "help",
-          "shorthand": "h",
-          "type": "bool",
-          "default": "false",
-          "usage": "help for resume",
-          "persistent": false,
-          "offerings": []
-        },
-        {
-          "name": "no-wait",
-          "shorthand": "",
-          "type": "bool",
-          "default": "false",
-          "usage": "Return as soon as the platform accepts the change",
-          "persistent": false,
-          "offerings": []
-        },
-        {
-          "name": "timeout",
-          "shorthand": "",
-          "type": "duration",
-          "default": "15m0s",
-          "usage": "How long to wait for the change",
-          "persistent": false,
-          "offerings": []
-        }
-      ]
-    },
-    {
-      "path": "musher hosted-agent stop",
-      "short": "Stop a hosted agent and keep its files",
-      "long": "Stop a hosted agent. Nobody can reach it until you resume it, and a new month\ndoes not start it.\n\nIts compute is no longer billed. Its files are kept, and their storage is still\nbilled.",
-      "usage": "musher hosted-agent stop <agent> [flags]",
-      "arguments": [
-        {
-          "name": "agent",
-          "required": true,
-          "repeats": false
-        }
-      ],
-      "examples": [
-        {
-          "description": "",
-          "command": "musher hosted-agent stop atlas"
-        }
-      ],
-      "aliases": [],
-      "group": "",
-      "runnable": true,
-      "audience": "user",
-      "lifecycle": "one-shot",
-      "offerings": [
-        "FT-101"
-      ],
-      "operations": [
-        "list_organizations",
-        "list_hosted_agents",
-        "get_hosted_agent",
-        "stop_agent"
-      ],
-      "flags": [
-        {
-          "name": "help",
-          "shorthand": "h",
-          "type": "bool",
-          "default": "false",
-          "usage": "help for stop",
-          "persistent": false,
-          "offerings": []
-        },
-        {
-          "name": "yes",
-          "shorthand": "y",
-          "type": "bool",
-          "default": "false",
-          "usage": "Do not ask for confirmation",
-          "persistent": false,
-          "offerings": []
-        }
-      ]
-    },
-    {
-      "path": "musher hosted-agent update",
-      "short": "Change a hosted agent's name, model or spend cap",
-      "long": "Change the name, the model or the spend cap of a hosted agent, one at a time.\n\nA new model replaces what runs, so chats may drop for a moment. An agent that\nstopped at its spend cap starts again once the cap is above what it spent this\nmonth.",
-      "usage": "musher hosted-agent update <agent> [flags]",
-      "arguments": [
-        {
-          "name": "agent",
-          "required": true,
-          "repeats": false
-        }
-      ],
-      "examples": [
-        {
-          "description": "",
-          "command": "musher hosted-agent update atlas --spend-cap 50"
-        },
-        {
-          "description": "",
-          "command": "musher hosted-agent update atlas --model anthropic/claude-haiku-5-5"
-        },
-        {
-          "description": "",
-          "command": "musher hosted-agent update atlas --name \"Atlas of support\""
-        }
-      ],
-      "aliases": [],
-      "group": "",
-      "runnable": true,
-      "audience": "user",
-      "lifecycle": "one-shot",
-      "offerings": [
-        "FT-101"
-      ],
-      "operations": [
-        "list_organizations",
-        "list_hosted_agents",
-        "get_hosted_agent",
-        "list_hosted_agent_models",
-        "change_agent_model"
-      ],
-      "flags": [
-        {
-          "name": "help",
-          "shorthand": "h",
-          "type": "bool",
-          "default": "false",
-          "usage": "help for update",
-          "persistent": false,
-          "offerings": []
-        },
-        {
-          "name": "model",
-          "shorthand": "",
-          "type": "string",
-          "default": "",
-          "usage": "Model it calls from now on",
-          "persistent": false,
-          "offerings": []
-        },
-        {
-          "name": "name",
-          "shorthand": "",
-          "type": "string",
-          "default": "",
-          "usage": "New name",
-          "persistent": false,
-          "offerings": []
-        },
-        {
-          "name": "spend-cap",
-          "shorthand": "",
-          "type": "string",
-          "default": "",
-          "usage": "Most its model calls may cost in a month, in dollars",
           "persistent": false,
           "offerings": []
         }
