@@ -3290,8 +3290,8 @@
     },
     {
       "path": "musher deploy",
-      "short": "Deploy a project, an image, a catalog app or a blueprint",
-      "long": "Deploy a project, a container image, an app from the catalog or a blueprint.\n\nWith no --image, the project around the current directory is deployed: the\ndocuments in the nearest .musher/, looking no further up than the root of the\ngit repository. They are checked first, as 'musher validate' does. Each\ncomponent with a build and no source is built and pushed, and then the\ncomponents, the blueprint and the deployment are published. They take their\nnames from the project's, so deploying again updates the same app.\n\n'musher init' writes a project, and converts a musher.yaml. With --image, that\nimage is deployed as the flags describe it, and no project is read.\n\nWith --listing, an app from the catalog is deployed as it is. 'musher listing list'\nfinds one, and 'musher listing get' says what it needs and costs. With --blueprint,\nit is one of your organization's own: its newest published version, or --revision.\n\nBoth deploy under their own name unless you give one, and always make a new\ndeployment: a name in use is refused, and 'musher deployment update' changes the one\nthere is. What they need from you is asked for on a terminal, or given with --param,\nand a secret with --param-file. A model or a database connection cannot be given\nhere: the app uses the one set up for the organization, and is refused without it.\n\nFor a project, --env, --size and --repository apply when it has one component,\nand --port and --kind are in its documents. --env gives a value to the input\nthat sets the variable: to the blueprint's parameter when one supplies it, so\nthat a secret never enters a document. A parameter that must have a value and\nhas none is refused before anything is built.\n\nThe deployment name is the natural key: deploying the same name again updates\nthe existing deployment in place, keeping its id, its timeline, and its URL.\nAn unchanged project is a no-op; --force rolls the deployment anyway.\n\nThe deployment runs the exact digest that was built. --no-build builds nothing,\nand refuses a project that has something to build.\n\nThe documents are validated by the platform before anything is written, and\npublished as new revisions only when something changed. The platform numbers\nthe revisions: a revision written in a project's document is not used.",
+      "short": "Deploy a project, an image, a catalog app, a blueprint or an agent",
+      "long": "Deploy a project, a container image, an app from the catalog, a blueprint or an agent.\n\nWith no --image, the project around the current directory is deployed: the\ndocuments in the nearest .musher/, looking no further up than the root of the\ngit repository. They are checked first, as 'musher validate' does. Each\ncomponent with a build and no source is built and pushed, and then the\ncomponents, the blueprint and the deployment are published. They take their\nnames from the project's, so deploying again updates the same app.\n\n'musher init' writes a project, and converts a musher.yaml. With --image, that\nimage is deployed as the flags describe it, and no project is read.\n\nWith --listing, an app from the catalog is deployed as it is. 'musher listing list'\nfinds one, and 'musher listing get' says what it needs and costs. With --blueprint,\nit is one of your organization's own: its newest published version, or --revision.\n\nBoth deploy under their own name unless you give one, and always make a new\ndeployment: a name in use is refused, and 'musher deployment update' changes the one\nthere is. What they need from you is asked for on a terminal, or given with --param,\nand a secret with --param-file. A model or a database connection cannot be given\nhere: the app uses the one set up for the organization, and is refused without it.\n\nFor a project, --env, --size and --repository apply when it has one component,\nand --port and --kind are in its documents. --env gives a value to the input\nthat sets the variable: to the blueprint's parameter when one supplies it, so\nthat a secret never enters a document. A parameter that must have a value and\nhas none is refused before anything is built.\n\nA project with an agent.yaml, and nothing to run, is an agent. Its spec is put in\nforce in Musher, whole and byte for byte, and the agent has the name, the title and\nthe charter that it says. The slug in the spec says which agent it is, and the\norganization gets a new one when it has none of that slug. Deploying the same spec\nagain changes nothing, so a build server can do it on every push. It grants the agent\nnothing: the command lists what the spec asks a person to do first. An agent that\nMusher runs goes on with the revision it runs until the new one is applied. The\nagent's sponsor or an admin may deploy it, or an API key that may change every agent,\nand never the agent itself. Of the flags below, only --yes applies.\n\nThe deployment name is the natural key: deploying the same name again updates\nthe existing deployment in place, keeping its id, its timeline, and its URL.\nAn unchanged project is a no-op; --force rolls the deployment anyway.\n\nThe deployment runs the exact digest that was built. --no-build builds nothing,\nand refuses a project that has something to build.\n\nThe documents are validated by the platform before anything is written, and\npublished as new revisions only when something changed. The platform numbers\nthe revisions: a revision written in a project's document is not used.",
       "usage": "musher deploy [name] [flags]",
       "arguments": [
         {
@@ -3324,6 +3324,10 @@
         {
           "description": "Deploy your organization's own blueprint",
           "command": "musher deploy shop-staging --blueprint shop --environment staging"
+        },
+        {
+          "description": "Deploy the agent whose spec is .musher/agent.yaml, from a build server",
+          "command": "musher deploy --yes"
         },
         {
           "description": "Submit and return immediately",
@@ -3374,7 +3378,12 @@
         "list_deployment_replicas",
         "list_deployment_endpoints",
         "list_deployment_activity",
-        "mint_deployment_events_ticket"
+        "mint_deployment_events_ticket",
+        "list_organization_agents",
+        "add_agent",
+        "import_agent_spec",
+        "get_agent_setup",
+        "get_organization_features"
       ],
       "flags": [
         {

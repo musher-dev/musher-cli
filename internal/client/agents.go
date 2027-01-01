@@ -222,6 +222,24 @@ func (c *Client) ListAgents(ctx context.Context, orgID string, limit int, cursor
 	return page, err
 }
 
+// AddAgentInput is an agent that the organization does not have yet.
+type AddAgentInput struct {
+	DisplayName string `json:"displayName"`
+	Title       string `json:"title"`
+}
+
+// AddAgent adds an agent that runs nowhere yet. It has no slug until its spec gives it one.
+func (c *Client) AddAgent(ctx context.Context, orgID string, input AddAgentInput) (*Agent, error) {
+	agent, _, err := do[Agent](ctx, c, request{
+		method: http.MethodPost,
+		path:   []string{"v1", "organizations", orgID, "agents"},
+		body:   input,
+		op:     routeOrgAgents,
+	})
+
+	return agent, err
+}
+
 // ListMembers returns one page of the organization's members.
 func (c *Client) ListMembers(ctx context.Context, orgID string, limit int, cursor string) (*Page[Member], error) {
 	page, _, err := do[Page[Member]](ctx, c, request{

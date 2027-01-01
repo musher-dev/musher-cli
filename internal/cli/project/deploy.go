@@ -55,7 +55,7 @@ type deployFlags struct {
 }
 
 // deployHelp is what `musher deploy --help` explains.
-const deployHelp = `Deploy a project, a container image, an app from the catalog or a blueprint.
+const deployHelp = `Deploy a project, a container image, an app from the catalog, a blueprint or an agent.
 
 With no --image, the project around the current directory is deployed: the
 documents in the nearest .musher/, looking no further up than the root of the
@@ -83,6 +83,16 @@ that sets the variable: to the blueprint's parameter when one supplies it, so
 that a secret never enters a document. A parameter that must have a value and
 has none is refused before anything is built.
 
+A project with an agent.yaml, and nothing to run, is an agent. Its spec is put in
+force in Musher, whole and byte for byte, and the agent has the name, the title and
+the charter that it says. The slug in the spec says which agent it is, and the
+organization gets a new one when it has none of that slug. Deploying the same spec
+again changes nothing, so a build server can do it on every push. It grants the agent
+nothing: the command lists what the spec asks a person to do first. An agent that
+Musher runs goes on with the revision it runs until the new one is applied. The
+agent's sponsor or an admin may deploy it, or an API key that may change every agent,
+and never the agent itself. Of the flags below, only --yes applies.
+
 The deployment name is the natural key: deploying the same name again updates
 the existing deployment in place, keeping its id, its timeline, and its URL.
 An unchanged project is a no-op; --force rolls the deployment anyway.
@@ -100,7 +110,7 @@ func NewDeploy() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "deploy [name]",
-		Short: "Deploy a project, an image, a catalog app or a blueprint",
+		Short: "Deploy a project, an image, a catalog app, a blueprint or an agent",
 		Long:  deployHelp,
 		Example: `  # Deploy an image directly
   musher deploy api --image ghcr.io/acme/api:v1.4.2 --port 8080
@@ -118,6 +128,9 @@ func NewDeploy() *cobra.Command {
   # Deploy your organization's own blueprint
   musher deploy shop-staging --blueprint shop --environment staging
 
+  # Deploy the agent whose spec is .musher/agent.yaml, from a build server
+  musher deploy --yes
+
   # Submit and return immediately
   musher deploy api --image ghcr.io/acme/api:v1.4.2 --detach
 
@@ -134,6 +147,8 @@ func NewDeploy() *cobra.Command {
 			"get_deployment_by_name", "deploy_blueprint", "clone_deployment_from_listing", "update_deployment",
 			"redeploy_deployment", "get_deployment", "list_deployment_replicas", "list_deployment_endpoints",
 			"list_deployment_activity", "mint_deployment_events_ticket",
+			"list_organization_agents", "add_agent", "import_agent_spec", "get_agent_setup",
+			"get_organization_features",
 		),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runDeploy(cmd, args, flags)
@@ -185,6 +200,12 @@ func runDeploy(cmd *cobra.Command, args []string, flags *deployFlags) error {
 
 	if flags.listing != "" || flags.blueprint != "" {
 		return runDeployApp(cmd, args, flags)
+	}
+
+	if strings.TrimSpace(flags.image) == "" {
+		if directory := agentProject(); directory != "" {
+			return runDeployAgent(cmd, args, flags, directory)
+		}
 	}
 
 	out := output.FromContext(cmd.Context())

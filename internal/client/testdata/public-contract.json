@@ -107,6 +107,22 @@
     ],
     "type": "object"
    },
+   "AddAgentRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "displayName": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "displayName",
+     "title"
+    ],
+    "type": "object"
+   },
    "AddWorkItemRequest": {
     "additionalProperties": false,
     "properties": {
@@ -382,6 +398,16 @@
        }
       ]
      },
+     "charter": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ReportedCharterResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "computer": {
       "anyOf": [
        {
@@ -422,6 +448,7 @@
     "required": [
      "agentId",
      "alert",
+     "charter",
      "computer",
      "conditions",
      "harness",
@@ -678,6 +705,112 @@
      "sponsorUserId",
      "timezone",
      "title"
+    ],
+    "type": "object"
+   },
+   "AgentSetupResponse": {
+    "properties": {
+     "agentId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "requiredCount": {
+      "type": "integer"
+     },
+     "requiredDoneCount": {
+      "type": "integer"
+     },
+     "revision": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "steps": {
+      "items": {
+       "$ref": "#/components/schemas/AgentSetupStepResponse"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "agentId",
+     "requiredCount",
+     "requiredDoneCount",
+     "revision",
+     "steps"
+    ],
+    "type": "object"
+   },
+   "AgentSetupStepResponse": {
+    "properties": {
+     "evidence": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "isRequired": {
+      "type": "boolean"
+     },
+     "kind": {
+      "type": "string"
+     },
+     "knownAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "purpose": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "status": {
+      "type": "string"
+     },
+     "subject": {
+      "type": "string"
+     },
+     "system": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "evidence",
+     "isRequired",
+     "kind",
+     "knownAt",
+     "purpose",
+     "status",
+     "subject",
+     "system"
     ],
     "type": "object"
    },
@@ -2440,6 +2573,16 @@
      },
      "ready": {
       "type": "integer"
+     },
+     "retry": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RetryResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "unready": {
       "type": "integer"
@@ -4775,6 +4918,16 @@
      "isLive": {
       "type": "boolean"
      },
+     "machine": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MachineProgressResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "message": {
       "type": "string"
      },
@@ -4783,6 +4936,16 @@
      },
      "reason": {
       "type": "string"
+     },
+     "retry": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RetryResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "stage": {
       "$ref": "#/components/schemas/DeploymentProgressStage"
@@ -4945,11 +5108,31 @@
        }
       ]
      },
+     "machine": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MachineProgressResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "node": {
       "type": "string"
      },
      "readyReplicas": {
       "type": "integer"
+     },
+     "retry": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RetryResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "rolloutStage": {
       "$ref": "#/components/schemas/RolloutStage"
@@ -5486,6 +5669,16 @@
      },
      "reason": {
       "type": "string"
+     },
+     "retry": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RetryResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "stage": {
       "$ref": "#/components/schemas/DeploymentProgressStage"
@@ -8384,6 +8577,16 @@
     ],
     "type": "object"
    },
+   "ImportAgentSpecRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "document": {}
+    },
+    "required": [
+     "document"
+    ],
+    "type": "object"
+   },
    "JsonValue": {},
    "ListingAlternativeResponse": {
     "properties": {
@@ -8514,6 +8717,31 @@
      "structuredFields"
     ],
     "type": "object"
+   },
+   "MachineProgressResponse": {
+    "properties": {
+     "startedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "step": {
+      "$ref": "#/components/schemas/MachineStep"
+     }
+    },
+    "required": [
+     "startedAt",
+     "step"
+    ],
+    "type": "object"
+   },
+   "MachineStep": {
+    "enum": [
+     "REQUESTED",
+     "BOOTING",
+     "SETTING_UP",
+     "JOINING"
+    ],
+    "type": "string"
    },
    "ManagedBy": {
     "enum": [
@@ -8808,6 +9036,20 @@
      "ID_TAKEN"
     ],
     "type": "string"
+   },
+   "OrganizationFeaturesResponse": {
+    "properties": {
+     "lineupOfferingIds": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "lineupOfferingIds"
+    ],
+    "type": "object"
    },
    "OrganizationListResponse": {
     "properties": {
@@ -10031,6 +10273,16 @@
    "ReportAgentHealthRequest": {
     "additionalProperties": false,
     "properties": {
+     "charter": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ReportedCharter"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "computer": {
       "anyOf": [
        {
@@ -10069,6 +10321,68 @@
      "working"
     ],
     "type": "object"
+   },
+   "ReportedCharter": {
+    "additionalProperties": false,
+    "properties": {
+     "readAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "state": {
+      "$ref": "#/components/schemas/ReportedCharterState"
+     }
+    },
+    "required": [
+     "readAt",
+     "state"
+    ],
+    "type": "object"
+   },
+   "ReportedCharterResponse": {
+    "properties": {
+     "readAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "state": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "readAt",
+     "reason",
+     "state"
+    ],
+    "type": "object"
+   },
+   "ReportedCharterState": {
+    "enum": [
+     "TOLD",
+     "NOT_TOLD",
+     "UNKNOWN"
+    ],
+    "type": "string"
    },
    "ReportedComputer": {
     "additionalProperties": false,
@@ -10245,7 +10559,9 @@
    "ReportedHarnessKind": {
     "enum": [
      "CLAUDE_CODE",
-     "CODEX"
+     "CODEX",
+     "HERMES",
+     "OPENCLAW"
     ],
     "type": "string"
    },
@@ -10436,6 +10752,44 @@
      "thumbnailUrl",
      "url",
      "width"
+    ],
+    "type": "object"
+   },
+   "RetryResponse": {
+    "properties": {
+     "attempt": {
+      "type": "integer"
+     },
+     "isExhausted": {
+      "type": "boolean"
+     },
+     "lastError": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/DeploymentReplicaErrorResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "nextAttemptAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "attempt",
+     "isExhausted",
+     "lastError",
+     "nextAttemptAt"
     ],
     "type": "object"
    },
@@ -15490,6 +15844,30 @@
       }
      }
     }
+   },
+   "post": {
+    "operationId": "add_agent",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AddAgentRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentResponse"
+        }
+       }
+      }
+     }
+    }
    }
   },
   "/v1/organizations/{}/agents/mine/access-report": {
@@ -15587,6 +15965,23 @@
     }
    }
   },
+  "/v1/organizations/{}/agents/{}/setup": {
+   "get": {
+    "operationId": "get_agent_setup",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentSetupResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/organizations/{}/agents/{}/spec": {
    "get": {
     "operationId": "get_agent_spec",
@@ -15597,6 +15992,32 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/AgentSpecResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/agents/{}/spec:import": {
+   "post": {
+    "operationId": "import_agent_spec",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ImportAgentSpecRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentSpecSentResponse"
         }
        }
       }
@@ -17059,6 +17480,23 @@
     }
    }
   },
+  "/v1/organizations/{}/features": {
+   "get": {
+    "operationId": "get_organization_features",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OrganizationFeaturesResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/organizations/{}/hosted-agent-models": {
    "get": {
     "operationId": "list_hosted_agent_models",
@@ -18215,7 +18653,7 @@
    }
   }
  },
- "sha256": "062ce33068a7e8b5de653bd346630ef2bb4cc18e3653b46ba7b92f7effd7e413",
+ "sha256": "1e713534524c0b72a9321b738fae718bb2437a0f83fde48183375209b5e69629",
  "source": "platform-api/contracts/openapi/public.json",
- "version": "58.3.1"
+ "version": "58.23.0"
 }
