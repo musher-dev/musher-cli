@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.12](https://github.com/musher-dev/musher-cli/compare/v0.9.11...v0.9.12) (2027-01-01)
+
+
+### Bug Fixes
+
+* **auth:** name the page your sign-in and keys are on now ([f875da7](https://github.com/musher-dev/musher-cli/commit/f875da7ab12b1e57c50178a6a748fa7440b931f3))
+* **cli:** name the page your sign-in and keys are on now ([#326](https://github.com/musher-dev/musher-cli/issues/326)) ([f875da7](https://github.com/musher-dev/musher-cli/commit/f875da7ab12b1e57c50178a6a748fa7440b931f3))
+
 ## [0.9.11](https://github.com/musher-dev/musher-cli/compare/v0.9.10...v0.9.11) (2027-01-01)
 
 
