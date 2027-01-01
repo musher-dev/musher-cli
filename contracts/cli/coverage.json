@@ -9,8 +9,8 @@
     "sha256": "46c803bbad3fa8805b434f72765da3ed363c44a007d84c54b5344262d79c0cc8"
   },
   "counts": {
-    "mapped": 140,
-    "planned": 386,
+    "mapped": 144,
+    "planned": 382,
     "excluded": 85,
     "total": 611
   },
@@ -50,9 +50,9 @@
     {"id": "cancel_subscription", "method": "POST", "path": "/v1/organizations/{organization_id}/subscription:cancel", "status": "planned", "group": "billing"},
     {"id": "change_agent", "method": "PATCH", "path": "/v1/organizations/{organization_id}/agents/{agent_id}", "status": "planned", "group": "agent"},
     {"id": "change_agent_model", "method": "PATCH", "path": "/v1/organizations/{organization_id}/hosted-agents/{agent_id}", "status": "mapped", "command": "agent update"},
-    {"id": "change_desk_channels", "method": "PUT", "path": "/v1/organizations/{organization_id}/desks/{desk_id}/channels", "status": "planned", "command": "desk update"},
-    {"id": "change_desk_charter", "method": "PUT", "path": "/v1/organizations/{organization_id}/desks/{desk_id}/charter", "status": "planned", "command": "desk update"},
-    {"id": "change_desk_details", "method": "PUT", "path": "/v1/organizations/{organization_id}/desks/{desk_id}/details", "status": "planned", "command": "desk update"},
+    {"id": "change_desk_channels", "method": "PUT", "path": "/v1/organizations/{organization_id}/desks/{desk_id}/channels", "status": "mapped", "command": "desk update"},
+    {"id": "change_desk_charter", "method": "PUT", "path": "/v1/organizations/{organization_id}/desks/{desk_id}/charter", "status": "mapped", "command": "desk update"},
+    {"id": "change_desk_details", "method": "PUT", "path": "/v1/organizations/{organization_id}/desks/{desk_id}/details", "status": "mapped", "command": "desk update"},
     {"id": "change_password", "method": "POST", "path": "/v1/passwords:change", "status": "excluded", "reason": "Changing how a person signs in stays in the Console."},
     {"id": "change_subscription_plan", "method": "POST", "path": "/v1/organizations/{organization_id}/subscription:changePlan", "status": "planned", "command": "subscription update"},
     {"id": "check_agent_service_token", "method": "POST", "path": "/v1/organizations/{organization_id}/hosted-agents/{agent_id}/service-tokens/{access_entry_id}:check", "status": "planned", "group": "agent"},
@@ -451,7 +451,7 @@
     {"id": "move_work_item", "method": "POST", "path": "/v1/organizations/{organization_id}/desks/{desk_id}/worklist/{ref}:move", "status": "planned", "group": "organization"},
     {"id": "offer_assistant_opener", "method": "POST", "path": "/v1/assistant/remit:offerOpener", "status": "planned", "group": "assistant"},
     {"id": "open_codebase_upload", "method": "POST", "path": "/v1/organizations/{organization_id}/codebases/{codebase_id}/blobs:openUpload", "status": "planned", "group": "codebase"},
-    {"id": "open_desk", "method": "POST", "path": "/v1/organizations/{organization_id}/desks", "status": "planned", "command": "desk create"},
+    {"id": "open_desk", "method": "POST", "path": "/v1/organizations/{organization_id}/desks", "status": "mapped", "command": "desk create"},
     {"id": "open_replica_terminal", "method": "POST", "path": "/v1/replicas/{replica_id}:exec", "status": "planned", "command": "replica exec"},
     {"id": "open_support_ticket", "method": "POST", "path": "/v1/organizations/{organization_id}/support-tickets", "status": "planned", "group": "support"},
     {"id": "pause_assistant_routine", "method": "POST", "path": "/v1/assistant-routines/{routine_id}:pause", "status": "planned", "group": "assistant"},

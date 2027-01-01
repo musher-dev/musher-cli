@@ -25,6 +25,8 @@ var slimLacks = []string{
 	"runner",
 	// People manage the agents that Musher runs, and not the agents in such an image.
 	"agent create", "agent host", "agent update", "agent stop", "agent resume", "agent restart", "agent delete",
+	// People say what a desk is for, and not who works there.
+	"desk create", "desk update",
 }
 
 // newSlimProgram lists the commands of the slim edition, for images in which agents work

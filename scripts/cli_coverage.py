@@ -83,6 +83,8 @@ MAPPED = {
     "agent access-report update": "report_agent_access",
     "desk list": "list_desks",
     "desk get": "get_desk",
+    "desk create": "open_desk",
+    "desk update": "change_desk_channels change_desk_charter change_desk_details",
     "desk staff": "staff_desk",
     "desk leave": "end_staffing list_own_desk_staffings",
     "desk work list": "list_work_items",
@@ -192,8 +194,6 @@ COMMANDS = {
     "audit-log get": "get_audit_log",
     "desk get": "read_held_desk",
     "custom-domain list": "list_custom_domains",
-    "desk create": "open_desk",
-    "desk update": "change_desk_channels change_desk_charter change_desk_details",
     "desk work update": "describe_work_item",
     # Billing
     "balance get": "get_organization_balance get_organization_balance_history",

@@ -153,6 +153,13 @@ type Organization struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
 	Handle string `json:"handle,omitempty"`
+	// Membership is the caller's own, or nil for one who is no member.
+	Membership *Membership `json:"membership,omitempty"`
+}
+
+// Membership binds a user to an organization.
+type Membership struct {
+	UserID string `json:"userId"`
 }
 
 // Label returns the friendliest name the organization carries.

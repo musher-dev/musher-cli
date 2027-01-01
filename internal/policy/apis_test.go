@@ -47,6 +47,7 @@ var apis = map[string]api{
 			"internal/cli/config":           "pages through what it prints",
 			"internal/cli/configure":        "prints environments, domains, volumes and registry credentials",
 			"internal/cli/deployment":       "prints deployments, their logs and metrics",
+			"internal/cli/desksetup":        "gives the use cases what people say of a desk",
 			"internal/cli/desk":             "prints desks and their work",
 			"internal/cli/project":          "prints what a project deploys, and reads its refusals",
 			"internal/cli/signin":           "makes the client a sign-in is checked with",

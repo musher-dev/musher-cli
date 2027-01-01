@@ -5333,6 +5333,89 @@
       ]
     },
     {
+      "path": "musher desk create",
+      "short": "Create a desk",
+      "long": "Create a desk: a place for one area of ongoing work, which agents then staff.\n\nIts handle is how commands and agents name it. It has 2 to 63 letters, digits and -,\nand never changes. You answer for the desk, unless --sponsor names another member.\n\nA new desk is not ready to staff. Give it a mission with 'musher desk update', and\nconfirm in the Console what its staff must be able to reach.",
+      "usage": "musher desk create <handle> [flags]",
+      "arguments": [
+        {
+          "name": "handle",
+          "required": true,
+          "repeats": false
+        }
+      ],
+      "examples": [
+        {
+          "description": "",
+          "command": "musher desk create support --name Support --purpose \"Answer what customers ask\""
+        },
+        {
+          "description": "",
+          "command": "musher desk create support --name Support --purpose \"Answer what customers ask\" \\\n  --sponsor ada@acme.com --reports-to \"Head of Operations\""
+        }
+      ],
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "audience": "user",
+      "lifecycle": "one-shot",
+      "offerings": [
+        "FT-100"
+      ],
+      "operations": [
+        "list_organizations",
+        "list_organization_members",
+        "open_desk"
+      ],
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for create",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "name",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "How people name the desk (required)",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "purpose",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "What the work is, in one line (required)",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "reports-to",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Role the desk reports to, in words, such as \"Head of R&D\"",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "sponsor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Member who answers for the desk, by email or user id (default: you)",
+          "persistent": false,
+          "offerings": []
+        }
+      ]
+    },
+    {
       "path": "musher desk get",
       "short": "Get what a desk is for and what its staff do",
       "long": "Get a desk: its charter, its channels and what its staff must be able to reach.\n\nName the desk by its handle, its name or its id.",
@@ -5539,6 +5622,119 @@
           "type": "string",
           "default": "",
           "usage": "What you do the work through, in up to 80 characters",
+          "persistent": false,
+          "offerings": []
+        }
+      ]
+    },
+    {
+      "path": "musher desk update",
+      "short": "Change what a desk is for and how its staff work",
+      "long": "Change a desk: its details, its charter or its channels, one of the three at a time.\n\n--charter-file is YAML or JSON with the parts to change. A part that is left out\nstays, and an empty one is cleared:\n\n  mission: Customers get an answer the same day.\n  successCriteria:\n    - No question waits longer than a day\n  owns: The support inbox.\n  doesNotOwn: Refunds. Finance decides those.\n  priorities: Outages first.\n  never: Promise a date.\n  stopsAndAsks: Before anything that costs money.\n\n--channels-file is a list, which takes the place of the one before. Each channel has\nsystem, name, link and usedFor. [] clears them.\n\nWhat its staff must be able to reach is changed and confirmed in the Console.",
+      "usage": "musher desk update <desk> [flags]",
+      "arguments": [
+        {
+          "name": "desk",
+          "required": true,
+          "repeats": false
+        }
+      ],
+      "examples": [
+        {
+          "description": "",
+          "command": "musher desk update support --charter-file charter.yaml"
+        },
+        {
+          "description": "",
+          "command": "musher desk update support --purpose \"Answer what customers ask\" --reports-to \"\""
+        },
+        {
+          "description": "",
+          "command": "musher desk get support --json | jq .channels > channels.json"
+        },
+        {
+          "description": "",
+          "command": "musher desk update support --channels-file channels.json"
+        }
+      ],
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "audience": "user",
+      "lifecycle": "one-shot",
+      "offerings": [
+        "FT-100"
+      ],
+      "operations": [
+        "list_organizations",
+        "list_desks",
+        "get_desk",
+        "list_organization_members",
+        "change_desk_details",
+        "change_desk_charter",
+        "change_desk_channels"
+      ],
+      "flags": [
+        {
+          "name": "channels-file",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "File with all channels, or - for standard input",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "charter-file",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "File with parts of the charter, or - for standard input",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for update",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "name",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "How people name the desk",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "purpose",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "What the work is, in one line",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "reports-to",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Role the desk reports to, in words, such as \"Head of R&D\", or \"\" for none",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "sponsor",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Member who answers for the desk, by email or user id",
           "persistent": false,
           "offerings": []
         }

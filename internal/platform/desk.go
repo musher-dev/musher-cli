@@ -212,6 +212,9 @@ func (s *Service) deskNotReady(ctx context.Context, place deskPlace, cause error
 	return failure
 }
 
+// DeskLacksMission is what the platform calls a charter without its first part.
+const DeskLacksMission = "MISSION"
+
 // DeskGaps says in plain words what a desk lacks. One this CLI does not know is
 // said as the platform names it.
 func DeskGaps(missing []string) []string {
@@ -219,7 +222,7 @@ func DeskGaps(missing []string) []string {
 
 	for index, gap := range missing {
 		switch gap {
-		case "MISSION":
+		case DeskLacksMission:
 			gaps[index] = "it does not say why the work matters"
 		case "ACCESS_REQUIREMENTS":
 			gaps[index] = "a person has yet to confirm what its staff must be able to reach"
