@@ -60,13 +60,14 @@ MUSHER_PROFILE=atlas musher agent run atlas
 
 | What is here | What is run |
 | --- | --- |
-| A file or folder named `atlas` | That one, as always |
 | An `agent.yaml`, `.musher/agent.yaml` or `agents/atlas/agent.yaml` about `atlas` that differs from the one in Musher | Nothing, until you name the file or add `--from-musher` |
+| The same in a file or folder named just `atlas` | Nothing either, when the agent is signed in here and its spec is kept in Musher. Otherwise that file, with a warning while Musher does not answer |
+| A file or folder named `atlas` that holds something else | The one in Musher, when the agent is signed in here. The command says what it ignored |
 | None of these, or the same text | The one in Musher |
 
 **In a script or a service, always add `--from-musher`.** Without it, a file left in the folder after its spec moved stops the
-start as soon as somebody publishes a change in Musher, and an old spec in a file or folder named just `atlas` is run in place
-of the one in Musher.
+start as soon as somebody publishes a change in Musher. And a file named just `atlas` starts the agent with its old text
+while Musher does not answer, also after a start that was refused. Line ends at the end of a file are no difference.
 
 **Musher has to answer.** When it does not, the agent does not start, also when a supervisor starts it again after a crash. For
 an agent that must come up without Musher, start it from a file, or keep a copy to start from by hand: its page offers the
@@ -162,8 +163,11 @@ musher agent run <agent>/agent.yaml --desk <desk>/desk.yaml --harness claude-cod
 - **It needs a terminal where the harness does**, as Claude Code and Codex do. That container uses tmux. OpenClaw's
   gateway needs none, and neither does that of Hermes.
 - **It never starts anything again.** The supervisor decides that. Exit codes 4, 10, 11 and 64 mean that the agent was
-  refused a start, so trying again changes nothing until a person does something. 6 and 130 mean that it ran and ended,
-  or that the harness could not be started.
+  refused a start, so trying again changes nothing until a person does something. 10 means that two places disagree and a
+  person has to choose: the spec here and the one in Musher, where the spec is kept, or the desk of `--desk` and those on
+  Musher. 3, 5 and 13 mean that Musher did not answer, or not in time, or was asked too often: the next try may succeed.
+  1 can be an error inside Musher, which may pass too.
+  6 and 130 mean that it ran and ended, or that the harness could not be started.
 - **Stop it with SIGTERM.** The harness gets 7 seconds, and the command ends within 10. `--stop-timeout` gives it another
   time, which has to be shorter than the supervisor's.
 - **`MUSHER_AGENT_BRIEFED`** holds the agent's slug for everything the harness runs. A hook that tells sessions their

@@ -29,9 +29,8 @@ var slugPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,61}[a-z0-9]$`)
 
 func isSlug(text string) bool { return slugPattern.MatchString(text) }
 
-// slugInMusher is the agent whose spec is to be read in Musher, or "" when the spec is a
-// file. Whatever is in this folder under the name that was given is meant before an agent in
-// Musher is.
+// slugInMusher is the agent whose spec is to be read in Musher, or "" when there is a file or
+// folder of the name that was given.
 func (f *runFlags) slugInMusher() string {
 	if f.fromMusher {
 		return f.path
@@ -46,6 +45,73 @@ func (f *runFlags) slugInMusher() string {
 	}
 
 	return f.path
+}
+
+// fetch reads the spec in Musher when that is what the agent is started from. Something here
+// that is named like the agent is its spec as it was before there were slugs, unless the spec
+// has moved into Musher: then it is held to the same rule as a file in any other place.
+func (f *runFlags) fetch(ctx context.Context, out *output.Writer, signIn signedIn) (err error) {
+	reader := &specReader{signIn: signIn, approve: approveSlug(f.dryRun, !f.noBrowser), patience: checkPatience}
+
+	if slug := f.slugInMusher(); slug != "" {
+		f.fetched, err = reader.read(ctx, out, slug, f.fromMusher)
+
+		return err
+	}
+
+	slug := f.path
+	if f.alone || f.allowNoSpec || !isSlug(slug) {
+		return nil
+	}
+
+	isOwn, err := isSpecOf(slug)
+	if err != nil {
+		return err
+	}
+
+	// A name that is only a folder's asks nobody to sign in.
+	reader.approve = func(context.Context, *output.Writer, *oauth.Agent) (*client.Agent, error) {
+		return nil, clierrors.New(clierrors.ExitAuth, "The agent "+slug+" is not signed in here")
+	}
+
+	found, unread := reader.published(ctx, out, slug)
+
+	switch {
+	case ctx.Err() != nil:
+		return unread
+	case unread != nil && isOwn:
+		if mayPass(unread) {
+			out.Warning("Musher did not say whether it keeps the spec of the agent %s, so %s in this folder is used. "+
+				"If the spec has moved into Musher, this one may be out of date", slug, slug)
+		}
+
+		return nil
+	// The name may well be the agent's, and the next try can succeed.
+	case unread != nil && mayPass(unread):
+		return unread
+	case unread != nil:
+		return orFromMusher(slug)
+	}
+
+	if f.fetched, err = started(slug, found, false); err == nil && !isOwn {
+		out.Info("Ignored %s in this folder: it is not the spec of the agent %s, which is kept in Musher", slug, slug)
+	}
+
+	return err
+}
+
+// orFromMusher is what is wrong with the file or folder named like an agent, with the other
+// thing that may have been meant. It is nil when that is a spec that can be run.
+func orFromMusher(slug string) error {
+	_, err := readAgentSpec("musher agent run", slug, notStarted)
+
+	var wrong *clierrors.CLIError
+	if !clierrors.As(err, &wrong) {
+		return err
+	}
+
+	return wrong.WithHint(strings.TrimSuffix(wrong.Hint, ".") +
+		". If the agent " + slug + " was meant, and its spec is kept in Musher, run 'musher agent run " + slug + " --from-musher'")
 }
 
 // spec is what the agent is started from.
@@ -69,6 +135,17 @@ type specReader struct {
 // read reads the spec of the agent that is signed in here. Nothing is kept here: an older copy would
 // start the agent with a charter that may have changed since, and nobody would see that.
 func (r *specReader) read(ctx context.Context, out *output.Writer, slug string, always bool) (*agentSpec, error) {
+	found, err := r.published(ctx, out, slug)
+	if err != nil {
+		return nil, err
+	}
+
+	return started(slug, found, always)
+}
+
+// published is the newest spec in Musher of the agent that is signed in here, when it is kept
+// there.
+func (r *specReader) published(ctx context.Context, out *output.Writer, slug string) (*client.AgentSpecDocument, error) {
 	acting, err := r.actingAs(ctx, out, slug)
 	if err != nil {
 		return nil, insteadFromFile(slug, err)
@@ -88,6 +165,12 @@ func (r *specReader) read(ctx context.Context, out *output.Writer, slug string, 
 		return nil, insteadFromFile(slug, err)
 	}
 
+	return found, nil
+}
+
+// started is a spec from Musher as an agent is started from it. always says that no file here
+// counts.
+func started(slug string, found *client.AgentSpecDocument, always bool) (*agentSpec, error) {
 	const name = project.AgentFile + " in Musher"
 
 	spec, report, err := project.ParseAgent(name, found.Document)
@@ -229,15 +312,21 @@ func insteadFromFile(slug string, err error) error {
 // agreesHere refuses a start when a file of the folder here is about the same agent and says
 // something else. Which of the two is meant is the person's to say.
 func agreesHere(slug, published string) error {
-	for _, file := range []string{
+	files := []string{
 		filepath.Join(project.Directory, project.AgentFile), project.AgentFile, filepath.Join("agents", slug, project.AgentFile),
-	} {
+	}
+
+	if file, err := agentSpecFile("", slug); err == nil {
+		files = append(files, file)
+	}
+
+	for _, file := range files {
 		content, exists, err := safeio.ReadFileIfExists(file)
 		if err != nil {
 			return harnesssetup.Unreadable(file, err) //nolint:wrapcheck // it says what failed
 		}
 
-		if !exists || sameLines(string(content)) == sameLines(published) || !isAbout(file, slug, string(content)) {
+		if !exists || sameLines(string(content)) == sameLines(published) || !project.IsAgentOf(slug, string(content)) {
 			continue
 		}
 
@@ -254,16 +343,23 @@ func agreesHere(slug, published string) error {
 	return nil
 }
 
-// sameLines is a text with the line ends of Unix: git may check a file out with others.
-func sameLines(text string) string { return strings.ReplaceAll(text, "\r\n", "\n") }
+// sameLines is a text with the line ends of Unix and none at its end. git may check a file out
+// with others, and an editor or a copy may add or drop the last one.
+func sameLines(text string) string {
+	return strings.TrimRight(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+}
 
-// isAbout reports whether a document is an agent's. One that is wrong is, when the slug is
-// anywhere in it: what it meant to say is not known.
-func isAbout(file, slug, text string) bool {
-	agent, _, err := project.LoadAgent(file)
-	if err == nil && agent != nil {
-		return agent.Slug == slug
+// isSpecOf reports whether the file or folder named like an agent has its spec.
+func isSpecOf(slug string) (bool, error) {
+	file, missing := agentSpecFile("", slug)
+	if missing != nil {
+		return false, nil //nolint:nilerr // a folder without a spec is no failure
 	}
 
-	return strings.Contains(text, slug)
+	content, _, err := safeio.ReadFileIfExists(file)
+	if err != nil {
+		return false, harnesssetup.Unreadable(file, err) //nolint:wrapcheck // it says what failed
+	}
+
+	return project.IsAgentOf(slug, string(content)), nil
 }

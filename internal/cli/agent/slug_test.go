@@ -135,7 +135,10 @@ func TestAFileAndMusherDiffer(t *testing.T) {
 	wantFile(t, "briefing", "Balto never deploys.")
 
 	// The same text is no second opinion, and neither is the spec of another agent.
-	for _, text := range []string{publishedSpec, strings.ReplaceAll(publishedSpec, "\n", "\r\n"), strings.ReplaceAll(publishedSpec, "slug: balto", "slug: togo")} {
+	for _, text := range []string{
+		publishedSpec, strings.TrimRight(publishedSpec, "\n"), publishedSpec + "\n", strings.ReplaceAll(publishedSpec, "\n", "\r\n"),
+		strings.ReplaceAll(publishedSpec, "slug: balto", "slug: togo"),
+	} {
 		testutil.WriteTree(t, ".", map[string]string{".musher/agent.yaml": text})
 
 		if _, stderr, err := run(t, fake, "agent", "run", "balto"); err != nil {
@@ -157,6 +160,150 @@ func TestWhatIsHereIsMeantFirst(t *testing.T) {
 
 	if strings.Contains(fake.Calls(), ownSpecPath) {
 		t.Errorf("Musher was asked: %s", fake.Calls())
+	}
+}
+
+// TestAFileNamedLikeTheAgent is held to the rule of the other places once the spec is kept in
+// Musher, and is the spec as it always was until then.
+func TestAFileNamedLikeTheAgent(t *testing.T) {
+	older := strings.ReplaceAll(publishedSpec, "never deploys", "is from a file")
+
+	for name, file := range map[string]string{"a folder": "balto/agent.yaml", "a file": "balto"} {
+		t.Run(name, func(t *testing.T) {
+			fake := newSlugPlatform(t)
+			testutil.WriteTree(t, ".", map[string]string{file: older})
+
+			for _, more := range [][]string{nil, {"--dry-run"}} {
+				_, _, err := run(t, fake, append([]string{"agent", "run", "balto"}, more...)...)
+				clitest.WantExit(t, err, clierrors.ExitConflict, file+" is about the agent balto too, and differs from its spec in Musher")
+
+				var refused *clierrors.CLIError
+				if !clierrors.As(err, &refused) || !strings.Contains(refused.Hint, "'musher agent run ./"+file+"'") || !strings.Contains(refused.Hint, "--from-musher") {
+					t.Errorf("got %#v", refused)
+				}
+			}
+
+			wantNotStarted(t)
+
+			testutil.WriteTree(t, ".", map[string]string{file: publishedSpec})
+
+			_, stderr, err := run(t, fake, "agent", "run", "balto")
+			if err != nil || !strings.Contains(stderr, "revision 7 of its spec") || strings.Contains(stderr, "Ignored") {
+				t.Errorf("the same text: %q, %v", stderr, err)
+			}
+
+			testutil.WriteTree(t, ".", map[string]string{file: older})
+
+			if _, stderr, err = run(t, fake, "agent", "run", "./"+file); err != nil {
+				t.Errorf("the file by its path: %q, %v", stderr, err)
+			}
+
+			wantFile(t, "briefing", "Balto is from a file.")
+		})
+	}
+}
+
+// TestAFileNamedLikeTheAgentIsRun where Musher doesn't keep the spec, or doesn't say so.
+func TestAFileNamedLikeTheAgentIsRun(t *testing.T) {
+	for name, change := range map[string]func(t *testing.T, fake *authtest.AgentPlatform){
+		"its home is a file": func(t *testing.T, fake *authtest.AgentPlatform) {
+			t.Helper()
+			keepsSpec(t, fake, "AGENT_DOCUMENT", publishedSpec)
+		},
+		"Musher is away": func(_ *testing.T, fake *authtest.AgentPlatform) { fake.Close() },
+		"not signed in": func(t *testing.T, fake *authtest.AgentPlatform) {
+			t.Helper()
+
+			if err := auth.DeleteSession(fake.URL, config.DefaultProfile); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"another agent": func(_ *testing.T, fake *authtest.AgentPlatform) {
+			fake.Answers[authtest.AgentsPath] = authtest.PageOf(`{"id": "agent-1", "slug": "togo", "displayName": "Togo", "isCaller": true, "connections": []}`)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fake := newSlugPlatform(t)
+			testutil.WriteTree(t, ".", map[string]string{"balto/agent.yaml": strings.ReplaceAll(publishedSpec, "never deploys", "is from a file")})
+			change(t, fake)
+
+			stdout, stderr, err := run(t, fake, "agent", "run", "balto", "--dry-run")
+			if err != nil || !strings.Contains(stdout+stderr, "Balto is from a file.") {
+				t.Errorf("%q, %q, %v", stdout, stderr, err)
+			}
+
+			if warned := strings.Contains(stderr, "this one may be out of date"); warned != (name == "Musher is away") {
+				t.Errorf("warned %v: %q", warned, stderr)
+			}
+		})
+	}
+}
+
+// TestTroubleOfMusherWithAFileHere: the agent's own file is run with a warning, and anything
+// else leaves the trouble as the reason.
+func TestTroubleOfMusherWithAFileHere(t *testing.T) {
+	older := strings.ReplaceAll(publishedSpec, "never deploys", "is from a file")
+
+	for _, status := range []int{http.StatusInternalServerError, http.StatusServiceUnavailable} {
+		fake := newSlugPlatform(t)
+		fake.Serves[ownSpecPath] = func(w http.ResponseWriter, _ *http.Request) { problem(w, status, "trouble") }
+
+		testutil.WriteTree(t, ".", map[string]string{"balto/agent.yaml": older})
+
+		_, stderr, err := run(t, fake, "agent", "run", "balto")
+		if err != nil || !strings.Contains(stderr, "this one may be out of date") {
+			t.Fatalf("%d: %q, %v", status, stderr, err)
+		}
+
+		wantFile(t, "briefing", "Balto is from a file.")
+
+		testutil.WriteTree(t, ".", map[string]string{"balto/agent.yaml": strings.ReplaceAll(older, "slug: balto", "slug: togo")})
+
+		_, _, err = run(t, fake, "agent", "run", "balto")
+
+		var refused *clierrors.CLIError
+		if !clierrors.As(err, &refused) || !strings.Contains(refused.Message, "Could not read the agent's spec in Musher") || refused.Code == clierrors.ExitUsage {
+			t.Errorf("%d: got %#v", status, refused)
+		}
+	}
+}
+
+// TestSomethingElseNamedLikeTheAgent doesn't keep it from starting, and doesn't sign it in.
+func TestSomethingElseNamedLikeTheAgent(t *testing.T) {
+	for name, tree := range map[string]map[string]string{
+		"notes":                {"balto/notes.md": "metadata of balto"},
+		"another agent's spec": {"balto/agent.yaml": strings.ReplaceAll(publishedSpec, "slug: balto", "slug: togo")},
+		"a script":             {"balto": "#!/bin/sh\nset -e; [ -d x ] || exec musher agent run balto\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fake := newSlugPlatform(t)
+			testutil.WriteTree(t, ".", tree)
+
+			_, stderr, err := run(t, fake, "agent", "run", "balto")
+			if err != nil || !strings.Contains(stderr, "Ignored balto in this folder: it is not the spec of the agent balto, which is kept in Musher") {
+				t.Fatalf("%q, %v", stderr, err)
+			}
+
+			wantFile(t, "briefing", "Balto never deploys.")
+
+			if err = auth.DeleteSession(fake.URL, config.DefaultProfile); err != nil {
+				t.Fatal(err)
+			}
+
+			_, _, err = run(t, fake, "agent", "run", "balto")
+
+			var refused *clierrors.CLIError
+			if !clierrors.As(err, &refused) || !strings.Contains(refused.Hint, "run 'musher agent run balto --from-musher'") || strings.Contains(refused.Message, "signed in") {
+				t.Errorf("not signed in: %#v", refused)
+			}
+
+			// A supervisor tries again by the code.
+			away := newSlugPlatform(t)
+			away.Close()
+
+			_, _, err = run(t, away, "agent", "run", "balto")
+			clitest.WantExit(t, err, clierrors.ExitNetwork, "so the agent was not started")
+		})
 	}
 }
 

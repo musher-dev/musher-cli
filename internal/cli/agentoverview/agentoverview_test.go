@@ -1,4 +1,4 @@
-package agent
+package agentoverview
 
 import (
 	"context"
@@ -18,7 +18,7 @@ import (
 )
 
 var runOverview = clitest.Against(func(service clitest.Service) []*cobra.Command {
-	return []*cobra.Command{New(kit.Factory{Service: service}, nil)}
+	return []*cobra.Command{kit.NewNounCmd("agent", "", "", Commands(kit.Factory{Service: service})...)}
 })
 
 // staffRoom is an organization with a self-hosted agent, one that Musher runs, and
