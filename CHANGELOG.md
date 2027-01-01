@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.9.13](https://github.com/musher-dev/musher-cli/compare/v0.9.12...v0.9.13) (2027-01-01)
+
+
+### Bug Fixes
+
+* **config:** read a setting that stands twice in a file the same way each time, the one with dots before the group ([2d39ec8](https://github.com/musher-dev/musher-cli/commit/2d39ec80ad1adc740fa83b769af0d725cd686e76))
+* **config:** warn when config.yaml is a folder ([2d39ec8](https://github.com/musher-dev/musher-cli/commit/2d39ec80ad1adc740fa83b769af0d725cd686e76))
+
+
+### Performance Improvements
+
+* **config:** make the program about 0.8 MB smaller, without viper ([2d39ec8](https://github.com/musher-dev/musher-cli/commit/2d39ec80ad1adc740fa83b769af0d725cd686e76))
+
 ## [0.9.12](https://github.com/musher-dev/musher-cli/compare/v0.9.11...v0.9.12) (2027-01-01)
 
 
