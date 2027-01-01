@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -10,8 +11,14 @@ import (
 
 	"github.com/musher-dev/musher-cli/internal/auth"
 	"github.com/musher-dev/musher-cli/internal/cli/clitest"
+	"github.com/musher-dev/musher-cli/internal/cli/kit"
+	"github.com/musher-dev/musher-cli/internal/cli/signin"
+	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/oauth"
+	"github.com/musher-dev/musher-cli/internal/output"
+	"github.com/musher-dev/musher-cli/internal/terminal"
 	"github.com/musher-dev/musher-cli/internal/testutil"
 	"github.com/musher-dev/musher-cli/internal/testutil/authtest"
 )
@@ -246,14 +253,56 @@ func TestASlugNeedsMusher(t *testing.T) {
 	wantNotStarted(t)
 }
 
-// TestASlugSignsNobodyIn: the approval would find no agent by its slug, and add another.
-func TestASlugSignsNobodyIn(t *testing.T) {
+// TestASlugAsksNobody where nobody can answer, and for a plan.
+func TestASlugAsksNobody(t *testing.T) {
 	fake := newLinkPlatform(t, "")
 	besideHarness(t, keepsWhatItGot)
 
 	for _, more := range []string{"--dry-run", "--no-browser"} {
 		_, _, err := run(t, fake, "agent", "run", "balto", more)
-		clitest.WantCLIError(t, err, clierrors.ExitAuth, "is not signed in here", "musher auth login --agent")
+		clitest.WantCLIError(t, err, clierrors.ExitAuth, "is not signed in here", "once in a terminal")
 		wantNotStarted(t)
+	}
+}
+
+// TestASlugSignsItsAgentIn: the page is asked by the slug, which finds an agent that is
+// called something else, and however long the person takes, the spec is read then.
+func TestASlugSignsItsAgentIn(t *testing.T) {
+	for slug, says := range map[string]string{"balto": "", "togo": "whose slug is togo, not as the agent balto"} {
+		t.Run(slug, func(t *testing.T) {
+			fake := newLinkPlatform(t, "")
+			fake.Answers[authtest.AgentsPath] = authtest.PageOf(fmt.Sprintf(
+				`{"id": "agent-1", "slug": %q, "displayName": "Balto the First", "title": "", "isCaller": true, "connections": []}`, slug))
+			keepsSpec(t, fake, "MUSHER", publishedSpec)
+
+			person := fake.Person(t)
+			out := output.NewWriter(&strings.Builder{}, person, &terminal.Info{})
+			out.NoInput = true
+			ctx := config.WithContext(out.WithContext(t.Context()), config.LoadWithOverrides(config.Overrides{}))
+
+			reader := &specReader{signIn: kit.SignedIn, patience: checkPatience, approve: func(
+				ctx context.Context, out *output.Writer, asked *oauth.Agent,
+			) (*client.Agent, error) {
+				if _, limited := ctx.Deadline(); limited {
+					t.Error("the person has only the time that Musher has")
+				}
+
+				return signin.InBrowser(ctx, out, false, asked)
+			}}
+
+			found, err := reader.read(ctx, out, "balto", false)
+
+			person.Wait()
+
+			if asked := fake.Link().Get("agent_slug"); asked != "balto" {
+				t.Errorf("asked for the slug %q", asked)
+			}
+
+			if says != "" {
+				clitest.WantExit(t, err, clierrors.ExitAuth, says)
+			} else if err != nil || found.Revision != 7 {
+				t.Errorf("read %+v, %v", found, err)
+			}
+		})
 	}
 }

@@ -45,23 +45,18 @@ time, a person approves that in the browser. Use an agent made for the purpose, 
 
 ## Start from the spec in Musher
 
-`musher agent run atlas` runs the newest published spec of the agent `atlas`, when that spec is kept in Musher. The agent has
-to be signed in on this machine. Do that once, by the exact name it has in Musher:
+`musher agent run atlas` runs the newest published spec of the agent `atlas`, when that spec is kept in Musher. The first
+time, a person approves the agent's sign-in in the browser. Choose the agent's organization there. The page then
+finds the agent by its slug and offers to reconnect it. When it offers to connect one instead, decline: that would add a new
+agent, because none in that organization has the slug.
+
+A dry run asks nobody, and neither does a start without a terminal. They fail until the agent is signed in.
+
+**Where somebody is signed in already, give the agent a profile of its own.** This keeps both sign-ins:
 
 ```bash
-musher auth login --agent "Atlas"
-```
-
-**Where somebody is signed in already, give the agent a profile of its own.** A login replaces the sign-in of its profile,
-so this keeps both:
-
-```bash
-musher auth login --profile atlas --agent "Atlas"
 MUSHER_PROFILE=atlas musher agent run atlas
 ```
-
-For now, `agent run atlas` does not do it for you: the approval finds an agent by its name, and only the slug is known, so it could add
-a second agent ([platform-console#1195](https://github.com/musher-dev/platform-console/issues/1195)).
 
 | What is here | What is run |
 | --- | --- |

@@ -17,10 +17,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/testutil/authtest"
 )
 
-var (
-	adviseProfile = regexp.MustCompile(`MUSHER_PROFILE=([a-z0-9-]+)`)
-	adviseLogin   = regexp.MustCompile(`musher (auth login .*)--agent "<its name in Musher>"`)
-)
+var adviseProfile = regexp.MustCompile(`MUSHER_PROFILE=([a-z0-9-]+)`)
 
 // TestFollowingTheAdviceKeepsEverySignIn does what `musher agent run <slug>` says, to the
 // letter, until the agent can start. Whoever was signed in before still is: a login replaces
@@ -98,8 +95,9 @@ func answerBy(fake *authtest.AgentPlatform, person string) {
 		`"specVersion: v2\nkind: AGENT\nmetadata: {slug: balto}\nspec:\n  profile: {displayName: Balto, title: Helps}\n  charter: Never deploy.\n"}}`
 }
 
-// follow does what the command advises, until it advises nothing. MUSHER_PROFILE stands before
-// one command, as the advice has it, so the login runs without it.
+// follow does what the command advises, until it advises nothing. In a terminal the command
+// signs the agent in itself, under the profile that it runs with. A test has no terminal, so
+// the login that is the same does it here.
 func follow(t *testing.T, fake *authtest.AgentPlatform) {
 	t.Helper()
 
@@ -109,9 +107,6 @@ func follow(t *testing.T, fake *authtest.AgentPlatform) {
 		t.Setenv("MUSHER_PROFILE", profile)
 
 		err := runWhole(t, fake, "agent", "run", "balto", "--dry-run", "--harness", "claude-code")
-
-		t.Setenv("MUSHER_PROFILE", "")
-
 		if err == nil {
 			return
 		}
@@ -121,14 +116,14 @@ func follow(t *testing.T, fake *authtest.AgentPlatform) {
 			t.Fatal(err)
 		}
 
-		login, apart := adviseLogin.FindStringSubmatch(failure.Hint), adviseProfile.FindStringSubmatch(failure.Hint)
+		apart := adviseProfile.FindStringSubmatch(failure.Hint)
 
 		switch {
 		case strings.Contains(failure.Hint, "without MUSHER_API_KEY"):
 			t.Setenv("MUSHER_API_KEY", "")
-		case login != nil:
-			if err = runWhole(t, fake, append(strings.Fields(login[1]), "--agent", "Balto", "--no-browser")...); err != nil {
-				t.Fatalf("%s: %v", login[0], err)
+		case strings.Contains(failure.Hint, "once in a terminal"):
+			if err = runWhole(t, fake, "auth", "login", "--agent", "Balto", "--no-browser"); err != nil {
+				t.Fatal(err)
 			}
 		case apart != nil:
 			profile = apart[1]
