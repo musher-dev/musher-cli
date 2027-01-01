@@ -84,6 +84,7 @@ OPERATIONS = [
     "GET /v1/organizations/{}/agents/{}/health-report",
     "GET /v1/organizations/{}/desks/staffed-by/{}",
     "PUT /v1/organizations/{}/agents/mine/health-report",
+    "PUT /v1/organizations/{}/agents/mine/access-report",
     "PUT /v1/organizations/{}/agents/mine/spec",
     "GET /v1/organizations/{}/agents/{}/spec",
     "POST /v1/organizations/{}/agents/{}/spec:import",

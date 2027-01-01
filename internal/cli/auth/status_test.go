@@ -170,7 +170,35 @@ func TestStatusSaysWhichCredentialWasRefused(t *testing.T) {
 
 	clitest.WantCLIError(t, err, clierrors.ExitAuth, "The API key was refused", "Settings > MCP and API keys")
 
-	refused := credentialRefused(auth.SourceSession, client.ErrUnauthenticated)
+	refused := credentialRefused(config.Load(), auth.SourceSession, client.ErrUnauthenticated)
 
 	clitest.WantCLIError(t, refused, clierrors.ExitAuth, "Your sign-in was refused", "musher auth login")
+}
+
+// TestLoginWarnsAboutAKeyInTheShellsHistory: the flag keeps working, and says
+// what it left behind only when it held the key itself.
+func TestLoginWarnsAboutAKeyInTheShellsHistory(t *testing.T) {
+	const warning = "in your shell's history"
+
+	fake := authtest.NewAgentPlatform(t)
+
+	_, stderr, err := run(t, fake, "auth", "login", "--api-key", wellFormedKey, "--no-verify")
+	if err != nil {
+		t.Fatalf("login: %v", err)
+	}
+
+	if !strings.Contains(stderr, warning) {
+		t.Errorf("stderr = %q, want it to say the key is %s", stderr, warning)
+	}
+
+	t.Setenv("MUSHER_API_KEY", wellFormedKey)
+
+	_, stderr, err = run(t, fake, "auth", "login", "--no-verify")
+	if err != nil {
+		t.Fatalf("login with the variable: %v", err)
+	}
+
+	if strings.Contains(stderr, warning) {
+		t.Errorf("stderr = %q, want no word of the history for a key from the variable", stderr)
+	}
 }

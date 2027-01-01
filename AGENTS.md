@@ -109,7 +109,7 @@ depend on its environment, exit codes and documents.
 - **`agent link` and `agent run` send the agent's spec**, whole, and only as the agent. Say so before the first time, and
   never print what Musher answers about it: the file may hold a secret (decision 0003, "The spec").
 - **`musher deploy` in an agent's folder sends it as a person**, and then it is in force
-  ([decision 0009](docs/decisions/0009-deploying-an-agents-folder-puts-its-spec-in-force.md)). Who may is Musher's to say.
+  ([decision 0010](docs/decisions/0010-deploying-an-agents-folder-puts-its-spec-in-force.md)). Who may is Musher's to say.
 - **Supervisors depend on it.** Do not change exit codes 2, 14 and 16, how many lines it says on stderr, that it ends
   within 10 seconds of SIGTERM, or that `--help` works for `agent report` and `agent link`. `desk work sync` keeps the same.
 - **`agent run` plans first.** `internal/briefing` and `internal/harness` stay pure, a document's text never reaches a shell

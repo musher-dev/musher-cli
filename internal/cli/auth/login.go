@@ -47,7 +47,7 @@ By default, musher opens the Musher console in your browser. You choose
 an organization and a role there, and musher works as you within them. If
 the browser cannot come back to this machine, as over SSH, open the link
 that musher prints and paste the code it shows. You can see and end the
-connection in the console, under Settings > MCP and API keys.
+sign-in in the console, under Settings > Sign-in and security.
 
 An agent that runs outside Musher signs in as itself with --agent, and says
 what it does with --title. Someone in your organization approves it in the
@@ -184,7 +184,7 @@ func runLogin(cmd *cobra.Command, out *output.Writer, apiKeyFlag string, noVerif
 	if !apiKeyPattern.MatchString(apiKey) {
 		return false, &clierrors.CLIError{
 			Message:   "That does not look like a Musher API key",
-			Hint:      "Keys look like mush_XXXXXXXX.<43 characters>. Create one in the console (https://console.musher.dev) under Settings > MCP and API keys",
+			Hint:      "Keys look like mush_XXXXXXXX.<43 characters>. Create one " + whereKeysAre(config.FromContext(cmd.Context())),
 			Code:      clierrors.ExitAuth,
 			ErrorCode: "ERR-AUTH-002",
 		}
@@ -198,12 +198,37 @@ func runLogin(cmd *cobra.Command, out *output.Writer, apiKeyFlag string, noVerif
 		}
 	}
 
+	if isTypedKey(apiKeyFlag) {
+		out.Warning("That key is now in your shell's history.")
+		out.Muted("  Next time, set MUSHER_API_KEY, or give --api-key - and type the key when asked.")
+	}
+
 	return storeLoginKey(out, cfg, apiKey, fromEnv), nil
+}
+
+// isTypedKey reports whether --api-key held the key itself, which a shell keeps
+// in its history, rather than - or nothing.
+func isTypedKey(apiKeyFlag string) bool {
+	trimmed := strings.TrimSpace(apiKeyFlag)
+
+	return trimmed != "" && trimmed != "-"
+}
+
+// whereKeysAre says where a person makes a key, and gives the page's address
+// when the Console that belongs to the API in use has a known one.
+func whereKeysAre(cfg *config.Config) string {
+	where := "in the Console, under Settings > MCP and API keys"
+
+	if page := cfg.ConsoleURL("/settings/user/mcp-and-api-keys"); page != "" {
+		where += ": " + page
+	}
+
+	return where
 }
 
 func resolveLoginKey(out *output.Writer, apiKeyFlag string) (key string, fromEnv bool, err error) {
 	trimmed := strings.TrimSpace(apiKeyFlag)
-	if trimmed != "" && trimmed != "-" {
+	if isTypedKey(apiKeyFlag) {
 		return trimmed, false, nil
 	}
 
@@ -271,7 +296,7 @@ func verifyAndReport(cmd *cobra.Command, out *output.Writer, cfg *config.Config,
 		if errors.Is(err, client.ErrUnauthenticated) {
 			return &clierrors.CLIError{
 				Message:   "The API key was rejected",
-				Hint:      "Check the key, or create a new one in the console (https://console.musher.dev) under Settings > MCP and API keys",
+				Hint:      "Check the key, or create a new one " + whereKeysAre(cfg),
 				Cause:     err,
 				Code:      clierrors.ExitAuth,
 				ErrorCode: "ERR-AUTH-001",

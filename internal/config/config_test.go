@@ -254,6 +254,26 @@ func TestProfileInheritsBaseConfig(t *testing.T) {
 	}
 }
 
+// A hint that sends someone on staging to production's Console is worse than none.
+func TestConsoleURLFollowsTheAPI(t *testing.T) {
+	for api, want := range map[string]string{
+		DefaultAPIURL:                    "https://console.musher.dev/forgot-password",
+		"https://api.staging.musher.dev": "https://console.staging.musher.dev/forgot-password",
+		"http://localhost:17200":         "",
+		"https://api.example.com":        "",
+		"https://api.notmusher.dev":      "",
+		"://":                            "",
+	} {
+		t.Run(api, func(t *testing.T) {
+			isolateConfig(t)
+
+			if got := LoadWithOverrides(Overrides{APIURL: api}).ConsoleURL("/forgot-password"); got != want {
+				t.Errorf("ConsoleURL with the API at %q = %q, want %q", api, got, want)
+			}
+		})
+	}
+}
+
 func TestLoadWithOverrides_APIURLBeatsConfigFile(t *testing.T) {
 	dir := isolateConfig(t)
 

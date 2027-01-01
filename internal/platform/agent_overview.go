@@ -3,6 +3,7 @@ package platform
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
@@ -14,6 +15,8 @@ type AgentOverviewAPI interface {
 	ListHostedAgents(ctx context.Context, orgID string, limit int, cursor string) (*client.Page[client.HostedAgent], error)
 	GetAgentHealth(ctx context.Context, orgID, agentID string) (*client.AgentHealth, error)
 	GetAgentStaffing(ctx context.Context, orgID, agentID string) (*client.Staffing, error)
+	GetHostedAgentUsage(ctx context.Context, orgID, agentID string, from, until time.Time) (*client.HostedAgentUsage, error)
+	GetHostedAgentCost(ctx context.Context, orgID, agentID string, from, until time.Time) (*client.HostedAgentCost, error)
 }
 
 // AgentEntry is one agent with what runs it. Agent is null for a hosted agent that runs as
@@ -36,6 +39,10 @@ type AgentOverview struct {
 	Desk *AgentDesk `json:"desk"`
 	// DeskHidden says that the caller may not see which desk it staffs.
 	DeskHidden bool `json:"deskHidden"`
+	// Usage and Cost are since the month began. Each is null for an agent that runs
+	// elsewhere, and when the caller may not read it.
+	Usage *client.HostedAgentUsage `json:"usage"`
+	Cost  *client.HostedAgentCost  `json:"cost"`
 }
 
 // AgentDesk is the desk that an agent staffs. Its names are "" when the caller may not
@@ -70,7 +77,7 @@ func (s *Service) ListAgents(ctx context.Context) (entries []AgentEntry, hidden 
 	switch {
 	case hostedErr == nil || hidden:
 	case !IsNotFound(hostedErr):
-		return nil, false, Failure("Could not list hosted agents", hostedErr)
+		return nil, false, Failure("Could not list the agents that Musher runs", hostedErr)
 	case agentsErr != nil:
 		// Each is a 404 while it is switched off for the organization.
 		return nil, false, &clierrors.CLIError{
@@ -112,14 +119,18 @@ func joinAgents(agents []client.Agent, hosted []client.HostedAgent) []AgentEntry
 }
 
 // GetAgent reads one agent, found by its slug, its name, or the ID of it or of what runs
-// it.
-func (s *Service) GetAgent(ctx context.Context, wanted string) (*AgentOverview, error) {
+// it. For one that Musher runs it also reads what it used and cost since the month began.
+func (s *Service) GetAgent(ctx context.Context, wanted string, now time.Time) (*AgentOverview, error) {
 	entry, err := s.findAgent(ctx, strings.TrimSpace(wanted))
 	if err != nil {
 		return nil, err
 	}
 
 	overview := &AgentOverview{AgentEntry: *entry}
+	if err := s.addHosting(ctx, overview, now.UTC()); err != nil {
+		return nil, err
+	}
+
 	if entry.Agent == nil {
 		return overview, nil
 	}
@@ -136,6 +147,31 @@ func (s *Service) GetAgent(ctx context.Context, wanted string) (*AgentOverview, 
 	}
 
 	return overview, s.addDesk(ctx, overview)
+}
+
+// addHosting says what an agent that Musher runs used and cost since the month began. Who may
+// see the agent and not its bill gets the rest.
+func (s *Service) addHosting(ctx context.Context, overview *AgentOverview, now time.Time) error {
+	if overview.HostedAgent == nil {
+		return nil
+	}
+
+	id, month := overview.HostedAgent.ID, time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
+	unseen := func(err error) bool { return IsNotFound(err) || statusOf(err) == statusForbidden }
+
+	usage, err := s.api.GetHostedAgentUsage(ctx, s.organization.ID, id, month, now)
+	if err != nil && !unseen(err) {
+		return Failure("Could not read what "+overview.DisplayName+" used", err)
+	}
+
+	cost, err := s.api.GetHostedAgentCost(ctx, s.organization.ID, id, month, now)
+	if err != nil && !unseen(err) {
+		return Failure("Could not read what "+overview.DisplayName+" cost", err)
+	}
+
+	overview.Usage, overview.Cost = usage, cost
+
+	return nil
 }
 
 func (s *Service) findAgent(ctx context.Context, wanted string) (*AgentEntry, error) {
@@ -158,6 +194,10 @@ func (s *Service) findAgent(ctx context.Context, wanted string) (*AgentEntry, er
 		known := named{id: entry.Agent.ID, names: []string{entry.DisplayName}}
 		if entry.Agent.Slug != "" {
 			known.names = append(known.names, entry.Agent.Slug)
+		}
+
+		if hosted := entry.HostedAgent; hosted != nil && hosted.DisplayName != entry.DisplayName {
+			known.names = append(known.names, hosted.DisplayName)
 		}
 
 		return known

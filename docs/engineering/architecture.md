@@ -67,10 +67,10 @@ The program is built with one of two lists of commands
 | Edition | Built with | List | Has |
 | --- | --- | --- | --- |
 | Full | No tag | `cmd/musher/edition_full.go` | Every command |
-| Slim | `-tags slim` | `cmd/musher/slim.go` | `mcp`, `desk`, `agent`, `auth`, `version`, and the `chat-bridge` of `hosted-agent`. Not the commands with which people manage hosted agents. No build engine, interactive UI, self-update or runner |
+| Slim | `-tags slim` | `cmd/musher/slim.go` | `mcp`, `desk`, `agent`, `auth`, `version`, and the `chat-bridge` of `hosted-agent`. Not the commands with which people manage an agent that Musher runs. No build engine, interactive UI, self-update or runner |
 
 - **A new root command** goes in the slim list, or its name goes in `slimLacks`. There it fails and says that the full
-  edition has it. So does a command below a noun that both have, such as `hosted-agent create`.
+  edition has it. So does a command below a noun that both have, such as `agent create`.
 - **A text that names a command the slim edition lacks** needs `buildinfo.ByEdition` where a slim command prints it.
 - **Nothing else asks for the edition.** What a program does comes from what `cmd/musher` gives to `cli.NewRoot`.
 
@@ -121,7 +121,7 @@ An arrow means "may import". Every layer may import the foundation, and none may
 
 ```mermaid
 flowchart TD
-    cmd["<b>Commands</b><br/>cmd/musher, internal/cli, internal/cli/kit, internal/cli/meta,<br/>internal/cli/source, internal/cli/signin, internal/cli/clitest,<br/>internal/cli/agent, internal/cli/auth, internal/cli/catalog,<br/>internal/cli/config, internal/cli/configure, internal/cli/deployment,<br/>internal/cli/desk, internal/cli/home, internal/cli/hosted, internal/cli/hostedagent,<br/>internal/cli/machine, internal/cli/mcp, internal/cli/project,<br/>internal/cli/runner, internal/cli/version"]
+    cmd["<b>Commands</b><br/>cmd/musher, internal/cli, internal/cli/kit, internal/cli/meta,<br/>internal/cli/source, internal/cli/signin, internal/cli/clitest,<br/>internal/cli/agent, internal/cli/agentaccess, internal/cli/auth, internal/cli/catalog,<br/>internal/cli/config, internal/cli/configure, internal/cli/deployment,<br/>internal/cli/desk, internal/cli/home, internal/cli/hosted, internal/cli/hostedagent,<br/>internal/cli/machine, internal/cli/mcp, internal/cli/project,<br/>internal/cli/runner, internal/cli/version"]
     front["<b>Presentation</b><br/>output, prompt, tui, doctor"]
     cases["<b>Use cases</b><br/>platform, workflow, runner,<br/>deskwork, worksync, mcpserver,<br/>agenthealth, chatbridge, briefing, harness, harnesssetup"]
     docs["<b>Documents</b><br/>project, document, valueschema,<br/>deployspec, markdown"]
@@ -191,9 +191,10 @@ All are under `internal/`.
 | `cli/desk` | `musher desk`, the worklist a desk keeps on the platform, and how one on this machine looks to a person |
 | `cli/signin` | Signing in: in the browser or with a password, as a person or as an agent, and which agent a sign-in acts as |
 | `cli/auth` | `musher auth`, and storing an API key |
-| `cli/agent` | `musher agent report`, `musher agent link` and `musher agent run` |
-| `cli/hosted` | The commands of `musher hosted-agent` with which people manage hosted agents. Only the full edition has them |
-| `cli/hostedagent` | `musher hosted-agent` itself, and its `chat-bridge`, which reads only its own variables |
+| `cli/agent` | `musher agent`: what every agent has, and `report`, `link` and `run` for one on this machine |
+| `cli/agentaccess` | `musher agent access-report`, which reads the one file it is given and nothing else of the machine |
+| `cli/hosted` | The commands of `musher agent` that only an agent Musher runs has. Only the full edition has them |
+| `cli/hostedagent` | `musher hosted-agent` and its `chat-bridge`, which an agent's image starts and which reads only its own variables |
 | `cli/deployment` | `musher deployment` and `musher replica`, and their shortcuts `musher status` and `musher logs` |
 | `cli/project` | `musher init`, `validate`, `build` and `deploy` |
 | `cli/home` | What a bare `musher` opens: when it opens, and what each screen of `tui` shows and does. No command and no noun; the program gives it the builder |

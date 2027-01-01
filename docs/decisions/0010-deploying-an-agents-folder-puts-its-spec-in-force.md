@@ -5,7 +5,7 @@ status: proposed
 deciders: ["@justinmerrell"]
 ---
 
-# 0009: Deploying an agent's folder puts its spec in force
+# 0010 — Deploying an agent's folder puts its spec in force
 
 ## Context
 
