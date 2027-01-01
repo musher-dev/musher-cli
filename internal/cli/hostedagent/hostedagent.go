@@ -26,19 +26,30 @@ import (
 	"github.com/musher-dev/musher-cli/internal/service"
 )
 
-// New makes `musher hosted-agent`.
-func New() *cobra.Command {
+// New makes `musher hosted-agent`, with the commands that people manage hosted agents with.
+// The slim edition has none of those.
+func New(forPeople ...*cobra.Command) *cobra.Command {
 	bridge := newGroup("chat-bridge", "Let members chat with the agent",
 		`Let members of the organization chat with the agent, through a bridge that runs
 beside it.`, newChatBridgeRunCmd())
 
-	cmd := newGroup("hosted-agent", "Run beside an agent that Musher hosts",
+	bridge = meta.ForMachines(meta.WithLifecycle(bridge, meta.Lifecycle{NoConfig: true, NoUpdates: true}))
+
+	short, long := "Run beside an agent that Musher hosts",
 		`Run what an agent that Musher hosts needs beside it, in its container.
 
 The agent's image starts these commands. They use a key of their own, and never
-your sign-in.`, bridge)
+your sign-in.`
+	if len(forPeople) > 0 {
+		short, long = "Create and manage agents that Musher runs",
+			`Create and manage the agents that Musher runs for your organization.
 
-	return meta.ForMachines(meta.NeedsOffering(meta.WithLifecycle(cmd, meta.Lifecycle{NoConfig: true, NoUpdates: true}), meta.OfferingAgents))
+chat-bridge is not for people: the agent's own image starts it.`
+	}
+
+	cmd := newGroup("hosted-agent", short, long, append(forPeople, bridge)...)
+
+	return meta.NeedsOffering(cmd, meta.OfferingAgents)
 }
 
 func newGroup(use, short, long string, children ...*cobra.Command) *cobra.Command {

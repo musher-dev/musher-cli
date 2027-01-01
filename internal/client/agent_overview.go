@@ -25,6 +25,8 @@ const (
 const (
 	HostedRunning = "RUNNING"
 	HostedStopped = "STOPPED"
+	HostedFailed  = "FAILED"
+	HostedRetired = "RETIRED"
 
 	HostedReady    = "READY"
 	HostedNotReady = "NOT_READY"
@@ -47,6 +49,31 @@ type HostedAgent struct {
 	Progress  *HostedAgentStep `json:"progress"`
 	Attention *HostedAgentStep `json:"attention"`
 	CreatedAt APITime          `json:"createdAt"`
+
+	Template HostedAgentTemplateRef `json:"template"`
+	Harness  HostedAgentHarness     `json:"harness"`
+	Model    HostedAgentModelRef    `json:"model"`
+	// SpendCapMicros is what its model calls may cost in a month, in millionths of a dollar.
+	SpendCapMicros int64 `json:"spendCapMicros"`
+}
+
+// HostedAgentTemplateRef is the template a hosted agent was made from.
+type HostedAgentTemplateRef struct {
+	Slug     string `json:"slug"`
+	Name     string `json:"name"`
+	Revision int    `json:"revision"`
+}
+
+// HostedAgentHarness is the program that runs a hosted agent, under its maker's name.
+type HostedAgentHarness struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+}
+
+// HostedAgentModelRef is a model by what requests call it, and by what people do.
+type HostedAgentModelRef struct {
+	Name        string `json:"name"`
+	DisplayName string `json:"displayName"`
 }
 
 // HostedAgentNote is whether a running hosted agent can answer, with a sentence on why.

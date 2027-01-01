@@ -50,16 +50,14 @@ func TestSlimIsTheFullEditionWithoutWhatItLacks(t *testing.T) {
 	full, slim := commandsBelow(newRootCmdWithOutput(out)), commandsBelow(cli.NewRoot(out, newSlimProgram()))
 
 	for path, cmd := range full {
-		noun, _, _ := strings.Cut(path, " ")
-
 		switch has := slim[path]; {
-		case slices.Contains(slimLacks, noun):
+		case slices.ContainsFunc(slimLacks, func(name string) bool { return path == name || strings.HasPrefix(path, name+" ") }):
 			if has != nil && !has.Hidden {
 				t.Errorf("slimLacks names %q, which the slim edition has", path)
 			}
 		case has == nil:
 			t.Errorf("the slim edition has no %q: add it to newSlimProgram, or its noun to slimLacks", path)
-		case !reflect.DeepEqual(describeCommand(has), describeCommand(cmd)):
+		case !sameCommand(has, cmd):
 			t.Errorf("%q differs between the editions", path)
 		}
 	}
@@ -69,6 +67,18 @@ func TestSlimIsTheFullEditionWithoutWhatItLacks(t *testing.T) {
 			t.Errorf("the slim edition has or lacks %q, which the full one does not have", path)
 		}
 	}
+}
+
+// sameCommand reports whether a command is the same in both editions. The help text of a
+// noun of which the slim edition lacks some commands may differ.
+func sameCommand(slim, full *cobra.Command) bool {
+	has, want := describeCommand(slim), describeCommand(full)
+
+	if slices.ContainsFunc(slimLacks, func(name string) bool { return strings.HasPrefix(name, pathOf(full)+" ") }) {
+		has.Short, has.Long = want.Short, want.Long
+	}
+
+	return reflect.DeepEqual(has, want)
 }
 
 // runSlim runs the slim edition's commands in this program, which has all of them.
@@ -95,10 +105,12 @@ func runSlim(t *testing.T, args ...string) (code int, stdout, stderr string) {
 
 func TestSlimRefusesWhatItLacks(t *testing.T) {
 	for _, name := range slimLacks {
+		typed := strings.Fields(name)
+
 		for _, args := range [][]string{
-			{name},
-			{name, "--help"},
-			{"--no-color", name, "an-argument", "--a-flag", "x"},
+			typed,
+			slices.Concat(typed, []string{"--help"}),
+			slices.Concat([]string{"--no-color"}, typed, []string{"an-argument", "--a-flag", "x"}),
 		} {
 			code, stdout, stderr := runSlim(t, args...)
 			if code != clierrors.ExitUsage || stdout != "" {
@@ -108,7 +120,7 @@ func TestSlimRefusesWhatItLacks(t *testing.T) {
 			wantAll(t, stderr, "slim edition", "'"+name+"'", "The full edition has it")
 		}
 
-		if _, stdout, _ := runSlim(t, "help", name); !strings.Contains(stdout, "Only the full edition of musher has '"+name+"'") {
+		if _, stdout, _ := runSlim(t, slices.Concat([]string{"help"}, typed)...); !strings.Contains(stdout, "Only the full edition of musher has '"+name+"'") {
 			t.Errorf("musher help %s = %q", name, stdout)
 		}
 	}
@@ -153,6 +165,7 @@ var slimNeverSays = map[string]string{
 	"internal/platform/deployment.go":          "only the commands for deployments",
 	"internal/platform/endpoint.go":            "only the commands for endpoints",
 	"internal/platform/environment.go":         "only the commands for environments",
+	"internal/platform/hosted_agent.go":        "only the commands with which people manage hosted agents",
 	"internal/platform/library.go":             "only the commands for components and blueprints",
 	"internal/platform/operate.go":             "only the commands for deployments",
 	"internal/platform/registry_credential.go": "only the commands for registry credentials",

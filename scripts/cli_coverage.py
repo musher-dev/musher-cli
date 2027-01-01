@@ -65,7 +65,17 @@ MAPPED = {
     "replica get": "get_replica",
     "replica restart": "restart_replica",
     "replica list": "list_replicas",
-    "agent list": "list_hosted_agents list_organization_agents",
+    "agent list": "list_organization_agents",
+    "hosted-agent list": "list_hosted_agents",
+    "hosted-agent get": "get_hosted_agent get_hosted_agent_cost get_hosted_agent_usage",
+    "hosted-agent create": """
+        commission_agent list_hosted_agent_models list_hosted_agent_templates list_published_agent_templates
+    """,
+    "hosted-agent update": "change_agent_model",
+    "hosted-agent stop": "stop_agent",
+    "hosted-agent resume": "resume_agent",
+    "hosted-agent restart": "restart_agent",
+    "hosted-agent delete": "retire_agent",
     "agent get": "get_agent_health_report get_agent_staffing",
     "agent link": "list_agent_spec_revisions send_agent_spec",
     "agent run": "get_agent_spec",
@@ -234,7 +244,7 @@ OPERATION_GROUPS = {
 # Planned, for every operation of the tag that no other table names.
 TAG_GROUPS = {
     "agent": """
-        agents client-access-policies client-connections hosted-agent-templates hosted-agents teammate-keys
+        agents client-access-policies client-connections hosted-agents teammate-keys
         teammates
     """,
     "assistant": """

@@ -22,6 +22,9 @@ func TestWatchedStatesMatchThePublicContract(t *testing.T) {
 		"DeploymentStatusResponse.readiness": {
 			platform.ReadinessReady, platform.ReadinessNotReady, platform.ReadinessUnknown,
 		},
+		"HostedAgentResponse.phase": {
+			client.HostedRunning, client.HostedStopped, client.HostedFailed, client.HostedRetired,
+		},
 	} {
 		known := client.ContractValues(t, name)
 

@@ -31,7 +31,8 @@ Such a copy is also pinned by whoever builds the image. One that replaced itself
 1. **One program and two lists of commands, chosen by a build tag.** `cmd/musher` built with the tag `slim` is the slim
    edition, and without it the full one. The packages below it are the same, and so is every command that both have.
 2. **The slim edition has `mcp`, `desk`, `agent`, `auth` and `version`.** A command joins it when an agent in a container
-   needs it.
+   needs it. A noun can be in both editions with fewer commands in this one: `hosted-agent` has its `chat-bridge` here,
+   and not what people manage hosted agents with.
 3. **It never has the build engine, the interactive UI, self-update or runner mode.** Neither the commands nor the
    packages they need are linked. A bare `musher` prints the help.
 4. **A command it lacks fails with exit code 64**, and says that this is the slim edition and that the full one has it. It

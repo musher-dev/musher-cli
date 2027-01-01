@@ -231,6 +231,21 @@ func TestTypesMatchThePublicContract(t *testing.T) {
 		operations["GET "+versions+"/{}/usage"] = operation{response: types.usage}
 	}
 
+	maps.Copy(operations, map[string]operation{
+		"POST /v1/organizations/{}/hosted-agents":            {CreateHostedAgentInput{}, HostedAgent{}},
+		"GET /v1/organizations/{}/hosted-agents/{}":          {response: HostedAgent{}},
+		"PATCH /v1/organizations/{}/hosted-agents/{}":        {UpdateHostedAgentInput{}, HostedAgent{}},
+		"DELETE /v1/organizations/{}/hosted-agents/{}":       {response: HostedAgent{}},
+		"POST /v1/organizations/{}/hosted-agents/{}:stop":    {response: HostedAgent{}},
+		"POST /v1/organizations/{}/hosted-agents/{}:resume":  {response: HostedAgent{}},
+		"POST /v1/organizations/{}/hosted-agents/{}:restart": {response: HostedAgent{}},
+		"GET /v1/organizations/{}/hosted-agents/{}/usage":    {response: HostedAgentUsage{}},
+		"GET /v1/organizations/{}/hosted-agents/{}/cost":     {response: HostedAgentCost{}},
+		"GET /v1/organizations/{}/hosted-agent-templates":    {response: hostedAgentTemplateList{}},
+		"GET /v1/organizations/{}/hosted-agent-models":       {response: hostedAgentModelList{}},
+		"GET /v1/hosted-agent-templates":                     {response: hostedAgentPriceList{}},
+	})
+
 	served := 0
 
 	for path, methods := range contract.Paths {
