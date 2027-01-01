@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.8](https://github.com/musher-dev/musher-cli/compare/v0.9.7...v0.9.8) (2027-01-01)
+
+
+### Features
+
+* **cli:** start an agent on Hermes, and tell its chat the charter ([#328](https://github.com/musher-dev/musher-cli/issues/328)) ([cf75d75](https://github.com/musher-dev/musher-cli/commit/cf75d754edb13760ff39a8a11d8da156e84e4ba1)), refs [#294](https://github.com/musher-dev/musher-cli/issues/294)
+
 ## [0.9.7](https://github.com/musher-dev/musher-cli/compare/v0.9.6...v0.9.7) (2027-01-01)
 
 
