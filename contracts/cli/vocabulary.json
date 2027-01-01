@@ -27,6 +27,7 @@
     {"name": "credential", "plural": "credentials", "status": "active", "group": "run", "parents": ["deployment"], "model": "GeneratedCredential", "customer": "generated password"},
     {"name": "replica", "plural": "replicas", "status": "active", "group": "run", "model": "Replica"},
     {"name": "agent", "plural": "agents", "status": "active", "group": "run", "model": "Agent", "note": "Who the agent is. What runs it is a hosted-agent."},
+    {"name": "access-report", "plural": "access-reports", "status": "active", "group": "run", "parents": ["agent"], "model": null, "note": "What an agent says it reaches, in its own words. Each one takes the place of the last, and only the agent writes it."},
     {"name": "hosted-agent", "plural": "hosted-agents", "status": "active", "group": "run", "model": "HostedAgent", "note": "The runtime Musher keeps for an agent. Who it is stays the agent."},
     {"name": "chat-bridge", "plural": "chat-bridges", "status": "active", "group": "run", "parents": ["hosted-agent"], "model": null, "note": "What passes messages between a hosted agent and its members. An agent has one, and nobody creates it."},
     {"name": "environment", "plural": "environments", "status": "active", "group": "configure", "model": "DeploymentEnvironment"},

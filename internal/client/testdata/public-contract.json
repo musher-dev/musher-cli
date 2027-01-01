@@ -1,6 +1,14 @@
 {
  "components": {
   "schemas": {
+   "AccessBasis": {
+    "enum": [
+     "SYSTEM_SAID",
+     "TRIED",
+     "ASSUMED"
+    ],
+    "type": "string"
+   },
    "AccessLevel": {
     "enum": [
      "READ",
@@ -156,6 +164,18 @@
     },
     "required": [
      "title"
+    ],
+    "type": "object"
+   },
+   "AgentAccessReportedResponse": {
+    "properties": {
+     "reportedAt": {
+      "format": "date-time",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reportedAt"
     ],
     "type": "object"
    },
@@ -9987,6 +10007,27 @@
     },
     "type": "object"
    },
+   "ReportAgentAccessRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "services": {
+      "items": {
+       "$ref": "#/components/schemas/SelfReportedService"
+      },
+      "type": "array"
+     },
+     "suggestions": {
+      "items": {
+       "$ref": "#/components/schemas/SuggestedAccess"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "services"
+    ],
+    "type": "object"
+   },
    "ReportAgentHealthRequest": {
     "additionalProperties": false,
     "properties": {
@@ -10491,6 +10532,153 @@
      "waitingNodes"
     ],
     "type": "object"
+   },
+   "SelfReportedAccess": {
+    "additionalProperties": false,
+    "properties": {
+     "abilities": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "accessLevel": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SelfReportedLevel"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "actions": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "basis": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AccessBasis"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "levelInWords": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "privileges": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "resource": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "resource"
+    ],
+    "type": "object"
+   },
+   "SelfReportedLevel": {
+    "enum": [
+     "READ",
+     "READ_AND_CHANGE",
+     "OTHER"
+    ],
+    "type": "string"
+   },
+   "SelfReportedService": {
+    "additionalProperties": false,
+    "properties": {
+     "access": {
+      "items": {
+       "$ref": "#/components/schemas/SelfReportedAccess"
+      },
+      "type": "array"
+     },
+     "account": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "credential": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "name": {
+      "type": "string"
+     },
+     "problem": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "state": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SelfReportedState"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "system": {
+      "type": "string"
+     },
+     "website": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "name",
+     "system"
+    ],
+    "type": "object"
+   },
+   "SelfReportedState": {
+    "enum": [
+     "WORKING",
+     "NOT_WORKING"
+    ],
+    "type": "string"
    },
    "SendAgentSpecRequest": {
     "additionalProperties": false,
@@ -11903,6 +12091,104 @@
      "node"
     ],
     "type": "object"
+   },
+   "SuggestedAccess": {
+    "additionalProperties": false,
+    "properties": {
+     "accessLevel": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SelfReportedLevel"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "actions": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "howToGive": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "impact": {
+      "$ref": "#/components/schemas/SuggestionImpact"
+     },
+     "levelInWords": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "name": {
+      "type": "string"
+     },
+     "privileges": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "reason": {
+      "type": "string"
+     },
+     "resource": {
+      "type": "string"
+     },
+     "system": {
+      "type": "string"
+     },
+     "until": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "website": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "impact",
+     "name",
+     "reason",
+     "resource",
+     "system"
+    ],
+    "type": "object"
+   },
+   "SuggestionImpact": {
+    "enum": [
+     "BLOCKED",
+     "WOULD_HELP"
+    ],
+    "type": "string"
    },
    "SyncDeskWorklistRequest": {
     "additionalProperties": false,
@@ -15199,6 +15485,32 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/AgentListResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/agents/mine/access-report": {
+   "put": {
+    "operationId": "report_agent_access",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReportAgentAccessRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentAccessReportedResponse"
         }
        }
       }

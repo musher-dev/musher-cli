@@ -64,6 +64,10 @@ MUSHER_PROFILE=atlas musher agent run atlas
 | An `agent.yaml`, `.musher/agent.yaml` or `agents/atlas/agent.yaml` about `atlas` that differs from the one in Musher | Nothing, until you name the file or add `--from-musher` |
 | None of these, or the same text | The one in Musher |
 
+**In a script or a service, always add `--from-musher`.** Without it, a file left in the folder after its spec moved stops the
+start as soon as somebody publishes a change in Musher, and an old spec in a file or folder named just `atlas` is run in place
+of the one in Musher.
+
 **Musher has to answer.** When it does not, the agent does not start, also when a supervisor starts it again after a crash. For
 an agent that must come up without Musher, start it from a file, or keep a copy to start from by hand: its page offers the
 `agent.yaml` as a download. Save it as `atlas.yaml` and run `musher agent run atlas.yaml`. Under that name it may be in any

@@ -36,6 +36,7 @@ type API interface {
 	CredentialAPI
 	ReplicaAPI
 	AgentAPI
+	AgentAccessAPI
 	AgentSpecAPI
 	AgentOverviewAPI
 	HostedAgentAPI
