@@ -14,11 +14,11 @@ import (
 	"testing"
 )
 
-// samplesFile has what each sample is read as. viper 1.21 gave the answers, on purpose
-// before it was replaced: a config file that somebody has must be read the same after
+// samplesFile has what each sample is read as. viper 1.21 gave the answers,
+// before our own reader replaced it: a config file that somebody has must be read the same after
 // any change here. So nothing writes this file, and an answer in it changes only
-// together with a breaking change that customers are told about. For a new sample, the
-// test prints the answer to add.
+// together with a breaking change that customers are told about. For a new sample,
+// test/viper has viper print the answer to add.
 const samplesFile = "testdata/samples.json"
 
 // sample is a config root, with what is given beside it.
@@ -57,8 +57,9 @@ type reading struct {
 
 // yamlFiles are config.yaml files. Each is read alone, and under two sets of variables.
 //
-// One kind is missing, because viper does not read it the same way each time: a dotted key
+// One kind is missing, because viper did not read it the same way each time: a dotted key
 // inside a group that is also a setting of its own, such as organization.name below context.
+// Another: infinite retries, which as a whole number differ between kinds of processors.
 var yamlFiles = map[string]string{
 	"nested":                     "api:\n  url: https://x\n  retries: 2\n",
 	"every setting":              "api: {url: https://x, retries: 2}\nnetwork: {ca_cert_file: /ca.pem}\nupdate: {auto_apply: false, check_interval: 1h}\nexperimental: true\ncontext: {organization: acme, environment: prod}\ndeploy: {wait: false, timeout: 1h30m, size: large}\nbuild: {repository: ghcr.io/acme/x, platform: linux/arm64, buildkit_host: 'tcp://b:1'}\n",
@@ -105,6 +106,25 @@ var yamlFiles = map[string]string{
 	"a list":                     "- a\n",
 	"one word":                   "hello\n",
 	"key twice":                  "api:\n  url: a\napi:\n  url: b\n",
+	"two spellings":              "api:\n  url: small\n  URL: capitals\n",
+	"two spellings, other order": "API:\n  retries: 5\napi:\n  url: small\n",
+	"a binary value":             "context:\n  organization: !!binary aGk=\n",
+	"infinite":                   "context:\n  organization: .inf\ndeploy:\n  size: .nan\n",
+	"retries in other bases":     "api:\n  retries: \"0x1F\"\n",
+	"retries as half a number":   "api:\n  retries: \"-.5\"\n",
+	"retries as a version":       "api:\n  retries: \"1.2.3\"\n",
+	"retries with a plus":        "api:\n  retries: \"+5\"\n",
+	"retries too large":          "api:\n  retries: \"99999999999999999999\"\n",
+	"retries in hex, cut":        "api:\n  retries: \"0x1F.5\"\n",
+	"retries in groups, cut":     "api:\n  retries: \"1_000.5\"\n",
+	"retries in groups":          "api:\n  retries: \"1_000\"\n",
+	"retries in octal, cut":      "api:\n  retries: \"017.5\"\n",
+	"merge of a list as a key":   "foo:\n  1: x\n  <<: {[a]: 1}\n",
+	"a list as a key":            "foo:\n  [a]: 1\n",
+	"merge sign as text":         "foo:\n  \"<<\": x\n",
+	"list in a list":             "foo:\n  - Bar: 1\n    Baz: [{Qux: 2}]\n",
+	"dotted key in a list":       "foo:\n  - a.b: 1\n",
+	"group below a dotted key":   "deploy.size:\n  a: 1\n",
 	"anchor":                     "x: &o acme\ncontext:\n  organization: *o\n",
 	"merge key":                  "base: &b\n  url: https://m\napi:\n  <<: *b\n",
 	"merge key, own value":       "base: &b\n  url: https://m\n  retries: 9\napi:\n  <<: *b\n  url: https://own\n",
@@ -157,7 +177,7 @@ func samples() []sample {
 		})
 	}
 
-	// Only JSON and YAML in the other files: viper reads each as YAML.
+	// Only JSON and YAML in the other files: each is read as YAML.
 	for _, name := range otherNames {
 		content := "api:\n  url: https://" + name + "\n"
 

@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// clearedEnv lists every MUSHER_* variable that viper's AutomaticEnv would
+// clearedEnv lists every MUSHER_* variable that the settings would
 // otherwise pick up and use to override a config file under test.
 var clearedEnv = []string{
 	"MUSHER_API_URL",
@@ -278,8 +278,8 @@ func TestLoadWithOverrides_APIURLBeatsEnv(t *testing.T) {
 }
 
 // TestAPIKeyOverrideNotPersisted guards the reason the API key is held outside
-// viper: Config.Set writes the whole viper tree to disk, so a credential inside
-// it would be persisted in plaintext.
+// the settings: Config.Set writes settings to disk, so a credential among them
+// would be persisted in plaintext.
 func TestAPIKeyOverrideNotPersisted(t *testing.T) {
 	dir := isolateConfig(t)
 
@@ -290,7 +290,7 @@ func TestAPIKeyOverrideNotPersisted(t *testing.T) {
 	}
 
 	if containsValue(cfg.All(), "secret") {
-		t.Fatalf("API key leaked into viper settings: %v", cfg.All())
+		t.Fatalf("API key leaked into the settings: %v", cfg.All())
 	}
 
 	// It must also stay out of the file Set writes.
@@ -308,7 +308,7 @@ func TestAPIKeyOverrideNotPersisted(t *testing.T) {
 	}
 }
 
-// containsValue reports whether want appears anywhere in a viper settings tree.
+// containsValue reports whether want appears anywhere in the settings.
 func containsValue(settings map[string]any, want string) bool {
 	for _, value := range settings {
 		switch typed := value.(type) {
@@ -446,7 +446,7 @@ func TestGetInt(t *testing.T) {
 	cfg, _ := setupTestConfig(t)
 
 	// Set a numeric value, then retrieve it.
-	cfg.v.Set("some.number", 42)
+	put(cfg.values.set, "some.number", 42)
 
 	if got := cfg.GetInt("some.number"); got != 42 {
 		t.Errorf("GetInt(some.number) = %d, want 42", got)
