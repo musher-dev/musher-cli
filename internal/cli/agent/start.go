@@ -7,11 +7,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"time"
 
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/harness"
+	"github.com/musher-dev/musher-cli/internal/harnesssetup"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/paths"
 	"github.com/musher-dev/musher-cli/internal/rundir"
@@ -186,7 +186,7 @@ func (s *starter) attend(ctx context.Context, out *output.Writer, plan *runPlan,
 	command := exec.CommandContext(ctx, plan.Command[0], plan.Command[1:]...) //nolint:gosec // a harness of ours, and arguments that no shell reads
 	command.Cancel = func() error { return nil }
 	command.Stdin, command.Stdout, command.Stderr = os.Stdin, os.Stdout, os.Stderr
-	command.Env = withEnvironment(os.Environ(), plan.Environment)
+	command.Env = harnesssetup.WithEnvironment(os.Environ(), plan.Environment)
 
 	finish := func(*output.Writer) {}
 
@@ -202,25 +202,6 @@ func (s *starter) attend(ctx context.Context, out *output.Writer, plan *runPlan,
 	default:
 		return resultOf(plan.Harness.Product, &ending, s.grace)
 	}
-}
-
-// withEnvironment is the environment with some variables set, and with no other value of
-// theirs.
-func withEnvironment(inherited []string, added map[string]string) []string {
-	environment := make([]string, 0, len(inherited)+len(added))
-
-	for _, each := range inherited {
-		name, _, _ := strings.Cut(each, "=")
-		if _, replaced := added[name]; !replaced {
-			environment = append(environment, each)
-		}
-	}
-
-	for name, value := range added {
-		environment = append(environment, name+"="+value)
-	}
-
-	return environment
 }
 
 // resultOf is this command's own end after a harness's (docs/decisions/0008).

@@ -70,20 +70,43 @@ func LoadAgent(name string) (*Agent, *Report, error) {
 		return nil, nil, err
 	}
 
-	report.conclude()
+	return report.agentOf(name, source)
+}
 
-	if report.Status == StatusInvalid {
-		return nil, report, nil
+// ParseAgent is [LoadAgent] for the text of an agent's document that is no file here, so
+// nothing around it is checked. name is what it is called in what is wrong with it.
+func ParseAgent(name, text string) (*Agent, *Report, error) {
+	report := newReport()
+	source, refused := document.Parse(name, []byte(text))
+
+	err := report.addDocument(&item{}, &itemFile{path: name, source: source, refused: refused})
+	if err != nil {
+		return nil, nil, err
 	}
 
-	if report.Documents[0].Kind != "AGENT" {
-		return nil, nil, &PathError{Path: name, Reason: "is not an agent document: its kind is " + report.Documents[0].Kind}
+	if len(report.Skipped) > 0 {
+		return nil, nil, &PathError{Path: name, Reason: "is not a document that can be checked: " + report.Skipped[0].Reason}
+	}
+
+	return report.agentOf(name, source)
+}
+
+// agentOf is the agent that a document which was added is about.
+func (r *Report) agentOf(name string, source *document.Document) (*Agent, *Report, error) {
+	r.conclude()
+
+	if r.Status == StatusInvalid {
+		return nil, r, nil
+	}
+
+	if r.Documents[0].Kind != "AGENT" {
+		return nil, nil, &PathError{Path: name, Reason: "is not an agent document: its kind is " + r.Documents[0].Kind}
 	}
 
 	agent := agentIn(rootOf(source))
 	agent.Document = source
 
-	return agent, report, nil
+	return agent, r, nil
 }
 
 // agentIn reads a valid agent document.

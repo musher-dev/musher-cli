@@ -510,7 +510,7 @@ func TestAgentHealthReachesNothingElse(t *testing.T) {
 // internal/cli/signin has, and then it is a report.
 func TestAgentReportersCallOneOperation(t *testing.T) {
 	calls := map[string][]string{
-		"agent.go": {"ReportAgentHealth"}, "connect.go": {"Organization"}, "desk.go": {"AgentsDesks"}, "hermes.go": nil, "link.go": nil, "nospec.go": nil, "openclaw.go": nil, "plan.go": nil, "run.go": nil, "settings.go": nil,
+		"agent.go": {"ReportAgentHealth"}, "connect.go": {"Organization"}, "desk.go": {"AgentsDesks"}, "link.go": nil, "nospec.go": nil, "plan.go": nil, "run.go": nil, "settings.go": nil, "slug.go": {"PublishedSpec"},
 		"spec.go": {"SendAgentSpec"}, "start.go": nil,
 	}
 	seen := 0
@@ -607,7 +607,7 @@ func TestPlansArePure(t *testing.T) {
 				from, ok := call.X.(*ast.Ident)
 				if ok && slices.Contains([]string{
 					"computer.Read", "filepath.Abs", "filepath.EvalSymlinks", "filepath.Glob", "filepath.Walk", "filepath.WalkDir",
-					"project.Load", "project.LoadAgent", "project.LoadDesk",
+					"project.Load", "project.LoadAgent", "project.LoadDesk", "project.ParseAgent",
 				}, from.Name+"."+call.Sel.Name) {
 					t.Errorf("%s calls %s.%s", path, from.Name, call.Sel.Name)
 				}

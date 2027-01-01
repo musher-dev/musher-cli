@@ -34,8 +34,8 @@ musher agent run agents/atlas --desk desks/platform/desk.yaml --no-connect
 musher agent run agents/atlas --no-connect -- -p "Who are you, and what do you never do?"
 ```
 
-`--dry-run` starts nothing, writes nothing and does not use the network. It prints the whole briefing, so it is the first
-thing to look at when an agent does not know something. `--json` goes with it.
+`--dry-run` starts nothing and writes nothing, and uses the network only to read a spec that is kept in Musher. It prints the
+whole briefing, so it is the first thing to look at when an agent does not know something. `--json` goes with it.
 
 The last command asks Claude Code one question and ends. An agent that was told its charter answers from it, which the
 dry run cannot show.
@@ -43,12 +43,46 @@ dry run cannot show.
 Without `--no-connect` the agent signs in to Musher, which then shows how it is and may keep a copy of its spec. The first
 time, a person approves that in the browser. Use an agent made for the purpose, on staging.
 
+## Start from the spec in Musher
+
+`musher agent run atlas` runs the newest published spec of the agent `atlas`, when that spec is kept in Musher. The agent has
+to be signed in on this machine. Do that once, by the exact name it has in Musher:
+
+```bash
+musher auth login --agent "Atlas"
+```
+
+**Where somebody is signed in already, give the agent a profile of its own.** A login replaces the sign-in of its profile,
+so this keeps both:
+
+```bash
+musher auth login --profile atlas --agent "Atlas"
+MUSHER_PROFILE=atlas musher agent run atlas
+```
+
+For now, `agent run atlas` does not do it for you: the approval finds an agent by its name, and only the slug is known, so it could add
+a second agent ([platform-console#1195](https://github.com/musher-dev/platform-console/issues/1195)).
+
+| What is here | What is run |
+| --- | --- |
+| A file or folder named `atlas` | That one, as always |
+| An `agent.yaml`, `.musher/agent.yaml` or `agents/atlas/agent.yaml` about `atlas` that differs from the one in Musher | Nothing, until you name the file or add `--from-musher` |
+| None of these, or the same text | The one in Musher |
+
+**Musher has to answer.** When it does not, the agent does not start, also when a supervisor starts it again after a crash. For
+an agent that must come up without Musher, start it from a file, or keep a copy to start from by hand: its page offers the
+`agent.yaml` as a download. Save it as `atlas.yaml` and run `musher agent run atlas.yaml`. Under that name it may be in any
+folder, and it does not stop `musher agent run atlas` once it is out of date, as one in the three places above does.
+
+An API key cannot read a spec, so this does not work with `MUSHER_API_KEY` or a stored key
+([platform-api#3793](https://github.com/musher-dev/platform-api/issues/3793)).
+
 ## What happens, in order
 
 | Step | Where | If it fails |
 | --- | --- | --- |
-| 1. Read the spec, and the desk's file if there is one | `cli/agent/run.go`, `project` | Not started |
-| 2. Make the plan, without Musher. On OpenClaw, ask it first how it is set up. On Hermes, look for files that would replace the briefing | `briefing`, `harness`, `cli/agent/openclaw.go`, `cli/agent/hermes.go` | Not started |
+| 1. Read the spec, here or in Musher, and the desk's file if there is one | `cli/agent/run.go`, `cli/agent/slug.go`, `project` | Not started |
+| 2. Make the plan, without Musher. On OpenClaw, ask it first how it is set up. On Hermes, look for files that would replace the briefing | `briefing`, `harness`, `harnesssetup` | Not started |
 | 3. Sign in as the agent, and read the desk it staffs. With a desk from Musher, make the plan again | `cli/agent/connect.go`, `cli/agent/desk.go` | Starts, with a warning. Not when Musher names a desk that cannot be used |
 | 4. Write the briefing in a folder that only this user can read | `rundir` | Not started |
 | 5. On Codex and OpenClaw, ask what the agent would be told | `cli/agent/settings.go` | Not started |
@@ -58,7 +92,7 @@ time, a person approves that in the browser. Use an agent made for the purpose, 
 | 9. Wait, remove the folder, and end as the harness did | `service`, `rundir` | |
 
 Two rules explain most of it. **An agent that cannot be told its charter is not started**, so steps 1, 2, 4 and 5 end the
-command. **Musher being away never keeps an agent from starting**, so steps 3, 7 and 8 only warn. Everything asked of Musher
+command. **With the spec in a file, an agent starts while Musher is away too**, so steps 3, 7 and 8 only warn. Everything asked of Musher
 before the start shares 15 seconds, apart from the time a person takes to approve.
 
 ## Who does what
@@ -68,6 +102,7 @@ before the start shares 15 seconds, apart from the time a person takes to approv
 | `briefing` | Makes what the agent is told, as data and as text: who it is, its desk, its machine and both charters |
 | `harness` | Turns a briefing into a plan: the command, the variables, the files, the warnings, and the fields of the spec that change nothing. One file for each harness |
 | `cli/agent` | Reads the documents and the harness's settings, asks Musher, and carries the plan out |
+| `harnesssetup` | Reads how the harness is set up here, and what could replace the briefing |
 | `rundir` | Keeps the files of a run in a folder of their own, and removes those of runs that died |
 | `service` | Starts the harness, passes a stop on, and says how it ended |
 | `agenthealth` | Asks the harness how the agent is, and reports it |

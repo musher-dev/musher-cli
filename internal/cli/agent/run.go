@@ -19,6 +19,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/env"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/harness"
+	"github.com/musher-dev/musher-cli/internal/harnesssetup"
 	"github.com/musher-dev/musher-cli/internal/paths"
 	"github.com/musher-dev/musher-cli/internal/project"
 	"github.com/musher-dev/musher-cli/internal/service"
@@ -26,7 +27,7 @@ import (
 )
 
 // notStarted is what does not happen when a document is wrong.
-const notStarted = "the agent was not started"
+const notStarted = harnesssetup.NotStarted
 
 // runFlags is the command line of `musher agent run`.
 type runFlags struct {
@@ -43,6 +44,11 @@ type runFlags struct {
 	// stopTimeout is how long the harness has to end once it was told to.
 	stopTimeout time.Duration
 
+	// fromMusher says that path is the slug of an agent, whatever is in this folder, and
+	// fetched is the spec that was read there.
+	fromMusher bool
+	fetched    *agentSpec
+
 	// path and own are the arguments before and after --.
 	path string
 	own  []string
@@ -54,6 +60,20 @@ const runLong = `Start an agent in this terminal from its spec, an agent.yaml, a
 path is the spec, or a folder that holds one. Without it, the spec is the one of the
 project here, .musher/agent.yaml. A spec in .musher needs a config.yaml beside it that
 states the same metadata.slug, or the command ends with 11.
+
+When nothing here has the name, and it can be an agent's slug, the command reads the
+newest published spec of that agent, if Musher is where its spec is kept. The first line
+says which revision is run. Nothing of the spec stays here. The agent has to be signed in
+on this machine. For now you do that yourself, once, with 'musher auth login --agent', by
+the name it has in Musher. Where a person or another agent is signed in already, set
+MUSHER_PROFILE to a name for this agent first, for both commands: a login replaces the
+sign-in of its profile. When an agent.yaml here, in .musher or in agents/<slug> is about the same
+agent and says something else, the agent is not started, and you choose: name the file, or
+add --from-musher. An API key cannot read a spec, the agent's own neither.
+
+Musher has to answer for that. While it does not, an agent is not started by its slug, and
+no older copy is used. The command then says how to start it from a file. A revision that
+is published while the agent runs counts from its next start.
 
 The agent runs on a harness that is installed here: Claude Code, Codex, OpenClaw or
 Hermes. It is told who the agent is, its charter, and the charter of the desk it staffs. For what the
@@ -127,14 +147,14 @@ command says that too. A conversation on either that began with a charter may ke
 path and --harness. A spec that is there and wrong still starts nothing.
 
 --dry-run prints the command, the files it would read, whole, and which fields of the
-spec would have no effect. It writes nothing and does not use the network, so a desk that
-only Musher knows is not in it.`
+spec would have no effect. It writes nothing, and uses the network only to read the spec of an
+agent that is named by its slug, so a desk that only Musher knows is not in it.`
 
 func newAgentRunCmd(factory kit.Factory) *cobra.Command {
 	flags := &runFlags{}
 
 	cmd := kit.NewRunCmd(factory, &kit.CommandSpec{
-		Use:   "run [path]",
+		Use:   "run [path|slug]",
 		Short: "Start an agent here from its spec",
 		Long:  runLong,
 		Example: `  musher agent run
@@ -145,11 +165,13 @@ func newAgentRunCmd(factory kit.Factory) *cobra.Command {
   musher agent run agents/atlas --harness codex
   musher agent run agents/atlas --harness openclaw --no-connect
   musher agent run agents/atlas --harness hermes --no-connect -- gateway run
+  musher agent run atlas
+  musher agent run atlas --from-musher --dry-run
   musher agent run /etc/musher/agent.yaml --allow-no-spec --harness openclaw --keep-settings --no-connect --stop-timeout 25s
   musher agent run agents/atlas -- "Look at what broke CI last night"`,
 		Operations: []string{
 			"list_organizations", "list_organization_agents", "list_own_desk_staffings", "read_held_desk",
-			"list_agent_spec_revisions", "send_agent_spec", "report_agent_health",
+			"get_agent_spec", "list_agent_spec_revisions", "send_agent_spec", "report_agent_health",
 		},
 		// It signs in itself, as the agent, and runs without.
 		Local: true,
@@ -159,6 +181,7 @@ func newAgentRunCmd(factory kit.Factory) *cobra.Command {
 			set.BoolVar(&flags.dryRun, "dry-run", false, "Print how the agent would be started, and start nothing")
 			set.BoolVar(&flags.alone, "no-connect", false, "Leave Musher out: do not sign in, read no desk there, send no spec, and do not report how the agent is")
 			set.BoolVar(&flags.allowNoSpec, "allow-no-spec", false, "Start the harness as it is, told no charter, when path is empty or not there")
+			set.BoolVar(&flags.fromMusher, "from-musher", false, "Take the argument as the slug of an agent whose spec is kept in Musher, whatever is in this folder")
 			set.BoolVar(&flags.keepSettings, "keep-settings", false, "Run OpenClaw on its own settings alone, which have to name the briefing")
 			set.DurationVar(&flags.stopTimeout, "stop-timeout", service.Grace, "Time the harness has to end once it was told to")
 			set.BoolVar(&flags.noBrowser, signin.FlagNoBrowser, false, signin.UsageNoBrowser)
@@ -174,6 +197,15 @@ func newAgentRunCmd(factory kit.Factory) *cobra.Command {
 func (f *runFlags) run(ctx context.Context, c *kit.Call, signIn signedIn) error {
 	if err := f.check(); err != nil {
 		return err
+	}
+
+	if slug := f.slugInMusher(); slug != "" {
+		reader := &specReader{signIn: signIn, patience: checkPatience}
+
+		var err error
+		if f.fetched, err = reader.read(ctx, c.Out, slug, f.fromMusher); err != nil {
+			return err
+		}
 	}
 
 	lacks, err := f.lacksSpec()
@@ -245,9 +277,11 @@ func (f *runFlags) split(cmd *cobra.Command, args []string) error {
 
 // runPlan is how an agent would be started, and what --json prints.
 type runPlan struct {
-	File    string      `json:"file"`
-	Desk    string      `json:"desk,omitempty"`
-	Harness usedHarness `json:"harness"`
+	// File is "" for a spec that is kept in Musher, and Revision is 0 for a file.
+	File     string      `json:"file,omitempty"`
+	Revision int         `json:"revision,omitempty"`
+	Desk     string      `json:"desk,omitempty"`
+	Harness  usedHarness `json:"harness"`
 
 	*harness.Plan
 
@@ -300,12 +334,12 @@ func dryRunDirectory() (string, error) {
 // planRun works out how an agent is started. It reads this machine and changes nothing.
 // directory is asked for once nothing in the documents stands in the way.
 func planRun(ctx context.Context, flags *runFlags, directory func() (string, error)) (*runPlan, error) {
-	spec, err := readAgentSpec("musher agent run", flags.path, notStarted)
+	spec, err := flags.spec()
 	if err != nil {
 		return nil, err
 	}
 
-	made := &runPlan{File: spec.File, agent: spec.Agent}
+	made := &runPlan{File: spec.File, Revision: spec.Revision, agent: spec.Agent}
 
 	var desk *project.Desk
 
@@ -338,8 +372,8 @@ func planRun(ctx context.Context, flags *runFlags, directory func() (string, err
 	made.settings = chosen.Settings()
 	made.options = &harness.Options{Agent: spec.Agent, Directory: folder, Version: version, Arguments: flags.own}
 
-	if err := readSettings(made.settings, made.options); err != nil {
-		return nil, err
+	if err := harnesssetup.ReadSettings(made.settings, made.options); err != nil {
+		return nil, err //nolint:wrapcheck // it says what failed
 	}
 
 	made.home, made.keepsSettings = made.options.Home, flags.keepSettings
@@ -355,14 +389,14 @@ func planRun(ctx context.Context, flags *runFlags, directory func() (string, err
 			return nil, notInstalled(chosen)
 		}
 
-		if err := readOpenClaw(ctx, made.options, flags.keepSettings); err != nil {
-			return nil, err
+		if err := harnesssetup.ReadOpenClaw(ctx, made.options, flags.keepSettings); err != nil {
+			return nil, err //nolint:wrapcheck // it says what failed
 		}
 	}
 
 	if _, isHermes := chosen.(harness.Hermes); isHermes {
-		if err := readHermes(made.options); err != nil {
-			return nil, err
+		if err := harnesssetup.ReadHermes(made.options); err != nil {
+			return nil, err //nolint:wrapcheck // it says what failed
 		}
 	}
 

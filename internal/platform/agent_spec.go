@@ -13,12 +13,40 @@ import (
 // AgentSpecAPI keeps the specs that agents send.
 type AgentSpecAPI interface {
 	SendAgentSpec(ctx context.Context, orgID, text string) (*client.AgentSpecSent, error)
+	GetAgentSpec(ctx context.Context, orgID, agentID string) (*client.AgentSpec, error)
 	ListAgentSpecRevisions(ctx context.Context, orgID, agentID string, limit int, cursor string) (*client.Page[client.AgentSpecRevision], error)
 }
 
 // ErrSpecKeptInMusher is that a person moved the spec into Musher, which takes no file for it
 // any more. Nothing is wrong with the agent.
 var ErrSpecKeptInMusher = errors.New("the spec is kept in Musher")
+
+// PublishedSpec is the newest spec of an agent whose spec is kept in Musher. An agent whose
+// spec is a file has its home there, and what it last sent is not run in its place.
+func (s *Service) PublishedSpec(ctx context.Context, agentID string) (*client.AgentSpecDocument, error) {
+	organization, err := s.Organization(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	found, err := s.api.GetAgentSpec(ctx, organization.ID, agentID)
+
+	switch {
+	case IsNotFound(err):
+		return nil, clierrors.New(clierrors.ExitNotFound, "Musher keeps no specs of agents for the organization "+organization.Name).
+			WithHint("Ask Musher to turn them on for it")
+	case err != nil:
+		return nil, Failure("Could not read the agent's spec in Musher", err)
+	case found.Spec == nil:
+		return nil, clierrors.New(clierrors.ExitNotFound, "The agent has no spec in Musher").
+			WithHint("Write one on the agent's page and publish it")
+	case found.ManagedBy != client.SpecManagedByMusher:
+		return nil, clierrors.New(clierrors.ExitConflict, "The agent's spec is kept in a file, and Musher has only a copy of it").
+			WithHint("Start the agent from that file, or move its spec into Musher on the agent's page")
+	}
+
+	return found.Spec, nil
+}
 
 // AgentSpec is the spec that an agent runs with.
 type AgentSpec struct {

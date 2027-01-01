@@ -1,4 +1,4 @@
-package agent
+package harnesssetup
 
 import (
 	"context"
@@ -15,12 +15,12 @@ import (
 	"github.com/musher-dev/musher-cli/internal/safeio"
 )
 
-// readOpenClaw asks OpenClaw how it is set up here. It asks one thing at a time: two
+// ReadOpenClaw asks OpenClaw how it is set up here. It asks one thing at a time: two
 // OpenClaws that start at once on a machine where it has not run yet get in each other's
 // way, and one of them then cannot read its settings. Each question takes it some seconds,
 // so what the settings themselves rule out is not asked.
-func readOpenClaw(ctx context.Context, options *harness.Options, kept bool) error {
-	ctx, stop := context.WithTimeout(ctx, openClawPatience)
+func ReadOpenClaw(ctx context.Context, options *harness.Options, kept bool) error {
+	ctx, stop := context.WithTimeout(ctx, OpenClawPatience)
 	defer stop()
 
 	file, state, err := openClawFolders(ctx, kept)
@@ -30,12 +30,12 @@ func readOpenClaw(ctx context.Context, options *harness.Options, kept bool) erro
 
 	content, exists, err := safeio.ReadFileIfExists(file)
 	if err != nil {
-		return unreadable(file, err)
+		return Unreadable(file, err)
 	}
 
 	if !exists {
 		return &clierrors.CLIError{
-			Message: "OpenClaw is not set up here, so " + notStarted,
+			Message: "OpenClaw is not set up here, so " + NotStarted,
 			Hint:    "Run 'openclaw onboard' first, and see that 'openclaw gateway' starts by itself",
 			Code:    clierrors.ExitConfig,
 		}
@@ -75,7 +75,7 @@ func askAboutAgents(ctx context.Context, settings string, kept bool) (*harness.O
 
 	var err error
 
-	if said.Agents, err = askOpenClaw(ctx, "agents", "list", "--json"); err != nil {
+	if said.Agents, err = AskOpenClaw(ctx, "agents", "list", "--json"); err != nil {
 		return nil, err
 	}
 
@@ -91,7 +91,7 @@ func askAboutAgents(ctx context.Context, settings string, kept bool) (*harness.O
 		}
 	}
 
-	if said.Plugins, err = askOpenClaw(ctx, "plugins", "list", "--json"); err != nil {
+	if said.Plugins, err = AskOpenClaw(ctx, "plugins", "list", "--json"); err != nil {
 		return nil, err
 	}
 
@@ -100,7 +100,7 @@ func askAboutAgents(ctx context.Context, settings string, kept bool) (*harness.O
 
 // askSetting asks for a setting, and answers nothing for one that nobody ever chose.
 func askSetting(ctx context.Context, name string) ([]byte, error) {
-	answer, err := askOpenClaw(ctx, "config", "get", name, "--json")
+	answer, err := AskOpenClaw(ctx, "config", "get", name, "--json")
 	if err != nil && isUnset(answer) {
 		return nil, nil
 	}
@@ -117,7 +117,7 @@ func openClawFolders(ctx context.Context, kept bool) (settings, state string, er
 	for _, named := range []string{settings, state} {
 		if named != "" && !filepath.IsAbs(named) {
 			return "", "", clierrors.New(clierrors.ExitConfig, env.OpenClawConfigPath+" and "+env.OpenClawStateDir+
-				" have to be whole paths for musher, so "+notStarted)
+				" have to be whole paths for musher, so "+NotStarted)
 		}
 	}
 
@@ -154,7 +154,7 @@ func openClawFolders(ctx context.Context, kept bool) (settings, state string, er
 		// It then takes some of a person's things from beside the settings, and some from
 		// its usual folder. A run could only name one of the two.
 		return "", "", &clierrors.CLIError{
-			Message: env.OpenClawConfigPath + " names settings outside the folder where OpenClaw keeps all else, so " + notStarted,
+			Message: env.OpenClawConfigPath + " names settings outside the folder where OpenClaw keeps all else, so " + NotStarted,
 			Hint: "Set " + env.OpenClawStateDir + " too, to the folder that it is to use. It then finds no skills, hooks or plugins beside those settings. " +
 				"With --keep-settings it uses both folders as it does by itself, and those settings have to name the briefing",
 			Code: clierrors.ExitConfig,
@@ -194,24 +194,25 @@ func namesOtherFiles(settings string) bool {
 
 func openClawSilent(cause error) error {
 	return &clierrors.CLIError{
-		Message: "OpenClaw did not say how it is set up here, so " + notStarted,
+		Message: "OpenClaw did not say how it is set up here, so " + NotStarted,
 		Hint:    "See what 'openclaw config validate' and 'openclaw agents list' say",
 		Cause:   cause,
 		Code:    clierrors.ExitConfig,
 	}
 }
 
-// openClawPatience is for all the questions together, also on a small machine.
-const openClawPatience = 90 * time.Second
+// OpenClawPatience is for all the questions together, also on a small machine.
+const OpenClawPatience = 90 * time.Second
 
-func askOpenClaw(ctx context.Context, arguments ...string) ([]byte, error) {
+// AskOpenClaw asks OpenClaw one thing, and answers what it says.
+func AskOpenClaw(ctx context.Context, arguments ...string) ([]byte, error) {
 	return askOpenClawWith(ctx, nil, arguments...)
 }
 
 // askOpenClawWith asks with some variables set. An empty one is none to OpenClaw.
 func askOpenClawWith(ctx context.Context, environment map[string]string, arguments ...string) ([]byte, error) {
 	ask := exec.CommandContext(ctx, harness.OpenClaw{}.Program(), arguments...) //nolint:gosec // a harness of ours, and arguments that no shell reads
-	ask.Env = withEnvironment(os.Environ(), environment)
+	ask.Env = WithEnvironment(os.Environ(), environment)
 	// Something it started could keep its stdout open after it was killed.
 	ask.WaitDelay = time.Second
 
