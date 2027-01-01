@@ -3,6 +3,7 @@ package config
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/spf13/viper"
+	"go.yaml.in/yaml/v3"
 
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/paths"
@@ -207,36 +209,90 @@ func (c *Config) GetInt(key string) int {
 	return c.v.GetInt(key)
 }
 
-// Set sets a configuration value and writes it to the active profile's file. It
-// changes that one key: what came from a default, a flag, the environment or the
-// base configuration is not copied into the file.
+// Set sets a configuration value and writes it to the active profile's file, which is
+// the one that is read. It changes that one key: what came from a default, a flag, the
+// environment or the base configuration is not copied into the file.
 func (c *Config) Set(key string, value any) error {
-	configDir, err := c.dir()
+	path, err := c.file()
 	if err != nil {
 		return err
 	}
 
-	if err := os.MkdirAll(configDir, 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return repoerrors.Errorf("create config directory: %w", err)
 	}
 
 	file := viper.New()
-	file.SetConfigFile(filepath.Join(configDir, configFileName+"."+configFileType))
+	file.SetConfigFile(path)
+	file.SetConfigType(configFileType)
 
 	// A file that cannot be read is left alone: writing would drop what it holds.
 	if err := file.ReadInConfig(); err != nil && !os.IsNotExist(err) {
-		return repoerrors.Errorf("read config file: %w", err)
+		return repoerrors.Errorf("read config file %s: %w", path, err)
 	}
 
 	file.Set(key, value)
 
-	if err := file.WriteConfig(); err != nil {
-		return repoerrors.Errorf("write config file: %w", err)
+	if err := writeSettings(path, file.AllSettings()); err != nil {
+		return err
 	}
 
 	c.v.Set(key, value)
 
 	return nil
+}
+
+// writeSettings writes a whole config file. Every one is read as YAML, whatever its name
+// ends with, and JSON is YAML too.
+func writeSettings(path string, settings map[string]any) error {
+	encode := yaml.Marshal
+	if filepath.Ext(path) == ".json" {
+		encode = func(value any) ([]byte, error) { return json.MarshalIndent(value, "", "  ") }
+	}
+
+	content, err := encode(settings)
+	if err != nil {
+		return repoerrors.Errorf("encode config file: %w", err)
+	}
+
+	// Not by a new file in its place: this one may be a link, and keeps its mode.
+	if err := os.WriteFile(path, content, 0o644); err != nil { //nolint:gosec // it holds no secret, and others could read it before
+		return repoerrors.Errorf("write config file: %w", err)
+	}
+
+	return nil
+}
+
+// file is the active profile's config file. The base file may have another name than
+// config.yaml, and to write that beside it would hide it, or change nothing.
+func (c *Config) file() (string, error) {
+	dir, err := c.dir()
+	if err != nil {
+		return "", err
+	}
+
+	usual := filepath.Join(dir, configFileName+"."+configFileType)
+	if c.ActiveProfileName() != DefaultProfile {
+		return usual, nil
+	}
+
+	for _, ending := range viper.SupportedExts {
+		if path := filepath.Join(dir, configFileName+"."+ending); isFile(path) {
+			return path, nil
+		}
+	}
+
+	if path := filepath.Join(dir, configFileName); isFile(path) {
+		return path, nil
+	}
+
+	return usual, nil
+}
+
+func isFile(path string) bool {
+	info, err := os.Stat(path)
+
+	return err == nil && !info.IsDir()
 }
 
 // dir is the directory of the active profile's config file.
@@ -250,7 +306,8 @@ func (c *Config) dir() (string, error) {
 		return "", repoerrors.Errorf("resolve config directory: %w", err)
 	}
 
-	return configDir, nil
+	// viper fills in the variables of this path when it reads the base file.
+	return os.ExpandEnv(configDir), nil
 }
 
 // All returns all configuration as a map.
