@@ -50,6 +50,15 @@ func WithPassword(ctx context.Context, out *output.Writer) error {
 	return nil
 }
 
+// whereToReset says where a person resets their password.
+func whereToReset(cfg *config.Config) string {
+	if page := cfg.ConsoleURL("/forgot-password"); page != "" {
+		return "at " + page
+	}
+
+	return "in the Console"
+}
+
 // createSession exchanges the credentials for a session, translating a
 // rejection into an actionable CLI error.
 func createSession(
@@ -68,7 +77,7 @@ func createSession(
 		if errors.Is(err, client.ErrUnauthenticated) {
 			return nil, &clierrors.CLIError{
 				Message:   "That email and password were not accepted",
-				Hint:      "Check the credentials, or reset your password at https://console.musher.dev",
+				Hint:      "Check them, or reset your password " + whereToReset(config.FromContext(ctx)),
 				Cause:     err,
 				Code:      clierrors.ExitAuth,
 				ErrorCode: "ERR-AUTH-003",
