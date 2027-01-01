@@ -34,9 +34,8 @@ func (s Scope) Empty() bool {
 // environment variables, then the configuration.
 //
 // MUSHER_ORG and MUSHER_ENV layer over the config file. They are read here
-// rather than through viper's AutomaticEnv because viper would bind
-// context.organization to MUSHER_CONTEXT_ORGANIZATION, not the short names the
-// platform documents.
+// rather than as settings because the variable of context.organization is
+// MUSHER_CONTEXT_ORGANIZATION, not the short name the platform documents.
 func (c *Config) Scope() Scope {
 	scope := Scope{
 		Organization: c.Organization(),

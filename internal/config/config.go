@@ -1,19 +1,14 @@
-// Package config handles Musher configuration using Viper.
+// Package config handles Musher configuration.
 package config
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"time"
-
-	"github.com/spf13/viper"
-	"go.yaml.in/yaml/v3"
 
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/paths"
@@ -101,8 +96,8 @@ func RetiredKeyReason(key string) (string, bool) {
 
 // Overrides carries values that outrank every other configuration source.
 //
-// The API key is deliberately held outside viper so that Config.Set — which
-// writes the whole viper tree to disk — can never persist a credential.
+// The API key is deliberately held outside the settings, so that Config.Set can never
+// write a credential to disk.
 type Overrides struct {
 	APIURL  string
 	APIKey  string
@@ -113,7 +108,7 @@ type Overrides struct {
 
 // Config holds the Musher configuration.
 type Config struct {
-	v              *viper.Viper
+	values         *settings
 	profile        string // Active profile name ("" for default).
 	apiKeyOverride string // From --api-key; never persisted.
 	organization   string // From --org; never persisted.
@@ -132,81 +127,61 @@ func Load() *Config {
 // Precedence, highest first: overrides (flags) > MUSHER_* env > profile config >
 // base config > defaults.
 func LoadWithOverrides(opts Overrides) *Config {
-	v := viper.New()
+	cfg := &Config{values: newSettings(), apiKeyOverride: opts.APIKey, organization: opts.Organization}
 
-	for key, value := range defaults {
-		v.SetDefault(key, value)
-	}
-
-	configDir, err := paths.ConfigRoot()
-	if err == nil {
-		v.AddConfigPath(configDir)
-		v.SetConfigName(configFileName)
-		v.SetConfigType(configFileType)
-	}
-
-	v.SetEnvPrefix(envPrefix)
-	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
-	v.AutomaticEnv()
-
-	if err := v.ReadInConfig(); err != nil {
-		var configNotFound viper.ConfigFileNotFoundError
-		if !errors.As(err, &configNotFound) {
-			slog.Default().Warn("error reading config file", "component", "config", "error", err.Error())
+	if path, err := cfg.file(); err == nil {
+		if base, readErr := readFile(path); readErr == nil {
+			cfg.values.file = base
+		} else {
+			slog.Default().Warn("error reading config file", "component", "config", "error", readErr.Error())
 		}
 	}
-
-	cfg := &Config{v: v, apiKeyOverride: opts.APIKey, organization: opts.Organization}
 
 	if profile := strings.TrimSpace(opts.Profile); profile != "" && profile != DefaultProfile {
 		cfg.mergeProfile(profile)
 	}
 
-	// Flags outrank everything, including env; viper.Set is its highest layer.
+	// Flags outrank everything, including env.
 	if opts.APIURL != "" {
-		v.Set("api.url", opts.APIURL)
+		put(cfg.values.set, "api.url", opts.APIURL)
 	}
 
 	return cfg
 }
 
 // mergeProfile layers a named profile's config file over the base config.
-//
-// This must use SetConfigFile rather than AddConfigPath: Load already registered
-// the base config directory, and MergeInConfig merges the *first* path that
-// matches — which would re-merge the base file and silently ignore the profile.
 func (c *Config) mergeProfile(profile string) {
 	c.profile = profile
 
-	profileDir, err := ProfileConfigDir(profile)
+	path, err := c.file()
 	if err != nil {
 		return
 	}
 
-	c.v.SetConfigFile(filepath.Join(profileDir, configFileName+"."+configFileType))
+	over, err := readFile(path)
+	if err != nil {
+		slog.Default().Debug("no profile config merged",
+			"component", "config", "profile", profile, "error", err.Error())
 
-	if err := c.v.MergeInConfig(); err != nil {
-		var configNotFound viper.ConfigFileNotFoundError
-		if !errors.As(err, &configNotFound) && !os.IsNotExist(err) {
-			slog.Default().Debug("no profile config merged",
-				"component", "config", "profile", profile, "error", err.Error())
-		}
+		return
 	}
+
+	merge(c.values.file, over)
 }
 
 // Get returns a configuration value.
 func (c *Config) Get(key string) any {
-	return c.v.Get(key)
+	return c.values.get(key)
 }
 
 // GetString returns a configuration value as string.
 func (c *Config) GetString(key string) string {
-	return c.v.GetString(key)
+	return toText(c.values.get(key))
 }
 
 // GetInt returns a configuration value as int.
 func (c *Config) GetInt(key string) int {
-	return c.v.GetInt(key)
+	return toNumber(c.values.get(key))
 }
 
 // Set sets a configuration value and writes it to the active profile's file, which is
@@ -218,47 +193,25 @@ func (c *Config) Set(key string, value any) error {
 		return err
 	}
 
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if err = os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return repoerrors.Errorf("create config directory: %w", err)
 	}
 
-	file := viper.New()
-	file.SetConfigFile(path)
-	file.SetConfigType(configFileType)
-
 	// A file that cannot be read is left alone: writing would drop what it holds.
-	if err := file.ReadInConfig(); err != nil && !os.IsNotExist(err) {
-		return repoerrors.Errorf("read config file %s: %w", path, err)
-	}
-
-	file.Set(key, value)
-
-	if err := writeSettings(path, file.AllSettings()); err != nil {
+	content, err := readFile(path)
+	if err != nil {
 		return err
 	}
 
-	c.v.Set(key, value)
+	// Through settings, so that the file has the key once, whichever way it was written.
+	file := &settings{set: map[string]any{}, file: content}
+	put(file.set, key, value)
 
-	return nil
-}
-
-// writeSettings writes a whole config file. Every one is read as YAML, whatever its name
-// ends with, and JSON is YAML too.
-func writeSettings(path string, settings map[string]any) error {
-	encode := yaml.Marshal
-	if filepath.Ext(path) == ".json" {
-		encode = func(value any) ([]byte, error) { return json.MarshalIndent(value, "", "  ") }
+	if err := writeFile(path, file.all()); err != nil {
+		return err
 	}
 
-	content, err := encode(settings)
-	if err != nil {
-		return repoerrors.Errorf("encode config file: %w", err)
-	}
-
-	// Not by a new file in its place: this one may be a link, and keeps its mode.
-	if err := os.WriteFile(path, content, 0o644); err != nil { //nolint:gosec // it holds no secret, and others could read it before
-		return repoerrors.Errorf("write config file: %w", err)
-	}
+	put(c.values.set, key, value)
 
 	return nil
 }
@@ -276,23 +229,11 @@ func (c *Config) file() (string, error) {
 		return usual, nil
 	}
 
-	for _, ending := range viper.SupportedExts {
-		if path := filepath.Join(dir, configFileName+"."+ending); isFile(path) {
-			return path, nil
-		}
-	}
-
-	if path := filepath.Join(dir, configFileName); isFile(path) {
-		return path, nil
+	if found := findFile(dir); found != "" {
+		return found, nil
 	}
 
 	return usual, nil
-}
-
-func isFile(path string) bool {
-	info, err := os.Stat(path)
-
-	return err == nil && !info.IsDir()
 }
 
 // dir is the directory of the active profile's config file.
@@ -306,13 +247,13 @@ func (c *Config) dir() (string, error) {
 		return "", repoerrors.Errorf("resolve config directory: %w", err)
 	}
 
-	// viper fills in the variables of this path when it reads the base file.
+	// A variable in this path is filled in, and in that of a profile it is not.
 	return os.ExpandEnv(configDir), nil
 }
 
 // All returns all configuration as a map.
 func (c *Config) All() map[string]any {
-	return c.v.AllSettings()
+	return c.values.all()
 }
 
 // APIURL returns the configured API URL.
@@ -337,7 +278,7 @@ func (c *Config) Environment() string {
 
 // DeployWait reports whether deploy watches to completion by default.
 func (c *Config) DeployWait() bool {
-	return c.v.GetBool("deploy.wait")
+	return toBool(c.values.get("deploy.wait"))
 }
 
 // DeployTimeout returns how long deploy watches before giving up.
@@ -384,8 +325,8 @@ func (c *Config) APIRetries() int {
 func (c *Config) UnrecognizedKeys() []string {
 	var found []string
 
-	for key := range c.v.AllSettings() {
-		collectRetired(key, c.v.Get(key), &found)
+	for key := range c.values.all() {
+		collectRetired(key, c.values.get(key), &found)
 	}
 
 	sort.Strings(found)
@@ -412,12 +353,12 @@ func collectRetired(prefix string, value any, found *[]string) {
 
 // Experimental returns whether experimental features are enabled.
 func (c *Config) Experimental() bool {
-	return c.v.GetBool("experimental")
+	return toBool(c.values.get("experimental"))
 }
 
 // UpdateAutoApply returns whether background auto-apply is enabled.
 func (c *Config) UpdateAutoApply() bool {
-	return c.v.GetBool("update.auto_apply")
+	return toBool(c.values.get("update.auto_apply"))
 }
 
 // UpdateCheckInterval returns the configured background update check interval.

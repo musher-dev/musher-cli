@@ -67,7 +67,7 @@ type renewal func(ctx context.Context, stored *auth.StoredSession) (*auth.Stored
 // resolveCredentials picks the credential for this command, renewing an expired
 // session when it can.
 //
-// The --api-key flag is held on Config rather than in the environment or viper,
+// The --api-key flag is held on Config rather than in the environment or the settings,
 // so it can never leak into a persisted config file. Below the flag and the
 // environment, an expired-but-renewable session outranks a stored API key: the
 // person signed in after they stored it.

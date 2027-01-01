@@ -342,8 +342,8 @@ func TestCmdUsesSafeio(t *testing.T) {
 }
 
 // TestEnvVarsCentralized asserts that production code reads environment
-// variables only through internal/env (or via internal/config which binds env
-// vars through viper). Test files and the env package itself are exempt.
+// variables only through internal/env (or via internal/config, where each
+// setting has a variable). Test files and the env package itself are exempt.
 func TestEnvVarsCentralized(t *testing.T) {
 	envPkgPrefix := filepath.Join("internal", "env") + string(filepath.Separator)
 

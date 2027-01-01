@@ -246,8 +246,8 @@ func warnIfRoot(cmd *cobra.Command, out *output.Writer) {
 // These used to be applied by mutating the process environment via os.Setenv,
 // which leaked into any goroutine that read the environment concurrently and
 // made the flags untestable without t.Setenv. Passing them through the config
-// loader keeps the precedence explicit and the API key out of viper (and so out
-// of anything Config.Set would persist to disk).
+// loader keeps the precedence explicit and the API key out of the settings (and so
+// out of anything Config.Set would persist to disk).
 func buildConfigOverrides(cmd *cobra.Command, apiURL, apiKey string) (config.Overrides, error) {
 	overrides := config.Overrides{APIKey: strings.TrimSpace(apiKey)}
 
