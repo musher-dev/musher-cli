@@ -1,6 +1,8 @@
 package config
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 )
@@ -25,4 +27,36 @@ func TestChanceChoosesNoSetting(t *testing.T) {
 			}
 		})
 	}
+}
+
+// FuzzReadFile: no file makes a command crash, however broken it is.
+func FuzzReadFile(f *testing.F) {
+	for _, content := range yamlFiles {
+		f.Add([]byte(content))
+	}
+
+	path := filepath.Join(f.TempDir(), "config.yaml")
+
+	f.Fuzz(func(t *testing.T, content []byte) {
+		if err := os.WriteFile(path, content, 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		read, err := readFile(path)
+		if err != nil {
+			return
+		}
+
+		file := newSettings()
+		file.file = read
+
+		for key := range defaults {
+			value := file.get(key)
+			_, _, _ = toText(value), toNumber(value), toBool(value)
+		}
+
+		if err := writeFile(path, file.all()); err != nil {
+			t.Logf("not written: %v", err)
+		}
+	})
 }

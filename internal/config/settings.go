@@ -12,7 +12,9 @@ import (
 	"strconv"
 	"strings"
 
-	"gopkg.in/yaml.v3"
+	// Not gopkg.in/yaml.v3, which the rest of the CLI has: viper read with this one, which is
+	// maintained, and the other one panics on some broken files.
+	"go.yaml.in/yaml/v3"
 
 	"github.com/musher-dev/musher-cli/internal/env"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
@@ -145,7 +147,8 @@ func (s *settings) all() map[string]any {
 
 	found := map[string]any{}
 
-	// Sorted, so that a key which is also a group of another one always gives way.
+	// Sorted, so that a key which is also a group of another one always gives way. 'config
+	// get' still has its value, which a tree has no room for: viper said one or the other.
 	for _, key := range slices.Sorted(maps.Keys(keys)) {
 		if value := s.get(key); value != nil {
 			// A copy: what comes next may go into it, and must not get into a layer.
@@ -335,7 +338,8 @@ func toText(value any) string {
 }
 
 // toNumber is a value as a whole number, and 0 for what is none. Text may have a fraction,
-// which is cut off, and its 0x or leading 0 counts.
+// which is cut off, and then both parts must be plain digits. Without a fraction, 0x1F and
+// 1_000 count too.
 func toNumber(value any) int {
 	switch value := value.(type) {
 	case int:
@@ -352,11 +356,7 @@ func toNumber(value any) int {
 		}
 	case string:
 		whole, fraction, found := strings.Cut(value, ".")
-		if found && strings.Trim(fraction, "0123456789") != "" {
-			return 0
-		}
-
-		if found && strings.Trim(whole, "+-") == "" {
+		if found && (!isDigits(strings.TrimLeft(whole, "+-")) || !isDigits(fraction)) {
 			return 0
 		}
 
@@ -369,6 +369,10 @@ func toNumber(value any) int {
 	}
 
 	return 0
+}
+
+func isDigits(text string) bool {
+	return strings.Trim(text, "0123456789") == ""
 }
 
 // toBool is a value as yes or no, and no for what is neither.

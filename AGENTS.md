@@ -158,7 +158,8 @@ depend on its environment, exit codes and documents.
 - **Overrides, not environment changes.** `--api-url`, `--api-key`, `--profile` and `--org` go through `config.Overrides`.
   The API key stays outside the settings, so `Config.Set` can never write it to disk.
 - **A config file keeps its meaning.** `internal/config/testdata/samples.json` has what each kind of file is read as. Add
-  samples, and never change an answer: that breaks files customers have.
+  samples, and never change an answer: that breaks files customers have. After a change to the reader, run the comparison
+  with viper in `test/viper`, which CI does not.
 - **Secrets never come from a flag's value.** `internal/cli/kit/value.go` reads them.
 - **Retired config keys are reported**, never ignored (`config.RetiredKeyReason`).
 - **The interactive UI** declares narrow interfaces, which `internal/cli/home` adapts. Never store a `context.Context` in a

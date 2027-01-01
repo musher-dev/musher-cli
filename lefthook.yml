@@ -3,6 +3,8 @@ pre-commit:
   jobs:
     - name: go-checks
       glob: "*.go"
+      # A Go module of its own, which the CLI's linter cannot load. CI's ./... leaves it out too.
+      exclude: "test/viper/**"
       run: task hooks:pre-commit:go -- {staged_files}
     - name: mod-check
       glob: "{go.mod,go.sum}"
