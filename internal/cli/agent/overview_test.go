@@ -21,7 +21,7 @@ var runOverview = clitest.Against(func(service clitest.Service) []*cobra.Command
 	return []*cobra.Command{New(kit.Factory{Service: service}, nil)}
 })
 
-// staffRoom is an organization with an agent that runs elsewhere, one that Musher runs, and
+// staffRoom is an organization with a self-hosted agent, one that Musher runs, and
 // a member's own.
 type staffRoom struct {
 	clitest.Acme
@@ -153,7 +153,7 @@ func TestAgentListSaysWhatRunsEachAndHowItIs(t *testing.T) {
 	}
 
 	for name, want := range map[string]string{
-		"Atlas": "Atlas atlas elsewhere not reporting for 3h Answers tickets",
+		"Atlas": "Atlas atlas self-hosted not reporting for 3h Answers tickets",
 		"Balto": "Balto - Musher running, cannot answer Keeps the lights on",
 		"Sam's": "Sam's agent - Musher stopped (spend cap) A member's own agent",
 	} {
@@ -205,10 +205,10 @@ func TestAgentGet(t *testing.T) {
 		want   []string
 		none   []string
 	}{
-		"one that runs elsewhere": {
+		"a self-hosted one": {
 			wanted: "atlas",
 			want: []string{
-				"elsewhere", "Support (support)", "Claude Code 2.1.0", "waiting, when it last reported",
+				"self-hosted", "Support (support)", "Claude Code 2.1.0", "waiting, when it last reported",
 				"In its last report:\n- It is signed out of Claude Code.",
 			},
 			none: []string{"Its disk has room", "Template", "this month"},

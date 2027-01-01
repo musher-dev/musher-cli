@@ -18,7 +18,7 @@ var run = clitest.Against(func(service clitest.Service) []*cobra.Command {
 	return Commands(kit.Factory{Service: service})
 })
 
-// fakeAgents is an organization with two agents that Musher runs, and one that runs elsewhere.
+// fakeAgents is an organization with two agents that Musher runs, and a self-hosted one.
 type fakeAgents struct {
 	clitest.Acme
 	clitest.Recorder
@@ -177,10 +177,10 @@ func TestNothingIsChangedUnasked(t *testing.T) {
 	})
 }
 
-// TestOneThatRunsElsewhere is told apart from an agent that is not there.
-func TestOneThatRunsElsewhere(t *testing.T) {
+// TestASelfHostedOne is told apart from an agent that is not there.
+func TestASelfHostedOne(t *testing.T) {
 	_, _, err := run(t, someAgents(), "restart", "ada")
-	clitest.WantCLIError(t, err, clierrors.ExitUsage, "Ada runs elsewhere", "where the agent runs")
+	clitest.WantCLIError(t, err, clierrors.ExitUsage, "Ada is self-hosted", "where the agent runs")
 }
 
 // TestOneThatMayNotBeSeen is one whose agent the caller sees, and not what runs it.

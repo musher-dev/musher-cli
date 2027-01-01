@@ -26,7 +26,7 @@
     {"name": "release", "plural": "releases", "status": "active", "group": "run", "parents": ["deployment"], "model": "Release"},
     {"name": "credential", "plural": "credentials", "status": "active", "group": "run", "parents": ["deployment"], "model": "GeneratedCredential", "customer": "generated password"},
     {"name": "replica", "plural": "replicas", "status": "active", "group": "run", "model": "Replica"},
-    {"name": "agent", "plural": "agents", "status": "active", "group": "run", "model": "Agent", "note": "An agent of the organization, whether Musher runs it or it runs elsewhere. Where it runs is a fact about it and no noun of its own."},
+    {"name": "agent", "plural": "agents", "status": "active", "group": "run", "model": "Agent", "note": "An agent of the organization, whether Musher runs it or it is self-hosted. Where it runs is a fact about it and no noun of its own."},
     {"name": "access-report", "plural": "access-reports", "status": "active", "group": "run", "parents": ["agent"], "model": null, "note": "What an agent says it reaches, in its own words. Each one takes the place of the last, and only the agent writes it."},
     {"name": "hosted-agent", "plural": "hosted-agents", "status": "active", "group": "run", "model": "HostedAgent", "note": "Only what runs beside an agent in its image, and no person types it. People manage the agent with agent."},
     {"name": "chat-bridge", "plural": "chat-bridges", "status": "active", "group": "run", "parents": ["hosted-agent"], "model": null, "note": "What passes messages between a hosted agent and its members. An agent has one, and nobody creates it."},

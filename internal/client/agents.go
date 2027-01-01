@@ -65,7 +65,7 @@ func TakesReportsOf(kind string) bool {
 	return kind == HarnessClaudeCode || kind == HarnessCodex
 }
 
-// AgentHealthReport is how an agent that runs elsewhere is, as the CLI beside it
+// AgentHealthReport is how a self-hosted agent is, as the CLI beside it
 // last read it. A time that is not known is null.
 type AgentHealthReport struct {
 	Reporter   AgentReporter    `json:"reporter"`
@@ -174,13 +174,13 @@ type Agent struct {
 	// ConnectionStatus is AgentConnected while one of the connections lets the agent in, and
 	// "" for an agent that nobody signed in.
 	ConnectionStatus string `json:"connectionStatus,omitempty"`
-	// RunsOnHostedAgentID is the hosted agent it runs on, or "" for one that runs elsewhere.
+	// RunsOnHostedAgentID is the hosted agent it runs on, or "" for a self-hosted one.
 	RunsOnHostedAgentID string `json:"runsOnHostedAgentId,omitempty"`
 	// Reporting is null for an agent that Musher runs, and where reports are switched off.
 	Reporting *AgentReporting `json:"reporting"`
 }
 
-// AgentReporting is whether an agent that runs elsewhere says how it is. One that does
+// AgentReporting is whether a self-hosted agent says how it is. One that does
 // not may still be working.
 type AgentReporting struct {
 	Status         string  `json:"status"`

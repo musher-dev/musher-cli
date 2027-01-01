@@ -527,7 +527,7 @@
     {
       "path": "musher agent list",
       "short": "List the organization's agents, and how each is",
-      "long": "List the organization's agents: those Musher runs, and those that run elsewhere.\n\nAn agent that runs elsewhere says itself how it is. One that is not reporting may\nstill be working. Members' own agents are listed when you may see them.",
+      "long": "List the organization's agents: those Musher runs, and self-hosted ones.\n\nA self-hosted agent runs on a machine of your own and says itself how it is. One\nthat is not reporting may still be working. Members' own agents are listed when you may see them.",
       "usage": "musher agent list [flags]",
       "arguments": [],
       "examples": [

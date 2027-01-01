@@ -20,7 +20,7 @@ type AgentOverviewAPI interface {
 }
 
 // AgentEntry is one agent with what runs it. Agent is null for a hosted agent that runs as
-// nobody, such as a member's own. HostedAgent is null for an agent that runs elsewhere, and
+// nobody, such as a member's own. HostedAgent is null for a self-hosted agent, and
 // for one whose hosted agent the caller may not see.
 type AgentEntry struct {
 	DisplayName string              `json:"displayName"`
@@ -39,8 +39,8 @@ type AgentOverview struct {
 	Desk *AgentDesk `json:"desk"`
 	// DeskHidden says that the caller may not see which desk it staffs.
 	DeskHidden bool `json:"deskHidden"`
-	// Usage and Cost are since the month began. Each is null for an agent that runs
-	// elsewhere, and when the caller may not read it.
+	// Usage and Cost are since the month began. Each is null for a self-hosted
+	// agent, and when the caller may not read it.
 	Usage *client.HostedAgentUsage `json:"usage"`
 	Cost  *client.HostedAgentCost  `json:"cost"`
 }
