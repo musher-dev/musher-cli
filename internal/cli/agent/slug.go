@@ -8,14 +8,17 @@ import (
 	"strings"
 	"time"
 
+	"github.com/musher-dev/musher-cli/internal/auth"
 	"github.com/musher-dev/musher-cli/internal/cli/source"
 	"github.com/musher-dev/musher-cli/internal/client"
+	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/harnesssetup"
 	"github.com/musher-dev/musher-cli/internal/oauth"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/project"
 	"github.com/musher-dev/musher-cli/internal/safeio"
+	"github.com/musher-dev/musher-cli/internal/session"
 	"github.com/musher-dev/musher-cli/internal/wording"
 )
 
@@ -115,6 +118,11 @@ func (r *specReader) read(ctx context.Context, out *output.Writer, slug string, 
 // that approves a sign-in finds an agent by its name alone, and adds one when none has it
 // (platform-console#1195). Only the slug is known here, so asking there could add a second agent.
 func (r *specReader) actingAs(ctx context.Context, out *output.Writer, slug string) (acting *client.Agent, err error) {
+	err = refuseKey(ctx, slug)
+	if err != nil {
+		return nil, err
+	}
+
 	hushed := *out
 	hushed.Quiet = true
 
@@ -124,14 +132,8 @@ func (r *specReader) actingAs(ctx context.Context, out *output.Writer, slug stri
 		return err
 	})
 
-	switch {
-	case err != nil:
-		return nil, err
-	case acting.ID == "":
-		return nil, clierrors.New(clierrors.ExitPermission, "An API key cannot read the spec of an agent, and one was given for this run").
-			WithHint("Unset MUSHER_API_KEY, and sign the agent in: " + signInByName)
-	case acting.Slug == slug:
-		return acting, nil
+	if err != nil || acting.Slug == slug {
+		return acting, err
 	}
 
 	who := "the agent " + wording.Printable(acting.DisplayName) + ", which has no slug"
@@ -142,13 +144,41 @@ func (r *specReader) actingAs(ctx context.Context, out *output.Writer, slug stri
 	return nil, notThisAgent(who, &project.Agent{Slug: slug, DisplayName: slug}, "To start this one, ")
 }
 
-// signInByName is how an agent that Musher has is signed in on a machine.
-const signInByName = `musher auth login --agent "<its name in Musher>"`
+// refuseKey says that no key reads a spec, given for this run or stored. What it advises
+// never signs anybody in over a credential that is there.
+func refuseKey(ctx context.Context, slug string) error {
+	cfg := config.FromContext(ctx)
 
-// notSignedIn is the [approval] that asks nobody.
-func notSignedIn(_ context.Context, _ *output.Writer, asked *oauth.Agent) (*client.Agent, error) {
+	used, found := auth.Resolve(cfg.APIURL(), cfg.ActiveProfileName(), cfg.APIKeyOverride())
+	if !found || used.IsSession {
+		return nil
+	}
+
+	const message = "An API key cannot read the spec of an agent, and "
+
+	switch {
+	case !session.IsStoredAPIKey(used.Source):
+		return clierrors.New(clierrors.ExitPermission, message+"one was given for this run").
+			WithHint("Run this command again without MUSHER_API_KEY and --api-key. It then says how to sign the agent in")
+	case cfg.ActiveProfileName() == slug:
+		return clierrors.New(clierrors.ExitPermission, message+"one is stored here").
+			WithHint("Remove it with 'musher auth logout --profile " + slug + "', and run this command again")
+	default:
+		return clierrors.New(clierrors.ExitPermission, message+"one is stored here").
+			WithHint("To start this one, " + keepApart(&project.Agent{Slug: slug}))
+	}
+}
+
+// notSignedIn is the [approval] that asks nobody. It is reached only when the profile holds
+// no sign-in, so the command it names replaces nobody's, as long as it names that profile.
+func notSignedIn(ctx context.Context, _ *output.Writer, asked *oauth.Agent) (*client.Agent, error) {
+	signIn := "musher auth login"
+	if profile := config.FromContext(ctx).ActiveProfileName(); profile != config.DefaultProfile {
+		signIn += " --profile " + wording.Printable(profile)
+	}
+
 	return nil, clierrors.New(clierrors.ExitAuth, "The agent "+asked.Slug+" is not signed in here, and its spec in Musher is read as the agent itself").
-		WithHint("Sign it in once, by the exact name it has in Musher: " + signInByName)
+		WithHint("Sign it in once, by the exact name it has in Musher: " + signIn + ` --agent "<its name in Musher>"`)
 }
 
 // insteadFromFile adds to a failure how the agent can be started without what failed.
@@ -186,7 +216,7 @@ func agreesHere(slug, published string) error {
 			return harnesssetup.Unreadable(file, err) //nolint:wrapcheck // it says what failed
 		}
 
-		if !exists || string(content) == published || !isAbout(file, slug, string(content)) {
+		if !exists || sameLines(string(content)) == sameLines(published) || !isAbout(file, slug, string(content)) {
 			continue
 		}
 
@@ -202,6 +232,9 @@ func agreesHere(slug, published string) error {
 
 	return nil
 }
+
+// sameLines is a text with the line ends of Unix: git may check a file out with others.
+func sameLines(text string) string { return strings.ReplaceAll(text, "\r\n", "\n") }
 
 // isAbout reports whether a document is an agent's. One that is wrong is, when the slug is
 // anywhere in it: what it meant to say is not known.

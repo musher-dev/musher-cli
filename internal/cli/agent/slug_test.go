@@ -8,7 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/musher-dev/musher-cli/internal/auth"
 	"github.com/musher-dev/musher-cli/internal/cli/clitest"
+	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/testutil"
 	"github.com/musher-dev/musher-cli/internal/testutil/authtest"
@@ -126,7 +128,7 @@ func TestAFileAndMusherDiffer(t *testing.T) {
 	wantFile(t, "briefing", "Balto never deploys.")
 
 	// The same text is no second opinion, and neither is the spec of another agent.
-	for _, text := range []string{publishedSpec, strings.ReplaceAll(publishedSpec, "slug: balto", "slug: togo")} {
+	for _, text := range []string{publishedSpec, strings.ReplaceAll(publishedSpec, "\n", "\r\n"), strings.ReplaceAll(publishedSpec, "slug: balto", "slug: togo")} {
 		testutil.WriteTree(t, ".", map[string]string{".musher/agent.yaml": text})
 
 		if _, stderr, err := run(t, fake, "agent", "run", "balto"); err != nil {
@@ -174,6 +176,17 @@ func TestNotStartedFromMusher(t *testing.T) {
 			t.Helper()
 			t.Setenv("MUSHER_API_KEY", "msk_agent")
 		}, clierrors.ExitPermission, "An API key cannot read the spec"},
+		"a stored key": {func(t *testing.T, fake *authtest.AgentPlatform) {
+			t.Helper()
+
+			if err := auth.DeleteSession(fake.URL, config.DefaultProfile); err != nil {
+				t.Fatal(err)
+			}
+
+			if err := auth.StoreAPIKey(fake.URL, config.DefaultProfile, "msk_agent"); err != nil {
+				t.Fatal(err)
+			}
+		}, clierrors.ExitPermission, "An API key cannot read the spec of an agent, and one is stored here"},
 		"another agent": {func(_ *testing.T, fake *authtest.AgentPlatform) {
 			fake.Answers[authtest.AgentsPath] = authtest.PageOf(`{"id": "agent-1", "slug": "togo", "displayName": "balto", "isCaller": true, "connections": []}`)
 		}, clierrors.ExitAuth, "balto, whose slug is togo, not as the agent balto"},

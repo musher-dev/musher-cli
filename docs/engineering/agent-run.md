@@ -52,6 +52,14 @@ to be signed in on this machine. Do that once, by the exact name it has in Mushe
 musher auth login --agent "Atlas"
 ```
 
+**Where somebody is signed in already, give the agent a profile of its own.** A login replaces the sign-in of its profile,
+so this keeps both:
+
+```bash
+musher auth login --profile atlas --agent "Atlas"
+MUSHER_PROFILE=atlas musher agent run atlas
+```
+
 For now, `agent run atlas` does not do it for you: the approval finds an agent by its name, and only the slug is known, so it could add
 a second agent ([platform-console#1195](https://github.com/musher-dev/platform-console/issues/1195)).
 
@@ -66,7 +74,7 @@ an agent that must come up without Musher, start it from a file, or keep a copy 
 `agent.yaml` as a download. Save it as `atlas.yaml` and run `musher agent run atlas.yaml`. Under that name it may be in any
 folder, and it does not stop `musher agent run atlas` once it is out of date, as one in the three places above does.
 
-An API key cannot read a spec, so this does not work with `MUSHER_API_KEY`
+An API key cannot read a spec, so this does not work with `MUSHER_API_KEY` or a stored key
 ([platform-api#3793](https://github.com/musher-dev/platform-api/issues/3793)).
 
 ## What happens, in order

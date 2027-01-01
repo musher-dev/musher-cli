@@ -64,8 +64,10 @@ states the same metadata.slug, or the command ends with 11.
 When nothing here has the name, and it can be an agent's slug, the command reads the
 newest published spec of that agent, if Musher is where its spec is kept. The first line
 says which revision is run. Nothing of the spec stays here. The agent has to be signed in
-on this machine: do that once with 'musher auth login --agent', by the name it has in
-Musher. When an agent.yaml here, in .musher or in agents/<slug> is about the same
+on this machine. For now you do that yourself, once, with 'musher auth login --agent', by
+the name it has in Musher. Where a person or another agent is signed in already, set
+MUSHER_PROFILE to a name for this agent first, for both commands: a login replaces the
+sign-in of its profile. When an agent.yaml here, in .musher or in agents/<slug> is about the same
 agent and says something else, the agent is not started, and you choose: name the file, or
 add --from-musher. An API key cannot read a spec, the agent's own neither.
 
