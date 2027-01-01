@@ -48,6 +48,18 @@ people can let it run there. Anthropic's terms also bar other programs from hand
    approval, and then the spec. Point 3 is about reports, and stays true of them. `agent report` has no spec, and sends
    none.
 
+### What the agent reaches
+
+`agent access-report update` sends a file that the agent wrote about itself: the services it reaches, which do not work, and
+what access would help it. Points 3 and 7 are about the reports that go out by themselves. This one goes out once, when the
+agent asks for it.
+
+- **Another file is not sent.** The command refuses anything but an object with the lists `services` and `suggestions`, so
+  a file with settings that was named by mistake stays here. What an entry holds is Musher's to check.
+- **No credential.** The help says so, and Musher refuses a report with text that looks like one.
+- **What Musher finds is shown, with its place in the file.** That is unlike the spec: for this report Musher promises to
+  say where, and never to repeat the text. A file that this command refuses itself is not repeated either.
+
 ### The spec
 
 `agent link` and `agent run` send the agent's spec, so that people can read on Musher what an agent runs with and what it ran
@@ -63,10 +75,12 @@ with before. Both follow these rules:
   read that, so it sends the file each time, and Musher keeps nothing twice.
 - **The file is the original**, until a person moves the spec into Musher. Nothing is read back, and what Musher keeps changes
   neither the agent nor what it may do.
-- **A spec that is kept in Musher is not trouble.** Musher then answers the file with 409 `management-locked`, and keeps nothing
-  of it. The command says so once, and that the agent here still runs with its file. It does not try again in that run, and
+- **A spec that is kept in Musher is not trouble.** An agent that is signed in reads who keeps its spec first, and then sends
+  nothing. Its key may not read that: Musher answers the file with 409 `management-locked`, and keeps nothing of it. The
+  command says so once, also for the same text, that the agent here still runs with its file, and how to start it from
+  Musher. It does not try again in that run, and
   reports as always. Any other 409 is said as a problem. Musher checks the text before it looks who keeps the spec, so
-  an empty document does not tell, and the file is sent before the answer is known.
+  an empty document does not tell, and with a key the file is sent before the answer is known.
 - **No answer about it ends anything.** Reports go on and the agent starts. What passes by itself is tried again after a
   later report by `agent link`, at least a minute on, which speaks of it only if it lasts, or by the next `agent run`.
   Nothing is said where the platform answers 404, which it does where an organization has this turned off.

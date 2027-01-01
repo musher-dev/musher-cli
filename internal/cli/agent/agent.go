@@ -29,14 +29,17 @@ import (
 // so they do not look for an update of a binary that is in use.
 var besideAgent = meta.Lifecycle{Service: true, NoUpdates: true}
 
-// New makes `musher agent`.
-func New(factory kit.Factory) *cobra.Command {
+// New makes `musher agent`, with more that other packages make.
+func New(factory kit.Factory, more ...*cobra.Command) *cobra.Command {
 	return meta.NeedsOffering(kit.NewNounCmd("agent", "See your agents, and run one on this machine",
 		`See the organization's agents, and run one on a machine Musher does not host.
 
 list and get say which agents there are, and how each is. run starts an agent
-from its spec. link and report say how one that already runs is.`,
-		newAgentListCmd(factory), newAgentGetCmd(factory), newAgentLinkCmd(factory), newAgentReportCmd(factory), newAgentRunCmd(factory)), meta.OfferingAgents)
+from its spec. link and report say how one that already runs is. access-report says
+what an agent reaches.`,
+		append([]*cobra.Command{
+			newAgentListCmd(factory), newAgentGetCmd(factory), newAgentLinkCmd(factory), newAgentReportCmd(factory), newAgentRunCmd(factory),
+		}, more...)...), meta.OfferingAgents)
 }
 
 // reportFlags holds the flags of a command that reports.

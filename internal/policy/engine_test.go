@@ -48,7 +48,7 @@ func TestWorkOfAgentsNeverReachesTheEngine(t *testing.T) {
 	}
 
 	for _, start := range []string{
-		"internal/cli/agent", "internal/cli/auth", "internal/cli/desk", "internal/cli/hostedagent", "internal/cli/mcp",
+		"internal/cli/agent", "internal/cli/agentaccess", "internal/cli/auth", "internal/cli/desk", "internal/cli/hostedagent", "internal/cli/mcp",
 		"internal/deskwork",
 	} {
 		assertNeverReaches(t, start, moduleRoot+"/"+start, engine)

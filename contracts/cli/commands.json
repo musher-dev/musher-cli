@@ -112,7 +112,7 @@
     {
       "path": "musher agent",
       "short": "See your agents, and run one on this machine",
-      "long": "See the organization's agents, and run one on a machine Musher does not host.\n\nlist and get say which agents there are, and how each is. run starts an agent\nfrom its spec. link and report say how one that already runs is.",
+      "long": "See the organization's agents, and run one on a machine Musher does not host.\n\nlist and get say which agents there are, and how each is. run starts an agent\nfrom its spec. link and report say how one that already runs is. access-report says\nwhat an agent reaches.",
       "usage": "musher agent [flags]",
       "arguments": [],
       "examples": [],
@@ -132,6 +132,83 @@
           "type": "bool",
           "default": "false",
           "usage": "help for agent",
+          "persistent": false,
+          "offerings": []
+        }
+      ]
+    },
+    {
+      "path": "musher agent access-report",
+      "short": "Say what an agent reaches",
+      "long": "Say what the agent that is signed in here reaches, and what access would help it.\n\nMembers of the organization read it on the agent's page, as the agent's own words.\nMusher checks none of it, and it gives the agent nothing.",
+      "usage": "musher agent access-report [flags]",
+      "arguments": [],
+      "examples": [],
+      "aliases": [],
+      "group": "",
+      "runnable": false,
+      "audience": "user",
+      "lifecycle": "one-shot",
+      "offerings": [
+        "FT-101"
+      ],
+      "operations": [],
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for access-report",
+          "persistent": false,
+          "offerings": []
+        }
+      ]
+    },
+    {
+      "path": "musher agent access-report update",
+      "short": "Say what this agent reaches, in place of what it said before",
+      "long": "Say which services this agent reaches, which of them do not work, and what access\nwould help it. This takes the place of everything the agent said before, so a\nservice that is left out is gone from its page.\n\nRun it signed in as the agent. Nobody else can speak for it. The file is YAML or\nJSON:\n\n  services:                     every service it reaches, or [] for none\n    - system: github            the service's key\n      name: GitHub              what people call it\n      state: WORKING            or NOT_WORKING, with problem: why\n      credential: GH_TOKEN      the name of the credential, never its value\n      access:\n        - resource: acme/site\n          accessLevel: READ_AND_CHANGE\n          basis: TRIED          or SYSTEM_SAID, or ASSUMED\n  suggestions:                  access that would help, if any\n    - system: linear\n      name: Linear\n      resource: The Web project\n      reason: To read the tickets it works on\n      impact: WOULD_HELP        or BLOCKED\n\nNever write a credential into it. Musher refuses a report with text that looks like\none, and keeps what it had. What Musher finds wrong is listed with its place in the\nfile.",
+      "usage": "musher agent access-report update [flags]",
+      "arguments": [],
+      "examples": [
+        {
+          "description": "",
+          "command": "musher agent access-report update --file access.yaml"
+        },
+        {
+          "description": "",
+          "command": "my-access-check | musher agent access-report update --file -"
+        }
+      ],
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "audience": "user",
+      "lifecycle": "one-shot",
+      "offerings": [
+        "FT-101"
+      ],
+      "operations": [
+        "list_organizations",
+        "report_agent_access"
+      ],
+      "flags": [
+        {
+          "name": "file",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "File with the report, or - for standard input",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for update",
           "persistent": false,
           "offerings": []
         }
