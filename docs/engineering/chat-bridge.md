@@ -29,7 +29,7 @@ musher hosted-agent chat-bridge run --harness hermes --key-file /run/secrets/cha
 | `MUSHER_CHAT_RELAY_URL` | The relay's address: `https`, with a path |
 | `--key-file`, `MUSHER_CHAT_KEY_FILE` | A file that holds the relay's key. The flag wins |
 | `MUSHER_CHAT_KEY` | The key itself, when no file is named |
-| `HERMES_HOME` | Where Hermes keeps its files. The bridge reads the key of Hermes's API from `.env` there, and keeps `musher-chat-bridge/hermes-runs.json` |
+| `HERMES_HOME` | Where Hermes keeps its files. The bridge reads the key of Hermes's API from `.env` there, keeps `musher-chat-bridge/hermes-runs.json`, and reads the agent's briefing from `.musher-agent/briefing.md` |
 | `OPENCLAW_STATE_DIR` | Where OpenClaw keeps its files. The bridge keeps two of its own in `musher-chat-bridge/` there: `openclaw-device.json`, the key pair that names it to OpenClaw, and `openclaw-threads.json` |
 | `OPENCLAW_GATEWAY_PASSWORD` | The password of OpenClaw's gateway |
 | `OPENCODE_PASSWORD` | The password of OpenCode's server, which listens on `127.0.0.1:4096`. The bridge keeps no file for OpenCode |
@@ -93,6 +93,9 @@ key, hand it over and drop it before the agent starts.
   discards what was lost, so that nothing old runs. A message that comes while Hermes starts waits for 20 seconds at
   most. When Hermes died in a run, it can keep the next one in the thread waiting for five minutes, because it holds the
   thread for the dead run and says nothing of it. The answer comes after that.
+- **Hermes is told the charter with every message.** Its HTTP API tells the agent only what a request says. When
+  `musher agent run` started Hermes, the briefing is in `.musher-agent/briefing.md` in Hermes's folder, and the bridge sends
+  it as `instructions`. It refuses the message when the file cannot be read, is empty, or is gone after it was there.
 - **A run of Hermes always gets an end.** One that shows no sign of work for 10 minutes is stopped and fails, unless it is
   queued behind another. When the events of a run break off, the bridge asks what became of it: it sends the end of a run
   that has ended, and goes on where the events broke off in one that has not. It never sends the message again, because

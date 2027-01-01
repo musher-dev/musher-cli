@@ -29,6 +29,8 @@ func ReaderOf(name string) Harness {
 		return NewCodex()
 	case "openclaw":
 		return NewOpenClaw()
+	case "hermes":
+		return NewHermes()
 	default:
 		return NewClaudeCode()
 	}

@@ -38,8 +38,8 @@ nothing of a person who asks the CLI to start one.
    says so for each field. The credentials the agent has decide what it can reach.
 8. **The harness stays the person's.** Its sign-in, settings, configuration folder and permissions are left as they are. What
    the person types after `--` is passed on as it is.
-9. **A document's text is data.** The command is a list of arguments and no shell reads it. The text goes in a file, so it
-   is in no list of processes. The files of a run are in a folder of their own in the runtime directory, which only this
+9. **A document's text is data.** The command is a list of arguments and no shell reads it. The text goes in a file, or for
+   Hermes in a variable, so it is in no list of processes. The files of a run are in a folder of their own in the runtime directory, which only this
    user can read, and are removed when the harness ends.
 10. **Nobody else can put a file in the place of the briefing.** Every folder from ours down to the run's belongs to this
     user, is no link, and can be written by nobody else. Those above belong to this user or to root, and one that others
@@ -54,7 +54,8 @@ nothing of a person who asks the CLI to start one.
     The CLI then stops too, so that the shell gets its terminal back, and one `fg` wakes both.
 13. **The harness is told that it is briefed.** `MUSHER_AGENT_BRIEFED` in its environment holds the agent's slug, so that
     what the harness runs, such as a hook, can tell. A value that the CLI was itself started with is replaced. Nothing
-    else is added, except the variables that point OpenClaw to the settings of the run, and no credential.
+    else is added, except the variables that point OpenClaw to the settings of the run and the one that tells Hermes the
+    briefing, and no credential.
 14. **Musher is told how the agent is, if it can be.** The command signs the agent in as `agent link` does, before the
     harness starts, and reports beside it as `agent report` does. It waits for a person only where one can approve, and
     tells them first what Musher will show and to whom. Failing is a warning, and never keeps an agent from starting or
@@ -69,8 +70,8 @@ nothing of a person who asks the CLI to start one.
 17. **A harness may be started without a spec, only when asked.** An image starts every hosted agent in one way, and some
     have no spec. With `--allow-no-spec` a file that is empty or not there starts the harness as it starts by itself:
     nothing is added, Musher is left out, and the first line says that it is told no charter. Point 6 stays for a spec
-    that is there. A briefing that a killed run left for OpenClaw is removed first, by the same rules as a run
-    takes it over, so that the line is true. It speaks of new conversations there, because OpenClaw saves what an older one was told.
+    that is there. A briefing that a killed run left for OpenClaw or Hermes is removed first, by the same rules as a run
+    takes it over, so that the line is true. It speaks of new conversations there, because both save what an older one was told.
     Without the flag a missing spec starts nothing, so a wrong path cannot lose a charter unseen.
 18. **OpenClaw may run on its own settings alone, only when asked.** A run's own settings cannot be changed while it runs, and
     the owner of a hosted agent could then no longer choose its model or add a server in its Control UI. With
@@ -158,6 +159,39 @@ charter was in a new conversation, the next message of the same one, an older on
 subagent. Version 2026.12.24 keeps the first text of a conversation that began without the
 charter, and adds the charter as an update to it.
 
+### How Hermes is told
+
+Hermes has no argument and no file of settings of a run that adds to what an agent is told. It has a variable:
+
+| | |
+| --- | --- |
+| In a terminal | `HERMES_EPHEMERAL_SYSTEM_PROMPT`, which Hermes adds after the person's own `SOUL.md`, and `--cli` |
+| As `gateway run` | The same variable, and `.musher-agent/briefing.md` in Hermes's folder, made for the run and removed with it. One run at a time holds it, as with OpenClaw |
+| The chat of a hosted agent | Hermes's HTTP API leaves the variable out. So the chat bridge reads that file before each message and sends it as the `instructions` of the request |
+| The person's own files | Untouched |
+
+**The briefing is then in the environment of Hermes and of what it starts.** Only the same user and root can read it there,
+who could read the file of another harness too. A charter is no secret, and point 9 keeps it out of the list of processes.
+
+An agent on Hermes is not started when:
+
+- **a conversation is resumed**, with `--continue` or `--resume`. One that began without the charter goes on without it, and
+  Hermes does not say which that is;
+- **it is asked for its other interface**, with `--tui`, which was not tried. `--cli` is there because a person's settings
+  can choose that one too;
+- **its `.env` or `config.yaml` names the variable.** That counts for more than what Hermes is started with, also when it is
+  empty, and Hermes says nothing. The same goes for the folder of a profile that `hermes profile use` chose, and for
+  the one of an organization, `/etc/hermes`;
+- **it is given another profile**, with `--profile`, because those files are then others;
+- **a gateway is asked for with anything but `gateway run`**, which would not run in this terminal. A gateway also gets
+  `--no-supervise` and `--external-supervisor`, without which Hermes's own image hands it to another program.
+
+The chat bridge refuses a message when the file cannot be read, is empty, or is gone after it was there. When there never was
+one, the agent was started without a spec, and is told nothing.
+
+This was tried with Hermes Agent 1.1.0 and a stand-in for its model that kept each request. The whole charter was in a new
+conversation, and in each message to the HTTP API that brought it.
+
 The exit code says how the harness ended:
 
 | Harness | Exit code |
@@ -199,6 +233,10 @@ The exit code says how the harness ended:
 - An agent that another starts, such as a subagent, is told only what its harness tells it.
 - OpenClaw reads the briefing for each conversation. If somebody removes the file while the gateway runs, new
   conversations go without it and nothing says so.
+- Whoever calls Hermes's HTTP API without the chat bridge has to send the charter, or the agent is not told it. That
+  includes pages of Hermes's own that use it. Channels such as Slack were not tried.
+- Hermes reads its `.env` at the start, where it is checked. One that names the variable later counts from the next start,
+  which is then refused, or earlier if Hermes reads the file again.
 - OpenClaw refuses to change its settings while it runs on those of a run. They are changed without musher.
 - Files that a person's own settings add with the hook's older names, `patterns` and `files`, are left out of a run, and the
   plan warns of that. Those in `paths` stay.
@@ -215,7 +253,8 @@ The exit code says how the harness ended:
 example agent with a saved one, and `TestEveryFieldIsAccountedFor` walks the agent schema. `TestBriefingIsTheSpecifications`
 holds the briefing to the vendored schema. `TestClaudeCodeRefusesToRunUntold` and `TestCodexRefusesToRunUntold` list the arguments that are refused, and
 `TestCodexIsNotStartedUntold` what else keeps an agent on Codex from starting. `TestOpenClawRefusesToRunUntold`, `TestOpenClawIsToldAllOfALongCharter`
-and `TestOpenClawIsNotStartedUntold` do the same for OpenClaw. `TestAgentRunWithoutASpec`, `TestASpecThatIsThereCounts` and
+and `TestOpenClawIsNotStartedUntold` do the same for OpenClaw, and `TestHermesRefusesToRunUntold` and `TestHermesIsNotStartedUntold` for Hermes. `TestEveryMessageBringsTheBriefing`
+holds the chat bridge to it, and `TestHermesWithoutASpecIsToldNothing` point 17. `TestAgentRunWithoutASpec`, `TestASpecThatIsThereCounts` and
 `TestNoSpecIsOnlyTakenWhenAsked` hold point 17, with `TestACharterEndsWithItsSpec`, which kills a run and starts again,
 `TestAnEarlierCharterIsNotTold` and `TestNoCharterIsOnlySaidWhenItIsSo`. `TestOpenClawOnItsOwnSettings`, `TestOpenClawThatItsOwnerKeepsUntold` and
 `TestOpenClawSaysWhatItsOwnSettingsDo` hold point 18.

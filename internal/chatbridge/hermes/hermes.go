@@ -38,6 +38,9 @@ const (
 type Options struct {
 	// Home is HERMES_HOME.
 	Home string
+	// Briefing is the file that has the agent's briefing, when it was given one. "" is none.
+	Briefing string
+
 	Emit func(event wire.Event)
 	// Say tells the person who reads the log about trouble. It never gets a text of a
 	// conversation.
@@ -52,6 +55,7 @@ type Hermes struct {
 	emit func(event wire.Event)
 	say  func(line string)
 	runs *runs
+	told *told
 	// turns are given to Run, which follows them.
 	turns chan turn
 	// doubt asks for a check at once.
@@ -84,6 +88,7 @@ func New(options *Options) *Hermes {
 		emit:      options.Emit,
 		say:       options.Say,
 		runs:      openRuns(filepath.Join(options.Home, "musher-chat-bridge", "hermes-runs.json"), options.Say),
+		told:      &told{path: options.Briefing},
 		turns:     make(chan turn),
 		doubt:     make(chan struct{}, 1),
 		approvals: map[string]approval{},
@@ -321,9 +326,19 @@ func (h *Hermes) Send(ctx context.Context, threadID, text, commandID string) (tu
 		return "", discardErr
 	}
 
+	body := map[string]any{"input": text, "session_id": threadID}
+
+	briefing, err := h.told.text()
+	if err != nil {
+		return "", err
+	}
+
+	if briefing != "" {
+		body["instructions"] = briefing
+	}
+
 	answer, err := h.call(ctx, &request{
-		method: http.MethodPost, path: "/v1/runs", body: map[string]any{"input": text, "session_id": threadID},
-		idempotencyKey: commandID,
+		method: http.MethodPost, path: "/v1/runs", body: body, idempotencyKey: commandID,
 	})
 	if err != nil {
 		return "", err

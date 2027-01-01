@@ -19,7 +19,7 @@ func TestOpenClawStanding(t *testing.T) {
 		"other words":     {version: "hello\n", want: Standing{Ready: unknown, SignedIn: unknown}},
 		"not there":       {err: errNotInstalled, want: Standing{Ready: bad(client.ReasonNotInstalled), SignedIn: unknown}},
 	} {
-		reader := &OpenClaw{ask: said{"--version": {stdout: test.version, err: test.err}}.claude().ask}
+		reader := &OpenClaw{versionOnly{version: openClawVersion, ask: said{"--version": {stdout: test.version, err: test.err}}.claude().ask}}
 
 		if got := reader.Standing(t.Context()); got != test.want {
 			t.Errorf("%s: got %+v, want %+v", name, got, test.want)

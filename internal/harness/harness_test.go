@@ -112,6 +112,7 @@ func TestSavedPlans(t *testing.T) {
 		arguments []string
 		codex     bool
 		openclaw  bool
+		hermes    bool
 	}{
 		"atlas":              {agent: "atlas"},
 		"atlas-with-a-desk":  {agent: "atlas", staffs: true},
@@ -134,6 +135,9 @@ func TestSavedPlans(t *testing.T) {
 		"openclaw-atlas":             {agent: "atlas", openclaw: true},
 		"openclaw-atlas-with-a-desk": {agent: "atlas", staffs: true, openclaw: true},
 		"openclaw-newcomer":          {agent: "newcomer", openclaw: true},
+
+		"hermes-atlas":               {agent: "atlas", hermes: true},
+		"hermes-gateway-with-a-desk": {agent: "atlas", staffs: true, hermes: true, arguments: []string{"gateway", "run"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -152,8 +156,13 @@ func TestSavedPlans(t *testing.T) {
 				chosen = harness.OpenClaw{}
 			}
 
+			home := codexHome
+			if given.hermes {
+				chosen, home = harness.Hermes{}, hermesHome
+			}
+
 			made, err := planOn(t, chosen, load(t, given.agent), desk,
-				&harness.Options{Home: codexHome, Gateway: gateway(), Arguments: given.arguments})
+				&harness.Options{Home: home, Gateway: gateway(), Arguments: given.arguments})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -191,6 +200,7 @@ func TestChoose(t *testing.T) {
 		{"codex", "Claude Code", "codex"},
 		{"", "OpenClaw", "openclaw"},
 		{"open-claw", "Codex", "openclaw"},
+		{"", "Hermes", "hermes"},
 		{"claude-code", "", "claude-code"},
 		{"", "", ""},
 		{"", "Gemini CLI", ""},
@@ -209,7 +219,7 @@ func TestChoose(t *testing.T) {
 		}
 
 		var refusal *clierrors.CLIError
-		if !errors.As(err, &refusal) || refusal.Code != clierrors.ExitUsage || !strings.Contains(refusal.Hint, "claude-code, codex, openclaw") {
+		if !errors.As(err, &refusal) || refusal.Code != clierrors.ExitUsage || !strings.Contains(refusal.Hint, "claude-code, codex, openclaw, hermes") {
 			t.Errorf("Choose(%q, %q) = %v; want a refusal that lists what there is", given.asked, given.stated, err)
 		}
 	}

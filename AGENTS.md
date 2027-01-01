@@ -124,6 +124,9 @@ depend on its environment, exit codes and documents.
 - **So can OpenClaw**, and it reads the briefing again for each conversation. The file keeps its name and path in every run,
   and OpenClaw is asked one thing at a time. Before raising a version it was tried with, try a new conversation, one from
   before a restart, a scheduled job, a subagent and a charter longer than its limits again.
+- **Hermes drops the briefing when its `.env` names `HERMES_EPHEMERAL_SYSTEM_PROMPT`**, and its HTTP API never tells it. So
+  `readHermes` looks for that name, and the chat bridge sends the briefing with every message or refuses the message. Before
+  raising the version it was tried with, try `--continue`, the `.env` of a profile, `/etc/hermes` and the HTTP API again.
 - **The terminal is the harness's while `agent run` has it running.** Say nothing on stderr meanwhile: it goes to the log,
   or waits until the harness ends. Do not pass Ctrl-C on, because the terminal gives it to both. Musher being away never
   keeps an agent from starting. A change to `service.Attend` needs `go test ./test/script -run TestAgentRun`, which uses a

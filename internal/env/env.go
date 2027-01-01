@@ -66,8 +66,10 @@ const (
 	// ChatKey is the key of that relay, and ChatKeyFile a file that holds it.
 	ChatKey     = "MUSHER_CHAT_KEY"
 	ChatKeyFile = "MUSHER_CHAT_KEY_FILE"
-	// HermesHome is where a Hermes agent keeps its files.
-	HermesHome = "HERMES_HOME"
+	// HermesHome is where a Hermes agent keeps its files, and HermesManagedDir where an
+	// organization keeps settings of Hermes that count for more.
+	HermesHome       = "HERMES_HOME"
+	HermesManagedDir = "HERMES_MANAGED_DIR"
 	// OpenClawStateDir is where an OpenClaw agent keeps its files, and OpenClawPassword
 	// the password of its gateway.
 	OpenClawStateDir = "OPENCLAW_STATE_DIR"

@@ -20,6 +20,7 @@ var unpublished = map[string]string{
 	ChatKeyFile:          "the chat bridge of a hosted agent",
 	CodexHome:            "Codex, whose variable it is",
 	HermesHome:           "the chat bridge of a hosted agent",
+	HermesManagedDir:     "Hermes, whose variable it is",
 	OpenClawStateDir:     "the chat bridge of a hosted agent",
 	OpenClawPassword:     "the chat bridge of a hosted agent",
 	OpenCodePassword:     "the chat bridge of a hosted agent",
