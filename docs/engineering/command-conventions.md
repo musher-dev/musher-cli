@@ -36,7 +36,9 @@ fails the test.
   keeps it as `customer`.
 - Nest a noun only when the thing cannot exist or be addressed alone. Never use more than two nouns.
 - A noun can be registered before a command uses it. Its `status` is then `planned`.
-- `agent` is who an agent is. `hosted-agent` is the runtime that runs it. They are two nouns.
+- An agent is one noun, `agent`, whether Musher runs it or it runs elsewhere
+  ([decision 0009](../decisions/0009-an-agent-is-one-noun-wherever-it-runs.md)). `hosted-agent` is only for what an
+  agent's image starts beside it.
 
 ### Standard verbs
 

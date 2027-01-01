@@ -1,11 +1,12 @@
-// Package agent makes the commands for an agent that runs outside Musher: the one that
-// starts it here, and those that tell Musher how it is.
+// Package agent makes `musher agent`: the commands that every agent of the organization has,
+// the one that starts an agent here, and those that tell Musher how one that runs here is.
 package agent
 
 import (
 	"context"
 	"log/slog"
 	"os/exec"
+	"slices"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -29,17 +30,36 @@ import (
 // so they do not look for an update of a binary that is in use.
 var besideAgent = meta.Lifecycle{Service: true, NoUpdates: true}
 
-// New makes `musher agent`, with more that other packages make.
-func New(factory kit.Factory, more ...*cobra.Command) *cobra.Command {
-	return meta.NeedsOffering(kit.NewNounCmd("agent", "See your agents, and run one on this machine",
+// New makes `musher agent`, with more that other packages make. hosting are the commands that
+// only an agent Musher runs has, which the slim edition lacks.
+func New(factory kit.Factory, hosting []*cobra.Command, more ...*cobra.Command) *cobra.Command {
+	short, long := "See your agents, and run one on this machine",
 		`See the organization's agents, and run one on a machine Musher does not host.
 
 list and get say which agents there are, and how each is. run starts an agent
 from its spec. link and report say how one that already runs is. access-report says
-what an agent reaches.`,
-		append([]*cobra.Command{
-			newAgentListCmd(factory), newAgentGetCmd(factory), newAgentLinkCmd(factory), newAgentReportCmd(factory), newAgentRunCmd(factory),
-		}, more...)...), meta.OfferingAgents)
+what an agent reaches.`
+	if len(hosting) > 0 {
+		short, long = "Create, run and manage your agents",
+			`Create, run and manage the organization's agents. Musher can run an agent, or you
+run it on a machine of your own.
+
+list and get work for both. create, update, stop, resume, restart and delete are
+for an agent that Musher runs. run starts one on this machine from its spec, and
+link and report say how one that already runs here is. access-report says what an
+agent reaches.`
+	}
+
+	for _, cmd := range hosting {
+		meta.NeedsOffering(cmd, meta.OfferingHosting)
+	}
+
+	commands := slices.Concat(hosting, []*cobra.Command{
+		newAgentListCmd(factory), newAgentGetCmd(factory),
+		newAgentLinkCmd(factory), newAgentReportCmd(factory), newAgentRunCmd(factory),
+	}, more)
+
+	return meta.NeedsOffering(kit.NewNounCmd("agent", short, long, commands...), meta.OfferingAgents)
 }
 
 // reportFlags holds the flags of a command that reports.

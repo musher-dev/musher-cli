@@ -167,7 +167,7 @@ var musher = architecture{
 		},
 		"internal/cli":             {"internal/cli/meta"},
 		"internal/cli/agent":       {"internal/cli/kit", "internal/cli/meta", "internal/cli/signin", "internal/cli/source"},
-		"internal/cli/agentaccess": {"internal/cli/kit"},
+		"internal/cli/agentaccess": {"internal/cli/kit", "internal/cli/meta"},
 		"internal/cli/auth":        {"internal/cli/kit", "internal/cli/meta", "internal/cli/signin"},
 		"internal/cli/catalog":     {"internal/cli/kit", "internal/cli/source"},
 		"internal/cli/config":      {"internal/cli/kit", "internal/cli/meta"},

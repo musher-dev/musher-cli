@@ -10,6 +10,7 @@ import (
 	"github.com/spf13/pflag"
 
 	"github.com/musher-dev/musher-cli/internal/cli/kit"
+	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/document"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
@@ -26,12 +27,12 @@ type accessReported struct {
 
 // New makes `musher agent access-report`.
 func New(factory kit.Factory) *cobra.Command {
-	return kit.NewNounCmd("access-report", "Say what an agent reaches",
+	return meta.NeedsOffering(kit.NewNounCmd("access-report", "Say what an agent reaches",
 		`Say what the agent that is signed in here reaches, and what access would help it.
 
 Members of the organization read it on the agent's page, as the agent's own words.
 Musher checks none of it, and it gives the agent nothing.`,
-		newUpdateCmd(factory))
+		newUpdateCmd(factory)), meta.OfferingAccessReports)
 }
 
 func newUpdateCmd(factory kit.Factory) *cobra.Command {

@@ -63,6 +63,14 @@ var MovedCommands = map[string]string{
 	"musher work":                  "musher desk work list --local",
 	"musher work list":             "musher desk work list --local",
 	"musher work get":              "musher desk work get <ref> --local",
+	"musher hosted-agent list":     "musher agent list",
+	"musher hosted-agent get":      "musher agent get <agent>",
+	"musher hosted-agent create":   "musher agent create <name>",
+	"musher hosted-agent update":   "musher agent update <agent>",
+	"musher hosted-agent stop":     "musher agent stop <agent>",
+	"musher hosted-agent resume":   "musher agent resume <agent>",
+	"musher hosted-agent restart":  "musher agent restart <agent>",
+	"musher hosted-agent delete":   "musher agent delete <agent>",
 }
 
 // movedTo is the new form of the command that a group was given as args, or "" when it

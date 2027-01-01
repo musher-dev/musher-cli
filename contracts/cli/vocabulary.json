@@ -12,7 +12,7 @@
     {"id": "agents", "title": "For agents"}
   ],
   "deferredGroups": [
-    {"id": "agent", "description": "Agents, the hosted agents that run them, and the AI clients people connect."},
+    {"id": "agent", "description": "Agents, and the AI clients people connect."},
     {"id": "assistant", "description": "Musher AI: its conversations, runs, tasks and memories."},
     {"id": "codebase", "description": "Codebases, their files and snapshots, and builds from source."},
     {"id": "connection", "description": "The kinds of connection an app uses, vendor accounts and exports."},
@@ -26,9 +26,9 @@
     {"name": "release", "plural": "releases", "status": "active", "group": "run", "parents": ["deployment"], "model": "Release"},
     {"name": "credential", "plural": "credentials", "status": "active", "group": "run", "parents": ["deployment"], "model": "GeneratedCredential", "customer": "generated password"},
     {"name": "replica", "plural": "replicas", "status": "active", "group": "run", "model": "Replica"},
-    {"name": "agent", "plural": "agents", "status": "active", "group": "run", "model": "Agent", "note": "Who the agent is. What runs it is a hosted-agent."},
+    {"name": "agent", "plural": "agents", "status": "active", "group": "run", "model": "Agent", "note": "An agent of the organization, whether Musher runs it or it runs elsewhere. Where it runs is a fact about it and no noun of its own."},
     {"name": "access-report", "plural": "access-reports", "status": "active", "group": "run", "parents": ["agent"], "model": null, "note": "What an agent says it reaches, in its own words. Each one takes the place of the last, and only the agent writes it."},
-    {"name": "hosted-agent", "plural": "hosted-agents", "status": "active", "group": "run", "model": "HostedAgent", "note": "The runtime Musher keeps for an agent. Who it is stays the agent."},
+    {"name": "hosted-agent", "plural": "hosted-agents", "status": "active", "group": "run", "model": "HostedAgent", "note": "Only what runs beside an agent in its image, and no person types it. People manage the agent with agent."},
     {"name": "chat-bridge", "plural": "chat-bridges", "status": "active", "group": "run", "parents": ["hosted-agent"], "model": null, "note": "What passes messages between a hosted agent and its members. An agent has one, and nobody creates it."},
     {"name": "environment", "plural": "environments", "status": "active", "group": "configure", "model": "DeploymentEnvironment"},
     {"name": "variable", "plural": "variables", "status": "active", "group": "configure", "model": "OrganizationVariable"},
@@ -71,12 +71,12 @@
     {"name": "revoke", "meaning": "End access that a key, link or invitation gives.", "insteadOf": ["invalidate"]}
   ],
   "domainVerbs": [
-    {"name": "restart", "nouns": ["deployment", "replica", "hosted-agent"], "reason": "It replaces running processes and changes no field, so update does not fit."},
+    {"name": "restart", "nouns": ["deployment", "replica", "agent"], "reason": "It replaces running processes and changes no field, so update does not fit."},
     {"name": "redeploy", "nouns": ["deployment"], "reason": "It starts a new release of the same version. A restart makes no release."},
     {"name": "rollback", "nouns": ["deployment"], "reason": "It returns to an earlier release, chosen from history and not by editing fields."},
     {"name": "suspend", "nouns": ["deployment"], "reason": "It stops the app and its compute charges and keeps its data. Delete would lose the data.", "opposite": "resume"},
-    {"name": "resume", "nouns": ["deployment", "hosted-agent"], "reason": "It starts a suspended app or a stopped hosted agent again. Create would make a second one.", "opposite": "suspend"},
-    {"name": "stop", "nouns": ["hosted-agent"], "reason": "It stops the agent and its compute charges and keeps its files. Stopped is the state that Musher shows for it, where an app is suspended. Resume starts it again. Delete would lose the files."},
+    {"name": "resume", "nouns": ["deployment", "agent"], "reason": "It starts a suspended app or a stopped agent again. Create would make a second one.", "opposite": "suspend"},
+    {"name": "stop", "nouns": ["agent"], "reason": "It stops the agent and its compute charges and keeps its files. Stopped is the state that Musher shows for it, where an app is suspended. Resume starts it again. Delete would lose the files."},
     {"name": "cancel", "nouns": ["deployment", "top-up"], "reason": "It stops something still in progress. Delete is for a thing that exists."},
     {"name": "retry", "nouns": ["deployment", "volume", "shared-volume"], "reason": "It runs a failed step again with the same input. No field changes."},
     {"name": "archive", "nouns": ["environment"], "reason": "It retires an environment and keeps its history. Delete would promise that it is gone."},

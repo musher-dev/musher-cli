@@ -2,10 +2,8 @@ package hosted
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -20,12 +18,12 @@ var run = clitest.Against(func(service clitest.Service) []*cobra.Command {
 	return Commands(kit.Factory{Service: service})
 })
 
-// fakeAgents is an organization with two hosted agents.
+// fakeAgents is an organization with two agents that Musher runs, and one that runs elsewhere.
 type fakeAgents struct {
 	clitest.Acme
 	clitest.Recorder
 
-	listErr error
+	listErr, templatesErr error
 	// starts are the states an agent goes through, one for each time it is read.
 	starts []client.HostedAgent
 	rate   string
@@ -34,7 +32,7 @@ type fakeAgents struct {
 
 func anAgent(id, name, phase string) client.HostedAgent {
 	return client.HostedAgent{
-		ID: id, DisplayName: name, Phase: phase, SpendCapMicros: 20 * micros,
+		ID: id, DisplayName: name, Phase: phase, SpendCapMicros: 20 * kit.Micros,
 		Template: client.HostedAgentTemplateRef{Slug: "openclaw"},
 		Harness:  client.HostedAgentHarness{Name: "OpenClaw", Version: "1.2"},
 		Model:    client.HostedAgentModelRef{Name: "anthropic/small", DisplayName: "Small"},
@@ -42,6 +40,13 @@ func anAgent(id, name, phase string) client.HostedAgent {
 }
 
 func someAgents() *fakeAgents { return &fakeAgents{rate: "0.0720", whole: true} }
+
+func (f *fakeAgents) ListAgents(context.Context, string, int, string) (*client.Page[client.Agent], error) {
+	return &client.Page[client.Agent]{Data: []client.Agent{
+		{ID: "roster-1", Slug: "atlas-support", DisplayName: "Atlas", RunsOnHostedAgentID: "agent-1"},
+		{ID: "roster-2", Slug: "ada", DisplayName: "Ada"},
+	}}, nil
+}
 
 func (f *fakeAgents) ListHostedAgents(context.Context, string, int, string) (*client.Page[client.HostedAgent], error) {
 	if f.listErr != nil {
@@ -67,25 +72,11 @@ func (f *fakeAgents) GetHostedAgent(context.Context, string, string) (*client.Ho
 	return &now, nil
 }
 
-func (f *fakeAgents) GetHostedAgentUsage(_ context.Context, _, _ string, from, _ time.Time) (*client.HostedAgentUsage, error) {
-	if from.Day() != 1 || from.Hour() != 0 || from.Location() != time.UTC {
-		return nil, errors.New("the month does not begin there")
+func (f *fakeAgents) ListHostedAgentTemplates(context.Context, string) ([]client.HostedAgentTemplate, error) {
+	if f.templatesErr != nil {
+		return nil, f.templatesErr
 	}
 
-	usage := &client.HostedAgentUsage{SpentThisMonthMicros: 1_500_000}
-	usage.Totals.Requests = 42
-
-	return usage, nil
-}
-
-func (f *fakeAgents) GetHostedAgentCost(context.Context, string, string, time.Time, time.Time) (*client.HostedAgentCost, error) {
-	return &client.HostedAgentCost{
-		Compute: client.HostedAgentCostPart{AmountMicros: 3_000_000, Unit: "usd"},
-		Storage: client.HostedAgentCostPart{AmountMicros: 900, Unit: "usd"},
-	}, nil
-}
-
-func (f *fakeAgents) ListHostedAgentTemplates(context.Context, string) ([]client.HostedAgentTemplate, error) {
 	return []client.HostedAgentTemplate{
 		{ID: "tpl-1", Slug: "openclaw", Name: "OpenClaw", Harness: client.HostedAgentHarness{Name: "OpenClaw", Version: "1.2"}},
 		{ID: "tpl-2", Slug: "hermes", Name: "Hermes", Harness: client.HostedAgentHarness{Name: "Hermes", Version: "3"}},
@@ -155,6 +146,8 @@ func TestChanges(t *testing.T) {
 		"stop Atlas --yes":                                                               "stop agent-1",
 		"resume Balto --no-wait":                                                         "resume agent-2",
 		"restart atlas":                                                                  "restart agent-1",
+		"restart atlas-support":                                                          "restart agent-1",
+		"stop agent-2 --yes":                                                             "stop agent-2",
 		"delete Atlas --yes":                                                             "delete agent-1",
 	})
 }
@@ -179,32 +172,33 @@ func TestNothingIsChangedUnasked(t *testing.T) {
 		"delete Atlas":                        clierrors.ExitConfirmation,
 		"delete nope --yes":                   clierrors.ExitNotFound,
 		"restart nope":                        clierrors.ExitNotFound,
+		"stop Ada --yes":                      clierrors.ExitUsage,
+		"delete ada --yes":                    clierrors.ExitUsage,
 	})
 }
 
-func TestListAndGet(t *testing.T) {
-	stdout, _, err := run(t, someAgents(), "list")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	clitest.WantAll(t, stdout, "Atlas", "running", "openclaw", "Small", "$20.00", "stopped (spend cap)")
-
-	stdout, _, err = run(t, someAgents(), "get", "atlas")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	clitest.WantAll(t, stdout, "$1.50 of $20.00 this month", "42 this month", "$3.00 this month", "less than $0.01 this month", "Small (anthropic/small)")
+// TestOneThatRunsElsewhere is told apart from an agent that is not there.
+func TestOneThatRunsElsewhere(t *testing.T) {
+	_, _, err := run(t, someAgents(), "restart", "ada")
+	clitest.WantCLIError(t, err, clierrors.ExitUsage, "Ada runs elsewhere", "where the agent runs")
 }
 
-// TestSwitchedOff holds a 404 on the list to what it means. It is no missing agent.
+// TestOneThatMayNotBeSeen is one whose agent the caller sees, and not what runs it.
+func TestOneThatMayNotBeSeen(t *testing.T) {
+	api := someAgents()
+	api.listErr = &client.HTTPStatusError{Status: 403}
+
+	_, _, err := run(t, api, "restart", "Atlas")
+	clitest.WantCLIError(t, err, clierrors.ExitPermission, "may not see what runs Atlas", "admin")
+}
+
+// TestSwitchedOff holds a 404 on the templates to what it means. It is no missing agent.
 func TestSwitchedOff(t *testing.T) {
 	api := someAgents()
-	api.listErr = &client.HTTPStatusError{Status: 404}
+	api.templatesErr = &client.HTTPStatusError{Status: 404}
 
-	_, _, err := run(t, api, "list")
-	clitest.WantCLIError(t, err, clierrors.ExitNotFound, "no hosted agents", "--org")
+	_, _, err := run(t, api, "create", "Nova", "--template", "openclaw", "--spend-cap", "20", "--yes")
+	clitest.WantCLIError(t, err, clierrors.ExitNotFound, "Musher runs no agents", "--org")
 }
 
 func TestMissingChoicesAreListed(t *testing.T) {
@@ -256,7 +250,7 @@ func TestCreateWaitsUntilItCanAnswer(t *testing.T) {
 		"cannot answer":  {deaf, clierrors.ExitTimeout, []string{"Its gateway does not answer.", "goes on without"}},
 		"failed": {
 			anAgent("agent-3", "Nova", client.HostedFailed), clierrors.ExitGeneral,
-			[]string{"did not start", "hosted-agent get agent-3"},
+			[]string{"did not start", "agent get agent-3"},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -277,7 +271,7 @@ func TestCreateWaitsUntilItCanAnswer(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	clitest.WantAll(t, stdout+stderr, "Created Nova. It is up", "hosted-agent get agent-3")
+	clitest.WantAll(t, stdout+stderr, "Created Nova. It is up", "agent get agent-3")
 }
 
 func TestRefusedChange(t *testing.T) {
