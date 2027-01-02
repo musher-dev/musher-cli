@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/musher-dev/musher-cli/internal/env"
@@ -94,9 +95,50 @@ func TestAHarnessBesideAConnectionIsReadyWhenItAnswersThere(t *testing.T) {
 	// What is known to be wrong already says more.
 	answers, harness.standing.Ready = false, bad(healthreport.ReasonNotInstalled)
 
+	if got := beside.Standing(t.Context()).Ready; got != bad(healthreport.ReasonNotAnswering) {
+		t.Errorf("before its program is asked again: %+v", got)
+	}
+
+	beside = Beside(harness, func() bool { return answers })
+
 	if got := beside.Standing(t.Context()).Ready; got != bad(healthreport.ReasonNotInstalled) {
 		t.Errorf("not installed: %+v", got)
 	}
+}
+
+func TestTheProgramBesideAConnectionIsStartedNowAndThen(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		harness := workingWell()
+		harness.standing.SignedIn = unknown // as of each harness beside a connection
+		monitor := testMonitor(t, Beside(harness, func() bool { return true }), t.TempDir())
+
+		for range 15 {
+			monitor.Read(t.Context())
+			time.Sleep(time.Minute)
+		}
+
+		if harness.standingRead != 1 {
+			t.Errorf("asked %d times in 15 minutes", harness.standingRead)
+		}
+
+		monitor.Read(t.Context())
+
+		if harness.standingRead != 2 {
+			t.Errorf("asked %d times after them", harness.standingRead)
+		}
+
+		harness.standing.Ready = bad(healthreport.ReasonNotInstalled)
+
+		time.Sleep(standingLasts)
+		monitor.Read(t.Context())
+		monitor.Read(t.Context())
+
+		if harness.standingRead != 4 {
+			t.Errorf("asked %d times, and one that is not there is looked for each time", harness.standingRead)
+		}
+	})
 }
 
 func TestAHarnessIsAskedWithoutTheKeysOfMusher(t *testing.T) {

@@ -6,10 +6,13 @@ import (
 	"io"
 	"net/http"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/musher-dev/musher-cli/internal/agenthealth"
 	"github.com/musher-dev/musher-cli/internal/chatbridge"
@@ -128,16 +131,19 @@ func TestReportsGoOnSoonAfterTheyAreTurnedOn(t *testing.T) {
 
 				time.Sleep(12 * time.Hour)
 
-				before := len(server.Calls())
-
-				time.Sleep(10 * time.Minute)
-
-				if since := len(server.Calls()) - before; since == 0 {
-					t.Error("it does not ask within ten minutes")
-				}
-
 				stop()
 				<-ended
+
+				calls := server.Calls()
+				if len(calls) < 12*60/5 {
+					t.Errorf("asked %d times in 12 hours", len(calls))
+				}
+
+				for index := 1; index < len(calls); index++ {
+					if wait := calls[index].At.Sub(calls[index-1].At); wait > 5*time.Minute {
+						t.Errorf("it waited %v", wait)
+					}
+				}
 
 				if said := log.String(); strings.Count(said, "Health reports:") != 1 || strings.Contains(said, "secret") {
 					t.Errorf("said %q", said)
@@ -163,6 +169,105 @@ func TestReportsEndWhenNobodyTakesThemAnyMore(t *testing.T) {
 			if len(server.Calls()) != 1 || !strings.Contains(log.String(), "ended") {
 				t.Errorf("sent %d, and said %q", len(server.Calls()), log.String())
 			}
+		})
+	}
+}
+
+// chatting is a harness that keeps in touch, and can have a fault when it is asked how it
+// is by what reports.
+type chatting struct {
+	answering
+
+	faulty bool
+}
+
+func (*chatting) Run(ctx context.Context) { <-ctx.Done() }
+
+func (c *chatting) Ready() bool {
+	if c.faulty && strings.Contains(string(debug.Stack()), "agenthealth") {
+		panic("a fault of the reporter's")
+	}
+
+	return true
+}
+
+func (*chatting) CreateThread(context.Context) (string, error) { return "t1", nil }
+
+// TestChatGoesOnWhateverBecomesOfAReport sends a command once a report had the time to fail.
+func TestChatGoesOnWhateverBecomesOfAReport(t *testing.T) {
+	hang := func(request *http.Request) (*http.Response, error) {
+		<-request.Context().Done()
+
+		return nil, request.Context().Err()
+	}
+
+	for name, test := range map[string]struct {
+		report bridgetest.Answer
+		faulty bool
+		says   string
+	}{
+		"fails":   {bridgetest.Status(http.StatusInternalServerError), false, "Musher answered the report with 500"},
+		"refused": {bridgetest.Status(http.StatusUnauthorized), false, "Musher does not accept the chat key"},
+		"over":    {bridgetest.Status(http.StatusGone), false, "ended. The agent is over"},
+		"hangs":   {hang, false, "Musher's relay cannot be reached"},
+		"faulty":  {bridgetest.Status(http.StatusInternalServerError), true, "ended by a fault of this program"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			place(t)
+
+			synctest.Test(t, func(t *testing.T) {
+				commands, stream := io.Pipe()
+				log := &bridgetest.Log{}
+				link, server := linkTo(t, log, func(request *http.Request) (*http.Response, error) {
+					switch request.Method {
+					case http.MethodPut:
+						return test.report(request)
+					case http.MethodPost:
+						return bridgetest.Status(http.StatusNoContent)(request)
+					default:
+						context.AfterFunc(request.Context(), func() { _ = stream.CloseWithError(request.Context().Err()) })
+
+						return bridgetest.Stream(commands)(request)
+					}
+				})
+				ctx, stop := context.WithCancel(t.Context())
+				ended := make(chan struct{})
+
+				go func() {
+					defer close(ended)
+
+					runBeside(ctx, link, &chatting{faulty: test.faulty}, "hermes", log.Say)
+				}()
+
+				// The stream gives up when it is silent for long, so this is less than that.
+				time.Sleep(40 * time.Second)
+
+				id := uuid.NewString()
+				if _, err := io.WriteString(stream, "data: {\"commandId\":\""+id+"\",\"type\":\"thread.create\"}\n\n"); err != nil {
+					t.Fatal(err)
+				}
+
+				time.Sleep(time.Second)
+
+				answered := 0
+
+				for _, call := range server.Calls() {
+					if call.Request.Method == http.MethodPost && strings.Contains(string(call.Body), id) {
+						answered++
+					}
+				}
+
+				if answered != 1 {
+					t.Errorf("the command was answered %d times", answered)
+				}
+
+				if said := log.String(); strings.Count(said, test.says) != 1 {
+					t.Errorf("said %q", said)
+				}
+
+				stop()
+				<-ended
+			})
 		})
 	}
 }

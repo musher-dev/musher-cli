@@ -144,17 +144,22 @@ func runChatBridge(cmd *cobra.Command, flags *bridgeFlags) error {
 	})
 
 	driver := settings.driver(link.Emit, say)
+	runBeside(ctx, link, driver, settings.harness, say)
+
+	return nil
+}
+
+// runBeside passes on chat until ctx ends, and reports how the agent is meanwhile.
+func runBeside(ctx context.Context, link *relay.Relay, driver chatbridge.Driver, name string, say func(line string)) {
 	reporting, stopReporting := context.WithCancel(ctx)
 
 	var reports sync.WaitGroup
 
-	reports.Go(func() { reportHealth(reporting, link, driver, settings.harness, say) })
+	reports.Go(func() { reportHealth(reporting, link, driver, name, say) })
 
 	chatbridge.Run(ctx, link, driver)
 	stopReporting()
 	reports.Wait()
-
-	return nil
 }
 
 // settings are what the bridge needs to run.

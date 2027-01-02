@@ -128,9 +128,16 @@ differences:
   image gives the harness another one than the bridge, and only the home is the same. The note has a state, a reason from
   a closed set and a time. Without one, the report leaves the charter out.
 - **The files of conditions stay in the runtime directory.** Supervisors write them there already, by the rule below.
-- **No answer makes it wait for more than five minutes, but a key that is refused.** Musher mails about an agent that is
-  silent for fifteen minutes, so one that was told "not now" must ask again sooner than that.
-- **Chat does not depend on it.** What goes wrong with a report is said in the log, and the bridge goes on.
+- **After "not now" it asks again within five minutes**: when Musher takes no reports of the agent (404), has it as
+  stopped (409), is overloaded (429), fails (5xx) or cannot be reached. Musher mails about an agent that is silent for
+  fifteen minutes, so reports have to go on sooner than that.
+- **It waits for up to an hour** when the key is refused (401, 403) or the report is (413, 422), which trying again does
+  not mend, and when Musher itself asks for longer: with `Retry-After`, or in its answer to a report it took.
+- **It ends** when the agent is over (410), or a reporter that started later took over. The bridge goes on, so nothing
+  starts the reports again before the bridge itself starts again.
+- **The harness is asked for its version every fifteen minutes**, because that starts its program.
+- **Chat does not depend on it.** What goes wrong with a report is said in the log, a fault of the reporter's own
+  included, and the bridge goes on.
 
 Musher takes no reports of OpenCode, so its bridge sends none.
 

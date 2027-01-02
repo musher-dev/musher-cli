@@ -2,6 +2,7 @@ package hostedagent
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/musher-dev/musher-cli/internal/agenthealth"
 	"github.com/musher-dev/musher-cli/internal/buildinfo"
@@ -28,6 +29,13 @@ func readerOf(name string) agenthealth.Harness {
 // reportHealth tells Musher how the agent is until ctx ends. Chat does not depend on it:
 // whatever goes wrong is said, and the bridge goes on.
 func reportHealth(ctx context.Context, link *relay.Relay, driver chatbridge.Driver, name string, say func(line string)) {
+	// A fault here would otherwise end the whole program, and chat with it.
+	defer func() {
+		if fault := recover(); fault != nil {
+			say(fmt.Sprintf("Health reports: ended by a fault of this program, and chat goes on: %v", fault))
+		}
+	}()
+
 	reader := readerOf(name)
 	if reader == nil {
 		return
