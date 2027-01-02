@@ -19,25 +19,9 @@ type AgentHostAPI interface {
 // AgentHostPlan is an agent that Musher is about to run, for a person to agree to.
 type AgentHostPlan struct {
 	HostedAgentPlan
-
-	// Asks are the keys that the agent's spec asks for, the ones its job needs first.
-	Asks []KeyAsk
+	KeyPlan
 
 	agentID string
-	// hasSpec is whether it has one. An agent without takes any key.
-	hasSpec bool
-	keys    []client.StartingKey
-}
-
-// KeyAsk is a key that an agent's spec asks for. Its texts are the spec's own.
-type KeyAsk struct {
-	// Name is what the agent reads the key as.
-	Name string
-	// System is the service it is for, or "".
-	System string
-	// Purpose is why, or "".
-	Purpose    string
-	IsRequired bool
 }
 
 // PlanAgentHosting finds an agent that is self-hosted, and what having Musher run it takes.
@@ -64,7 +48,7 @@ func (s *Service) PlanAgentHosting(
 		return nil, err
 	}
 
-	plan := &AgentHostPlan{HostedAgentPlan: *made, agentID: entry.Agent.ID}
+	plan := &AgentHostPlan{HostedAgentPlan: *made, of: made.Name, agentID: entry.Agent.ID}
 
 	return plan, s.addAsks(ctx, plan)
 }
@@ -95,36 +79,9 @@ func (s *Service) addAsks(ctx context.Context, plan *AgentHostPlan) error {
 		return Failure("Could not read which keys "+plan.Name+" needs", err)
 	}
 
-	plan.hasSpec = setup.Revision != nil
-
-	for _, step := range setup.Steps {
-		if step.Kind == client.SetupCredential {
-			plan.Asks = append(plan.Asks, KeyAsk{
-				Name: step.Subject, System: orEmpty(step.System), Purpose: orEmpty(step.Purpose), IsRequired: step.IsRequired,
-			})
-		}
-	}
-
-	slices.SortStableFunc(plan.Asks, func(one, other KeyAsk) int {
-		switch {
-		case one.IsRequired == other.IsRequired:
-			return 0
-		case one.IsRequired:
-			return -1
-		default:
-			return 1
-		}
-	})
+	plan.hasSpec, plan.Asks = setup.Revision != nil, askedIn(setup)
 
 	return nil
-}
-
-func orEmpty(text *string) string {
-	if text == nil {
-		return ""
-	}
-
-	return *text
 }
 
 // CheckKey refuses a key that this start could not give the agent: one of a template that
@@ -134,48 +91,7 @@ func (p *AgentHostPlan) CheckKey(name string) error {
 		return clierrors.UsageFailure("An agent can't be given keys on "+p.Template.Name, "Leave the keys out, or choose another --template")
 	}
 
-	if !p.hasSpec || slices.ContainsFunc(p.Asks, func(ask KeyAsk) bool { return ask.Name == name }) {
-		return nil
-	}
-
-	names := make([]string, 0, len(p.Asks))
-	for index := range p.Asks {
-		names = append(names, wording.Printable(p.Asks[index].Name))
-	}
-
-	hint := "Its spec asks for no key"
-	if len(names) > 0 {
-		hint = "It asks for: " + strings.Join(names, ", ")
-	}
-
-	return clierrors.UsageFailure(p.Name+"'s spec asks for no key named "+name, hint)
-}
-
-// Give has the agent start with a key. An empty one is as good as none.
-func (p *AgentHostPlan) Give(name, value string) {
-	if value == "" {
-		return
-	}
-
-	key := client.StartingKey{EnvironmentVariable: name, Value: value}
-
-	for index := range p.Asks {
-		if p.Asks[index].Name == name {
-			key.Service = p.Asks[index].System
-		}
-	}
-
-	p.keys = append(p.keys, key)
-}
-
-// Given are the names of the keys it starts with.
-func (p *AgentHostPlan) Given() []string {
-	names := make([]string, 0, len(p.keys))
-	for index := range p.keys {
-		names = append(names, p.keys[index].EnvironmentVariable)
-	}
-
-	return names
+	return p.KeyPlan.CheckKey(name)
 }
 
 // Missing are the keys that its job needs and that it would start without.

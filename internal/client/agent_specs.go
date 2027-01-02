@@ -118,11 +118,13 @@ func (c *Client) GetOrganizationFeatures(ctx context.Context, orgID string) (*Or
 const (
 	SetupCredential    = "CREDENTIAL"
 	SetupActsAsRequest = "ACTS_AS_REQUEST"
+	SetupChannel       = "CHANNEL"
 )
 
 // Whether a setup step is done. NOT_KNOWN is a step that nobody told Musher about.
 const (
 	SetupToDo       = "TO_DO"
+	SetupDone       = "DONE"
 	SetupNotWorking = "NOT_WORKING"
 	SetupNotKnown   = "NOT_KNOWN"
 )

@@ -38,7 +38,8 @@ func newProgram() *cli.Program {
 			}},
 			{ID: groupRun, Title: "Run:", Commands: []*cobra.Command{
 				deployment.New(factory), deployment.NewStatus(factory), deployment.NewLogs(factory), deployment.NewReplica(factory),
-				agent.New(factory, hosted.Commands(factory), append(agentoverview.Commands(factory), agentaccess.New(factory))...), hostedagent.New(),
+				agent.New(factory, hosted.Commands(factory),
+					append(agentoverview.Commands(factory), agentaccess.New(factory), hosted.NewSetupCmd(factory))...), hostedagent.New(),
 			}},
 			{ID: groupConfigure, Title: "Configure:", Commands: []*cobra.Command{
 				configure.NewEnvironment(factory), configure.NewVariable(factory), configure.NewCustomDomain(factory),

@@ -40,7 +40,7 @@ working until you stop it, so stop it once this one is up.
 The agent starts with the keys that you give it. --key takes one from your
 environment, and --key-file reads one from a file. In a terminal it asks for each
 key that the agent's spec needs and that you did not give, and an empty answer
-leaves it out. You can give a key later, on the agent's Access tab in the Console.
+leaves it out. You can give a key later, with 'musher agent setup'.
 
 It shows what it will do and what that costs, and asks before it starts anything.
 Without a terminal it needs --yes. --spend-cap is for what the agent's model calls
@@ -76,7 +76,12 @@ beside that.` + kit.WaitsHelp,
 				return kit.Confirmation{}, err //nolint:wrapcheck // the use case says what failed
 			}
 
-			if err := keys.give(made, kit.AskerFor(c.Out)); err != nil {
+			ask := kit.AskerFor(c.Out)
+			if !made.Template.TakesServiceTokens {
+				ask = nil
+			}
+
+			if err := keys.give(made, neededOf(made.Asks), ask); err != nil {
 				return kit.Confirmation{}, err
 			}
 
@@ -101,7 +106,7 @@ func nowHosted(out *output.Writer, agent *client.HostedAgent, missing []string) 
 	out.Info("Stop the copy you run yourself, or both work as %s", agent.DisplayName)
 
 	if len(missing) > 0 {
-		out.Info("It needs %s. Give it on the agent's Access tab in the Console", strings.Join(missing, ", "))
+		out.Info("It needs %s. Give it with 'musher agent setup %s'", strings.Join(missing, ", "), agent.ID)
 	}
 }
 
@@ -178,19 +183,31 @@ func (f *keyFlags) check() error {
 	return nil
 }
 
-// give has the agent start with each key, and asks for the ones it needs when there is
-// somebody to ask.
-func (f *keyFlags) give(plan *platform.AgentHostPlan, ask platform.ParameterAsker) error {
+// keyTaker is an agent that is about to get keys.
+type keyTaker interface {
+	// CheckKey refuses a key that it can't be given.
+	CheckKey(name string) error
+	Give(name, value string)
+}
+
+// neededOf are the keys among them that the agent's job needs.
+func neededOf(asks []platform.KeyAsk) []platform.KeyAsk {
+	return slices.DeleteFunc(slices.Clone(asks), func(ask platform.KeyAsk) bool { return !ask.IsRequired })
+}
+
+// give has the agent get each key, and asks for the wanted ones that were not given when there
+// is somebody to ask.
+func (f *keyFlags) give(taker keyTaker, wanted []platform.KeyAsk, ask platform.ParameterAsker) error {
 	given := slices.Concat(f.fromEnvironment, slices.Sorted(maps.Keys(f.files)))
 
 	for _, name := range given {
-		if err := plan.CheckKey(name); err != nil {
+		if err := taker.CheckKey(name); err != nil {
 			return err //nolint:wrapcheck // it says what to give
 		}
 	}
 
 	for _, name := range f.fromEnvironment {
-		plan.Give(name, env.Get(name))
+		taker.Give(name, env.Get(name))
 	}
 
 	for _, name := range given[len(f.fromEnvironment):] {
@@ -199,28 +216,28 @@ func (f *keyFlags) give(plan *platform.AgentHostPlan, ask platform.ParameterAske
 			return err
 		}
 
-		plan.Give(name, value)
+		taker.Give(name, value)
 	}
 
-	if ask == nil || !plan.Template.TakesServiceTokens {
+	if ask == nil {
 		return nil
 	}
 
-	for index := range plan.Asks {
-		wanted := &plan.Asks[index]
-		if !wanted.IsRequired || slices.Contains(given, wanted.Name) {
+	for index := range wanted {
+		key := &wanted[index]
+		if slices.Contains(given, key.Name) {
 			continue
 		}
 
 		value, err := ask(&client.DeployField{
-			Name: wanted.Name, Label: "Key " + wording.Printable(wanted.Name) + ", or nothing to give it later",
-			Description: wording.OneLine(wanted.Purpose), Sensitive: true,
+			Name: key.Name, Label: "Key " + wording.Printable(key.Name) + ", or nothing to give it later",
+			Description: wording.OneLine(key.Purpose), Sensitive: true,
 		})
 		if err != nil {
 			return err
 		}
 
-		plan.Give(wanted.Name, value)
+		taker.Give(key.Name, value)
 	}
 
 	return nil

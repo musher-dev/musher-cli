@@ -238,33 +238,13 @@ func leftToDo(name string, setup *client.AgentSetup) []string {
 
 	for index := range setup.Steps {
 		if step := &setup.Steps[index]; step.IsRequired {
-			if text := stepText(step); text != "" {
-				lines = append(lines, "  "+text)
+			if what, standing := kit.SetupStep(step); step.Status == client.SetupToDo {
+				lines = append(lines, "  "+what)
+			} else if step.Status != client.SetupDone {
+				lines = append(lines, "  "+what+" ("+standing+")")
 			}
 		}
 	}
 
 	return lines
-}
-
-// stepText is what a person does for a step, or "" for one that is done.
-func stepText(step *client.AgentSetupStep) string {
-	what := "Approve or refuse its request to act for its sponsor"
-	if step.Kind == client.SetupCredential {
-		what = "Give it " + wording.OneLine(step.Subject)
-		if step.Purpose != nil {
-			what += ": " + wording.OneLine(*step.Purpose)
-		}
-	}
-
-	switch step.Status {
-	case client.SetupToDo:
-		return what
-	case client.SetupNotWorking:
-		return what + " (the one it has does not work)"
-	case client.SetupNotKnown:
-		return what + " (it has not said whether it has it)"
-	default:
-		return ""
-	}
 }

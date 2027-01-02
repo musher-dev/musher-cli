@@ -112,7 +112,7 @@
     {
       "path": "musher agent",
       "short": "Create, run and manage your agents",
-      "long": "Create, run and manage the organization's agents. Musher can run an agent, or you\nrun it on a machine of your own.\n\nlist and get work for both. create, update, stop, resume, restart and delete are\nfor an agent that Musher runs, and host has Musher run one of yours. run starts one\non this machine from its spec, and link and report say how one that already runs\nhere is. access-report says what an agent reaches.",
+      "long": "Create, run and manage the organization's agents. Musher can run an agent, or you\nrun it on a machine of your own.\n\nlist, get and setup work for both: setup does what is left before an agent can do\nits job. create, update, stop, resume, restart and delete are\nfor an agent that Musher runs, and host has Musher run one of yours. run starts one\non this machine from its spec, and link and report say how one that already runs\nhere is. access-report says what an agent reaches.",
       "usage": "musher agent [flags]",
       "arguments": [],
       "examples": [],
@@ -430,7 +430,7 @@
     {
       "path": "musher agent host",
       "short": "Have Musher run an agent you run yourself",
-      "long": "Have Musher run an agent that you run yourself, and wait until it is up. This costs\nmoney. It stays the same agent, with its name, its history and its desk. Its\nsponsor or an admin may do it.\n\nFiles and memory on the agent's own computer stay there. The copy you run goes on\nworking until you stop it, so stop it once this one is up.\n\nThe agent starts with the keys that you give it. --key takes one from your\nenvironment, and --key-file reads one from a file. In a terminal it asks for each\nkey that the agent's spec needs and that you did not give, and an empty answer\nleaves it out. You can give a key later, on the agent's Access tab in the Console.\n\nIt shows what it will do and what that costs, and asks before it starts anything.\nWithout a terminal it needs --yes. --spend-cap is for what the agent's model calls\nmay cost in a month, in dollars of Musher credit. Compute and storage are billed\nbeside that.\n\nIt waits until the change is done and fails if the change does. --no-wait returns\nat once. Stopping the command does not stop the change.",
+      "long": "Have Musher run an agent that you run yourself, and wait until it is up. This costs\nmoney. It stays the same agent, with its name, its history and its desk. Its\nsponsor or an admin may do it.\n\nFiles and memory on the agent's own computer stay there. The copy you run goes on\nworking until you stop it, so stop it once this one is up.\n\nThe agent starts with the keys that you give it. --key takes one from your\nenvironment, and --key-file reads one from a file. In a terminal it asks for each\nkey that the agent's spec needs and that you did not give, and an empty answer\nleaves it out. You can give a key later, with 'musher agent setup'.\n\nIt shows what it will do and what that costs, and asks before it starts anything.\nWithout a terminal it needs --yes. --spend-cap is for what the agent's model calls\nmay cost in a month, in dollars of Musher credit. Compute and storage are billed\nbeside that.\n\nIt waits until the change is done and fails if the change does. --no-wait returns\nat once. Stopping the command does not stop the change.",
       "usage": "musher agent host <agent> [flags]",
       "arguments": [
         {
@@ -1040,6 +1040,88 @@
           "type": "duration",
           "default": "7s",
           "usage": "Time the harness has to end once it was told to",
+          "persistent": false,
+          "offerings": []
+        }
+      ]
+    },
+    {
+      "path": "musher agent setup",
+      "short": "Do what is left before an agent can do its job",
+      "long": "See what an agent's spec needs of a person, and which of it is done. Then do the\npart that can be done here: give an agent that Musher runs its keys.\n\nIn a terminal it asks for each key that the agent needs and lacks, or whose key does\nnot work, and an empty answer leaves it as it is. --key takes one from your\nenvironment, and --key-file reads one from a file. A key that the agent holds already\ngets the new value. An agent that runs restarts once for each key, so this asks first.\nWithout a terminal it needs --yes to give a key.\n\nMusher can't give a key to an agent that you run yourself. Give it the key where it\nruns. The list then follows what the agent says with 'musher agent access-report'.\n\nAny other step is done on the agent's page in the Console.",
+      "usage": "musher agent setup <agent> [flags]",
+      "arguments": [
+        {
+          "name": "agent",
+          "required": true,
+          "repeats": false
+        }
+      ],
+      "examples": [
+        {
+          "description": "",
+          "command": "musher agent setup larry"
+        },
+        {
+          "description": "",
+          "command": "musher agent setup larry --key GH_TOKEN --yes"
+        },
+        {
+          "description": "",
+          "command": "musher agent setup larry --json | jq '.requiredCount - .requiredDoneCount'"
+        }
+      ],
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "audience": "user",
+      "lifecycle": "one-shot",
+      "offerings": [
+        "FT-101"
+      ],
+      "operations": [
+        "list_organizations",
+        "list_organization_agents",
+        "list_hosted_agents",
+        "get_agent_setup",
+        "list_agent_service_tokens",
+        "add_agent_service_token",
+        "replace_agent_service_token"
+      ],
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for setup",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "key",
+          "shorthand": "",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "Name of a key to give it from your environment; repeat for more",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "key-file",
+          "shorthand": "",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "A key to read from a file, as NAME=PATH; repeat for more",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "Do not ask for confirmation",
           "persistent": false,
           "offerings": []
         }

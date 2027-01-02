@@ -78,6 +78,7 @@
     {"name": "resume", "nouns": ["deployment", "agent"], "reason": "It starts a suspended app or a stopped agent again. Create would make a second one.", "opposite": "suspend"},
     {"name": "stop", "nouns": ["agent"], "reason": "It stops the agent and its compute charges and keeps its files. Stopped is the state that Musher shows for it, where an app is suspended. Resume starts it again. Delete would lose the files."},
     {"name": "host", "nouns": ["agent"], "reason": "It has Musher run an agent that a person ran until now, and the agent keeps its name and its record. Create would make a second one, and update changes how an agent that Musher runs is set up."},
+    {"name": "setup", "nouns": ["agent"], "reason": "It goes through what the agent's spec asks of a person, says which of it is done, and does the part that can be done here. Update changes one field that the caller names, and here Musher says what is left."},
     {"name": "cancel", "nouns": ["deployment", "top-up"], "reason": "It stops something still in progress. Delete is for a thing that exists."},
     {"name": "retry", "nouns": ["deployment", "volume", "shared-volume"], "reason": "It runs a failed step again with the same input. No field changes."},
     {"name": "archive", "nouns": ["environment"], "reason": "It retires an environment and keeps its history. Delete would promise that it is gone."},

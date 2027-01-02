@@ -10,7 +10,8 @@ import (
 
 // Confirmation is what is asked before something is destroyed.
 type Confirmation struct {
-	// Question says what will happen, as a question.
+	// Question says what will happen, as a question. Empty asks nothing, for an action that
+	// turns out to change nothing.
 	Question string
 	// TypeName is the name to type instead of yes, for what cannot be made again:
 	// a deployment or a volume.
