@@ -68,6 +68,7 @@ func TestPolicies(t *testing.T) {
 			[]time.Duration{2 * second, 4 * second, 8 * second, 16 * second, 32 * second, minute, minute},
 			0.8, 1.2, minute,
 		},
+		"FileInUse": {backoff.FileInUse, 14, []time.Duration{50 * ms, 100 * ms, 200 * ms, 400 * ms, 500 * ms, 500 * ms}, 1, 1, 500 * ms},
 	} {
 		if test.policy.Tries != test.tries {
 			t.Errorf("%s: %d tries, want %d", name, test.policy.Tries, test.tries)
