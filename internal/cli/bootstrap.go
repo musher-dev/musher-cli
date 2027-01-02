@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"log/slog"
 	"strings"
 
 	"github.com/google/uuid"
@@ -79,6 +80,11 @@ func configureRootRuntime(cmd *cobra.Command, out *output.Writer, flags *rootFla
 			Code:    clierrors.ExitUsage,
 		}
 	}
+
+	// Packages that have no context log through slog itself. Without this their
+	// lines ignore every setting above and reach a terminal that is another
+	// program's.
+	slog.SetDefault(logger)
 
 	ctx := out.WithContext(cmd.Context())
 	ctx = observability.WithLogger(ctx, logger)

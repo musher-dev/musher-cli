@@ -3,6 +3,9 @@ package cli
 import (
 	"bytes"
 	"errors"
+	"log/slog"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -72,6 +75,42 @@ func TestConfigureRootRuntimeWithFlags(t *testing.T) {
 
 	if state.out != out {
 		t.Error("state.out does not match provided writer")
+	}
+}
+
+// A package with no context logs through slog itself, and its lines follow the
+// same settings: the level, and the file instead of a terminal that is not ours.
+func TestConfigureRootRuntimeHoldsPlainSlogToTheSettings(t *testing.T) {
+	testutil.OverridePaths(t, t.TempDir())
+
+	before := slog.Default()
+
+	t.Cleanup(func() { slog.SetDefault(before) })
+
+	logFile := filepath.Join(t.TempDir(), "musher.log")
+	out := output.NewWriter(&bytes.Buffer{}, &bytes.Buffer{}, &terminal.Info{})
+	cmd := &cobra.Command{Use: "test"}
+	cmd.SetContext(t.Context())
+
+	flags := &rootFlags{logLevel: "error", logFile: logFile, logStderr: "off"}
+	if _, err := configureRootRuntime(cmd, out, flags, nil); err != nil {
+		t.Fatalf("configureRootRuntime() error = %v", err)
+	}
+
+	slog.Warn("below the level")
+	slog.Error("at the level")
+
+	if err := cmd.PostRunE(cmd, nil); err != nil {
+		t.Fatalf("PostRunE() error = %v", err)
+	}
+
+	logged, err := os.ReadFile(logFile)
+	if err != nil {
+		t.Fatalf("read the log: %v", err)
+	}
+
+	if strings.Contains(string(logged), "below the level") || !strings.Contains(string(logged), "at the level") {
+		t.Errorf("log = %q, want the error alone", logged)
 	}
 }
 
