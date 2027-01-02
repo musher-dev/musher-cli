@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	// Not gopkg.in/yaml.v3, which the rest of the CLI has: viper read with this one, which is
+	// Not gopkg.in/yaml.v3, which reads a project's files: viper read with this one, which is
 	// maintained, and the other one panics on some broken files.
 	"go.yaml.in/yaml/v3"
 
