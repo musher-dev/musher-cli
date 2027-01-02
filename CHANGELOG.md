@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.6](https://github.com/musher-dev/musher-cli/compare/v0.11.5...v0.11.6) (2027-01-02)
+
+
+### Features
+
+* **cli:** report agents you run yourself on OpenClaw or Hermes. One that you already run starts to report to Musher after you upgrade. The report says only that the harness is there, its version and how the machine is, and the agent's sponsor can be mailed when it stops reporting. Start it with `--no-connect` to send nothing. `musher agent link` now reports on the harness that the agent's spec names, also where another one is installed ([6ec5e08](https://github.com/musher-dev/musher-cli/commit/6ec5e0892142e4162af47e00e1e1baec8ddf1235))
+
 ## [0.11.5](https://github.com/musher-dev/musher-cli/compare/v0.11.4...v0.11.5) (2027-01-02)
 
 
