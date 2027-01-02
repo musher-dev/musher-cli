@@ -1,4 +1,6 @@
-package agent
+// Package agentoverview makes `musher agent list` and `musher agent get`, which say which agents
+// the organization has, and how each is.
+package agentoverview
 
 import (
 	"context"
@@ -18,6 +20,11 @@ import (
 )
 
 var findsAgent = []string{"list_organizations", "list_organization_agents", "list_hosted_agents"}
+
+// Commands are the two, for `musher agent`.
+func Commands(factory kit.Factory) []*cobra.Command {
+	return []*cobra.Command{newAgentListCmd(factory), newAgentGetCmd(factory)}
+}
 
 func newAgentListCmd(factory kit.Factory) *cobra.Command {
 	hidden := false

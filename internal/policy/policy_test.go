@@ -510,13 +510,13 @@ func TestAgentHealthReachesNothingElse(t *testing.T) {
 // internal/cli/signin has, and then it is a report.
 func TestAgentReportersCallOneOperation(t *testing.T) {
 	calls := map[string][]string{
-		"agent.go": {"ReportAgentHealth"}, "connect.go": {"Organization"}, "desk.go": {"AgentsDesks"}, "link.go": nil, "nospec.go": nil, "overview.go": {"ListAgents", "GetAgent"}, "plan.go": nil, "run.go": nil, "settings.go": nil, "slug.go": {"PublishedSpec"},
+		"agent.go": {"ReportAgentHealth"}, "connect.go": {"Organization"}, "desk.go": {"AgentsDesks"}, "link.go": nil, "nospec.go": nil, "agentoverview.go": {"ListAgents", "GetAgent"}, "plan.go": nil, "run.go": nil, "settings.go": nil, "slug.go": {"PublishedSpec"},
 		"spec.go": {"SendAgentSpec"}, "start.go": nil,
 	}
 	seen := 0
 
 	for path, file := range commandFiles(t) {
-		if filepath.Base(filepath.Dir(path)) != "agent" {
+		if !slices.Contains([]string{"agent", "agentoverview"}, filepath.Base(filepath.Dir(path))) {
 			continue
 		}
 

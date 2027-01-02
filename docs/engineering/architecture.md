@@ -121,7 +121,7 @@ An arrow means "may import". Every layer may import the foundation, and none may
 
 ```mermaid
 flowchart TD
-    cmd["<b>Commands</b><br/>cmd/musher, internal/cli, internal/cli/kit, internal/cli/meta,<br/>internal/cli/source, internal/cli/signin, internal/cli/clitest,<br/>internal/cli/agent, internal/cli/agentaccess, internal/cli/auth, internal/cli/catalog,<br/>internal/cli/config, internal/cli/configure, internal/cli/deployment,<br/>internal/cli/desk, internal/cli/home, internal/cli/hosted, internal/cli/hostedagent,<br/>internal/cli/machine, internal/cli/mcp, internal/cli/project,<br/>internal/cli/runner, internal/cli/version"]
+    cmd["<b>Commands</b><br/>cmd/musher, internal/cli, internal/cli/kit, internal/cli/meta,<br/>internal/cli/source, internal/cli/signin, internal/cli/clitest,<br/>internal/cli/agent, internal/cli/agentaccess, internal/cli/agentoverview, internal/cli/auth, internal/cli/catalog,<br/>internal/cli/config, internal/cli/configure, internal/cli/deployment,<br/>internal/cli/desk, internal/cli/home, internal/cli/hosted, internal/cli/hostedagent,<br/>internal/cli/machine, internal/cli/mcp, internal/cli/project,<br/>internal/cli/runner, internal/cli/version"]
     front["<b>Presentation</b><br/>output, prompt, tui, doctor"]
     cases["<b>Use cases</b><br/>platform, workflow, runner,<br/>deskwork, worksync, mcpserver,<br/>agenthealth, chatbridge, briefing, harness, harnesssetup"]
     docs["<b>Documents</b><br/>project, document, valueschema,<br/>deployspec, markdown"]
@@ -191,7 +191,8 @@ All are under `internal/`.
 | `cli/desk` | `musher desk`, the worklist a desk keeps on the platform, and how one on this machine looks to a person |
 | `cli/signin` | Signing in: in the browser or with a password, as a person or as an agent, and which agent a sign-in acts as |
 | `cli/auth` | `musher auth`, and storing an API key |
-| `cli/agent` | `musher agent`: what every agent has, and `report`, `link` and `run` for one on this machine |
+| `cli/agent` | `musher agent` itself, and `report`, `link` and `run` for an agent on this machine |
+| `cli/agentoverview` | `musher agent list` and `musher agent get`: which agents there are, and how each is |
 | `cli/agentaccess` | `musher agent access-report`, which reads the one file it is given and nothing else of the machine |
 | `cli/hosted` | The commands of `musher agent` that only an agent Musher runs has. Only the full edition has them |
 | `cli/hostedagent` | `musher hosted-agent` and its `chat-bridge`, which an agent's image starts and which reads only its own variables |

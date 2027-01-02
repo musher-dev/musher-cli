@@ -55,7 +55,6 @@ agent reaches.`
 	}
 
 	commands := slices.Concat(hosting, []*cobra.Command{
-		newAgentListCmd(factory), newAgentGetCmd(factory),
 		newAgentLinkCmd(factory), newAgentReportCmd(factory), newAgentRunCmd(factory),
 	}, more)
 
