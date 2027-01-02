@@ -83,8 +83,13 @@ nothing of a person who asks the CLI to start one.
 19. **An agent can be started from the spec that Musher keeps.** `musher agent run <slug>` reads the newest published
     revision of the spec of the agent that is signed in here, and runs it. It works only for a spec whose home is Musher, and
     nothing of it is written here.
-    - **What is in the folder is meant first.** A path that exists is a path. When a file here is about the same agent and
-      differs, neither is chosen: the agent is not started, and the message names both ways. `--from-musher` is one.
+    - **What is in the folder is meant first, until the spec has moved into Musher.** When a file here is about the same agent
+      and differs, neither is chosen: the agent is not started, and the message names both ways. `--from-musher` is one.
+    - **A file or folder named just like the agent is no exception**
+      ([#351](https://github.com/musher-dev/musher-cli/issues/351)). It was a path before there were slugs, and it stays one
+      for an agent whose spec is a file, for one that isn't signed in here, with `--no-connect`, and while Musher doesn't
+      answer, which a warning says. Otherwise the old text would be run although the spec has moved. When it isn't the agent's spec, it is ignored,
+      and the command says so. It never makes the command ask for a sign-in.
     - **Without Musher it does not start.** No copy is kept: an old one could start the agent without a limit that was added
       since, and nobody would notice. The price is that an agent started this way stays down for as long as Musher is away,
       also after a crash. The message says how to start it from a file.
@@ -218,6 +223,7 @@ The exit code says how the harness ended:
 | Did not end when it was asked to, and was killed | 6 |
 | Was not started: it is not installed, or its briefing could not be kept safe | 4 |
 | Was not started: `--desk` and Musher name different desks, or Musher names several | 10 |
+| Was not started: a spec here and the one in Musher differ, or the spec is not kept in Musher | 10 |
 | Was not started: the spec or the desk breaks a rule | 11 |
 
 ## Alternatives considered

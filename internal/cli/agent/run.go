@@ -68,11 +68,18 @@ time, a person approves the agent's sign-in in the browser. Where a person or an
 agent is signed in already, set MUSHER_PROFILE to a name for this agent, which keeps its
 sign-in apart. When an agent.yaml here, in .musher or in agents/<slug> is about the same
 agent and says something else, the agent is not started, and you choose: name the file, or
-add --from-musher. An API key cannot read a spec, the agent's own neither.
+add --from-musher. A file or folder here that is named like the agent is its spec, until
+that is kept in Musher: then the same rule is for it, and one that holds something else is
+ignored. In a script or a service, always add --from-musher. An API key cannot read a spec, the agent's own neither.
 
 Musher has to answer for that. While it does not, an agent is not started by its slug, and
-no older copy is used. The command then says how to start it from a file. A revision that
-is published while the agent runs counts from its next start.
+no older copy is used. The command then says how to start it from a file. It mostly ends
+with 3, 5 or 13 then, and the next try may succeed. A file here that is named like the agent and is its spec is
+still run then, with a warning. A revision that is published while the agent runs counts from
+its next start.
+
+Exit code 10 means that the agent was not started because two places disagree, and a person
+has to choose: a spec here and the one in Musher, where the spec is kept, or the desks.
 
 The agent runs on a harness that is installed here: Claude Code, Codex, OpenClaw or
 Hermes. It is told who the agent is, its charter, and the charter of the desk it staffs. For what the
@@ -198,13 +205,8 @@ func (f *runFlags) run(ctx context.Context, c *kit.Call, signIn signedIn) error 
 		return err
 	}
 
-	if slug := f.slugInMusher(); slug != "" {
-		reader := &specReader{signIn: signIn, approve: approveSlug(f.dryRun, !f.noBrowser), patience: checkPatience}
-
-		var err error
-		if f.fetched, err = reader.read(ctx, c.Out, slug, f.fromMusher); err != nil {
-			return err
-		}
+	if err := f.fetch(ctx, c.Out, signIn); err != nil {
+		return err
 	}
 
 	lacks, err := f.lacksSpec()

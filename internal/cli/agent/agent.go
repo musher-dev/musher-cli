@@ -45,9 +45,9 @@ what an agent reaches.`
 run it on a machine of your own.
 
 list and get work for both. create, update, stop, resume, restart and delete are
-for an agent that Musher runs. run starts one on this machine from its spec, and
-link and report say how one that already runs here is. access-report says what an
-agent reaches.`
+for an agent that Musher runs, and host has Musher run one of yours. run starts one
+on this machine from its spec, and link and report say how one that already runs
+here is. access-report says what an agent reaches.`
 	}
 
 	for _, cmd := range hosting {
@@ -55,7 +55,6 @@ agent reaches.`
 	}
 
 	commands := slices.Concat(hosting, []*cobra.Command{
-		newAgentListCmd(factory), newAgentGetCmd(factory),
 		newAgentLinkCmd(factory), newAgentReportCmd(factory), newAgentRunCmd(factory),
 	}, more)
 

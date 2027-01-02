@@ -16,3 +16,4 @@ YAML frontmatter, then Context, Decision, Consequences and Enforcement.
 | [0008](0008-one-command-starts-an-agent-from-its-spec.md) | One command starts an agent from its spec | accepted |
 | [0009](0009-an-agent-is-one-noun-wherever-it-runs.md) | An agent is one noun, wherever it runs | accepted |
 | [0010](0010-deploying-an-agents-folder-puts-its-spec-in-force.md) | Deploying an agent's folder puts its spec in force | proposed |
+| [0011](0011-host-has-musher-run-an-agent-that-is-there.md) | Host has Musher run an agent that is there | proposed |

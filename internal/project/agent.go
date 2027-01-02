@@ -215,3 +215,18 @@ func (c *check) agent() {
 		c.report(RuleAgentFrontDoor, "ERR_CHANNEL_NOT_INBOUND", frontDoor.pointer, "must name a channel the agent reads, and this one is OUTBOUND")
 	}
 }
+
+// IsAgentOf reports whether a document is the one of the agent with a slug: its metadata.slug
+// says so, also when the rest of it is wrong. One that cannot be read at all is when it has
+// both words, since what it meant to say is not known. A script that starts the agent is none.
+func IsAgentOf(slug, text string) bool {
+	read, _ := document.Parse(AgentFile, []byte(text))
+	if read == nil {
+		return strings.Contains(text, "metadata") && strings.Contains(text, slug)
+	}
+
+	members, isObject := read.Value().(map[string]any)
+	metadata, hasMetadata := members["metadata"].(map[string]any)
+
+	return isObject && hasMetadata && metadata["slug"] == slug
+}

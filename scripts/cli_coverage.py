@@ -70,6 +70,7 @@ MAPPED = {
     "agent create": """
         commission_agent get_hosted_agent list_hosted_agent_models list_hosted_agent_templates list_published_agent_templates
     """,
+    "agent host": "get_agent run_agent_on_musher",
     "agent update": "change_agent_model",
     "agent stop": "stop_agent",
     "agent resume": "resume_agent",
@@ -245,8 +246,7 @@ OPERATION_GROUPS = {
 # Planned, for every operation of the tag that no other table names.
 TAG_GROUPS = {
     "agent": """
-        agents client-access-policies client-connections hosted-agents teammate-keys
-        teammates
+        agents client-access-policies client-connections hosted-agents
     """,
     "assistant": """
         action-plans action-requests assigned-tasks assistant-auto-approvals assistant-check-backs assistant-log
@@ -269,7 +269,6 @@ TAG_GROUPS = {
     "support": "feature-requests files support-tickets ticket-drafts",
 }
 
-RETIRED = "Being retired in favor of /agents. No command will call it."
 
 NOTES = {
     "check_handle_availability": "Called before the handle is changed, not on its own.",
@@ -294,7 +293,6 @@ EXCLUDED = {
     "Approving what the assistant may do stays in the Console, where the plan is shown.": """
         approve_action_plan reject_action_plan
     """,
-    "`agent get` finds the agent in the list, which says the same of it.": "get_agent",
     "Agent keys are managed in the Console only.": "issue_agent_key list_agent_keys revoke_agent_key",
     "Musher refuses it to the CLI: a person reads their own keys in the Console.": "list_own_api_keys",
     "Watching an agent's computer needs the Console's live view.": """
@@ -405,7 +403,7 @@ def main() -> int:
             used.add(tag)
             rule = {"status": "planned", "group": tag_groups[tag]}
         entry = {"id": name, "method": operation["method"], "path": operation["path"], **rule}
-        note = NOTES.get(name) or (RETIRED if "/teammates" in operation["path"] else None)
+        note = NOTES.get(name)
         if note:
             entry["note"] = note
         entries.append(entry)
