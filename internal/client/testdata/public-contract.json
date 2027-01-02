@@ -4163,6 +4163,9 @@
       "format": "uuid",
       "type": "string"
      },
+     "isAppAddress": {
+      "type": "boolean"
+     },
      "nodeName": {
       "type": "string"
      },
@@ -4230,6 +4233,7 @@
     "required": [
      "endpointName",
      "id",
+     "isAppAddress",
      "nodeName",
      "publicHostname",
      "publicScheme",
@@ -7054,6 +7058,16 @@
       "format": "uuid",
       "type": "string"
      },
+     "isAppAddress": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "lastProbeFailureReason": {
       "anyOf": [
        {
@@ -8480,6 +8494,12 @@
      "slug": {
       "type": "string"
      },
+     "takesServiceTokens": {
+      "type": "boolean"
+     },
+     "takesSpec": {
+      "type": "boolean"
+     },
      "webInterface": {
       "type": "boolean"
      }
@@ -8498,6 +8518,8 @@
      "publishedAt",
      "revision",
      "slug",
+     "takesServiceTokens",
+     "takesSpec",
      "webInterface"
     ],
     "type": "object"
@@ -18653,7 +18675,7 @@
    }
   }
  },
- "sha256": "1e713534524c0b72a9321b738fae718bb2437a0f83fde48183375209b5e69629",
+ "sha256": "46c803bbad3fa8805b434f72765da3ed363c44a007d84c54b5344262d79c0cc8",
  "source": "platform-api/contracts/openapi/public.json",
- "version": "58.23.0"
+ "version": "59.4.0"
 }

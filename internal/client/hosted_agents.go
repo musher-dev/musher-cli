@@ -16,6 +16,8 @@ const (
 	routeHostedAgentTemplates = "/v1/organizations/{org}/hosted-agent-templates"
 	routeHostedAgentModels    = "/v1/organizations/{org}/hosted-agent-models"
 	routeHostedAgentPrices    = "/v1/hosted-agent-templates"
+	routeAgent                = "/v1/organizations/{org}/agents/{agent}"
+	routeRunOnMusher          = "/v1/organizations/{org}/agents/{agent}:runOnMusher"
 )
 
 // What can be done to a hosted agent without changing a field of it.
@@ -32,6 +34,11 @@ type HostedAgentTemplate struct {
 	Name         string              `json:"name"`
 	Harness      HostedAgentHarness  `json:"harness"`
 	DefaultModel HostedAgentModelRef `json:"defaultModel"`
+	// TakesSpec says that its harness starts from an agent's spec. Without it an agent that
+	// has one starts without its instructions.
+	TakesSpec bool `json:"takesSpec"`
+	// TakesServiceTokens says that an agent made from it can be given keys.
+	TakesServiceTokens bool `json:"takesServiceTokens"`
 }
 
 // HostedAgentModel is a model that a hosted agent may call.
@@ -60,6 +67,31 @@ type CreateHostedAgentInput struct {
 	Name           string `json:"name"`
 	Model          string `json:"model,omitempty"`
 	SpendCapMicros int64  `json:"spendCapMicros"`
+}
+
+// AgentRunOnMusher is what a caller may do with an agent that it may have Musher run.
+const AgentRunOnMusher = "RUN_ON_MUSHER"
+
+// AgentActions is an agent read on its own, as far as what the caller may do with it.
+type AgentActions struct {
+	AllowedActions []string `json:"allowedActions"`
+}
+
+// StartingKey is a key that an agent holds from its first start.
+type StartingKey struct {
+	EnvironmentVariable string `json:"environmentVariable"`
+	Value               string `json:"value"`
+	// Service is what the key is for, which lets Musher check it.
+	Service string `json:"service,omitempty"`
+}
+
+// RunAgentOnMusherInput has Musher run an agent that is there. It keeps its name, so there
+// is none to give.
+type RunAgentOnMusherInput struct {
+	TemplateID     string        `json:"templateId"`
+	Model          string        `json:"model,omitempty"`
+	SpendCapMicros int64         `json:"spendCapMicros"`
+	ServiceTokens  []StartingKey `json:"serviceTokens,omitempty"`
 }
 
 // UpdateHostedAgentInput changes one thing of a hosted agent: the API takes no two at once.
@@ -126,6 +158,32 @@ func (c *Client) CreateHostedAgent(ctx context.Context, orgID string, input Crea
 		path:   []string{"v1", "organizations", orgID, "hosted-agents"},
 		body:   input,
 		op:     routeHostedAgents,
+	})
+
+	return agent, err
+}
+
+// GetAgentActions reads what the caller may do with an agent of the organization.
+func (c *Client) GetAgentActions(ctx context.Context, orgID, agentID string) (*AgentActions, error) {
+	agent, _, err := do[AgentActions](ctx, c, request{
+		method: http.MethodGet,
+		path:   []string{"v1", "organizations", orgID, "agents", agentID},
+		op:     routeAgent,
+	})
+
+	return agent, err
+}
+
+// RunAgentOnMusher has Musher run an agent of the organization, which then starts. It is
+// the same agent, with its record and its name.
+func (c *Client) RunAgentOnMusher(
+	ctx context.Context, orgID, agentID string, input *RunAgentOnMusherInput,
+) (*HostedAgent, error) {
+	agent, _, err := do[HostedAgent](ctx, c, request{
+		method: http.MethodPost,
+		path:   []string{"v1", "organizations", orgID, "agents", agentID + ":runOnMusher"},
+		body:   input,
+		op:     routeRunOnMusher,
 	})
 
 	return agent, err

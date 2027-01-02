@@ -112,7 +112,7 @@
     {
       "path": "musher agent",
       "short": "Create, run and manage your agents",
-      "long": "Create, run and manage the organization's agents. Musher can run an agent, or you\nrun it on a machine of your own.\n\nlist and get work for both. create, update, stop, resume, restart and delete are\nfor an agent that Musher runs. run starts one on this machine from its spec, and\nlink and report say how one that already runs here is. access-report says what an\nagent reaches.",
+      "long": "Create, run and manage the organization's agents. Musher can run an agent, or you\nrun it on a machine of your own.\n\nlist and get work for both. create, update, stop, resume, restart and delete are\nfor an agent that Musher runs, and host has Musher run one of yours. run starts one\non this machine from its spec, and link and report say how one that already runs\nhere is. access-report says what an agent reaches.",
       "usage": "musher agent [flags]",
       "arguments": [],
       "examples": [],
@@ -422,6 +422,136 @@
           "type": "bool",
           "default": "false",
           "usage": "help for get",
+          "persistent": false,
+          "offerings": []
+        }
+      ]
+    },
+    {
+      "path": "musher agent host",
+      "short": "Have Musher run an agent you run yourself",
+      "long": "Have Musher run an agent that you run yourself, and wait until it is up. This costs\nmoney. It stays the same agent, with its name, its history and its desk. Its\nsponsor or an admin may do it.\n\nFiles and memory on the agent's own computer stay there. The copy you run goes on\nworking until you stop it, so stop it once this one is up.\n\nThe agent starts with the keys that you give it. --key takes one from your\nenvironment, and --key-file reads one from a file. In a terminal it asks for each\nkey that the agent's spec needs and that you did not give, and an empty answer\nleaves it out. You can give a key later, on the agent's Access tab in the Console.\n\nIt shows what it will do and what that costs, and asks before it starts anything.\nWithout a terminal it needs --yes. --spend-cap is for what the agent's model calls\nmay cost in a month, in dollars of Musher credit. Compute and storage are billed\nbeside that.\n\nIt waits until the change is done and fails if the change does. --no-wait returns\nat once. Stopping the command does not stop the change.",
+      "usage": "musher agent host <agent> [flags]",
+      "arguments": [
+        {
+          "name": "agent",
+          "required": true,
+          "repeats": false
+        }
+      ],
+      "examples": [
+        {
+          "description": "",
+          "command": "musher agent host larry --template openclaw --spend-cap 20"
+        },
+        {
+          "description": "",
+          "command": "musher agent host larry --template openclaw --spend-cap 20 --key GH_TOKEN --yes"
+        },
+        {
+          "description": "",
+          "command": "musher agent host larry --template openclaw --spend-cap 20 --key-file GH_TOKEN=./token"
+        }
+      ],
+      "aliases": [],
+      "group": "",
+      "runnable": true,
+      "audience": "user",
+      "lifecycle": "one-shot",
+      "offerings": [
+        "FT-81"
+      ],
+      "operations": [
+        "list_organizations",
+        "list_organization_agents",
+        "list_hosted_agents",
+        "get_agent",
+        "get_agent_setup",
+        "list_published_agent_templates",
+        "list_hosted_agent_models",
+        "list_hosted_agent_templates",
+        "run_agent_on_musher",
+        "get_hosted_agent"
+      ],
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "usage": "help for host",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "key",
+          "shorthand": "",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "Name of a key to give it from your environment; repeat for more",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "key-file",
+          "shorthand": "",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "A key to read from a file, as NAME=PATH; repeat for more",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "model",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Model it calls (default: the one Musher recommends)",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "no-wait",
+          "shorthand": "",
+          "type": "bool",
+          "default": "false",
+          "usage": "Return as soon as the platform accepts the change",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "spend-cap",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "Most its model calls may cost in a month, in dollars (required)",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "template",
+          "shorthand": "",
+          "type": "string",
+          "default": "",
+          "usage": "What to run it on, such as openclaw (required)",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "timeout",
+          "shorthand": "",
+          "type": "duration",
+          "default": "15m0s",
+          "usage": "How long to wait for the change",
+          "persistent": false,
+          "offerings": []
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "Do not ask for confirmation",
           "persistent": false,
           "offerings": []
         }

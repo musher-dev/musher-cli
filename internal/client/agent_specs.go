@@ -20,6 +20,8 @@ const (
 	SlugAgentSlugMismatch = "agent-slug-mismatch"
 	SlugAgentSlugTaken    = "agent-slug-taken"
 	SlugAgentNameTaken    = "teammate-name-taken"
+	// SlugHostedAgentNameTaken is another agent that Musher runs under the same name.
+	SlugHostedAgentNameTaken = "hosted-agent-name-taken"
 )
 
 // AgentSpecSent is the revision that holds what an agent sent.

@@ -35,7 +35,7 @@ var finds = []string{"list_organizations", "list_organization_agents", "list_hos
 // Commands are the ones that go below `musher agent`, beside those that every agent has.
 func Commands(factory kit.Factory) []*cobra.Command {
 	return []*cobra.Command{
-		newCreateCmd(factory), newUpdateCmd(factory),
+		newCreateCmd(factory), newHostCmd(factory), newUpdateCmd(factory),
 		newStopCmd(factory), newResumeCmd(factory), newRestartCmd(factory), newDeleteCmd(factory),
 	}
 }
@@ -99,16 +99,20 @@ unknown one, it lists what there is.` + kit.WaitsHelp,
 
 // describePlan asks about an agent to make, with all that it will cost.
 func describePlan(plan *platform.HostedAgentPlan) string {
-	compute := "Its compute and storage are billed beside that."
-	if plan.HourlyRate != "" {
-		compute = "While it runs, its compute costs about " + hourly(plan.HourlyRate, plan.Currency) +
-			" an hour beside that. Its storage is billed too."
-	}
-
 	return fmt.Sprintf("Create the agent %s in %s? Musher runs it on %s %s with the model %s. "+
 		"The spend cap for its model calls is %s a month. %s",
 		plan.Name, plan.Organization, plan.Template.Harness.Name, plan.Template.Harness.Version, plan.Model.DisplayName,
-		kit.Dollars(plan.SpendCapMicros), compute)
+		kit.Dollars(plan.SpendCapMicros), computeCost(plan))
+}
+
+// computeCost is what an agent's compute costs beside its model calls, as far as it is known.
+func computeCost(plan *platform.HostedAgentPlan) string {
+	if plan.HourlyRate == "" {
+		return "Its compute and storage are billed beside that."
+	}
+
+	return "While it runs, its compute costs about " + hourly(plan.HourlyRate, plan.Currency) +
+		" an hour beside that. Its storage is billed too."
 }
 
 func newUpdateCmd(factory kit.Factory) *cobra.Command {

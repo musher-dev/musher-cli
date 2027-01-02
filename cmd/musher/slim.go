@@ -24,7 +24,7 @@ var slimLacks = []string{
 	"config", "doctor", "update", "completion",
 	"runner",
 	// People manage the agents that Musher runs, and not the agents in such an image.
-	"agent create", "agent update", "agent stop", "agent resume", "agent restart", "agent delete",
+	"agent create", "agent host", "agent update", "agent stop", "agent resume", "agent restart", "agent delete",
 }
 
 // newSlimProgram lists the commands of the slim edition, for images in which agents work
