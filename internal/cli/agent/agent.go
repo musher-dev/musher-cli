@@ -44,7 +44,8 @@ what an agent reaches.`
 			`Create, run and manage the organization's agents. Musher can run an agent, or you
 run it on a machine of your own.
 
-list and get work for both. create, update, stop, resume, restart and delete are
+list, get and setup work for both: setup does what is left before an agent can do
+its job. create, update, stop, resume, restart and delete are
 for an agent that Musher runs, and host has Musher run one of yours. run starts one
 on this machine from its spec, and link and report say how one that already runs
 here is. access-report says what an agent reaches.`

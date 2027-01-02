@@ -15,7 +15,9 @@ import (
 )
 
 var run = clitest.Against(func(service clitest.Service) []*cobra.Command {
-	return Commands(kit.Factory{Service: service})
+	factory := kit.Factory{Service: service}
+
+	return append(Commands(factory), NewSetupCmd(factory))
 })
 
 // fakeAgents is an organization with two agents that Musher runs, and a self-hosted one.

@@ -9,8 +9,8 @@
     "sha256": "46c803bbad3fa8805b434f72765da3ed363c44a007d84c54b5344262d79c0cc8"
   },
   "counts": {
-    "mapped": 144,
-    "planned": 382,
+    "mapped": 147,
+    "planned": 379,
     "excluded": 85,
     "total": 611
   },
@@ -22,7 +22,7 @@
     {"id": "acknowledge_organization_usage_alert", "method": "POST", "path": "/v1/organizations/{organization_id}/usage-alerts/{alert_key}:acknowledge", "status": "planned", "group": "billing"},
     {"id": "add_agent", "method": "POST", "path": "/v1/organizations/{organization_id}/agents", "status": "mapped", "command": "deploy"},
     {"id": "add_agent_key_pair", "method": "POST", "path": "/v1/organizations/{organization_id}/hosted-agents/{agent_id}/key-pairs", "status": "planned", "group": "agent"},
-    {"id": "add_agent_service_token", "method": "POST", "path": "/v1/organizations/{organization_id}/hosted-agents/{agent_id}/service-tokens", "status": "planned", "group": "agent"},
+    {"id": "add_agent_service_token", "method": "POST", "path": "/v1/organizations/{organization_id}/hosted-agents/{agent_id}/service-tokens", "status": "mapped", "command": "agent setup"},
     {"id": "add_support_ticket_collaborator", "method": "POST", "path": "/v1/support-tickets/{ticket_id}/collaborators", "status": "planned", "group": "support"},
     {"id": "add_user_email", "method": "POST", "path": "/v1/users/me/emails", "status": "excluded", "reason": "Changing how a person signs in stays in the Console."},
     {"id": "add_work_item", "method": "POST", "path": "/v1/organizations/{organization_id}/desks/{desk_id}/worklist", "status": "mapped", "command": "desk work take"},
@@ -308,7 +308,7 @@
     {"id": "list_action_plans", "method": "GET", "path": "/v1/action-plans", "status": "planned", "group": "assistant"},
     {"id": "list_agent_key_pairs", "method": "GET", "path": "/v1/organizations/{organization_id}/hosted-agents/{agent_id}/key-pairs", "status": "planned", "group": "agent"},
     {"id": "list_agent_keys", "method": "GET", "path": "/v1/organizations/{organization_id}/agents/{agent_id}/keys", "status": "excluded", "reason": "Agent keys are managed in the Console only."},
-    {"id": "list_agent_service_tokens", "method": "GET", "path": "/v1/organizations/{organization_id}/hosted-agents/{agent_id}/service-tokens", "status": "planned", "group": "agent"},
+    {"id": "list_agent_service_tokens", "method": "GET", "path": "/v1/organizations/{organization_id}/hosted-agents/{agent_id}/service-tokens", "status": "mapped", "command": "agent setup"},
     {"id": "list_agent_spec_revisions", "method": "GET", "path": "/v1/organizations/{organization_id}/agents/{agent_id}/spec/revisions", "status": "planned", "group": "agent"},
     {"id": "list_ai_models", "method": "GET", "path": "/v1/ai-models", "status": "planned", "group": "model"},
     {"id": "list_api_keys", "method": "GET", "path": "/v1/organizations/{organization_id}/api-keys", "status": "planned", "command": "api-key list"},
@@ -490,7 +490,7 @@
     {"id": "reopen_work_item", "method": "POST", "path": "/v1/organizations/{organization_id}/desks/{desk_id}/worklist/{ref}:reopen", "status": "planned", "group": "organization"},
     {"id": "reorder_organization_payment_methods", "method": "POST", "path": "/v1/organizations/{organization_id}/payment-methods:reorder", "status": "planned", "group": "billing"},
     {"id": "replace_agent_key_pair", "method": "PUT", "path": "/v1/organizations/{organization_id}/hosted-agents/{agent_id}/key-pairs/{key_pair_id}", "status": "planned", "group": "agent"},
-    {"id": "replace_agent_service_token", "method": "PUT", "path": "/v1/organizations/{organization_id}/hosted-agents/{agent_id}/service-tokens/{access_entry_id}", "status": "planned", "group": "agent"},
+    {"id": "replace_agent_service_token", "method": "PUT", "path": "/v1/organizations/{organization_id}/hosted-agents/{agent_id}/service-tokens/{access_entry_id}", "status": "mapped", "command": "agent setup"},
     {"id": "replace_blueprint_version", "method": "PUT", "path": "/v1/blueprints/{blueprint_id}/versions/{revision}", "status": "planned", "command": "blueprint version update"},
     {"id": "replace_client_access_policy", "method": "PUT", "path": "/v1/organizations/{organization_id}/client-access-policy", "status": "planned", "group": "agent"},
     {"id": "replace_component_version", "method": "PUT", "path": "/v1/components/{component_id}/versions/{revision}", "status": "planned", "command": "component version update"},

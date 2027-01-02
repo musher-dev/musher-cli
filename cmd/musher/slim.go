@@ -24,7 +24,7 @@ var slimLacks = []string{
 	"config", "doctor", "update", "completion",
 	"runner",
 	// People manage the agents that Musher runs, and not the agents in such an image.
-	"agent create", "agent host", "agent update", "agent stop", "agent resume", "agent restart", "agent delete",
+	"agent create", "agent host", "agent setup", "agent update", "agent stop", "agent resume", "agent restart", "agent delete",
 	// People say what a desk is for, and not who works there.
 	"desk create", "desk update",
 }

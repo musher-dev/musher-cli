@@ -40,6 +40,7 @@ type API interface {
 	AgentSpecAPI
 	AgentDeployAPI
 	AgentHostAPI
+	AgentSetupAPI
 	AgentOverviewAPI
 	HostedAgentAPI
 	DeskAPI

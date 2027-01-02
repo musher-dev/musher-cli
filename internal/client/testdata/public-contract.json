@@ -1,6 +1,14 @@
 {
  "components": {
   "schemas": {
+   "AbilityOutcome": {
+    "enum": [
+     "ALLOWED",
+     "REFUSED",
+     "NOT_CHECKED"
+    ],
+    "type": "string"
+   },
    "AccessBasis": {
     "enum": [
      "SYSTEM_SAID",
@@ -120,6 +128,53 @@
     "required": [
      "displayName",
      "title"
+    ],
+    "type": "object"
+   },
+   "AddServiceTokenRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "account": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "environmentVariable": {
+      "type": "string"
+     },
+     "expiresAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "service": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "value": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "environmentVariable",
+     "value"
     ],
     "type": "object"
    },
@@ -10193,6 +10248,39 @@
     ],
     "type": "object"
    },
+   "ReplaceServiceTokenRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "account": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "expiresAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "value": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "value"
+    ],
+    "type": "object"
+   },
    "ReplaceVariableOverrideRequest": {
     "additionalProperties": false,
     "properties": {
@@ -11832,6 +11920,221 @@
     },
     "required": [
      "name"
+    ],
+    "type": "object"
+   },
+   "ServiceAbilityResponse": {
+    "properties": {
+     "ability": {
+      "type": "string"
+     },
+     "outcome": {
+      "$ref": "#/components/schemas/AbilityOutcome"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "ability",
+     "outcome",
+     "reason"
+    ],
+    "type": "object"
+   },
+   "ServiceCheckKind": {
+    "enum": [
+     "GITHUB_CLASSIC",
+     "GITHUB_FINE_GRAINED",
+     "SLACK",
+     "DIGITALOCEAN",
+     "IDENTITY_ONLY",
+     "NONE"
+    ],
+    "type": "string"
+   },
+   "ServiceCheckTrigger": {
+    "enum": [
+     "SAVED",
+     "SCHEDULED",
+     "ASKED"
+    ],
+    "type": "string"
+   },
+   "ServicePermissionCheckResponse": {
+    "properties": {
+     "abilities": {
+      "items": {
+       "$ref": "#/components/schemas/ServiceAbilityResponse"
+      },
+      "type": "array"
+     },
+     "checkedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "trigger": {
+      "$ref": "#/components/schemas/ServiceCheckTrigger"
+     }
+    },
+    "required": [
+     "abilities",
+     "checkedAt",
+     "trigger"
+    ],
+    "type": "object"
+   },
+   "ServiceTokenFactSource": {
+    "enum": [
+     "REPORTED",
+     "ENTERED"
+    ],
+    "type": "string"
+   },
+   "ServiceTokenListResponse": {
+    "properties": {
+     "serviceTokens": {
+      "items": {
+       "$ref": "#/components/schemas/ServiceTokenResponse"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "serviceTokens"
+    ],
+    "type": "object"
+   },
+   "ServiceTokenPhase": {
+    "enum": [
+     "UNCHECKED",
+     "ACCEPTED",
+     "REJECTED",
+     "REMOVED"
+    ],
+    "type": "string"
+   },
+   "ServiceTokenResponse": {
+    "properties": {
+     "account": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "accountSource": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ServiceTokenFactSource"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "checkKind": {
+      "$ref": "#/components/schemas/ServiceCheckKind"
+     },
+     "createdAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "environmentVariable": {
+      "type": "string"
+     },
+     "expiresAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "expirySource": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ServiceTokenFactSource"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "hostedAgentId": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "lastFour": {
+      "type": "string"
+     },
+     "latestCheck": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ServicePermissionCheckResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "phase": {
+      "$ref": "#/components/schemas/ServiceTokenPhase"
+     },
+     "service": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "updatedAt": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "account",
+     "accountSource",
+     "checkKind",
+     "createdAt",
+     "environmentVariable",
+     "expiresAt",
+     "expirySource",
+     "hostedAgentId",
+     "id",
+     "lastFour",
+     "latestCheck",
+     "phase",
+     "service",
+     "updatedAt"
     ],
     "type": "object"
    },
@@ -17986,6 +18289,73 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/HostedAgentCostResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/hosted-agents/{}/service-tokens": {
+   "get": {
+    "operationId": "list_agent_service_tokens",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServiceTokenListResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "add_agent_service_token",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AddServiceTokenRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServiceTokenResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/hosted-agents/{}/service-tokens/{}": {
+   "put": {
+    "operationId": "replace_agent_service_token",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReplaceServiceTokenRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServiceTokenResponse"
         }
        }
       }

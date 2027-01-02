@@ -387,7 +387,7 @@ func NewActionCmd[T any](factory Factory, spec *ActionSpec[T]) *cobra.Command {
 				return err
 			}
 
-			if !yes {
+			if !yes && asked.Question != "" {
 				if err := confirm(newConfirmPrompter(c.Out), asked); err != nil {
 					return err
 				}

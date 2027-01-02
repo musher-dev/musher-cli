@@ -123,7 +123,7 @@ func TestHostSaysWhatIsMissing(t *testing.T) {
 		t.Error("sent keys that nobody gave")
 	}
 
-	clitest.WantAll(t, stdout+stderr, "It needs GH_TOKEN, SLACK_TOKEN", "Access tab")
+	clitest.WantAll(t, stdout+stderr, "It needs GH_TOKEN, SLACK_TOKEN", "musher agent setup agent-9")
 }
 
 // TestHostWithoutItsSpec is a harness that starts from no spec, and takes no key.
@@ -239,7 +239,7 @@ func TestKeysAreAskedFor(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := flags.give(plan, func(field *client.DeployField) (string, error) {
+	err := flags.give(plan, neededOf(plan.Asks), func(field *client.DeployField) (string, error) {
 		asked = append(asked, field.Name)
 
 		if !field.Sensitive || strings.ContainsRune(field.Description, '\x1b') {
