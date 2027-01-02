@@ -1,13 +1,17 @@
 package auth
 
 import (
+	"bytes"
 	"encoding/json"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/zalando/go-keyring"
 )
 
 func testSession() *StoredSession {
@@ -96,6 +100,47 @@ func TestSessionRoundTrip(t *testing.T) {
 
 	if _, ok := GetSession(apiURL, DefaultProfile); ok {
 		t.Error("GetSession returned a session after DeleteSession")
+	}
+}
+
+// An access token lasts minutes, so a warning at each renewal would fill the
+// screen of whoever works beside the command.
+func TestStoreSessionWarnsOfTheFileOnce(t *testing.T) {
+	setupPaths(t)
+	keyring.MockInitWithError(keyring.ErrUnsupportedPlatform)
+
+	var logged bytes.Buffer
+
+	before := slog.Default()
+
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	t.Cleanup(func() { slog.SetDefault(before) })
+
+	apiURL := uniqueAPIURL(t)
+	store := func() string {
+		logged.Reset()
+
+		if err := StoreSession(apiURL, DefaultProfile, testSession()); err != nil {
+			t.Fatalf("StoreSession: %v", err)
+		}
+
+		return logged.String()
+	}
+
+	if got := store(); !strings.Contains(got, "level=WARN") {
+		t.Errorf("the sign-in logged %q, want a warning", got)
+	}
+
+	if got := store(); !strings.Contains(got, "level=DEBUG") || strings.Contains(got, "level=WARN") {
+		t.Errorf("the renewal logged %q, want a debug line alone", got)
+	}
+
+	if err := DeleteSession(apiURL, DefaultProfile); err != nil {
+		t.Fatalf("DeleteSession: %v", err)
+	}
+
+	if got := store(); !strings.Contains(got, "level=WARN") {
+		t.Errorf("signing in again logged %q, want a warning", got)
 	}
 }
 
