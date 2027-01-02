@@ -16,8 +16,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/computer"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 )
 
 // standingLasts is how long the harness's version and sign-in are used before they
@@ -35,12 +35,12 @@ type Reading struct {
 }
 
 var (
-	unknown = Reading{Status: client.ConditionUnknown}
-	good    = Reading{Status: client.ConditionTrue}
+	unknown = Reading{Status: healthreport.ConditionUnknown}
+	good    = Reading{Status: healthreport.ConditionTrue}
 )
 
 func bad(reason string) Reading {
-	return Reading{Status: client.ConditionFalse, Reason: reason}
+	return Reading{Status: healthreport.ConditionFalse, Reason: reason}
 }
 
 // Options say who reports, and where to look.
@@ -52,16 +52,20 @@ type Options struct {
 	Harness Harness
 	// ConditionsDir is where other programs leave what they know about the agent.
 	ConditionsDir string
+	// CharterFile is where `musher agent run` notes whether the agent was told its
+	// charter, or "" for a report that says nothing of it.
+	CharterFile string
 }
 
 // Monitor reads how the agent is, again and again, and remembers since when each
 // thing has been so.
 type Monitor struct {
-	reporter      client.AgentReporter
+	reporter      healthreport.AgentReporter
 	harness       Harness
 	machine       func() Reading
 	usage         func() computer.Usage
 	conditionsDir string
+	charterFile   string
 
 	standing       Standing
 	standingReadAt time.Time
@@ -71,7 +75,7 @@ type Monitor struct {
 // NewMonitor starts a reporter's reading. Its start is now.
 func NewMonitor(options *Options) *Monitor {
 	return &Monitor{
-		reporter: client.AgentReporter{
+		reporter: healthreport.AgentReporter{
 			ReporterID:      options.ReporterID,
 			StartedAt:       wireTime(time.Now()),
 			Version:         reporterVersion(options.Version),
@@ -81,37 +85,39 @@ func NewMonitor(options *Options) *Monitor {
 		machine:       newMachine(placesInUse()).read,
 		usage:         computer.NewMeter(".").Read,
 		conditionsDir: options.ConditionsDir,
+		charterFile:   options.CharterFile,
 		changes:       changes{},
 	}
 }
 
 // Read reads everything and puts the report together.
-func (m *Monitor) Read(ctx context.Context) *client.AgentHealthReport {
+func (m *Monitor) Read(ctx context.Context) *healthreport.AgentHealthReport {
 	standing := m.readStanding(ctx)
 
 	conversations := Conversations{}
-	if standing.Ready.Status != client.ConditionFalse {
+	if standing.Ready.Status != healthreport.ConditionFalse {
 		conversations = m.harness.Conversations(ctx)
 	}
 
 	machine := m.machine()
 	now := time.Now()
 
-	own := []client.AgentCondition{
-		m.condition(client.HarnessReady, standing.Ready, now),
-		m.condition(client.HarnessSignedIn, standing.SignedIn, now),
-		m.condition(client.MachineHealthy, machine, now),
+	own := []healthreport.AgentCondition{
+		m.condition(healthreport.HarnessReady, standing.Ready, now),
+		m.condition(healthreport.HarnessSignedIn, standing.SignedIn, now),
+		m.condition(healthreport.MachineHealthy, machine, now),
 	}
 
-	report := &client.AgentHealthReport{
+	report := &healthreport.AgentHealthReport{
 		Reporter: m.reporter,
-		Harness: client.AgentHarness{
+		Harness: healthreport.AgentHarness{
 			Kind:            m.harness.Kind(),
 			SignInExpiresAt: wireTime(standing.SignInExpiresAt),
 		},
 		Working:    m.working(conversations, now),
 		Conditions: mergeConditions(own, readContributions(m.conditionsDir, now)),
 		Computer:   computerOf(ctx, m.usage()),
+		Charter:    readCharter(m.charterFile),
 		ObservedAt: wireTime(now),
 	}
 
@@ -137,8 +143,8 @@ func (m *Monitor) readStanding(ctx context.Context) Standing {
 	return m.standing
 }
 
-func (m *Monitor) condition(about string, reading Reading, now time.Time) client.AgentCondition {
-	condition := client.AgentCondition{
+func (m *Monitor) condition(about string, reading Reading, now time.Time) healthreport.AgentCondition {
+	condition := healthreport.AgentCondition{
 		Type:   about,
 		Status: reading.Status,
 		Since:  wireTime(m.changes.since(about, reading.Status, now)),
@@ -153,24 +159,24 @@ func (m *Monitor) condition(about string, reading Reading, now time.Time) client
 
 // working takes the conversations together: one that waits for a person says more
 // than one that works. Since when is not known of what could not be read.
-func (m *Monitor) working(conversations Conversations, now time.Time) client.AgentWorking {
-	state := client.AgentIdle
+func (m *Monitor) working(conversations Conversations, now time.Time) healthreport.AgentWorking {
+	state := healthreport.AgentIdle
 
 	switch {
 	case !conversations.Known:
-		state = client.AgentUnknown
+		state = healthreport.AgentUnknown
 	case conversations.Waiting > 0:
-		state = client.AgentWaits
+		state = healthreport.AgentWaits
 	case conversations.Working > 0:
-		state = client.AgentWorks
+		state = healthreport.AgentWorks
 	}
 
 	since := m.changes.since("working", state, now)
-	if state == client.AgentUnknown {
-		return client.AgentWorking{State: state}
+	if state == healthreport.AgentUnknown {
+		return healthreport.AgentWorking{State: state}
 	}
 
-	return client.AgentWorking{
+	return healthreport.AgentWorking{
 		State:                state,
 		Since:                wireTime(since),
 		ConversationsWorking: min(conversations.Working, mostConversations),
@@ -200,13 +206,13 @@ func (c changes) since(thing, value string, now time.Time) time.Time {
 
 // wireTime is a time as a report holds it. One that no clock would show is left
 // out: the platform would refuse the whole report for it.
-func wireTime(at time.Time) client.APITime {
+func wireTime(at time.Time) healthreport.APITime {
 	utc := at.UTC().Truncate(time.Millisecond)
 	if utc.Year() < 2000 || utc.Year() > 9999 {
-		return client.APITime{}
+		return healthreport.APITime{}
 	}
 
-	return client.APITime{Time: utc}
+	return healthreport.APITime{Time: utc}
 }
 
 // versionShape is what the platform takes for a version. Having no spaces, it is
@@ -228,11 +234,11 @@ func reporterVersion(version string) string {
 func operatingSystem(goos string) string {
 	switch goos {
 	case "darwin":
-		return client.SystemMacOS
+		return healthreport.SystemMacOS
 	case "windows":
-		return client.SystemWindows
+		return healthreport.SystemWindows
 	default:
-		return client.SystemLinux
+		return healthreport.SystemLinux
 	}
 }
 

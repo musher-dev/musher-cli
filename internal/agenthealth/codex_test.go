@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/harness"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 )
 
 func (s said) codex() *Codex { return &Codex{ask: s.claude().ask} }
@@ -35,7 +35,7 @@ func TestCodexStanding(t *testing.T) {
 		},
 		"signed out": {
 			version: version, statusErr: errExit, doctor: auth("fail"),
-			want: Standing{Version: "0.163.0", Ready: good, SignedIn: bad(client.ReasonSignedOut)},
+			want: Standing{Version: "0.163.0", Ready: good, SignedIn: bad(healthreport.ReasonSignedOut)},
 		},
 		"no sign-in needed": {
 			version: version, statusErr: errExit, doctor: auth("ok"),
@@ -51,10 +51,10 @@ func TestCodexStanding(t *testing.T) {
 		},
 		"a version of another shape": {version: "Codex, spring edition", want: Standing{Ready: unknown, SignedIn: good}},
 		"not installed": {
-			versionErr: errNotInstalled, want: Standing{Ready: bad(client.ReasonNotInstalled), SignedIn: unknown},
+			versionErr: errNotInstalled, want: Standing{Ready: bad(healthreport.ReasonNotInstalled), SignedIn: unknown},
 		},
 		"does not answer": {
-			version: version, versionErr: errExit, want: Standing{Ready: bad(client.ReasonNotAnswering), SignedIn: unknown},
+			version: version, versionErr: errExit, want: Standing{Ready: bad(healthreport.ReasonNotAnswering), SignedIn: unknown},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -78,7 +78,7 @@ func TestCodexReport(t *testing.T) {
 	codex := said{"--version": {"codex-cli 0.163.0", nil}}.codex()
 	report := testMonitor(t, codex, t.TempDir()).Read(t.Context())
 
-	if report.Harness.Kind != "CODEX" || *report.Harness.Version != "0.163.0" || report.Working.State != client.AgentUnknown {
+	if report.Harness.Kind != "CODEX" || *report.Harness.Version != "0.163.0" || report.Working.State != healthreport.AgentUnknown {
 		t.Errorf("report = %+v", report)
 	}
 }

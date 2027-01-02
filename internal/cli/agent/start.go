@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/musher-dev/musher-cli/internal/agenthealth"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/harness"
 	"github.com/musher-dev/musher-cli/internal/harnesssetup"
@@ -189,6 +190,11 @@ func (s *starter) attend(ctx context.Context, out *output.Writer, plan *runPlan,
 	command.Env = harnesssetup.WithEnvironment(os.Environ(), plan.Environment)
 
 	finish := func(*output.Writer) {}
+
+	if file, err := paths.AgentCharterFile(); err == nil {
+		state, reason := plan.told()
+		defer agenthealth.KeepCharterNote(context.WithoutCancel(ctx), file, state, reason)()
+	}
 
 	ending, err := service.Attend(command, s.grace, func() { finish = conn.start(context.WithoutCancel(ctx)) })
 

@@ -115,6 +115,32 @@ the agent's page.
 macOS tells the CPU in use only to a program that links its C library, which the CLI does not. On Linux without control
 groups of version 2, a limit cannot be read, so CPU and memory are null. The limit of a Windows job is not seen.
 
+### An agent that Musher hosts
+
+Since January 2027 the chat bridge reports too, for the Hermes or OpenClaw beside it. The rules are the same, with these
+differences:
+
+- **With the bridge's own key, to the relay.** The key says which agent it is. The report's shape is in
+  `internal/healthreport`, which makes no request, so the bridge still reaches nothing of the public API.
+- **Whether the harness answers is what the bridge's own connection says**, which is more than `--version` does.
+- **Whether the agent was told its charter** comes from a note, `agent/charter.json` in Musher's *state* directory. `agent
+  run` writes it before the harness starts and removes it after. It is not in the runtime directory because Hermes's
+  image gives the harness another one than the bridge, and only the home is the same. The note has a state, a reason from
+  a closed set and a time. Without one, the report leaves the charter out.
+- **The files of conditions stay in the runtime directory.** Supervisors write them there already, by the rule below.
+- **After "not now" it asks again within five minutes**: when Musher takes no reports of the agent (404), has it as
+  stopped (409), is overloaded (429), fails (5xx) or cannot be reached. Musher mails about an agent that is silent for
+  fifteen minutes, so reports have to go on sooner than that.
+- **It waits for up to an hour** when the key is refused (401, 403) or the report is (413, 422), which trying again does
+  not mend, and when Musher itself asks for longer: with `Retry-After`, or in its answer to a report it took.
+- **It ends** when the agent is over (410), or a reporter that started later took over. The bridge goes on, so nothing
+  starts the reports again before the bridge itself starts again.
+- **The harness is asked for its version every fifteen minutes**, because that starts its program.
+- **Chat does not depend on it.** What goes wrong with a report is said in the log, a fault of the reporter's own
+  included, and the bridge goes on.
+
+Musher takes no reports of OpenCode, so its bridge sends none.
+
 ### What another program can add
 
 A program writes a file `agent/conditions.d/<name>.json` in Musher's runtime directory, which is `MUSHER_RUNTIME_DIR`, or

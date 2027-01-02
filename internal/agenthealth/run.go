@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/musher-dev/musher-cli/internal/backoff"
-	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 	"github.com/musher-dev/musher-cli/internal/service"
 )
 
@@ -22,7 +22,7 @@ const (
 )
 
 // Send delivers one report. It is the only call this package can make.
-type Send func(ctx context.Context, report *client.AgentHealthReport) (*client.AgentHealthReceipt, error)
+type Send func(ctx context.Context, report *healthreport.AgentHealthReport) (*healthreport.AgentHealthReceipt, error)
 
 // Run reports until ctx ends, which is no error. No failure ends it but one: when a
 // reporter that started later has taken over, Run returns the error of send. Any
@@ -107,7 +107,7 @@ func Describe(err error) string {
 }
 
 // interval is when the platform wants the next report.
-func interval(receipt *client.AgentHealthReceipt) time.Duration {
+func interval(receipt *healthreport.AgentHealthReceipt) time.Duration {
 	if receipt == nil || receipt.NextReportAfterSeconds == 0 {
 		return usualInterval
 	}
@@ -119,9 +119,9 @@ func interval(receipt *client.AgentHealthReceipt) time.Duration {
 
 // retryAfter is how long the platform asked to be left alone, or 0.
 func retryAfter(err error) time.Duration {
-	var statusErr *client.HTTPStatusError
-	if errors.As(err, &statusErr) {
-		return statusErr.RetryAfter
+	var asked interface{ AskedToWait() time.Duration }
+	if errors.As(err, &asked) {
+		return asked.AskedToWait()
 	}
 
 	return 0

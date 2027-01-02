@@ -5,19 +5,20 @@ import (
 
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 )
 
 // AgentAPI sends what an agent says about itself.
 type AgentAPI interface {
-	ReportAgentHealth(ctx context.Context, orgID string, report *client.AgentHealthReport) (*client.AgentHealthReceipt, error)
+	ReportAgentHealth(ctx context.Context, orgID string, report *healthreport.AgentHealthReport) (*healthreport.AgentHealthReceipt, error)
 }
 
 // ReportAgentHealth says how the agent that is signed in is, in place of its last
 // report. Its error has the exit code clierrors.ExitSuperseded when a reporter of
 // the same agent that started later is in force, and only then.
 func (s *Service) ReportAgentHealth(
-	ctx context.Context, report *client.AgentHealthReport,
-) (*client.AgentHealthReceipt, error) {
+	ctx context.Context, report *healthreport.AgentHealthReport,
+) (*healthreport.AgentHealthReceipt, error) {
 	organization, err := s.Organization(ctx)
 	if err != nil {
 		return nil, err

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/musher-dev/musher-cli/internal/client"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 )
 
 // said is what a fake Claude Code answers to each question, by its arguments.
@@ -54,11 +54,11 @@ func TestClaudeStanding(t *testing.T) {
 		},
 		"signed out": {
 			version: version, status: `{"loggedIn": false, "loginExpiresAt": null}`,
-			want: Standing{Version: "2.1.354", Ready: good, SignedIn: bad(client.ReasonSignedOut)},
+			want: Standing{Version: "2.1.354", Ready: good, SignedIn: bad(healthreport.ReasonSignedOut)},
 		},
 		"the sign-in ended": {
 			version: version, status: `{"loggedIn": true, "loginExpiresAt": "` + past + `"}`,
-			want: Standing{Version: "2.1.354", Ready: good, SignedIn: bad(client.ReasonSignInExpired)},
+			want: Standing{Version: "2.1.354", Ready: good, SignedIn: bad(healthreport.ReasonSignInExpired)},
 		},
 		"no longer says whether it is signed in": {
 			version: version, status: `{"state": "in"}`,
@@ -74,11 +74,11 @@ func TestClaudeStanding(t *testing.T) {
 		},
 		"not installed": {
 			err:  errNotInstalled,
-			want: Standing{Ready: bad(client.ReasonNotInstalled), SignedIn: unknown},
+			want: Standing{Ready: bad(healthreport.ReasonNotInstalled), SignedIn: unknown},
 		},
 		"does not answer": {
 			version: version, err: errExit, status: `{"loggedIn": true}`,
-			want: Standing{Ready: bad(client.ReasonNotAnswering), SignedIn: unknown},
+			want: Standing{Ready: bad(healthreport.ReasonNotAnswering), SignedIn: unknown},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

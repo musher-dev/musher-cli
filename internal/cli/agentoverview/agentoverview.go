@@ -14,6 +14,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/harness"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/platform"
 	"github.com/musher-dev/musher-cli/internal/wording"
@@ -220,7 +221,7 @@ func deskOf(agent *platform.AgentOverview) string {
 	}
 }
 
-func harnessOf(reported *client.AgentHarness) string {
+func harnessOf(reported *healthreport.AgentHarness) string {
 	name := wording.Phrase(reported.Kind)
 
 	for _, known := range harness.All() {
@@ -258,7 +259,7 @@ func notesOn(agent *platform.AgentOverview) []string {
 
 	if agent.Health != nil {
 		for index := range agent.Health.Conditions {
-			if check := &agent.Health.Conditions[index]; check.Status == client.ConditionFalse {
+			if check := &agent.Health.Conditions[index]; check.Status == healthreport.ConditionFalse {
 				notes = append(notes, check.Message)
 			}
 		}

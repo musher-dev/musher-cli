@@ -12,8 +12,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/computer"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 )
 
 // fakeHarness answers what a test sets, and counts the questions.
@@ -25,7 +25,7 @@ type fakeHarness struct {
 	conversationsRead int
 }
 
-func (*fakeHarness) Kind() string { return client.HarnessClaudeCode }
+func (*fakeHarness) Kind() string { return healthreport.HarnessClaudeCode }
 
 func (f *fakeHarness) Version(context.Context) (version string, ready Reading) {
 	return f.standing.Version, f.standing.Ready
@@ -62,7 +62,7 @@ func workingWell() *fakeHarness {
 	}
 }
 
-func conditionOf(t *testing.T, report *client.AgentHealthReport, about string) client.AgentCondition {
+func conditionOf(t *testing.T, report *healthreport.AgentHealthReport, about string) healthreport.AgentCondition {
 	t.Helper()
 
 	for _, condition := range report.Conditions {
@@ -73,7 +73,7 @@ func conditionOf(t *testing.T, report *client.AgentHealthReport, about string) c
 
 	t.Fatalf("no condition %s in %+v", about, report.Conditions)
 
-	return client.AgentCondition{}
+	return healthreport.AgentCondition{}
 }
 
 // TestReportHoldsNothingPersonal builds a report from outputs full of what must
@@ -170,7 +170,7 @@ func TestReportSaysSinceWhen(t *testing.T) {
 		monitor := testMonitor(t, harness, "")
 		began := time.Now().UTC()
 
-		read := func() *client.AgentHealthReport {
+		read := func() *healthreport.AgentHealthReport {
 			time.Sleep(time.Minute)
 
 			return monitor.Read(t.Context())
@@ -179,7 +179,7 @@ func TestReportSaysSinceWhen(t *testing.T) {
 		read()
 
 		second := read()
-		if got := second.Working; got.State != client.AgentWorks || !got.Since.Equal(began.Add(time.Minute)) || got.ConversationsIdle != 2 {
+		if got := second.Working; got.State != healthreport.AgentWorks || !got.Since.Equal(began.Add(time.Minute)) || got.ConversationsIdle != 2 {
 			t.Errorf("working = %+v", got)
 		}
 
@@ -188,29 +188,29 @@ func TestReportSaysSinceWhen(t *testing.T) {
 		}
 
 		harness.conversations = Conversations{Known: true, Working: 1, Waiting: 1}
-		monitor.machine = func() Reading { return bad(client.ReasonDiskLow) }
+		monitor.machine = func() Reading { return bad(healthreport.ReasonDiskLow) }
 		third := read()
 
-		if got := third.Working; got.State != client.AgentWaits || !got.Since.Equal(began.Add(3*time.Minute)) {
+		if got := third.Working; got.State != healthreport.AgentWaits || !got.Since.Equal(began.Add(3*time.Minute)) {
 			t.Errorf("working = %+v", got)
 		}
 
 		// It is still false, for another reason, so it has been false as long.
-		monitor.machine = func() Reading { return bad(client.ReasonMemoryLow) }
+		monitor.machine = func() Reading { return bad(healthreport.ReasonMemoryLow) }
 
-		healthy := conditionOf(t, read(), client.MachineHealthy)
-		if *healthy.Reason != client.ReasonMemoryLow || !healthy.Since.Equal(began.Add(3*time.Minute)) {
+		healthy := conditionOf(t, read(), healthreport.MachineHealthy)
+		if *healthy.Reason != healthreport.ReasonMemoryLow || !healthy.Since.Equal(began.Add(3*time.Minute)) {
 			t.Errorf("machine = %+v", healthy)
 		}
 
 		harness.conversations = Conversations{Working: 7}
-		if got := read().Working; got != (client.AgentWorking{State: client.AgentUnknown}) {
+		if got := read().Working; got != (healthreport.AgentWorking{State: healthreport.AgentUnknown}) {
 			t.Errorf("unreadable conversations = %+v", got)
 		}
 
 		harness.conversations = Conversations{Known: true}
 
-		if got := read().Working; got.State != client.AgentIdle || got.Since.IsZero() {
+		if got := read().Working; got.State != healthreport.AgentIdle || got.Since.IsZero() {
 			t.Errorf("no conversations = %+v", got)
 		}
 
@@ -246,7 +246,7 @@ func TestStandingIsReadAgain(t *testing.T) {
 			t.Errorf("in 30 minutes: %d and %d", got, harness.conversationsRead)
 		}
 
-		harness.standing = Standing{Ready: bad(client.ReasonNotInstalled), SignedIn: unknown}
+		harness.standing = Standing{Ready: bad(healthreport.ReasonNotInstalled), SignedIn: unknown}
 		asked := harness.conversationsRead
 
 		if got := reads(5); got != 5 || harness.conversationsRead != asked {

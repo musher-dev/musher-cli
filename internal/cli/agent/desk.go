@@ -9,6 +9,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/agenthealth"
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/project"
 	"github.com/musher-dev/musher-cli/internal/wording"
@@ -50,7 +51,7 @@ func (s *starter) consult(
 	}
 
 	asking := &allowance{left: s.patience}
-	takesReports := client.TakesReportsOf(plan.reader.Kind())
+	takesReports := healthreport.TakesReportsOf(plan.reader.Kind())
 	conn, trouble := s.connect(ctx, out, plan.agent, asking)
 
 	if conn == nil || !conn.checked {

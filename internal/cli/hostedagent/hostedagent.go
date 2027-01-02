@@ -5,7 +5,9 @@
 package hostedagent
 
 import (
+	"context"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -79,6 +81,10 @@ It reads its settings from the environment:
   MUSHER_CHAT_KEY_FILE   a file that holds the key, like --key-file
   MUSHER_CHAT_KEY        the key itself, when no file is named
 
+It also tells Musher about once a minute how a Hermes or an OpenClaw is: its version,
+whether it answers, whether it was told its charter, and how much of the computer is
+in use. It sends nothing that anybody wrote. Chat goes on when a report fails.
+
 For --harness hermes:
   HERMES_HOME            where Hermes keeps its files
 
@@ -137,9 +143,23 @@ func runChatBridge(cmd *cobra.Command, flags *bridgeFlags) error {
 		Base: settings.base, Key: settings.key, Harness: settings.harness, Version: buildinfo.Version, Say: say,
 	})
 
-	chatbridge.Run(ctx, link, settings.driver(link.Emit, say))
+	driver := settings.driver(link.Emit, say)
+	runBeside(ctx, link, driver, settings.harness, say)
 
 	return nil
+}
+
+// runBeside passes on chat until ctx ends, and reports how the agent is meanwhile.
+func runBeside(ctx context.Context, link *relay.Relay, driver chatbridge.Driver, name string, say func(line string)) {
+	reporting, stopReporting := context.WithCancel(ctx)
+
+	var reports sync.WaitGroup
+
+	reports.Go(func() { reportHealth(reporting, link, driver, name, say) })
+
+	chatbridge.Run(ctx, link, driver)
+	stopReporting()
+	reports.Wait()
 }
 
 // settings are what the bridge needs to run.

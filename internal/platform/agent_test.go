@@ -9,6 +9,7 @@ import (
 
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 	"github.com/musher-dev/musher-cli/internal/platform"
 )
 
@@ -25,18 +26,18 @@ func (*fakeAgents) ListOrganizations(context.Context) ([]client.Organization, er
 }
 
 func (f *fakeAgents) ReportAgentHealth(
-	_ context.Context, orgID string, report *client.AgentHealthReport,
-) (*client.AgentHealthReceipt, error) {
+	_ context.Context, orgID string, report *healthreport.AgentHealthReport,
+) (*healthreport.AgentHealthReceipt, error) {
 	f.sent = append(f.sent, orgID+" "+report.Working.State)
 
-	return &client.AgentHealthReceipt{NextReportAfterSeconds: 60}, f.err
+	return &healthreport.AgentHealthReceipt{NextReportAfterSeconds: 60}, f.err
 }
 
-func reportOnce(t *testing.T, refused error) (*client.AgentHealthReceipt, *clierrors.CLIError) {
+func reportOnce(t *testing.T, refused error) (*healthreport.AgentHealthReceipt, *clierrors.CLIError) {
 	t.Helper()
 
 	api := &fakeAgents{err: refused}
-	report := &client.AgentHealthReport{Working: client.AgentWorking{State: client.AgentIdle}}
+	report := &healthreport.AgentHealthReport{Working: healthreport.AgentWorking{State: healthreport.AgentIdle}}
 
 	receipt, err := platform.New(api, platform.Scope{}).ReportAgentHealth(t.Context(), report)
 

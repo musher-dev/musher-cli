@@ -14,6 +14,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 	"github.com/musher-dev/musher-cli/internal/observability"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/paths"
@@ -152,7 +153,7 @@ func (s *specToSend) tell(ctx context.Context, out *output.Writer, news string, 
 // after sends reports as the reporter does. Once Musher took one, it can be reached, and a
 // spec that is still waiting has its next try. The same trouble is not said again.
 func (s *specToSend) after(reporter *agentReporter, say func(line string)) agenthealth.Send {
-	return func(ctx context.Context, report *client.AgentHealthReport) (*client.AgentHealthReceipt, error) {
+	return func(ctx context.Context, report *healthreport.AgentHealthReport) (*healthreport.AgentHealthReceipt, error) {
 		receipt, err := reporter.send(ctx, report)
 		if err != nil || !s.waiting || time.Now().Before(s.notBefore) {
 			return receipt, err

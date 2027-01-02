@@ -10,6 +10,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/agenthealth"
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 	"github.com/musher-dev/musher-cli/internal/oauth"
 	"github.com/musher-dev/musher-cli/internal/observability"
 	"github.com/musher-dev/musher-cli/internal/output"
@@ -134,7 +135,7 @@ func (c *connection) state() string {
 	switch {
 	case c == nil || !c.checked:
 		return "not connected to Musher"
-	case !client.TakesReportsOf(c.harness.Kind()):
+	case !healthreport.TakesReportsOf(c.harness.Kind()):
 		return "signed in to Musher"
 	default:
 		return "connected to Musher"
@@ -173,7 +174,7 @@ func mayPass(err error) bool {
 // start reports beside the harness until the answer is called, which says in one line
 // what Musher does not know. In between all goes to the log.
 func (c *connection) start(ctx context.Context) (finish func(out *output.Writer)) {
-	if c == nil || !client.TakesReportsOf(c.harness.Kind()) {
+	if c == nil || !healthreport.TakesReportsOf(c.harness.Kind()) {
 		return func(*output.Writer) {}
 	}
 
@@ -211,7 +212,7 @@ func (c *connection) start(ctx context.Context) (finish func(out *output.Writer)
 	}
 }
 
-func (c *connection) send(ctx context.Context, report *client.AgentHealthReport) (*client.AgentHealthReceipt, error) {
+func (c *connection) send(ctx context.Context, report *healthreport.AgentHealthReport) (*healthreport.AgentHealthReceipt, error) {
 	if !c.checked {
 		if err := c.check(ctx); err != nil {
 			c.noteUnlessStopped(ctx, err)

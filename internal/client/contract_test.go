@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 )
 
 // schema is the part of an OpenAPI schema that a Go type can be held to.
@@ -106,7 +108,7 @@ func TestTypesMatchThePublicContract(t *testing.T) {
 		"GET /v1/organizations/{}/environments":                  {response: Page[Environment]{}},
 		"GET /v1/organizations/{}/registry-credentials":          {response: Page[RegistryCredential]{}},
 		"GET /v1/organizations/{}/agents":                        {response: Page[Agent]{}},
-		"PUT /v1/organizations/{}/agents/mine/health-report":     {AgentHealthReport{}, AgentHealthReceipt{}},
+		"PUT /v1/organizations/{}/agents/mine/health-report":     {healthreport.AgentHealthReport{}, healthreport.AgentHealthReceipt{}},
 		"PUT /v1/organizations/{}/agents/mine/access-report":     {AgentAccessReport{}, AgentAccessReceipt{}},
 		"PUT /v1/organizations/{}/agents/mine/spec":              {sendAgentSpecInput{}, AgentSpecSent{}},
 		"GET /v1/organizations/{}/agents/{}/spec":                {response: AgentSpec{}},
@@ -589,14 +591,14 @@ func TestConstantsMatchThePublicContract(t *testing.T) {
 		"PersistentVolumeStatusResponse.blockedReason":   {VolumeAwaitingPlacement},
 		"SharedVolumeStatusResponse.phase":               {VolumeAvailable, VolumeFailed},
 		"VolumeAttachmentResponse.status":                {VolumeDetached, VolumeFailed},
-		"ReportedHarnessKind":                            {HarnessClaudeCode},
-		"ReporterOperatingSystem":                        {SystemLinux, SystemMacOS, SystemWindows},
-		"AgentWorkingState":                              {AgentWorks, AgentWaits, AgentIdle, AgentUnknown},
+		"ReportedHarnessKind":                            {healthreport.HarnessClaudeCode},
+		"ReporterOperatingSystem":                        {healthreport.SystemLinux, healthreport.SystemMacOS, healthreport.SystemWindows},
+		"AgentWorkingState":                              {healthreport.AgentWorks, healthreport.AgentWaits, healthreport.AgentIdle, healthreport.AgentUnknown},
 		"WorkItemPhase":                                  {WorkBacklog, WorkReady, WorkInProgress, WorkClosed},
 		"WorkOutcome":                                    {OutcomeCompleted, OutcomeNotPlanned, OutcomeDuplicate, OutcomeHandedOff},
 		"WorkCheckState":                                 {CheckOpen, CheckMet, CheckDropped},
 		"/v1/organizations/{}/desks/{}/worklist phase":   {WorkInProgress, WorkBacklog, WorkReady, WorkClosed},
-		"ConditionStatus":                                {ConditionTrue, ConditionFalse, ConditionUnknown},
+		"ConditionStatus":                                {healthreport.ConditionTrue, healthreport.ConditionFalse, healthreport.ConditionUnknown},
 		"/v1/organizations/{}/environments status":       {EnvironmentStatusActive, EnvironmentStatusAll},
 		"/v1/deployments/{}/log-entries stream":          {LogStreamRuntime, LogStreamSystem, LogStreamBuild},
 	}
@@ -619,8 +621,8 @@ func TestReportsAreSentOfKindsThePlatformTakes(t *testing.T) {
 
 	known := ContractValues(t, "ReportedHarnessKind")
 
-	for _, kind := range []string{HarnessClaudeCode, HarnessCodex} {
-		if taken := slices.Contains(known, kind); TakesReportsOf(kind) != taken {
+	for _, kind := range []string{healthreport.HarnessClaudeCode, healthreport.HarnessCodex} {
+		if taken := slices.Contains(known, kind); healthreport.TakesReportsOf(kind) != taken {
 			t.Errorf("TakesReportsOf(%s) = %v, and the platform has the kinds %v", kind, !taken, known)
 		}
 	}

@@ -44,6 +44,7 @@ var musher = architecture{
 		"internal/computer":      foundation,
 		"internal/env":           foundation,
 		"internal/errors":        foundation,
+		"internal/healthreport":  foundation,
 		"internal/observability": foundation,
 		"internal/paths":         foundation,
 		"internal/rundir":        foundation,
@@ -124,6 +125,7 @@ var musher = architecture{
 	siblings: map[string][]string{
 		"internal/computer":      {"internal/safeio"},
 		"internal/errors":        {"internal/buildinfo", "internal/env"},
+		"internal/healthreport":  {"internal/errors"},
 		"internal/observability": {"internal/errors", "internal/paths"},
 		"internal/paths":         {"internal/env", "internal/errors"},
 		"internal/rundir":        {"internal/errors", "internal/safeio"},

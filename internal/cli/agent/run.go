@@ -14,12 +14,12 @@ import (
 	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	"github.com/musher-dev/musher-cli/internal/cli/signin"
 	"github.com/musher-dev/musher-cli/internal/cli/source"
-	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/computer"
 	"github.com/musher-dev/musher-cli/internal/env"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/harness"
 	"github.com/musher-dev/musher-cli/internal/harnesssetup"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 	"github.com/musher-dev/musher-cli/internal/paths"
 	"github.com/musher-dev/musher-cli/internal/project"
 	"github.com/musher-dev/musher-cli/internal/service"
@@ -439,7 +439,7 @@ func versionHere(ctx context.Context, chosen harness.Harness, reader agenthealth
 	version, ready := reader.Version(ctx)
 
 	switch {
-	case ready.Reason == client.ReasonNotInstalled:
+	case ready.Reason == healthreport.ReasonNotInstalled:
 		return "", true, chosen.Program() + " is not on the PATH, so the agent could not be started here"
 	case version == "":
 		return "", false, chosen.Program() + " did not say its version"

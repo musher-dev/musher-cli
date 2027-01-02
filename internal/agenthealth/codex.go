@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"regexp"
 
-	"github.com/musher-dev/musher-cli/internal/client"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 )
 
 // Codex reads OpenAI's Codex CLI through three of its commands and nothing else. Its
@@ -21,7 +21,7 @@ func NewCodex() *Codex {
 }
 
 // Kind implements Harness.
-func (*Codex) Kind() string { return client.HarnessCodex }
+func (*Codex) Kind() string { return healthreport.HarnessCodex }
 
 // codexVersion is the version in "codex-cli 0.163.0".
 var codexVersion = regexp.MustCompile(`^codex(?:-cli)? (\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.+-]+)?)(?:\s|$)`)
@@ -38,7 +38,7 @@ func (c *Codex) Standing(ctx context.Context) Standing {
 	standing.Version, standing.Ready = c.Version(ctx)
 
 	// One that does not say its version would not say this either.
-	if standing.Ready.Status != client.ConditionFalse {
+	if standing.Ready.Status != healthreport.ConditionFalse {
 		standing.SignedIn = c.signIn(ctx)
 	}
 
@@ -71,7 +71,7 @@ func (c *Codex) signIn(ctx context.Context) Reading {
 		switch {
 		case check.Category != "auth":
 		case check.Status == "fail":
-			return bad(client.ReasonSignedOut)
+			return bad(healthreport.ReasonSignedOut)
 		case check.Status == "ok":
 			reading = good
 		}

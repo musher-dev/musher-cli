@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/musher-dev/musher-cli/internal/client"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 	"github.com/musher-dev/musher-cli/internal/safeio"
 )
 
@@ -18,16 +18,16 @@ const mostContribution = 16 << 10
 // unless it is one of these.
 var (
 	knownTypes = []string{
-		client.HarnessReady, client.HarnessSignedIn, client.WithinUsageLimit,
-		client.MachineHealthy, client.ChannelConnected, client.WorkBackedUp,
+		healthreport.HarnessReady, healthreport.HarnessSignedIn, healthreport.WithinUsageLimit,
+		healthreport.MachineHealthy, healthreport.ChannelConnected, healthreport.WorkBackedUp,
 	}
 	knownReasons = []string{
-		client.ReasonNotInstalled, client.ReasonNotAnswering, client.ReasonSignedOut, client.ReasonSignInExpired,
-		client.ReasonLimitReached, client.ReasonDiskLow, client.ReasonMemoryLow, client.ReasonDisconnected,
-		client.ReasonOverdue,
+		healthreport.ReasonNotInstalled, healthreport.ReasonNotAnswering, healthreport.ReasonSignedOut, healthreport.ReasonSignInExpired,
+		healthreport.ReasonLimitReached, healthreport.ReasonDiskLow, healthreport.ReasonMemoryLow, healthreport.ReasonDisconnected,
+		healthreport.ReasonOverdue,
 	}
 	// byWeight has the statuses in the order in which one outweighs another.
-	byWeight = []string{client.ConditionFalse, client.ConditionTrue, client.ConditionUnknown}
+	byWeight = []string{healthreport.ConditionFalse, healthreport.ConditionTrue, healthreport.ConditionUnknown}
 )
 
 // contribution is what a file in the conditions directory holds.
@@ -45,13 +45,13 @@ type contribution struct {
 // readContributions reads what other programs of this user say about the agent. A
 // file that is out of date, too large, not a plain file or not readable counts for
 // nothing, as does a word that is not known.
-func readContributions(dir string, now time.Time) []client.AgentCondition {
+func readContributions(dir string, now time.Time) []healthreport.AgentCondition {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil
 	}
 
-	var found []client.AgentCondition
+	var found []healthreport.AgentCondition
 
 	for _, entry := range entries {
 		if filepath.Ext(entry.Name()) != ".json" {
@@ -64,7 +64,7 @@ func readContributions(dir string, now time.Time) []client.AgentCondition {
 		}
 
 		for _, said := range written.Conditions {
-			condition := client.AgentCondition{
+			condition := healthreport.AgentCondition{
 				Type: said.Type, Status: said.Status, Since: wireTime(said.Since), ResetsAt: wireTime(said.ResetsAt),
 			}
 
@@ -72,7 +72,7 @@ func readContributions(dir string, now time.Time) []client.AgentCondition {
 				continue
 			}
 
-			if said.Status == client.ConditionFalse && slices.Contains(knownReasons, said.Reason) {
+			if said.Status == healthreport.ConditionFalse && slices.Contains(knownReasons, said.Reason) {
 				condition.Reason = &said.Reason
 			}
 
@@ -106,11 +106,11 @@ func readContribution(path string) (contribution, bool) {
 // mergeConditions keeps one condition of each type: the false one, or else the true
 // one. Of two that say the same the first is kept, so this CLI's own comes before
 // what a file says.
-func mergeConditions(own, contributed []client.AgentCondition) []client.AgentCondition {
-	merged := make([]client.AgentCondition, 0, len(knownTypes))
+func mergeConditions(own, contributed []healthreport.AgentCondition) []healthreport.AgentCondition {
+	merged := make([]healthreport.AgentCondition, 0, len(knownTypes))
 
 	for _, about := range knownTypes {
-		var kept *client.AgentCondition
+		var kept *healthreport.AgentCondition
 
 		for _, each := range slices.Concat(own, contributed) {
 			if each.Type == about && (kept == nil || weight(each.Status) < weight(kept.Status)) {

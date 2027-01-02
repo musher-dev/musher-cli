@@ -54,6 +54,9 @@ type HTTPStatusError struct {
 	Problem *Problem
 }
 
+// AskedToWait is RetryAfter, for what repeats a call and need not know this type.
+func (e *HTTPStatusError) AskedToWait() time.Duration { return e.RetryAfter }
+
 // Error renders the server's own explanation first. The status line is
 // context, not the message: burying "deployment region is not enabled for your
 // plan" behind "create deployment failed with status 403" hides the only part

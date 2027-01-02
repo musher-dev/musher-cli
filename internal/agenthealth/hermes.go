@@ -3,7 +3,7 @@ package agenthealth
 import (
 	"regexp"
 
-	"github.com/musher-dev/musher-cli/internal/client"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 )
 
 // Hermes reads the version of a Hermes.
@@ -13,7 +13,7 @@ type Hermes struct{ versionOnly }
 func NewHermes() *Hermes { return &Hermes{versionOnlyOf("hermes", hermesVersion)} }
 
 // Kind implements Harness.
-func (*Hermes) Kind() string { return client.HarnessHermes }
+func (*Hermes) Kind() string { return healthreport.HarnessHermes }
 
 // hermesVersion is the version in "Hermes Agent v1.1.0 (2026.9.24)", the first of several
 // lines.

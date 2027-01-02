@@ -16,9 +16,9 @@ import (
 	"github.com/musher-dev/musher-cli/internal/buildinfo"
 	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/cli/meta"
-	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
 	"github.com/musher-dev/musher-cli/internal/harness"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 	"github.com/musher-dev/musher-cli/internal/observability"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/paths"
@@ -129,7 +129,7 @@ func reportedOn(flags *reportFlags, stated string) (agenthealth.Harness, error) 
 		}
 
 		reader := agenthealth.ReaderOf(chosen.Name())
-		if !flags.dryRun && !client.TakesReportsOf(reader.Kind()) {
+		if !flags.dryRun && !healthreport.TakesReportsOf(reader.Kind()) {
 			return nil, clierrors.UsageFailure("Musher takes no reports of an agent on "+chosen.Product()+" yet",
 				"Add --dry-run to see what a report would hold")
 		}
@@ -138,7 +138,7 @@ func reportedOn(flags *reportFlags, stated string) (agenthealth.Harness, error) 
 	}
 
 	if chosen, err := harness.Choose("", stated); err == nil {
-		if reader := agenthealth.ReaderOf(chosen.Name()); client.TakesReportsOf(reader.Kind()) {
+		if reader := agenthealth.ReaderOf(chosen.Name()); healthreport.TakesReportsOf(reader.Kind()) {
 			return reader, nil
 		}
 	}
@@ -147,7 +147,7 @@ func reportedOn(flags *reportFlags, stated string) (agenthealth.Harness, error) 
 
 	for _, each := range known {
 		reader := agenthealth.ReaderOf(each.Name())
-		if _, err := exec.LookPath(each.Program()); err == nil && client.TakesReportsOf(reader.Kind()) {
+		if _, err := exec.LookPath(each.Program()); err == nil && healthreport.TakesReportsOf(reader.Kind()) {
 			return reader, nil
 		}
 	}
@@ -261,7 +261,7 @@ func (r *agentReporter) ready(ctx context.Context) error {
 	return nil
 }
 
-func (r *agentReporter) send(ctx context.Context, report *client.AgentHealthReport) (*client.AgentHealthReceipt, error) {
+func (r *agentReporter) send(ctx context.Context, report *healthreport.AgentHealthReport) (*healthreport.AgentHealthReceipt, error) {
 	if err := r.ready(ctx); err != nil {
 		return nil, err
 	}

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/musher-dev/musher-cli/internal/client"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 )
 
 // The example of the wire contract, member by member.
@@ -20,24 +21,24 @@ const healthReportJSON = `{"reporter":{"reporterId":"3f0f7b1e-6f0a-4c55-9a35-0a8
 	`"computer":{"vcpus":1.5,"cpuUsedPercent":null,"memoryTotalBytes":2147483648,"memoryUsedBytes":0,"diskTotalBytes":null,"diskUsedBytes":null},` +
 	`"observedAt":"2026-12-26T14:06:00Z"}`
 
-func healthReport() *client.AgentHealthReport {
-	version, reason := "2.1.354", client.ReasonDiskLow
+func healthReport() *healthreport.AgentHealthReport {
+	version, reason := "2.1.354", healthreport.ReasonDiskLow
 	vcpus, memory, used := 1.5, int64(2<<30), int64(0)
 	at := func(minute int) client.APITime {
 		return client.APITime{Time: time.Date(2026, 12, 26, 14, minute, 0, 0, time.UTC)}
 	}
 
-	return &client.AgentHealthReport{
-		Reporter: client.AgentReporter{
+	return &healthreport.AgentHealthReport{
+		Reporter: healthreport.AgentReporter{
 			ReporterID: "3f0f7b1e-6f0a-4c55-9a35-0a8a7f7d2c11", StartedAt: at(0), Version: "0.8.0",
-			OperatingSystem: client.SystemLinux,
+			OperatingSystem: healthreport.SystemLinux,
 		},
-		Harness: client.AgentHarness{Kind: client.HarnessClaudeCode, Version: &version},
-		Working: client.AgentWorking{State: client.AgentWaits, Since: at(5), ConversationsWaiting: 1},
-		Conditions: []client.AgentCondition{
-			{Type: client.MachineHealthy, Status: client.ConditionFalse, Reason: &reason, Since: at(5)},
+		Harness: healthreport.AgentHarness{Kind: healthreport.HarnessClaudeCode, Version: &version},
+		Working: healthreport.AgentWorking{State: healthreport.AgentWaits, Since: at(5), ConversationsWaiting: 1},
+		Conditions: []healthreport.AgentCondition{
+			{Type: healthreport.MachineHealthy, Status: healthreport.ConditionFalse, Reason: &reason, Since: at(5)},
 		},
-		Computer:   &client.AgentComputer{VCPUs: &vcpus, MemoryTotalBytes: &memory, MemoryUsedBytes: &used},
+		Computer:   &healthreport.AgentComputer{VCPUs: &vcpus, MemoryTotalBytes: &memory, MemoryUsedBytes: &used},
 		ObservedAt: at(6),
 	}
 }

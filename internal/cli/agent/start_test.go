@@ -18,6 +18,8 @@ import (
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/harness"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 	"github.com/musher-dev/musher-cli/internal/oauth"
 	"github.com/musher-dev/musher-cli/internal/observability"
 	"github.com/musher-dev/musher-cli/internal/output"
@@ -496,5 +498,25 @@ func TestAgentRunSaysWhatMusherMissed(t *testing.T) {
 				t.Errorf("after the harness it said %q", after)
 			}
 		})
+	}
+}
+
+func TestWhatIsNotedOfTheCharter(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		plan          runPlan
+		state, reason string
+	}{
+		"told":                       {runPlan{Plan: &harness.Plan{}}, healthreport.CharterTold, ""},
+		"its settings leave it out":  {runPlan{Plan: &harness.Plan{Untold: "off"}}, healthreport.CharterNotTold, healthreport.CharterSettingsOff},
+		"its limits could cut it":    {runPlan{Plan: &harness.Plan{Untold: "long", TooLong: true}}, healthreport.CharterNotTold, healthreport.CharterTooLong},
+		"no spec":                    {runPlan{Plan: &harness.Plan{}, lacks: "none"}, healthreport.CharterNotTold, healthreport.CharterNoSpec},
+		"an earlier one was left":    {runPlan{Plan: &harness.Plan{}, lacks: "none", left: []string{"x"}}, healthreport.CharterUnknown, ""},
+		"nobody knows what was left": {runPlan{Plan: &harness.Plan{}, lacks: "none", unsure: true}, healthreport.CharterUnknown, ""},
+	} {
+		if state, reason := test.plan.told(); state != test.state || reason != test.reason {
+			t.Errorf("%s: %s %s", name, state, reason)
+		}
 	}
 }
