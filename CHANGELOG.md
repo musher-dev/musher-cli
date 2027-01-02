@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.11.0](https://github.com/musher-dev/musher-cli/compare/v0.10.2...v0.11.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **cli:** A service that runs `musher agent run <slug>`, signed in as that agent, beside an old file or folder named `<slug>` no longer starts once that file differs from the spec kept in Musher. It ends with exit code 10. To run the spec in Musher, change the command to `musher agent run <slug> --from-musher`. To keep running the file, change it to `musher agent run ./<slug>`.
+
+### Bug Fixes
+
+* **cli:** refuse an old file named like an agent whose spec is in Musher ([4ab9281](https://github.com/musher-dev/musher-cli/commit/4ab92813f3d8284b5f412ef75c2394130819f935))
+
 ## [0.10.2](https://github.com/musher-dev/musher-cli/compare/v0.10.1...v0.10.2) (2027-01-01)
 
 
