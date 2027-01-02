@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.7](https://github.com/musher-dev/musher-cli/compare/v0.11.6...v0.11.7) (2027-01-02)
+
+
+### Features
+
+* **cli:** do what is left of an agent's setup (pelorus 0278) ([#381](https://github.com/musher-dev/musher-cli/issues/381)) ([2457e75](https://github.com/musher-dev/musher-cli/commit/2457e75d48319b27bed9e71fb9460aa49411f81d))
+
 ## [0.11.6](https://github.com/musher-dev/musher-cli/compare/v0.11.5...v0.11.6) (2027-01-02)
 
 
