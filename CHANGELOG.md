@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.3](https://github.com/musher-dev/musher-cli/compare/v0.11.2...v0.11.3) (2027-01-02)
+
+
+### Features
+
+* **cli:** create desks and say what they are for ([#372](https://github.com/musher-dev/musher-cli/issues/372)) ([e681298](https://github.com/musher-dev/musher-cli/commit/e6812987050c5ae0c51ba0d97a7909c79caf4415))
+
 ## [0.11.2](https://github.com/musher-dev/musher-cli/compare/v0.11.1...v0.11.2) (2027-01-02)
 
 
