@@ -62,3 +62,8 @@ var (
 	// BridgeEvents is for posting events that the relay did not take.
 	BridgeEvents = Policy{Base: 2 * time.Second, Max: time.Minute, Spread: Near}
 )
+
+// FileInUse is for putting a file in the place of one that another program has open. What
+// reads a new program, such as a virus scanner, is done within a moment. Its waits add up
+// to about five seconds.
+var FileInUse = Policy{Tries: 14, Base: 50 * time.Millisecond, Max: 500 * time.Millisecond}
