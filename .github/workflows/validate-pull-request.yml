@@ -42,7 +42,7 @@ jobs:
 
       - name: Install the pinned tools
 
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01  # v5.6.2
+        uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7  # v5.8.0
         with:
           version: 2026.9.12
           install_args: github:crate-ci/committed aqua:mikefarah/yq
@@ -92,7 +92,7 @@ jobs:
 
       - name: Check the title has a scope and a lowercase subject
         id: lint_pr_title
-        uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5  # v6.1.4
+        uses: amannn/action-semantic-pull-request@b0fd9c20aede61f407aa35cbbc880859a51ceac5  # v6.1.5
         env:
           GITHUB_TOKEN: ${{ github.token }}
         with:
