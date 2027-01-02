@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.5](https://github.com/musher-dev/musher-cli/compare/v0.11.4...v0.11.5) (2027-01-02)
+
+
+### Bug Fixes
+
+* **cli:** report a broken config file in doctor instead of crashing ([#375](https://github.com/musher-dev/musher-cli/issues/375)) ([980cbfd](https://github.com/musher-dev/musher-cli/commit/980cbfdb13ae898f01e38905d96c113b3ca095f0))
+
 ## [0.11.4](https://github.com/musher-dev/musher-cli/compare/v0.11.3...v0.11.4) (2027-01-02)
 
 
