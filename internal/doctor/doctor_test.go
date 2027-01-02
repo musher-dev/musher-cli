@@ -351,6 +351,11 @@ func TestCheckConfigFile(t *testing.T) {
 			content:    ":\n  bad: [yaml\n",
 			wantStatus: StatusFail,
 		},
+		{
+			name:       "a list as a key in a merge",
+			content:    "foo:\n  1: x\n  <<: {[a]: 1}\n",
+			wantStatus: StatusFail,
+		},
 	}
 
 	for _, tt := range tests {
