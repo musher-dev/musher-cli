@@ -91,12 +91,12 @@ func StoreSession(apiURL, profile string, session *StoredSession) error {
 
 	// A session is renewed every few minutes, so the warning is for the sign-in
 	// that first puts one in the file, and a renewal only notes it.
-	level := slog.LevelWarn
+	say := slog.Warn
 	if sessionFileExists(apiURL, profile) {
-		level = slog.LevelDebug
+		say = slog.Debug
 	}
 
-	slog.Log(context.Background(), level, "OS keyring unavailable, storing session in file",
+	say("OS keyring unavailable, storing session in file",
 		"hint", "file permissions restricted to 0600")
 
 	return writeSessionFile(apiURL, profile, encoded)
