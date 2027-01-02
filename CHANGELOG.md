@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.1](https://github.com/musher-dev/musher-cli/compare/v0.11.0...v0.11.1) (2027-01-02)
+
+
+### Features
+
+* **cli:** have Musher run an agent you run yourself (pelorus 0281) ([#369](https://github.com/musher-dev/musher-cli/issues/369)) ([1faa1dc](https://github.com/musher-dev/musher-cli/commit/1faa1dc27d9c9ee145ee0280d414ee33a6d9207d))
+
 ## [0.11.0](https://github.com/musher-dev/musher-cli/compare/v0.10.2...v0.11.0) (2027-01-02)
 
 
