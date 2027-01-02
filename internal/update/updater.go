@@ -6,7 +6,6 @@
 package update
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"path/filepath"
@@ -14,7 +13,6 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/creativeprojects/go-selfupdate/update"
 	"github.com/musher-dev/musher-cli/internal/env"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
 )
@@ -119,7 +117,7 @@ func (u *Updater) Apply(ctx context.Context, install InstallContext, release *Re
 			return ErrNotWanted
 		}
 
-		if err := update.Apply(bytes.NewReader(program), update.Options{TargetPath: install.ExecPath}); err != nil {
+		if err := replace(ctx, install.ExecPath, program); err != nil {
 			return repoerrors.Errorf("apply update: replace %s: %w", install.ExecPath, err)
 		}
 
