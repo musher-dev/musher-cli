@@ -9,7 +9,6 @@ import (
 	"github.com/musher-dev/musher-cli/internal/agenthealth"
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
-	"github.com/musher-dev/musher-cli/internal/healthreport"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/project"
 	"github.com/musher-dev/musher-cli/internal/wording"
@@ -51,11 +50,10 @@ func (s *starter) consult(
 	}
 
 	asking := &allowance{left: s.patience}
-	takesReports := healthreport.TakesReportsOf(plan.reader.Kind())
 	conn, trouble := s.connect(ctx, out, plan.agent, asking)
 
 	if conn == nil || !conn.checked {
-		if conn != nil && takesReports {
+		if conn != nil {
 			trouble += ". musher goes on trying while the agent runs"
 		}
 
@@ -77,10 +75,6 @@ func (s *starter) consult(
 
 	if conn != nil {
 		conn.harness = plan.reader
-	}
-
-	if !takesReports {
-		notes = append(notes, "Musher takes no reports of an agent on "+plan.Harness.Product+" yet, so it is not told how this one is")
 	}
 
 	return conn, notes, nil

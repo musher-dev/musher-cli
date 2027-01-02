@@ -10,10 +10,8 @@ const (
 	// These are the kinds of the harnesses this CLI reads.
 	HarnessClaudeCode = "CLAUDE_CODE"
 	HarnessCodex      = "CODEX"
-	// HarnessOpenClaw is one that the platform takes no reports of yet.
-	HarnessOpenClaw = "OPENCLAW"
-	// HarnessHermes is another.
-	HarnessHermes = "HERMES"
+	HarnessOpenClaw   = "OPENCLAW"
+	HarnessHermes     = "HERMES"
 
 	SystemLinux   = "LINUX"
 	SystemMacOS   = "MACOS"
@@ -52,13 +50,6 @@ const (
 	ReasonDisconnected  = "Disconnected"
 	ReasonOverdue       = "Overdue"
 )
-
-// TakesReportsOf reports whether the platform takes a report from an agent on a kind of
-// harness. It refuses the whole report for a kind it does not have. contract_test.go holds
-// this to the released API, so a kind joins here with the contract that has it.
-func TakesReportsOf(kind string) bool {
-	return kind == HarnessClaudeCode || kind == HarnessCodex
-}
 
 // AgentHealthReport is how a self-hosted agent is, as the CLI beside it
 // last read it. A time that is not known is null.

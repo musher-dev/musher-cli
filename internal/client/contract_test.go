@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/musher-dev/musher-cli/internal/agenthealth"
+	"github.com/musher-dev/musher-cli/internal/harness"
 	"github.com/musher-dev/musher-cli/internal/healthreport"
 )
 
@@ -620,16 +622,16 @@ func TestConstantsMatchThePublicContract(t *testing.T) {
 	}
 }
 
-// TestReportsAreSentOfKindsThePlatformTakes fails when the contract gains a kind of harness
-// that this CLI already reads: TakesReportsOf then has to say so.
+// TestReportsAreSentOfKindsThePlatformTakes: the platform refuses the whole report for a
+// kind of harness it does not have, so each that this CLI reads has to be in the contract.
 func TestReportsAreSentOfKindsThePlatformTakes(t *testing.T) {
 	t.Parallel()
 
 	known := ContractValues(t, "ReportedHarnessKind")
 
-	for _, kind := range []string{healthreport.HarnessClaudeCode, healthreport.HarnessCodex} {
-		if taken := slices.Contains(known, kind); healthreport.TakesReportsOf(kind) != taken {
-			t.Errorf("TakesReportsOf(%s) = %v, and the platform has the kinds %v", kind, !taken, known)
+	for _, each := range harness.All() {
+		if kind := agenthealth.ReaderOf(each.Name()).Kind(); !slices.Contains(known, kind) {
+			t.Errorf("%s is reported as %s, and the platform has the kinds %v", each.Name(), kind, known)
 		}
 	}
 }

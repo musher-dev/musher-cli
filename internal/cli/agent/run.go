@@ -116,8 +116,7 @@ this folder, is gone when it ends.
 On OpenClaw this runs 'openclaw gateway', with your own settings and the one agent they
 have. The briefing is in .musher-agent in that agent's workspace while the command runs.
 Leave it there: without it new conversations are not told the charter, and nothing says so.
-OpenClaw changes no settings meanwhile, so change them without musher. Musher takes no
-reports of an agent on OpenClaw yet.
+OpenClaw changes no settings meanwhile, so change them without musher.
 
 On Hermes this runs 'hermes', or its gateway with -- gateway run. The briefing is in the
 environment of Hermes and of the programs it starts. Other users cannot read it there. A
@@ -126,7 +125,10 @@ conversation that began earlier cannot be resumed here, because it would keep wh
 first told. Hermes is not started when its own .env or config.yaml names
 HERMES_EPHEMERAL_SYSTEM_PROMPT, which would replace the briefing. Its HTTP API tells the
 agent only what each request says, so a program of yours that uses it has to send the
-charter itself. Musher takes no reports of an agent on Hermes yet.
+charter itself.
+
+Of OpenClaw and Hermes, Musher is told only whether they are there and which version.
+Whether the agent works, waits or is idle is unknown to it.
 
 The harness keeps its own sign-in, settings and permissions. It has the terminal, so
 Ctrl-C is the harness's. Asked to stop with SIGTERM, or when the terminal closes, the

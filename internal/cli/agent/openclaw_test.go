@@ -45,7 +45,8 @@ case "$*" in
 	sed -n '/bootstrap-extra-files/,/}/p' "$OPENCLAW_CONFIG_PATH" | sed '1s/.*/{/' ;;
 gateway*)
 	printf '%s\n' "$@" > arguments; env > environment; cp "${OPENCLAW_CONFIG_PATH:-$home/openclaw.json}" settings
-	[ ! -f "$home/workspace/.musher-agent/AGENTS.md" ] || cat "$home/workspace/.musher-agent/AGENTS.md" > briefing ;;
+	[ ! -f "$home/workspace/.musher-agent/AGENTS.md" ] || cat "$home/workspace/.musher-agent/AGENTS.md" > briefing
+	[ -z "$HARNESS_WAITS_FOR" ] || until [ -f "$HARNESS_WAITS_FOR" ]; do sleep 0.05; done ;;
 *) exit 2 ;;
 esac
 `
@@ -130,6 +131,7 @@ func TestAgentRunOnOpenClaw(t *testing.T) {
 
 	fake, home := besideOpenClaw(t, settings)
 	fake.SignIn(t)
+	endsOnceReported(t, fake)
 
 	stdout, stderr, err := run(t, fake, "agent", "run", "--", "--port", "19001; $(x)")
 	if err != nil || stdout != "" {
@@ -142,12 +144,8 @@ func TestAgentRunOnOpenClaw(t *testing.T) {
 	wantFile(t, "settings", `"$include": "`+filepath.Join(home, "openclaw.json")+`"`, `"bootstrapMaxChars": 20000`)
 	wantOpenClawAsItWas(t, home, settings)
 
-	clitest.WantAll(t, stderr, "runs on OpenClaw 2026.12.24, signed in to Musher\n", "Musher takes no reports of an agent on OpenClaw yet")
-
-	// The platform knows no such harness yet.
-	if strings.Contains(fake.Calls(), healthPath) {
-		t.Errorf("it was reported: %s", fake.Calls())
-	}
+	clitest.WantAll(t, stderr, "runs on OpenClaw 2026.12.24, connected to Musher\n")
+	wantReports(t, fake, 1)
 }
 
 // TestOpenClawKeepsThePersonsLimit: it is asked for only where the settings may state one.
