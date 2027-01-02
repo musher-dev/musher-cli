@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.2](https://github.com/musher-dev/musher-cli/compare/v0.11.1...v0.11.2) (2027-01-02)
+
+
+### Features
+
+* **cli:** report how a hosted agent is from the chat bridge ([#371](https://github.com/musher-dev/musher-cli/issues/371)) ([88e9e86](https://github.com/musher-dev/musher-cli/commit/88e9e868c343b858324f90e1802e868cb58eda91))
+
 ## [0.11.1](https://github.com/musher-dev/musher-cli/compare/v0.11.0...v0.11.1) (2027-01-02)
 
 
