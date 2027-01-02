@@ -107,13 +107,9 @@ func (s *Service) desk(ctx context.Context, wanted string) (deskPlace, error) {
 // noDesks is what a 404 of every desk route means: desks are switched off for the
 // organization.
 func noDesks(cause error) error {
-	return &clierrors.CLIError{
-		Message: "This organization has no desks to show",
-		Hint: "Desks may not be turned on for it, or are off for a moment while Musher is updated. Choose another organization with --org, " +
-			buildinfo.ByEdition("or with 'musher config set context.organization <handle>'", "or with MUSHER_ORG"),
-		Code:  clierrors.ExitNotFound,
-		Cause: cause,
-	}
+	return clierrors.Wrap(clierrors.ExitNotFound, "This organization has no desks to show", cause).
+		WithHint("Desks may not be turned on for it, or are off for a moment while Musher is updated. Choose another organization with --org, " +
+			buildinfo.ByEdition("or with 'musher config set context.organization <handle>'", "or with MUSHER_ORG"))
 }
 
 func noSuchDesk(wanted string) error {

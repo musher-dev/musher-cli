@@ -128,7 +128,17 @@ func TestRefusals(t *testing.T) {
 	})
 
 	_, _, err := run(t, &fakeDesks{notAMember: true}, "create", "support", "--name", "S", "--purpose", "A")
-	clitest.WantExit(t, err, clierrors.ExitUsage, "Who answers for the desk?")
+	clitest.WantExit(t, err, clierrors.ExitUsage, "A member of Acme has to create the desk")
+}
+
+// TestAnAPIKeyNamesTheSponsor: a key is no member, and Musher lets it create a desk.
+func TestAnAPIKeyNamesTheSponsor(t *testing.T) {
+	api := &fakeDesks{notAMember: true}
+
+	_, _, err := run(t, api, "create", "support", "--name", "S", "--purpose", "A", "--sponsor", "ada@acme.com")
+	if err != nil || !strings.Contains(strings.Join(api.Recorded(), "; "), `"sponsorId":"`+ada+`"`) {
+		t.Fatalf("sent %q, %v", api.Recorded(), err)
+	}
 }
 
 func written(t *testing.T, text string) string {
@@ -194,6 +204,7 @@ func TestWrongFiles(t *testing.T) {
 
 // TestRefusedByMusher says what a person can do about it.
 func TestRefusedByMusher(t *testing.T) {
+	details := map[string]string{"validation-error": "sponsorId must be a member of the organization: " + ada + " is not one."}
 	create := []string{"create", "support", "--name", "S", "--purpose", "A"}
 	update := []string{"update", "support", "--name", "S"}
 
@@ -207,16 +218,31 @@ func TestRefusedByMusher(t *testing.T) {
 		"the handle is taken": {create, 409, "resource-conflict", clierrors.ExitConflict, "Another desk has the handle support already"},
 		"desks are off":       {create, 404, "not-found", clierrors.ExitNotFound, "This organization has no desks to show"},
 		"no permission":       {create, 403, "forbidden", clierrors.ExitPermission, "Could not create the desk"},
+		"no member":           {create, 422, "validation-error", clierrors.ExitInvalidSpec, "Could not create the desk"},
+		"may not change it":   {update, 403, "forbidden", clierrors.ExitPermission, "Could not change the desk"},
 		"changed meanwhile":   {update, 409, "revision-conflict", clierrors.ExitConflict, "Somebody else changed the desk support just now, so nothing was changed"},
 		"closed":              {update, 409, "immutable-state", clierrors.ExitConflict, "The desk support is closed"},
 		"gone":                {update, 404, "not-found", clierrors.ExitNotFound, "No desk with the handle, name or id support"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			api := some()
-			api.Refuse = &client.HTTPStatusError{Status: test.status, Problem: &client.Problem{Type: "https://api.musher.dev/errors/" + test.slug, Status: test.status}}
+			api.Refuse = &client.HTTPStatusError{
+				Status: test.status, RequestID: "req-1", Detail: details[test.slug],
+				Problem: &client.Problem{Type: "https://api.musher.dev/errors/" + test.slug, Status: test.status},
+			}
 
 			_, _, err := run(t, api, test.args...)
 			clitest.WantExit(t, err, test.code, test.says)
+
+			if !strings.Contains(err.Error(), details[test.slug]) {
+				t.Errorf("error = %q, want the reason that Musher gives", err)
+			}
+
+			// A desk that is gone is the one refusal that is told as if Musher had not been asked.
+			var failure *clierrors.CLIError
+			if name != "gone" && (!clierrors.As(err, &failure) || failure.RequestID != "req-1") {
+				t.Errorf("error = %#v, want the id of the request", err)
+			}
 		})
 	}
 }

@@ -46,8 +46,10 @@ func (s *Service) CreateDesk(ctx context.Context, handle, sponsor string, detail
 	case organization.Membership != nil:
 		details.SponsorID = organization.Membership.UserID
 	default:
-		return nil, clierrors.UsageFailure("Who answers for the desk?",
-			"The account that is signed in is no member of "+organization.Label()+", so name a member with --sponsor and their email")
+		// An agent that acts as itself is no member, and neither is an API key. Musher refuses
+		// only the agent.
+		return nil, clierrors.UsageFailure("A member of "+organization.Label()+" has to create the desk, or an API key that a member made",
+			"An agent that acts as itself cannot, so ask a member to run this. With an API key, name who answers for the desk with --sponsor and their email")
 	}
 
 	desk, err := s.api.OpenDesk(ctx, organization.ID, &client.OpenDeskInput{
@@ -58,7 +60,7 @@ func (s *Service) CreateDesk(ctx context.Context, handle, sponsor string, detail
 	case err == nil:
 		return desk, nil
 	case IsNotFound(err):
-		return nil, noDesks(nil)
+		return nil, noDesks(err)
 	case statusOf(err) == statusConflict && client.ProblemOf(err).Slug() == "resource-conflict":
 		return nil, clierrors.Wrap(clierrors.ExitConflict, "Another desk has the handle "+handle+" already, or a closed one had it", err).
 			WithHint("Choose another handle. See what exists with 'musher desk list'")
