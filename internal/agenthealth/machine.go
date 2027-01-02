@@ -3,7 +3,7 @@ package agenthealth
 import (
 	"errors"
 
-	"github.com/musher-dev/musher-cli/internal/client"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 )
 
 // The machine is low on something when less than a twentieth of it is left. A big
@@ -54,7 +54,7 @@ func (m *machine) read() Reading {
 		}
 
 		if found.isLow() {
-			return bad(client.ReasonDiskLow)
+			return bad(healthreport.ReasonDiskLow)
 		}
 
 		disks++
@@ -66,7 +66,7 @@ func (m *machine) read() Reading {
 	case err != nil:
 		return unknown
 	case low:
-		return bad(client.ReasonMemoryLow)
+		return bad(healthreport.ReasonMemoryLow)
 	case disks == 0:
 		return unknown
 	default:

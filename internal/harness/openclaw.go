@@ -143,6 +143,7 @@ func (o OpenClaw) Plan(brief *briefing.Briefing, options *Options) (*Plan, error
 			Files:       []File{briefed},
 			Warnings:    append(warnings(brief), gateway.notes(text)...),
 			Untold:      gateway.leavesOut(text),
+			TooLong:     gateway.Off == "" && gateway.leavesOut(text) != "",
 			NoEffect:    without,
 			Briefing:    started,
 		}, nil

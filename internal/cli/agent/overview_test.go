@@ -14,6 +14,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 	"github.com/musher-dev/musher-cli/internal/platform"
 )
 
@@ -108,11 +109,11 @@ func (s *staffRoom) GetAgentHealth(_ context.Context, _, agentID string) (*clien
 
 	return &client.AgentHealth{
 		Reporting: client.AgentReporting{Status: client.AgentReportsNoMore},
-		Harness:   client.AgentHarness{Kind: client.HarnessClaudeCode, Version: &version},
-		Working:   client.AgentWorking{State: client.AgentWaits},
+		Harness:   healthreport.AgentHarness{Kind: healthreport.HarnessClaudeCode, Version: &version},
+		Working:   healthreport.AgentWorking{State: healthreport.AgentWaits},
 		Conditions: []client.AgentHealthCheck{
-			{Status: client.ConditionTrue, Message: "Its disk has room."},
-			{Status: client.ConditionFalse, Message: "It is signed out of Claude Code."},
+			{Status: healthreport.ConditionTrue, Message: "Its disk has room."},
+			{Status: healthreport.ConditionFalse, Message: "It is signed out of Claude Code."},
 		},
 	}, nil
 }

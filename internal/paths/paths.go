@@ -214,6 +214,19 @@ func AgentSpecsToldDir() (string, error) {
 	return filepath.Join(root, "agent", "specs-told"), nil
 }
 
+// AgentCharterFile returns the file in which `musher agent run` notes whether the agent
+// was told its charter. It is state, and not with the files of a run: in the image of a
+// hosted agent the harness has a runtime directory of its own, and the chat bridge beside
+// it finds only the home that both have.
+func AgentCharterFile() (string, error) {
+	root, err := stateRoot()
+	if err != nil {
+		return "", err
+	}
+
+	return filepath.Join(root, "agent", "charter.json"), nil
+}
+
 // AgentConditionsDir returns the directory where other programs of the same user
 // leave what they know about the agent, for the health reporter to pass on.
 func AgentConditionsDir() (string, error) {

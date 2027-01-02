@@ -17,6 +17,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/config"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 	"github.com/musher-dev/musher-cli/internal/testutil"
 	"github.com/musher-dev/musher-cli/internal/testutil/authtest"
 )
@@ -364,7 +365,7 @@ func TestAKeptSpecIsNotSentAgain(t *testing.T) {
 	send := sending.after(reporter, func(line string) { t.Errorf("it said %q", line) })
 
 	for range 3 {
-		if _, err := send(ctx, &client.AgentHealthReport{}); err != nil {
+		if _, err := send(ctx, &healthreport.AgentHealthReport{}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -407,7 +408,7 @@ func TestASpecThatWaitsGoesOutAfterAReport(t *testing.T) {
 			sending.notBefore = time.Now()
 		}
 
-		if _, err := send(ctx, &client.AgentHealthReport{}); err != nil {
+		if _, err := send(ctx, &healthreport.AgentHealthReport{}); err != nil {
 			t.Fatal(err)
 		}
 	}

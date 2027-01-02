@@ -3,7 +3,7 @@ package agenthealth
 import (
 	"testing"
 
-	"github.com/musher-dev/musher-cli/internal/client"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 )
 
 func TestOpenClawStanding(t *testing.T) {
@@ -17,7 +17,7 @@ func TestOpenClawStanding(t *testing.T) {
 		"as it writes it": {version: "OpenClaw 2026.12.24 (f9a7b8a)\n", want: Standing{Version: "2026.12.24", Ready: good, SignedIn: unknown}},
 		"a trial version": {version: "OpenClaw 2026.12.24-beta.1 (f9a7b8a)\n", want: Standing{Version: "2026.12.24-beta.1", Ready: good, SignedIn: unknown}},
 		"other words":     {version: "hello\n", want: Standing{Ready: unknown, SignedIn: unknown}},
-		"not there":       {err: errNotInstalled, want: Standing{Ready: bad(client.ReasonNotInstalled), SignedIn: unknown}},
+		"not there":       {err: errNotInstalled, want: Standing{Ready: bad(healthreport.ReasonNotInstalled), SignedIn: unknown}},
 	} {
 		reader := &OpenClaw{versionOnly{version: openClawVersion, ask: said{"--version": {stdout: test.version, err: test.err}}.claude().ask}}
 

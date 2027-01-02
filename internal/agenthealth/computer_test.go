@@ -5,8 +5,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/computer"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 )
 
 // TestComputerOf: the platform refuses a whole report for one figure out of range, so
@@ -43,8 +43,8 @@ func TestComputerOf(t *testing.T) {
 		"below the range": {computer.Usage{VCPUs: number(0), CPUUsedPercent: number(-1), Memory: bytes(0, 0)}, nothing},
 		"above the range": {
 			computer.Usage{
-				VCPUs: number(client.AgentMostVCPUs + 1), CPUUsedPercent: number(100.1),
-				Memory: bytes(client.AgentMostBytes+1, 1), Disk: bytes(math.MaxUint64, 1),
+				VCPUs: number(healthreport.AgentMostVCPUs + 1), CPUUsedPercent: number(100.1),
+				Memory: bytes(healthreport.AgentMostBytes+1, 1), Disk: bytes(math.MaxUint64, 1),
 			}, nothing,
 		},
 		"no number": {computer.Usage{VCPUs: number(math.NaN()), CPUUsedPercent: number(math.NaN())}, nothing},

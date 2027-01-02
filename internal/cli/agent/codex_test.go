@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/musher-dev/musher-cli/internal/cli/clitest"
-	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 	"github.com/musher-dev/musher-cli/internal/testutil/authtest"
 )
 
@@ -254,16 +254,16 @@ func TestReportOfAnAgentOnCodex(t *testing.T) {
 		}
 
 		sent := api.reports[0]
-		if sent.Harness.Kind != client.HarnessCodex || *sent.Harness.Version != "0.163.0" || !sent.Harness.SignInExpiresAt.IsZero() {
+		if sent.Harness.Kind != healthreport.HarnessCodex || *sent.Harness.Version != "0.163.0" || !sent.Harness.SignInExpiresAt.IsZero() {
 			t.Errorf("%v: harness = %+v", args, sent.Harness)
 		}
 
-		if want := (client.AgentWorking{State: client.AgentUnknown}); sent.Working != want {
+		if want := (healthreport.AgentWorking{State: healthreport.AgentUnknown}); sent.Working != want {
 			t.Errorf("%v: working = %+v", args, sent.Working)
 		}
 
 		for _, condition := range sent.Conditions[:2] {
-			if condition.Status != client.ConditionTrue {
+			if condition.Status != healthreport.ConditionTrue {
 				t.Errorf("%v: %+v", args, condition)
 			}
 		}
@@ -292,10 +292,10 @@ func TestWhichHarnessIsReportedOn(t *testing.T) {
 	besideClaude(t)
 	t.Setenv("PATH", filepath.SplitList(os.Getenv("PATH"))[0]+string(os.PathListSeparator)+codexOnly)
 
-	for command, want := range map[string]string{"report": client.HarnessClaudeCode, "link": client.HarnessCodex} {
+	for command, want := range map[string]string{"report": healthreport.HarnessClaudeCode, "link": healthreport.HarnessCodex} {
 		stdout, _, err := run(t, fake, "agent", command, "--dry-run")
 
-		var report client.AgentHealthReport
+		var report healthreport.AgentHealthReport
 		if err != nil || json.Unmarshal([]byte(stdout), &report) != nil || report.Harness.Kind != want {
 			t.Errorf("agent %s: got %q, %v, want a report of %s", command, stdout, err, want)
 		}

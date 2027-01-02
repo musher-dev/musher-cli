@@ -9,6 +9,7 @@ import (
 
 	"github.com/musher-dev/musher-cli/internal/cli/clitest"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/paths"
 	"github.com/musher-dev/musher-cli/internal/testutil/authtest"
 )
 
@@ -18,7 +19,8 @@ case "$*" in
 "--version") echo "Hermes Agent v1.1.0 (2026.9.24) · upstream 064c0c9d" ;;
 *)
 	printf '%s\n' "$@" > arguments; env > environment; rm -f briefing
-	[ ! -f "$HERMES_HOME/.musher-agent/briefing.md" ] || cat "$HERMES_HOME/.musher-agent/briefing.md" > briefing ;;
+	[ ! -f "$HERMES_HOME/.musher-agent/briefing.md" ] || cat "$HERMES_HOME/.musher-agent/briefing.md" > briefing
+	cat "$CHARTER_NOTE" > note ;;
 esac
 `
 
@@ -36,18 +38,25 @@ func besideHermes(t *testing.T) (fake *authtest.AgentPlatform, home string) {
 		t.Fatal(err)
 	}
 
-	if err := os.Chmod(home, 0o700); err != nil {
+	if err = os.Chmod(home, 0o700); err != nil {
 		t.Fatal(err)
 	}
 
 	bin := t.TempDir()
-	if err := os.WriteFile(filepath.Join(bin, "hermes"), []byte(scriptedHermes), 0o700); err != nil {
+	if err = os.WriteFile(filepath.Join(bin, "hermes"), []byte(scriptedHermes), 0o700); err != nil {
 		t.Fatal(err)
 	}
 
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+"/usr/bin"+string(os.PathListSeparator)+"/bin")
 	t.Setenv("HERMES_HOME", home)
 	t.Setenv("HERMES_MANAGED_DIR", "")
+
+	note, err := paths.AgentCharterFile()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("CHARTER_NOTE", note)
 
 	return fake, home
 }
@@ -75,8 +84,14 @@ func TestAgentRunOnHermes(t *testing.T) {
 	wantFile(t, "environment", "Balto never deploys.")
 	wantFile(t, "briefing", "Balto never deploys.")
 
-	if _, err := os.Stat(left); !os.IsNotExist(err) {
-		t.Errorf("the briefing outlived the run: %v", err)
+	if note := wantFile(t, "note", `"state":"TOLD","reason":null`); strings.Contains(note, "Balto") {
+		t.Errorf("the note has words of the charter: %s", note)
+	}
+
+	for _, gone := range []string{left, os.Getenv("CHARTER_NOTE")} {
+		if _, err := os.Stat(gone); !os.IsNotExist(err) {
+			t.Errorf("%s outlived the run: %v", gone, err)
+		}
 	}
 
 	_, _, err := run(t, fake, "agent", "run", "--no-connect", "--", "--continue")
@@ -113,6 +128,7 @@ func TestHermesWithoutASpecIsToldNothing(t *testing.T) {
 	}
 
 	wantFile(t, "arguments", "gateway\nrun\n")
+	wantFile(t, "note", `"state":"UNKNOWN"`)
 
 	if content := wantFile(t, "environment", "HERMES_EPHEMERAL_SYSTEM_PROMPT=\n"); strings.Contains(content, "Another charter.") {
 		t.Error("it was told the charter of whoever started musher")

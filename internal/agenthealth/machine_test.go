@@ -4,7 +4,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/musher-dev/musher-cli/internal/client"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 )
 
 const gib = 1 << 30
@@ -22,15 +22,15 @@ func TestMachine(t *testing.T) {
 	}{
 		"all is well":                   {volumes: []volume{roomy}, want: good},
 		"one that counts no files":      {volumes: []volume{{size: 100 * gib, free: 50 * gib}}, want: good},
-		"a disk is full":                {volumes: []volume{roomy, {size: 100 * gib, free: 4 * gib}}, want: bad(client.ReasonDiskLow)},
+		"a disk is full":                {volumes: []volume{roomy, {size: 100 * gib, free: 4 * gib}}, want: bad(healthreport.ReasonDiskLow)},
 		"a big disk with 100 GiB left":  {volumes: []volume{{size: 4096 * gib, free: 100 * gib}}, want: good},
-		"no more files fit":             {volumes: []volume{{size: 100 * gib, free: 50 * gib, files: 1000, freeFiles: 9}}, want: bad(client.ReasonDiskLow)},
-		"memory is short":               {volumes: []volume{roomy}, low: true, want: bad(client.ReasonMemoryLow)},
+		"no more files fit":             {volumes: []volume{{size: 100 * gib, free: 50 * gib, files: 1000, freeFiles: 9}}, want: bad(healthreport.ReasonDiskLow)},
+		"memory is short":               {volumes: []volume{roomy}, low: true, want: bad(healthreport.ReasonMemoryLow)},
 		"memory cannot be read":         {volumes: []volume{roomy}, err: errUnreadable, want: unknown},
-		"a full disk says enough":       {volumes: []volume{{size: 100 * gib}}, err: errUnreadable, want: bad(client.ReasonDiskLow)},
+		"a full disk says enough":       {volumes: []volume{{size: 100 * gib}}, err: errUnreadable, want: bad(healthreport.ReasonDiskLow)},
 		"no disk can be read":           {volumes: []volume{{}}, want: unknown},
 		"one disk of two can be read":   {volumes: []volume{{}, roomy}, want: good},
-		"short memory without the disk": {volumes: []volume{{}}, low: true, want: bad(client.ReasonMemoryLow)},
+		"short memory without the disk": {volumes: []volume{{}}, low: true, want: bad(healthreport.ReasonMemoryLow)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

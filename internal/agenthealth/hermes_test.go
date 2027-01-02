@@ -3,7 +3,7 @@ package agenthealth
 import (
 	"testing"
 
-	"github.com/musher-dev/musher-cli/internal/client"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 )
 
 func TestHermesStanding(t *testing.T) {
@@ -19,7 +19,7 @@ func TestHermesStanding(t *testing.T) {
 			want:    Standing{Version: "1.1.0", Ready: good, SignedIn: unknown},
 		},
 		"other words": {version: "hello\n", want: Standing{Ready: unknown, SignedIn: unknown}},
-		"not there":   {err: errNotInstalled, want: Standing{Ready: bad(client.ReasonNotInstalled), SignedIn: unknown}},
+		"not there":   {err: errNotInstalled, want: Standing{Ready: bad(healthreport.ReasonNotInstalled), SignedIn: unknown}},
 	} {
 		reader := &Hermes{versionOnly{version: hermesVersion, ask: said{"--version": {stdout: test.version, err: test.err}}.claude().ask}}
 

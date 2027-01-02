@@ -11,16 +11,17 @@ import (
 
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 )
 
 // reply is what the platform says to one report.
 type reply struct {
-	receipt *client.AgentHealthReceipt
+	receipt *healthreport.AgentHealthReceipt
 	err     error
 }
 
 func taken(next int) reply {
-	return reply{receipt: &client.AgentHealthReceipt{NextReportAfterSeconds: next}}
+	return reply{receipt: &healthreport.AgentHealthReceipt{NextReportAfterSeconds: next}}
 }
 
 func failed(code int, message string) reply { return reply{err: clierrors.New(code, message)} }
@@ -40,7 +41,7 @@ func runWith(t *testing.T, replies ...reply) (waits []time.Duration, lines []str
 
 		var last time.Time
 
-		send := func(context.Context, *client.AgentHealthReport) (*client.AgentHealthReceipt, error) {
+		send := func(context.Context, *healthreport.AgentHealthReport) (*healthreport.AgentHealthReceipt, error) {
 			if !last.IsZero() {
 				waits = append(waits, time.Since(last))
 			}
@@ -240,7 +241,7 @@ func TestRunStopsWhenToldTo(t *testing.T) {
 		defer stop()
 
 		sent := 0
-		send := func(context.Context, *client.AgentHealthReport) (*client.AgentHealthReceipt, error) {
+		send := func(context.Context, *healthreport.AgentHealthReport) (*healthreport.AgentHealthReceipt, error) {
 			sent++
 
 			return taken(60).receipt, nil

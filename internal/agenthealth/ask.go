@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/env"
 	repoerrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 )
 
 const (
@@ -35,9 +35,9 @@ func versionOf(ctx context.Context, ask question, shape *regexp.Regexp) (version
 
 	switch found := shape.FindSubmatch(answer); {
 	case errors.Is(err, errNotInstalled):
-		return "", bad(client.ReasonNotInstalled)
+		return "", bad(healthreport.ReasonNotInstalled)
 	case err != nil:
-		return "", bad(client.ReasonNotAnswering)
+		return "", bad(healthreport.ReasonNotAnswering)
 	case found != nil:
 		return string(found[1]), good
 	default:
@@ -76,11 +76,16 @@ func ask(ctx context.Context, name string, added, args []string) ([]byte, error)
 	return answer.held.Bytes(), nil
 }
 
+// keysOfMusher are the variables with a key that is for Musher alone.
+var keysOfMusher = []string{env.APIKey, env.ChatKey}
+
 // environmentOf is what a harness is given of this process's environment: all but the
-// agent's Musher key, which it has no use for, and what is added.
+// agent's Musher keys, which it has no use for, and what is added.
 func environmentOf(own, added []string) []string {
 	given := slices.DeleteFunc(slices.Clone(own), func(each string) bool {
-		return strings.HasPrefix(each, env.APIKey+"=")
+		name, _, _ := strings.Cut(each, "=")
+
+		return slices.Contains(keysOfMusher, name)
 	})
 
 	return append(given, added...)

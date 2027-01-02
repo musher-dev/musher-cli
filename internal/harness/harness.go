@@ -96,6 +96,8 @@ type Plan struct {
 	// Untold says why the agent would not be told its charter, which only happens where the
 	// person's own settings are kept. It is "" when it would.
 	Untold string `json:"untold,omitempty"`
+	// TooLong says that Untold is because of the briefing's length, and not a setting.
+	TooLong bool `json:"-"`
 	// Warnings are for the person who starts it.
 	Warnings []string `json:"warnings"`
 	// NoEffect are the fields of the agent's document that change nothing in this run.

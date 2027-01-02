@@ -4,8 +4,8 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/musher-dev/musher-cli/internal/client"
 	"github.com/musher-dev/musher-cli/internal/computer"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 	"github.com/musher-dev/musher-cli/internal/observability"
 )
 
@@ -13,12 +13,12 @@ import (
 // nothing was. The platform refuses a whole report for one figure out of range, and an
 // agent whose reports are refused reads as gone. So such a figure is left out here, and
 // the log says so.
-func computerOf(ctx context.Context, usage computer.Usage) *client.AgentComputer {
+func computerOf(ctx context.Context, usage computer.Usage) *healthreport.AgentComputer {
 	log := observability.FromContext(ctx)
-	found := client.AgentComputer{}
+	found := healthreport.AgentComputer{}
 
 	if vcpus := usage.VCPUs; vcpus != nil {
-		if *vcpus > 0 && *vcpus <= client.AgentMostVCPUs {
+		if *vcpus > 0 && *vcpus <= healthreport.AgentMostVCPUs {
 			found.VCPUs = vcpus
 		} else {
 			log.WarnContext(ctx, "left the vCPUs out of the report: out of range", slog.Float64("vcpus", *vcpus))
@@ -36,7 +36,7 @@ func computerOf(ctx context.Context, usage computer.Usage) *client.AgentComputer
 	found.MemoryTotalBytes, found.MemoryUsedBytes = bytesOf(ctx, log, "memory", usage.Memory)
 	found.DiskTotalBytes, found.DiskUsedBytes = bytesOf(ctx, log, "disk", usage.Disk)
 
-	if found == (client.AgentComputer{}) {
+	if found == (healthreport.AgentComputer{}) {
 		return nil
 	}
 
@@ -51,7 +51,7 @@ func bytesOf(ctx context.Context, log *slog.Logger, what string, amount computer
 	}
 
 	all := *amount.Total
-	if all == 0 || all > client.AgentMostBytes || amount.Used != nil && *amount.Used > all {
+	if all == 0 || all > healthreport.AgentMostBytes || amount.Used != nil && *amount.Used > all {
 		log.WarnContext(ctx, "left the "+what+" out of the report: out of range", slog.Uint64("total", all))
 
 		return nil, nil

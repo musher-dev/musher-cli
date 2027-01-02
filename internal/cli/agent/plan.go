@@ -9,6 +9,7 @@ import (
 	"text/tabwriter"
 	"unicode"
 
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 	"github.com/musher-dev/musher-cli/internal/output"
 	"github.com/musher-dev/musher-cli/internal/wording"
 )
@@ -69,6 +70,22 @@ func (p *runPlan) line(runs, state string) string {
 	}
 
 	return line + ", " + state
+}
+
+// told is whether the agent is told its charter, in the words of a health report.
+func (p *runPlan) told() (state, reason string) {
+	switch {
+	case p.unsure || len(p.left) > 0:
+		return healthreport.CharterUnknown, "" // what an earlier run left may be told
+	case p.lacks != "":
+		return healthreport.CharterNotTold, healthreport.CharterNoSpec
+	case p.TooLong:
+		return healthreport.CharterNotTold, healthreport.CharterTooLong
+	case p.Untold != "":
+		return healthreport.CharterNotTold, healthreport.CharterSettingsOff
+	default:
+		return healthreport.CharterTold, ""
+	}
 }
 
 // origin says where the spec was read.

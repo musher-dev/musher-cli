@@ -11,6 +11,7 @@ import (
 
 	"github.com/musher-dev/musher-cli/internal/client"
 	clierrors "github.com/musher-dev/musher-cli/internal/errors"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 	"github.com/musher-dev/musher-cli/internal/platform"
 )
 
@@ -19,7 +20,7 @@ type fakeHealthReports struct {
 	platform.API
 
 	refused error
-	reports []*client.AgentHealthReport
+	reports []*healthreport.AgentHealthReport
 }
 
 func (*fakeHealthReports) ListOrganizations(context.Context) ([]client.Organization, error) {
@@ -27,11 +28,11 @@ func (*fakeHealthReports) ListOrganizations(context.Context) ([]client.Organizat
 }
 
 func (f *fakeHealthReports) ReportAgentHealth(
-	_ context.Context, _ string, report *client.AgentHealthReport,
-) (*client.AgentHealthReceipt, error) {
+	_ context.Context, _ string, report *healthreport.AgentHealthReport,
+) (*healthreport.AgentHealthReceipt, error) {
 	f.reports = append(f.reports, report)
 
-	return &client.AgentHealthReceipt{NextReportAfterSeconds: 60}, f.refused
+	return &healthreport.AgentHealthReceipt{NextReportAfterSeconds: 60}, f.refused
 }
 
 // besideClaude gives the command a machine of its own, with a Claude Code that is
@@ -79,7 +80,7 @@ func TestAgentReportOnce(t *testing.T) {
 		t.Errorf("got %q, %q, %v", stdout, stderr, err)
 	}
 
-	if len(api.reports) != 1 || api.reports[0].Working.State != client.AgentWaits || *api.reports[0].Harness.Version != "2.1.354" {
+	if len(api.reports) != 1 || api.reports[0].Working.State != healthreport.AgentWaits || *api.reports[0].Harness.Version != "2.1.354" {
 		t.Errorf("reports = %+v", api.reports)
 	}
 
@@ -125,7 +126,7 @@ func TestAgentReportDryRun(t *testing.T) {
 		t.Fatalf("got %q, %q, %v, and sent %d", stdout, stderr, err, len(api.reports))
 	}
 
-	var report client.AgentHealthReport
+	var report healthreport.AgentHealthReport
 	if err := json.Unmarshal([]byte(stdout), &report); err != nil || report.Working.ConversationsWaiting != 1 {
 		t.Errorf("report = %+v, %v", report, err)
 	}

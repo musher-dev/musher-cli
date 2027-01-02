@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/musher-dev/musher-cli/internal/client"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 )
 
 // ClaudeCode reads Claude Code through three of its commands and nothing else. Its
@@ -23,7 +23,7 @@ func NewClaudeCode() *ClaudeCode {
 }
 
 // Kind implements Harness.
-func (*ClaudeCode) Kind() string { return client.HarnessClaudeCode }
+func (*ClaudeCode) Kind() string { return healthreport.HarnessClaudeCode }
 
 // claudeVersion is the version at the start of "2.1.354 (Claude Code)".
 var claudeVersion = regexp.MustCompile(`^(\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.+-]+)?)(?:\s|$)`)
@@ -40,7 +40,7 @@ func (c *ClaudeCode) Standing(ctx context.Context) Standing {
 	standing.Version, standing.Ready = c.Version(ctx)
 
 	// One that does not say its version would not say this either.
-	if standing.Ready.Status != client.ConditionFalse {
+	if standing.Ready.Status != healthreport.ConditionFalse {
 		standing.SignedIn, standing.SignInExpiresAt = c.signIn(ctx)
 	}
 
@@ -64,9 +64,9 @@ func (c *ClaudeCode) signIn(ctx context.Context) (Reading, time.Time) {
 
 	switch {
 	case !ends.IsZero() && !ends.After(time.Now()):
-		return bad(client.ReasonSignInExpired), ends
+		return bad(healthreport.ReasonSignInExpired), ends
 	case !*status.LoggedIn:
-		return bad(client.ReasonSignedOut), ends
+		return bad(healthreport.ReasonSignedOut), ends
 	default:
 		return good, ends
 	}

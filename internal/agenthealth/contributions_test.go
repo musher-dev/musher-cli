@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/musher-dev/musher-cli/internal/client"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 )
 
 var testNow = time.Date(2026, 12, 26, 14, 0, 0, 0, time.UTC)
@@ -29,7 +29,7 @@ func leave(t *testing.T, files map[string]string) string {
 	return dir
 }
 
-func encoded(t *testing.T, conditions []client.AgentCondition) string {
+func encoded(t *testing.T, conditions []healthreport.AgentCondition) string {
 	t.Helper()
 
 	data, err := json.Marshal(conditions)
@@ -126,20 +126,20 @@ func TestContributionsArePlainFiles(t *testing.T) {
 func TestMergeConditions(t *testing.T) {
 	t.Parallel()
 
-	of := func(status string, minute int) client.AgentCondition {
-		return client.AgentCondition{
-			Type: client.MachineHealthy, Status: status, Since: wireTime(testNow.Add(time.Duration(minute) * time.Minute)),
+	of := func(status string, minute int) healthreport.AgentCondition {
+		return healthreport.AgentCondition{
+			Type: healthreport.MachineHealthy, Status: status, Since: wireTime(testNow.Add(time.Duration(minute) * time.Minute)),
 		}
 	}
 
-	for name, test := range map[string]struct{ own, file, want client.AgentCondition }{
+	for name, test := range map[string]struct{ own, file, want healthreport.AgentCondition }{
 		"false from a file wins":    {of("TRUE", 1), of("FALSE", 2), of("FALSE", 2)},
 		"false from the CLI wins":   {of("FALSE", 1), of("TRUE", 2), of("FALSE", 1)},
 		"true wins over unknown":    {of("UNKNOWN", 1), of("TRUE", 2), of("TRUE", 2)},
 		"unknown wins over nothing": {of("TRUE", 1), of("UNKNOWN", 2), of("TRUE", 1)},
 		"the CLI's own comes first": {of("FALSE", 1), of("FALSE", 2), of("FALSE", 1)},
 	} {
-		got := mergeConditions([]client.AgentCondition{test.own}, []client.AgentCondition{test.file})
+		got := mergeConditions([]healthreport.AgentCondition{test.own}, []healthreport.AgentCondition{test.file})
 		if len(got) != 1 || got[0] != test.want {
 			t.Errorf("%s: got %+v, want %+v", name, got, test.want)
 		}

@@ -126,7 +126,7 @@ flowchart TD
     cases["<b>Use cases</b><br/>platform, workflow, runner,<br/>deskwork, worksync, mcpserver,<br/>agenthealth, chatbridge, briefing, harness, harnesssetup"]
     docs["<b>Documents</b><br/>project, document, valueschema,<br/>deployspec, markdown"]
     engines["<b>Engines and state</b><br/>client, build, oauth,<br/>auth, session, config, update"]
-    base["<b>Foundation</b><br/>errors, env, paths, safeio, terminal,<br/>validate, observability, buildinfo, service, wording, backoff,<br/>transport, computer, rundir"]
+    base["<b>Foundation</b><br/>errors, env, paths, safeio, terminal,<br/>validate, observability, buildinfo, service, wording, backoff,<br/>transport, computer, rundir, healthreport"]
 
     cmd --> front
     cmd --> cases
@@ -225,6 +225,7 @@ All are under `internal/`.
 | `backoff` | How long to wait before something that failed is tried again: every policy, and its numbers |
 | `computer` | What is known of this machine: its system, its size, and whether it is a container |
 | `transport` | What every API client does alike: user agent, TLS, custom certificates, how much of a refusal is read |
+| `healthreport` | The shape of an agent's health report and its words, for both APIs that take one. It makes no request |
 | `errors`, `env`, `paths` | Exit codes, every environment variable, and where files go |
 | `rundir` | A folder for one run that only this user can read, held by a lock, and the removal of dead runs' folders |
 | `safeio`, `terminal`, `observability`, `buildinfo` | Safe file access, terminal detection, logs, and the build's version and edition |

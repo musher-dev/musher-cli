@@ -3,6 +3,8 @@ package client
 import (
 	"context"
 	"net/http"
+
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 )
 
 // Stable route templates for how an agent is and what it does.
@@ -102,16 +104,16 @@ type hostedAgentPage struct {
 // AgentHealth is the last report of a self-hosted agent. Once it reports no more,
 // all of it but Reporting is how the agent was.
 type AgentHealth struct {
-	Reporting  AgentReporting     `json:"reporting"`
-	Harness    AgentHarness       `json:"harness"`
-	Working    AgentWorking       `json:"working"`
-	Conditions []AgentHealthCheck `json:"conditions"`
-	ObservedAt APITime            `json:"observedAt"`
+	Reporting  AgentReporting            `json:"reporting"`
+	Harness    healthreport.AgentHarness `json:"harness"`
+	Working    healthreport.AgentWorking `json:"working"`
+	Conditions []AgentHealthCheck        `json:"conditions"`
+	ObservedAt APITime                   `json:"observedAt"`
 }
 
 // AgentHealthCheck is an AgentCondition with Musher's own sentence about it.
 type AgentHealthCheck struct {
-	AgentCondition
+	healthreport.AgentCondition
 
 	Message string `json:"message"`
 }

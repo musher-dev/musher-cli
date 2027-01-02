@@ -7,7 +7,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -446,20 +445,16 @@ func TestWorklistReachesNoNetwork(t *testing.T) {
 	assertNeverReaches(t, "the MCP server", moduleRoot+"/internal/mcpserver", denied)
 }
 
-// agentHealthUses is all that the health reporter may take from the platform's
-// client: the shape of a report and its words, and nothing that makes a request.
-// Run is given the one call it makes.
-var agentHealthUses = regexp.MustCompile(
-	`^(APITime|HTTPStatusError|Agent[A-Z]\w*|Harness[A-Z]\w*|System[A-Z]\w*|Condition[A-Z]\w*|Reason[A-Z]\w*|` +
-		`WithinUsageLimit|MachineHealthy|ChannelConnected|WorkBackedUp)$`)
-
 // TestAgentHealthReachesNothingElse holds the health reporter to reading how the
 // agent is (docs/decisions/0003): it cannot see the worklist, cannot call the
-// platform, and never opens Claude Code's own files or asks for the host's name.
+// platform, and never opens Claude Code's own files or asks for the host's name. Run is
+// given the one call it makes, so that a hosted agent's has nothing of the public API.
 func TestAgentHealthReachesNothingElse(t *testing.T) {
 	const dir = "internal/agenthealth"
 
 	assertNeverReaches(t, "the health reporter", moduleRoot+"/"+dir, []string{
+		moduleRoot + "/internal/client",
+		moduleRoot + "/internal/chatbridge/relay",
 		moduleRoot + "/internal/deskwork",
 		moduleRoot + "/internal/mcpserver",
 		moduleRoot + "/internal/platform",
@@ -484,11 +479,6 @@ func TestAgentHealthReachesNothingElse(t *testing.T) {
 		ast.Inspect(file, func(node ast.Node) bool {
 			switch node := node.(type) {
 			case *ast.SelectorExpr:
-				from, ok := node.X.(*ast.Ident)
-				if ok && from.Name == "client" && !agentHealthUses.MatchString(node.Sel.Name) {
-					t.Errorf("%s uses client.%s", name, node.Sel.Name)
-				}
-
 				if node.Sel.Name == "Hostname" {
 					t.Errorf("%s asks for the host's name", name)
 				}

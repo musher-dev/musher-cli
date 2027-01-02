@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/musher-dev/musher-cli/internal/client"
+	"github.com/musher-dev/musher-cli/internal/healthreport"
 )
 
 // Harness reads one kind of program that runs an agent's conversations. It asks the
@@ -48,7 +48,7 @@ type Standing struct {
 }
 
 func (s *Standing) isGood() bool {
-	return s.Ready.Status == client.ConditionTrue && s.SignedIn.Status == client.ConditionTrue
+	return s.Ready.Status == healthreport.ConditionTrue && s.SignedIn.Status == healthreport.ConditionTrue
 }
 
 // Conversations counts a harness's open conversations by what they are doing.

@@ -12,6 +12,7 @@ flowchart LR
     end
     bridge -- "GET /commands, a stream" --> relay
     bridge -- "POST /events, in batches" --> relay
+    bridge -- "PUT /health-report, each minute" --> relay
 ```
 
 The bridge opens no port, and connects only to the relay and to the harness. It ignores the proxy variables, because the
@@ -44,6 +45,16 @@ musher hosted-agent chat-bridge run --harness hermes --key-file /run/secrets/cha
 
 It starts before the harness does, and waits for it. When it is told to stop, it finishes the commands that run, gives
 every open turn an end and sends the last events. That takes at most 10 seconds.
+
+## It reports how the agent is
+
+Beside the chat, the bridge tells Musher about once a minute how a Hermes or an OpenClaw is. `internal/cli/hostedagent/health.go`
+gives `agenthealth.Run` the relay's call. What a report holds, where it learns whether the agent was told its charter, and
+how long it waits after each answer are in
+[decision 0003](../decisions/0003-the-cli-reports-how-an-agent-is-and-never-acts-on-it.md#an-agent-that-musher-hosts).
+
+- The bridge and the harness need the same home, or `MUSHER_STATE_HOME`, for the note about the charter to be found.
+- To ask for its version, the bridge starts the harness's program. It gets neither of Musher's keys.
 
 ## The key
 
