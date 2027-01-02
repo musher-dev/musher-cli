@@ -5,8 +5,8 @@ import (
 	"regexp"
 )
 
-// versionOnly reads the version of a harness with `--version` and nothing else yet. The
-// platform takes no reports of it (https://github.com/musher-dev/platform-api/issues/3625).
+// versionOnly reads the version of a harness with `--version` and nothing else yet, so
+// the rest of its report is unknown (https://github.com/musher-dev/musher-cli/issues/294).
 type versionOnly struct {
 	ask     question
 	version *regexp.Regexp

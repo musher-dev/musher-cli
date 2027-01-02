@@ -135,8 +135,6 @@ func (c *connection) state() string {
 	switch {
 	case c == nil || !c.checked:
 		return "not connected to Musher"
-	case !healthreport.TakesReportsOf(c.harness.Kind()):
-		return "signed in to Musher"
 	default:
 		return "connected to Musher"
 	}
@@ -174,7 +172,7 @@ func mayPass(err error) bool {
 // start reports beside the harness until the answer is called, which says in one line
 // what Musher does not know. In between all goes to the log.
 func (c *connection) start(ctx context.Context) (finish func(out *output.Writer)) {
-	if c == nil || !healthreport.TakesReportsOf(c.harness.Kind()) {
+	if c == nil {
 		return func(*output.Writer) {}
 	}
 

@@ -71,7 +71,7 @@ type reportFlags struct {
 func (f *reportFlags) add(set *pflag.FlagSet) {
 	set.BoolVar(&f.once, "once", false, "Send one report and exit, with 0 if Musher took it")
 	set.BoolVar(&f.dryRun, "dry-run", false, "Print the report that would be sent, as JSON, and send nothing")
-	set.StringVar(&f.harness, "harness", "", "Harness the agent runs on (default: the first one here that Musher takes reports of)")
+	set.StringVar(&f.harness, "harness", "", "Harness the agent runs on (default: the first one here)")
 }
 
 func newAgentReportCmd(factory kit.Factory) *cobra.Command {
@@ -84,15 +84,17 @@ func newAgentReportCmd(factory kit.Factory) *cobra.Command {
 stopped with Ctrl-C or SIGTERM. Run it beside the agent, signed in as the agent:
 put the agent's own key in MUSHER_API_KEY.
 
-A report says whether the agent's harness, Claude Code or Codex, is there, signed
-in, and working, waiting for a person or idle, whether the machine has disk and
-memory left, and how much CPU, memory and disk there is and is in use. It holds
+A report says whether the agent's harness is there, signed in, and working,
+waiting for a person or idle, whether the machine has disk and memory left, and
+how much CPU, memory and disk there is and is in use. It holds
 only versions, times, counts, sizes and fixed words. It never
 holds a prompt, code, a path, a machine name, an address or a secret. --dry-run
 prints one and sends nothing.
 
 Codex says neither whether it works, waits or is idle, nor when its sign-in ends.
 In the report of an agent on Codex the first is unknown, and the second is null.
+Of OpenClaw and Hermes a report says only whether they are there and which version,
+and the rest about them is unknown.
 
 It only reads. It starts, stops and changes nothing of the agent's, and when
 Musher cannot be reached it goes on trying. It ends by itself only when a reporter
@@ -118,9 +120,8 @@ agent/conditions.d in Musher's runtime directory.`,
 }
 
 // reportedOn chooses the harness that is reported on: the one asked for, or the one the
-// agent's spec names, or else the first that is here. Of the last two only one that
-// Musher takes reports of counts. Without any it is the first of all, which is then
-// reported as not installed.
+// agent's spec names, or else the first that is here. Without any it is the first of all,
+// which is then reported as not installed.
 func reportedOn(flags *reportFlags, stated string) (agenthealth.Harness, error) {
 	if flags.harness != "" {
 		chosen, err := harness.Choose(flags.harness, "")
@@ -128,27 +129,18 @@ func reportedOn(flags *reportFlags, stated string) (agenthealth.Harness, error) 
 			return nil, err //nolint:wrapcheck // it says what to choose from
 		}
 
-		reader := agenthealth.ReaderOf(chosen.Name())
-		if !flags.dryRun && !healthreport.TakesReportsOf(reader.Kind()) {
-			return nil, clierrors.UsageFailure("Musher takes no reports of an agent on "+chosen.Product()+" yet",
-				"Add --dry-run to see what a report would hold")
-		}
-
-		return reader, nil
+		return agenthealth.ReaderOf(chosen.Name()), nil
 	}
 
 	if chosen, err := harness.Choose("", stated); err == nil {
-		if reader := agenthealth.ReaderOf(chosen.Name()); healthreport.TakesReportsOf(reader.Kind()) {
-			return reader, nil
-		}
+		return agenthealth.ReaderOf(chosen.Name()), nil
 	}
 
 	known := harness.All()
 
 	for _, each := range known {
-		reader := agenthealth.ReaderOf(each.Name())
-		if _, err := exec.LookPath(each.Program()); err == nil && healthreport.TakesReportsOf(reader.Kind()) {
-			return reader, nil
+		if _, err := exec.LookPath(each.Program()); err == nil {
+			return agenthealth.ReaderOf(each.Name()), nil
 		}
 	}
 

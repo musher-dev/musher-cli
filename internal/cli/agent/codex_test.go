@@ -17,7 +17,7 @@ import (
 
 // scriptedCodex answers what musher asks as Codex 0.163.0 does. It reads its profile, the
 // second argument, to say what it would tell the agent. $CODEX_SAYS is said instead. An agent
-// ends once there is a file $CODEX_WAITS_FOR.
+// ends once there is a file $HARNESS_WAITS_FOR.
 const scriptedCodex = `#!/bin/sh
 case "$1 $2" in
 "--version ") echo "codex-cli 0.163.0"; exit ;;
@@ -32,7 +32,7 @@ if [ "$last" = prompt-input ]; then
 	printf '"}]}]'
 	exit
 fi
-[ -z "$CODEX_WAITS_FOR" ] || until [ -f "$CODEX_WAITS_FOR" ]; do sleep 0.05; done
+[ -z "$HARNESS_WAITS_FOR" ] || until [ -f "$HARNESS_WAITS_FOR" ]; do sleep 0.05; done
 printf '%s\n' "$@" > arguments; env > environment; cat "$profile" > briefing
 # As Codex does when a person makes a choice.
 cp "$profile" "$CODEX_HOME/new"; chmod 600 "$CODEX_HOME/new"; echo 'model = "x"' >> "$CODEX_HOME/new"; mv -f "$CODEX_HOME/new" "$profile"
@@ -67,7 +67,7 @@ func besideCodex(t *testing.T) (fake *authtest.AgentPlatform, home string) {
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+"/usr/bin"+string(os.PathListSeparator)+"/bin")
 	t.Setenv("CODEX_HOME", home)
 	t.Setenv("CODEX_SAYS", "")
-	t.Setenv("CODEX_WAITS_FOR", "")
+	t.Setenv("HARNESS_WAITS_FOR", "")
 
 	return fake, home
 }
@@ -110,12 +110,12 @@ func TestAgentRunOnCodex(t *testing.T) {
 	wantReports(t, fake, 1)
 }
 
-// endsOnceReported lets an agent on Codex run until Musher was told how it is.
+// endsOnceReported lets a scripted harness run until Musher was told how the agent is.
 func endsOnceReported(t *testing.T, fake *authtest.AgentPlatform) {
 	t.Helper()
 
 	reported := filepath.Join(t.TempDir(), "reported")
-	t.Setenv("CODEX_WAITS_FOR", reported)
+	t.Setenv("HARNESS_WAITS_FOR", reported)
 
 	go func() {
 		for !strings.Contains(fake.Calls(), healthPath) {
@@ -271,6 +271,48 @@ func TestReportOfAnAgentOnCodex(t *testing.T) {
 
 	_, _, err := runAgainst(t, &fakeHealthReports{}, "agent", "report", "--harness", "gemini", "--dry-run")
 	clitest.WantExit(t, err, clierrors.ExitUsage, "cannot run an agent on gemini")
+}
+
+// TestReportOfAnAgentWhoseVersionAloneIsRead: what is not read of OpenClaw and Hermes is
+// unknown in the report, also without --harness where no other harness is here.
+func TestReportOfAnAgentWhoseVersionAloneIsRead(t *testing.T) {
+	for name, given := range map[string]struct {
+		beside        func(t *testing.T)
+		kind, version string
+	}{
+		"openclaw": {func(t *testing.T) { t.Helper(); besideOpenClaw(t, "{}") }, healthreport.HarnessOpenClaw, "2026.12.24"},
+		"hermes":   {func(t *testing.T) { t.Helper(); besideHermes(t) }, healthreport.HarnessHermes, "1.1.0"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			given.beside(t)
+
+			for _, args := range [][]string{{"--harness", name}, nil} {
+				api := &fakeHealthReports{}
+
+				if _, _, err := runAgainst(t, api, append([]string{"agent", "report", "--once"}, args...)...); err != nil {
+					t.Fatal(err)
+				}
+
+				if len(api.reports) != 1 {
+					t.Fatalf("%v: it sent %d reports", args, len(api.reports))
+				}
+
+				sent := api.reports[0]
+				if sent.Harness.Kind != given.kind || *sent.Harness.Version != given.version {
+					t.Errorf("%v: harness = %+v", args, sent.Harness)
+				}
+
+				if want := (healthreport.AgentWorking{State: healthreport.AgentUnknown}); sent.Working != want {
+					t.Errorf("%v: working = %+v", args, sent.Working)
+				}
+
+				if ready, signedIn := sent.Conditions[0].Status, sent.Conditions[1].Status; ready != healthreport.ConditionTrue ||
+					signedIn != healthreport.ConditionUnknown {
+					t.Errorf("%v: ready %s, signed in %s", args, ready, signedIn)
+				}
+			}
+		})
+	}
 }
 
 func TestLinkAnAgentOnCodex(t *testing.T) {

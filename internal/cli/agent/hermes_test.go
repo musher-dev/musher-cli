@@ -20,7 +20,8 @@ case "$*" in
 *)
 	printf '%s\n' "$@" > arguments; env > environment; rm -f briefing
 	[ ! -f "$HERMES_HOME/.musher-agent/briefing.md" ] || cat "$HERMES_HOME/.musher-agent/briefing.md" > briefing
-	cat "$CHARTER_NOTE" > note ;;
+	cat "$CHARTER_NOTE" > note
+	[ -z "$HARNESS_WAITS_FOR" ] || until [ -f "$HARNESS_WAITS_FOR" ]; do sleep 0.05; done ;;
 esac
 `
 
@@ -96,6 +97,20 @@ func TestAgentRunOnHermes(t *testing.T) {
 
 	_, _, err := run(t, fake, "agent", "run", "--no-connect", "--", "--continue")
 	clitest.WantExit(t, err, clierrors.ExitUsage, "might not be told its charter")
+}
+
+func TestAgentRunReportsHermes(t *testing.T) {
+	fake, _ := besideHermes(t)
+	fake.SignIn(t)
+	endsOnceReported(t, fake)
+
+	_, stderr, err := run(t, fake, "agent", "run")
+	if err != nil {
+		t.Fatalf("%q, %v", stderr, err)
+	}
+
+	clitest.WantAll(t, stderr, "runs on Hermes 1.1.0, connected to Musher\n")
+	wantReports(t, fake, 1)
 }
 
 // TestHermesWithoutASpecIsToldNothing: neither a run that was killed nor whoever started

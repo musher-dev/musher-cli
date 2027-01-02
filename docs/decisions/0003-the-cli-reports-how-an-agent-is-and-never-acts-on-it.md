@@ -186,9 +186,10 @@ this shape. Where a file and the CLI, or two files, speak of one type, the `FALS
   count as waiting. Its settings dialogs and an agent's own questions do.
 - Codex has no command that says what its conversations are doing, nor when its sign-in ends. Whether an agent on Codex
   works or waits is `UNKNOWN`, and `agent report --help` and `agent run --help` say so.
-- The platform takes reports of an agent on Claude Code and, since its release 56.6.0, on Codex. Of a harness it does not
-  take yet, the report is read and nothing is sent. `client.TakesReportsOf` lists those it takes, and a test holds that to
-  the released contract.
+- OpenClaw and Hermes are asked only for their version. Of an agent on either, whether it works or waits, and whether the
+  harness is signed in, is `UNKNOWN`.
+- The platform refuses the whole report of a kind of harness that it does not have. It has all four that this CLI reads,
+  and a test holds each one to the released contract, so a new harness comes after the contract that has it.
 - A usage limit and the state of a channel are known only when another program writes a file about them.
 - Without `XDG_RUNTIME_DIR` the runtime directory is below `/tmp`, where another user can make it first. A file of theirs
   counts for nothing, but they can keep files from being written there.
