@@ -43,6 +43,7 @@ type API interface {
 	AgentOverviewAPI
 	HostedAgentAPI
 	DeskAPI
+	DeskSetupAPI
 	DeskWriterAPI
 	CatalogAPI
 	LibraryAPI

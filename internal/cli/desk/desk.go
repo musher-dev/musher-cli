@@ -10,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/musher-dev/musher-cli/internal/buildinfo"
 	"github.com/musher-dev/musher-cli/internal/cli/kit"
 	"github.com/musher-dev/musher-cli/internal/cli/meta"
 	"github.com/musher-dev/musher-cli/internal/client"
@@ -21,8 +22,8 @@ import (
 // deskPhaseOpen is the phase of a desk that takes work.
 const deskPhaseOpen = "OPEN"
 
-// New makes `musher desk`.
-func New(factory kit.Factory) *cobra.Command {
+// New makes `musher desk`, with more that another package makes.
+func New(factory kit.Factory, more ...*cobra.Command) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "desk",
 		Short: "Staff a desk and do its work",
@@ -43,6 +44,7 @@ under the account it is signed in with.`,
 	}
 
 	cmd.AddCommand(newDeskListCmd(factory), newDeskGetCmd(factory), newDeskStaffCmd(factory), newDeskLeaveCmd(factory), newDeskWorkCmd(factory))
+	cmd.AddCommand(more...)
 
 	return meta.NeedsOffering(cmd, meta.OfferingDesks)
 }
@@ -55,7 +57,7 @@ func newDeskListCmd(factory kit.Factory) *cobra.Command {
   musher desk list --all --json | jq -r '.data[] | select(.readiness.ready) | .handle'`,
 		Operations: []string{"list_organizations", "list_desks"},
 		Things:     "desks",
-		Empty:      "No desks yet. Create one in the Console, under Desks.",
+		Empty:      "No desks yet. " + buildinfo.ByEdition("Create one with 'musher desk create'.", "Create one in the Console, under Desks."),
 		Columns: []kit.Column[client.DeskSummary]{
 			{Title: "HANDLE", Value: func(d *client.DeskSummary) string { return d.Handle }},
 			{Title: "NAME", Value: func(d *client.DeskSummary) string { return d.Name }},

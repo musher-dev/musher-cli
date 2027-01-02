@@ -50,6 +50,12 @@ type Desk struct {
 	Channels           []DeskChannel       `json:"channels"`
 	AccessRequirements []AccessRequirement `json:"accessRequirements"`
 	ConsoleURL         string              `json:"consoleUrl"`
+	// SponsorID is the member who answers for the desk.
+	SponsorID string `json:"sponsorId"`
+	// ReportsTo is a role in words, or "" for none.
+	ReportsTo string `json:"reportsTo,omitempty"`
+	// Revision counts the changes of the desk.
+	Revision int `json:"revision"`
 }
 
 // DeskCharter says why the work matters and what staff do and leave alone. Every

@@ -2234,6 +2234,96 @@
     },
     "type": "object"
    },
+   "ChangeDeskChannelsRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "channels": {
+      "items": {
+       "$ref": "#/components/schemas/DeskChannel"
+      },
+      "type": "array"
+     },
+     "expectedRevision": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "channels",
+     "expectedRevision"
+    ],
+    "type": "object"
+   },
+   "ChangeDeskCharterRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "doesNotOwn": {
+      "type": "string"
+     },
+     "expectedRevision": {
+      "type": "integer"
+     },
+     "mission": {
+      "type": "string"
+     },
+     "never": {
+      "type": "string"
+     },
+     "owns": {
+      "type": "string"
+     },
+     "priorities": {
+      "type": "string"
+     },
+     "stopsAndAsks": {
+      "type": "string"
+     },
+     "successCriteria": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "expectedRevision"
+    ],
+    "type": "object"
+   },
+   "ChangeDeskDetailsRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "expectedRevision": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "purpose": {
+      "type": "string"
+     },
+     "reportsTo": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "sponsorId": {
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "expectedRevision",
+     "name",
+     "purpose",
+     "sponsorId"
+    ],
+    "type": "object"
+   },
    "ClaimDeskWorklistRequest": {
     "additionalProperties": false,
     "properties": {
@@ -6132,6 +6222,30 @@
     ],
     "type": "object"
    },
+   "DeskChannel": {
+    "additionalProperties": false,
+    "properties": {
+     "link": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "system": {
+      "type": "string"
+     },
+     "usedFor": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "link",
+     "name",
+     "system",
+     "usedFor"
+    ],
+    "type": "object"
+   },
    "DeskChannelResponse": {
     "properties": {
      "link": {
@@ -9058,6 +9172,41 @@
      "ID_TAKEN"
     ],
     "type": "string"
+   },
+   "OpenDeskRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "handle": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "purpose": {
+      "type": "string"
+     },
+     "reportsTo": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "sponsorId": {
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "handle",
+     "name",
+     "purpose",
+     "sponsorId"
+    ],
+    "type": "object"
    },
    "OrganizationFeaturesResponse": {
     "properties": {
@@ -17026,6 +17175,30 @@
       }
      }
     }
+   },
+   "post": {
+    "operationId": "open_desk",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OpenDeskRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeskResponse"
+        }
+       }
+      }
+     }
+    }
    }
   },
   "/v1/organizations/{}/desks/staffed-by/{}": {
@@ -17049,6 +17222,84 @@
    "get": {
     "operationId": "get_desk",
     "parameters": [],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeskResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/desks/{}/channels": {
+   "put": {
+    "operationId": "change_desk_channels",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChangeDeskChannelsRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeskResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/desks/{}/charter": {
+   "put": {
+    "operationId": "change_desk_charter",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChangeDeskCharterRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeskResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/organizations/{}/desks/{}/details": {
+   "put": {
+    "operationId": "change_desk_details",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChangeDeskDetailsRequest"
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "content": {

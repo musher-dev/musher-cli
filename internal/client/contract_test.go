@@ -165,6 +165,10 @@ func TestTypesMatchThePublicContract(t *testing.T) {
 	}
 
 	maps.Copy(operations, map[string]operation{
+		"POST /v1/organizations/{}/desks":                          {OpenDeskInput{}, Desk{}},
+		"PUT /v1/organizations/{}/desks/{}/details":                {deskDetailsInput{}, Desk{}},
+		"PUT /v1/organizations/{}/desks/{}/charter":                {deskCharterInput{}, Desk{}},
+		"PUT /v1/organizations/{}/desks/{}/channels":               {deskChannelsInput{}, Desk{}},
 		"GET /v1/organizations/{}/hosted-agents":                   {response: hostedAgentPage{}},
 		"GET /v1/organizations/{}/agents/{}/health-report":         {response: AgentHealth{}},
 		"GET /v1/organizations/{}/desks/staffed-by/{}":             {response: Staffing{}},
@@ -369,10 +373,12 @@ var zeroIsNone = map[string]bool{
 // neverNil are values this program always makes, so that an empty list is [] and not
 // null.
 var neverNil = map[string]bool{
-	"AgentAccessReport.services":   true,
-	"AgentHealthReport.conditions": true,
-	"SentWorkLine.arguments":       true,
-	"SentWorkItem.item":            true,
+	"AgentAccessReport.services":       true,
+	"AgentHealthReport.conditions":     true,
+	"deskChannelsInput.channels":       true,
+	"deskCharterInput.successCriteria": true,
+	"SentWorkLine.arguments":           true,
+	"SentWorkItem.item":                true,
 }
 
 // typeCheck compares Go types with the schemas of one body.

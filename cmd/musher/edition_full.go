@@ -16,6 +16,7 @@ import (
 	"github.com/musher-dev/musher-cli/internal/cli/configure"
 	"github.com/musher-dev/musher-cli/internal/cli/deployment"
 	"github.com/musher-dev/musher-cli/internal/cli/desk"
+	"github.com/musher-dev/musher-cli/internal/cli/desksetup"
 	"github.com/musher-dev/musher-cli/internal/cli/home"
 	"github.com/musher-dev/musher-cli/internal/cli/hosted"
 	"github.com/musher-dev/musher-cli/internal/cli/hostedagent"
@@ -47,7 +48,7 @@ func newProgram() *cli.Program {
 			{ID: groupDiscover, Title: "Discover:", Commands: []*cobra.Command{
 				catalog.NewListing(factory), catalog.NewBlueprint(factory), catalog.NewComponent(factory),
 			}},
-			{ID: groupOrganization, Title: "Organization:", Commands: []*cobra.Command{desk.New(factory)}},
+			{ID: groupOrganization, Title: "Organization:", Commands: []*cobra.Command{desk.New(factory, desksetup.Commands(factory)...)}},
 			{ID: groupMachine, Title: "This machine:", Commands: []*cobra.Command{
 				auth.New(factory), configcmd.New(factory), machine.NewDoctor(factory, project.EngineChecks()...),
 				machine.NewUpdate(), versioncmd.New(factory), machine.NewCompletion(),
