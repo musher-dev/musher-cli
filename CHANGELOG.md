@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.4](https://github.com/musher-dev/musher-cli/compare/v0.11.3...v0.11.4) (2027-01-02)
+
+
+### Bug Fixes
+
+* **cli:** wait for a program file that is in use when updating on Windows ([#376](https://github.com/musher-dev/musher-cli/issues/376)) ([e1f3071](https://github.com/musher-dev/musher-cli/commit/e1f3071929ef8ff05841166417ba22aa2562c7c7))
+
 ## [0.11.3](https://github.com/musher-dev/musher-cli/compare/v0.11.2...v0.11.3) (2027-01-02)
 
 
